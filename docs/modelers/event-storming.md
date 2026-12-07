@@ -1,3 +1,7 @@
+---
+description: "Run Event Storming on a digital board in your browser, VS Code or Orca, and keep each board as a plain .storm text file. Free and open source."
+---
+
 # Event Storming
 
 **Map how your business really flows.** Run [Event Storming](https://www.eventstorming.com/) on a digital board in VS Code, in your browser or in Orca, and keep each board as a plain `.storm` file next to the code it describes.

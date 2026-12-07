@@ -1,3 +1,7 @@
+---
+description: "Draw domain-driven design context maps in your browser, VS Code or Orca: bounded contexts and their relationships in a plain .cm file."
+---
+
 # Context Maps
 
 **Agree on boundaries before you build.** Draw a context map in VS Code, in your browser or in Orca, and keep it as a plain `.cm` file next to the code it describes.

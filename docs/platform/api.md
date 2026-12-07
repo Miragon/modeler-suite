@@ -1,3 +1,7 @@
+---
+description: "@miragon/modeler-api: the contract every Miragon modeler implements, and its conformance kit, so a host embeds any notation the same way."
+---
+
 # Modeler API
 
 `@miragon/modeler-api` is the one interface every Miragon modeler implements: the collaborative-modeler contract and its conformance kit. A collaborative host (a shared Y.Text, a re-import on every remote change) relies on behaviour a standalone modeler never shows; the contract states it as seven laws, and the kit makes each law a test that runs in every modeler's `test:browser`.
