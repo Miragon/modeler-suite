@@ -1,8 +1,9 @@
-// What the production build must carry and the dev server never shows: the mode markup the Vite
-// plugin writes into index.html (guide §13.3), the renderer's stylesheet (the dev server also takes
+// What the production build must carry and the dev server never shows: the listing's head and
+// files and the mode markup the Vite plugins write (guide §13.3), the renderer's stylesheet (the dev server also takes
 // it through the renderer's entry, the build only by name) and the shell's Lucide licence comment.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { webListingBuildProblems } from '@miragon/modeler-shell/core';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
@@ -28,10 +29,11 @@ if (!styles.some((source) => source.includes('.__NOTATION__-container'))) {
 if (!scripts.some((source) => /@license[\s\S]{0,400}Lucide/.test(source))) {
   problems.push('no bundle keeps the shell’s @license comment naming Lucide');
 }
+problems.push(...webListingBuildProblems(html, readdirSync(dist)));
 if (problems.length > 0) {
   console.error(`apps/webapp build check failed:\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
 console.log(
-  'apps/webapp build check: mode markup, renderer stylesheet and licence comment present',
+  "apps/webapp build check: the listing's head and files, mode markup, renderer stylesheet and licence comment present",
 );

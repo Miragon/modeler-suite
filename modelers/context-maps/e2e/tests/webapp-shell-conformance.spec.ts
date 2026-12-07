@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
+import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
 import { SAMPLE_DOCUMENT, serializeDocumentText } from "@miragon/context-maps-schema-model";
 import { THEMES } from "../../apps/webapp/src/themes.js";
@@ -6,6 +8,12 @@ import { mapLink, waitForApp } from "./support/app.js";
 import { contextNameEditor } from "./support/label-editor.js";
 import { MAP_WITH_FINDINGS } from "./support/maps.js";
 import { contextMapShortcutsDialog } from "./support/shortcuts-dialog.js";
+
+/** The listing the web app's Vite config writes into the head, for the discoverability case. */
+const listing = parseWebListing(
+  JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).modelerSuite
+    .listing,
+);
 
 /**
  * The shell's conformance kit against the real web app (the web host of guide §5.2): geometry at
@@ -41,6 +49,7 @@ test.describe("web app: shell conformance", () => {
   registerShellConformance<Page>(
     {
       host: "web",
+      listing,
       themes: THEMES,
       // A first visit to the example, with the system's appearance the kit emulated.
       async open(page, { size, document: documentKey }) {

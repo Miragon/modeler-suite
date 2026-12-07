@@ -777,6 +777,17 @@ test.describe("saboteurs", () => {
       ]);
     });
 
+    test("discoverability fails when the head says otherwise than the listing", async ({
+      page,
+    }) => {
+      const harness = webSabotaged(() => {
+        document.querySelector('meta[name="description"]')?.setAttribute("content", "A demo");
+      });
+      await expectOnlyCaseFails(page, harness, "discoverability", [
+        /<meta> "description" is "A demo", the listing says "The web column of @miragon\/modeler-shell/,
+      ]);
+    });
+
     test("appearance fails when the web app does not store the chosen mode", async ({ page }) => {
       const harness = webSabotaged(
         () => {

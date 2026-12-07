@@ -105,6 +105,7 @@ import {
   type ToastsFacts,
   type TopRowFacts,
 } from "./web-facts.js";
+import { discoverabilityCase } from "./discoverability-case.js";
 
 /** The width steps of the web app's top and bottom rows, from wide to narrow (guide §5.15). */
 const WIDEST_STEP = 1280;
@@ -1038,5 +1039,12 @@ const dropZoneCase: ShellConformanceCase = {
  * asserts that nothing of it shows (API.md, `./testing`).
  */
 export function createWebCases(): ShellConformanceCase[] {
-  return [webChromeCase, emptyStateCase, toastsCase, problemsListCase, dropZoneCase];
+  return [
+    webChromeCase,
+    emptyStateCase,
+    toastsCase,
+    problemsListCase,
+    dropZoneCase,
+    discoverabilityCase,
+  ];
 }

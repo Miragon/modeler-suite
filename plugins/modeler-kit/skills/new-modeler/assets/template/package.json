@@ -65,5 +65,18 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "vitest": "5.1.0"
+  },
+  "modelerSuite": {
+    "listing": {
+      "name": "__DISPLAY_NAME__ Modeler",
+      "claim": "Draw __DISPLAY_NAME__ diagrams and keep them as plain text.",
+      "description": "Draw __DISPLAY_NAME__ diagrams in your browser and keep them as plain .__EXT__ text next to your code. An open-source modeler by Miragon.",
+      "keywords": [
+        "__DISPLAY_NAME__",
+        "diagram",
+        "modeler"
+      ],
+      "docsUrl": "https://github.com/Miragon/__REPO__#readme"
+    }
   }
 }
