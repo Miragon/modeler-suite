@@ -4,14 +4,17 @@ import {
   LISTING_IMAGE_FILE,
   geistFontUrl,
   LISTING_MARKER,
+  START_MARKER,
   parseWebListing,
   webHeadMarkup,
   webListingFiles,
   webListingMarkup,
+  webStartMarkup,
 } from "@miragon/modeler-shell/core";
 import { defineConfig, type Plugin } from "vite";
 import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
 import workspace from "../../package.json" with { type: "json" };
+import { START_SCREEN, STORED_DOCUMENT_KEYS } from "./src/start-screen.ts";
 import { THEMES } from "./src/themes.ts";
 
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -48,14 +51,26 @@ const modeMarkup = (): Plugin => ({
 });
 
 /**
- * What search engines and link previews read, from the modeler's listing (`modelerSuite.listing`
- * of its package.json): the head's description, Open Graph tags and JSON-LD in the place of the
- * marker, and with the build robots.txt, sitemap.xml, the preview image and the 404 page.
+ * What search engines and link previews read, from the modeler's listing (`modelerSuite.listing` of
+ * its package.json): the head's description, Open Graph tags and JSON-LD in the place of the
+ * marker, the start screen as static HTML in #app, and with the build robots.txt, sitemap.xml, the
+ * preview image and the 404 page.
  */
 const listing = parseWebListing(workspace.modelerSuite.listing);
 const listingFiles = (): Plugin => ({
   name: "miragon-listing",
-  transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+  transformIndexHtml: (html) =>
+    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+      START_MARKER,
+      webStartMarkup({
+        ...START_SCREEN,
+        komet: "/miragon-komet-blau.svg",
+        showExample: true,
+        dropZone: true,
+        openFile: { shortcut: true },
+        storedDocumentKeys: STORED_DOCUMENT_KEYS,
+      }),
+    ),
   generateBundle(_options, bundle) {
     const notFound = {
       ...modeOptions,

@@ -12,9 +12,13 @@ import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element } from "diagram-js/lib/model/Types";
 
 import kometUrl from "../fixtures/brand/miragon-komet-blau.svg?url";
+import { DEMO_START } from "./demo-start.js";
 import tokens from "../fixtures/tokens/cd-tokens.generated.json";
 import {
   INVALID_STATUS_DELAY_MS,
+  commandKeyLabel,
+  defaultMessages,
+  detectPlatform,
   mountShell,
   problemSummary,
   type MenuGroups,
@@ -196,7 +200,10 @@ const shell: ShellHandle = mountShell(app, {
   legal: { links: [{ label: "GitHub", href: "https://github.com/Miragon/modeler-suite" }] },
   file: {
     newDiagram: { onSelect: () => newDiagram() },
-    open: { onSelect: () => calls.push("open"), shortcut: "⌘O" },
+    open: {
+      onSelect: () => calls.push("open"),
+      shortcut: commandKeyLabel("O", detectPlatform(navigator), defaultMessages.keyNames),
+    },
     showExample: { onSelect: () => openSample() },
     import: { onSelect: () => calls.push("import") },
   },
@@ -226,12 +233,10 @@ const shell: ShellHandle = mountShell(app, {
   // without "Insert example", which the File group's "Show example" stands in for.
   emptyHint: {},
   emptyState: {
-    title: "Demo Modeler",
-    text: "Start a new diagram, or explore the example.",
+    ...DEMO_START,
     komet: kometUrl,
     onNewDiagram: () => newDiagram(),
     onShowExample: () => openSample(),
-    dropHint: "Or drop a .demo or .json file here",
   },
   dropZone: {
     accept: [".demo", ".json", "application/json"],

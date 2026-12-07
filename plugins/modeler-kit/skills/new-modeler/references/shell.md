@@ -210,6 +210,12 @@ merges the nodes by id with the contract's `mergeRecord`, and the renderer's bro
   (`webListingBuildProblems`). Write the listing's claim, description (at most 160 characters) and
   keywords for the notation, and add `url` and an `image` once the web app has an address. The kit's
   `discoverability` case compares the served head with the listing the spec passes as `listing`.
+- A `<!-- miragon-start -->` marker in `#app` takes the start screen as static HTML
+  (`webStartMarkup`), so a page without its script carries the heading and the listing's claim.
+  `apps/webapp/src/start-screen.ts` keeps the card's texts for both `main.ts` and the Vite config;
+  pass `openFile: { shortcut: true }` once Open… has a shortcut, and `storedDocumentKeys` once the
+  app restores a stored document over the start screen. The kit's `prerenderedStart` case holds
+  the static card against the shell's.
 - The web column: `primary` ("Share", the document in the URL fragment), `legal`, `file`,
   `problems` (rows from `problemSummary`), `emptyState` with the vendored Komet on a fresh start
   (end it with `setEmptyState(false)` on every other start), `dropZone` with extensions and MIME

@@ -964,6 +964,7 @@ const NON_API_NAMES = new Map<string, string>([
   ["SoftwareApplication", "the schema.org type of the web app's JSON-LD"],
   ["robots.txt", "a file the web app's build writes"],
   ["sitemap.xml", "a file the web app's build writes"],
+  ["prerenderedStart", "a case of the shell's conformance kit, named in its test titles"],
   ["newFiles", "Orca's plugin manifest"],
   ["editorBundle", "the template ide-editor's shared esbuild options"],
   ["mergeDiagramText", "the template renderer's ModelTextMerge"],

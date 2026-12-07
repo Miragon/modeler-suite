@@ -37,6 +37,7 @@ import { EMPTY_DOCUMENT, EXAMPLE_DOCUMENT } from "./example.js";
 import { canvasFileName, downloadBlob, downloadText, isDefaultName } from "./files.js";
 import { documentHash, hashHoldsDocument, readHashDocument, shareUrl } from "./share.js";
 import { forgetStoredDocument, readStoredDocument, storeDocument } from "./storage.js";
+import { START_SCREEN } from "./start-screen.js";
 
 interface DiagramElement {
   id: string;
@@ -127,12 +128,10 @@ const shell = mountShell(app, {
   inspector: { label: "Notes" },
   // No empty-file hint: every empty block of the canvas carries its own (emptyHint "none" in the kit).
   emptyState: {
-    title: APP_NAME,
-    text: "Start a new diagram, or explore the example.",
+    ...START_SCREEN,
     komet: "/miragon-komet-blau.svg",
     onNewDiagram: () => void newDiagram(),
     onShowExample: () => void showExample(),
-    dropHint: "Or drop a .bmc file here",
   },
   dropZone: {
     accept: CANVAS_FILE_TYPES,

@@ -66,7 +66,7 @@ describe("the shell's web column for a board", () => {
     const { emptyState } = webColumn("board", true, PAGE, on);
 
     expect(emptyState.title).toBe("Modeler Board");
-    expect(emptyState.text).toBe("Start a new diagram, or explore the example.");
+    expect(emptyState.text).toBe("A canvas of your repository's own files.");
     expect(emptyState.komet).toBe("/mark.svg");
     expect(emptyState.dropHint).toBeUndefined();
     emptyState.onShowExample?.();

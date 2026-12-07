@@ -35,6 +35,7 @@ import { EXAMPLE_DOCUMENT } from "./example.js";
 import { diagramFileName, downloadBlob, downloadText, isDefaultName } from "./files.js";
 import { documentHash, hashHoldsDocument, readHashDocument, shareUrl } from "./share.js";
 import { forgetStoredDocument, readStoredDocument, storeDocument } from "./storage.js";
+import { START_SCREEN } from "./start-screen.js";
 
 interface DiagramElement {
   id: string;
@@ -109,12 +110,10 @@ const shell = mountShell(app, {
   // hint, without "Insert example": the File group's "Show example" opens the example.
   emptyHint: {},
   emptyState: {
-    title: APP_NAME,
-    text: "Start a new diagram, or explore the example.",
+    ...START_SCREEN,
     komet: "/miragon-komet-blau.svg",
     onNewDiagram: () => void newDiagram(),
     onShowExample: () => void showExample(),
-    dropHint: "Or drop a .vc or .json file here",
   },
   dropZone: {
     accept: DIAGRAM_FILE_TYPES,

@@ -168,3 +168,10 @@ export {
   webListingBuildProblems,
   webListingFiles,
 } from "./web-listing/build.js";
+export type { WebStartOptions } from "./web-listing/start.js";
+export {
+  PRERENDERED_ATTRIBUTE,
+  START_MARKER,
+  webStartMarkup,
+  webStartScript,
+} from "./web-listing/start.js";

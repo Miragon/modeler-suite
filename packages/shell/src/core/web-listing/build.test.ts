@@ -6,6 +6,7 @@ import {
   webListingFiles,
 } from "./build.js";
 import { LISTING_IMAGE_FILE, parseWebListing, webListingMarkup } from "./listing.js";
+import { START_MARKER, webStartMarkup } from "./start.js";
 
 const listing = parseWebListing({
   name: "Wardley Maps Modeler",
@@ -23,7 +24,16 @@ const notFound = {
   tokensCss: "",
   komet: "/miragon-komet-blau.svg",
 };
-const page = (markup: string): string => `<html><head>${markup}</head><body></body></html>`;
+const start = webStartMarkup({
+  title: "Wardley Maps Modeler",
+  text: "See where your strategy should move.",
+  komet: "/miragon-komet-blau.svg",
+  showExample: true,
+  dropZone: true,
+  openFile: { shortcut: true },
+});
+const page = (markup: string, body = start): string =>
+  `<html><head>${markup}</head><body><div id="app">${body}</div></body></html>`;
 
 describe("webListingFiles", () => {
   it("writes robots.txt, the sitemap and the 404 page", () => {
@@ -52,16 +62,23 @@ describe("webListingBuildProblems", () => {
   });
 
   it("names the marker, the missing head and every missing file", () => {
-    expect(webListingBuildProblems(page(LISTING_MARKER), ["index.html"])).toEqual([
+    expect(webListingBuildProblems(page(LISTING_MARKER, START_MARKER), ["index.html"])).toEqual([
       "index.html still has the listing marker",
       "index.html has no description",
       "index.html has no SoftwareApplication JSON-LD",
+      "index.html still has the start screen marker",
       "the build has no robots.txt",
       `the build has no ${NOT_FOUND_FILE}`,
     ]);
     expect(webListingBuildProblems(html, ["index.html", "robots.txt", NOT_FOUND_FILE])).toEqual([
       "the build has no sitemap.xml",
       `the build has no ${LISTING_IMAGE_FILE}`,
+    ]);
+  });
+
+  it("names a page without the static start screen", () => {
+    expect(webListingBuildProblems(page(webListingMarkup(listing), ""), files)).toEqual([
+      "index.html has no static start screen with a heading",
     ]);
   });
 

@@ -1753,6 +1753,42 @@ function webListingBuildProblems(html: string, files: readonly string[]): string
   description, a `SoftwareApplication` JSON-LD, `robots.txt` and `404.html` beside `index.html`,
   `sitemap.xml` with a canonical link and the image with an `og:image`.
 
+### Static start screen
+
+```ts
+// ./core
+const START_MARKER = "<!-- miragon-start -->"; // in index.html's #app
+const PRERENDERED_ATTRIBUTE = "data-cd-shell-prerendered";
+interface WebStartOptions {
+  title: string; // emptyState.title
+  text: string; // emptyState.text
+  komet: string;
+  showExample: boolean; // emptyState.onShowExample is given
+  dropZone: boolean; // the app has a dropZone: only then does the hint speak of dropping
+  dropHint?: string; // emptyState.dropHint; default the message
+  openFile?: { shortcut: boolean }; // the File group's Open…, with commandKeyLabel("O", …) or none
+  storedDocumentKeys?: readonly string[]; // localStorage keys of a document the app restores
+  messages?: ShellMessageOverrides;
+}
+function webStartMarkup(options: WebStartOptions): string; // the card, its wrapper and its script
+function webStartScript(storedDocumentKeys: readonly string[]): string; // the script's body
+```
+
+- A page without its script, a search engine's or a link preview's, still carries the app's
+  heading and text: the Vite plugin `miragon-listing` replaces `START_MARKER` with
+  `webStartMarkup`, the card `createEmptyState` builds (guide §8), with the same classes, texts and
+  order, inside `<div class="cd-shell" data-cd-shell-host="web" data-cd-shell-prerendered>`. The
+  shell's sheet fixes that wrapper to the viewport, where the mounted root stands, so the card
+  stands where the shell's card will.
+- Its inline script runs before the first paint. It hides the card when the address holds a
+  document (a `=` in the hash) or `localStorage` holds one of `storedDocumentKeys`, and spells the
+  Open shortcut for a Mac (`⌘O`; the markup carries `Ctrl+O`).
+- `mountShell` removes the wrapper, its script included. Its own card then continues the static one
+  in place (`data-continues-prerendered`, no rise-in) until the card goes for the first time.
+- An app keeps the card's texts in one module that `main.ts` spreads into `emptyState` and the Vite
+  config hands `webStartMarkup`, so the two cannot drift; the kit's `prerenderedStart` case and
+  `webListingBuildProblems` (the marker replaced, a static card with a heading) hold them.
+
 ### Problems popover (§5.10)
 
 ```ts
@@ -3477,6 +3513,14 @@ with nothing to verify. It needs `listing` in the harness, the modeler's
 | Case              | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `discoverability` | web, on a fresh visit (`show.emptyState`, else the default document) at the first size: a title of at most 60 characters; one description equal to the listing's and within 160; one each of `og:type`, `og:site_name`, `og:title`, `og:description` and the Twitter tags with the listing's values; one canonical link and `og:url` exactly where the listing has `url`, the image tags exactly where it has `image`; one JSON-LD equal to `softwareApplication(listing)` |
+
+**The static start screen.** One case joins after `discoverability` (`createWebCases`); outside the
+web host, or with `emptyState` absent, it passes with nothing to verify, and it is skipped with
+`hook: "emptyState"` without `show.emptyState`.
+
+| Case               | Checks                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prerenderedStart` | web, after `show.emptyState` at every size: the page as served (fetched again) carries the static start screen of `webStartMarkup`; put into the page with its sheets, the Open shortcut spelled for the platform and without its rise-in, it reads as the shell's card (heading, texts, buttons, hint) and stands in its box (±1px) |
 
 **0.2.2, the focus hand-back.** One case joins after `keys` (`createBaseCases`) and runs in every
 host:

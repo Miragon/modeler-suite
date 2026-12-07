@@ -64,6 +64,7 @@ import {
 } from "./persistence";
 import { importWarningsText, problemItems, remainingWarnings } from "./problems";
 import { planStart } from "./start";
+import { START_SCREEN } from "./start-screen";
 
 interface ElementRegistryLike {
   getAll(): unknown[];
@@ -79,8 +80,6 @@ interface CanvasLike {
 }
 /** Matches the static <title> in index.html. */
 const APP_NAME = "Miragon Modeler for Team Topologies";
-/** One line on the start card, as the other modelers' cards read. */
-const START_TITLE = "Team Topologies Modeler";
 const DIAGRAM_NAME = "Team Topologies diagram";
 const REPOSITORY_URL =
   "https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies";
@@ -148,13 +147,10 @@ const shell: ShellHandle = mountShell(app, {
   // hint, without "Insert example": the File group's "Show example" opens the example.
   emptyHint: {},
   emptyState: {
-    title: START_TITLE,
-    text: "Start a new diagram, or explore the example.",
+    ...START_SCREEN,
     komet: `${import.meta.env.BASE_URL}miragon-komet-blau.svg`,
     onNewDiagram: () => newDiagram(),
     onShowExample: () => showExample(),
-    // The same types the reject toast names (the accept list's extensions).
-    dropHint: "Or drop a .tt, .ttm.json, or .json file here",
   },
   dropZone: {
     accept: DROP_TYPES,

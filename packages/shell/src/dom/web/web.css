@@ -174,6 +174,25 @@
   display: none;
 }
 
+/*
+ * The start screen index.html carries before the script runs (webStartMarkup of ./core): its
+ * wrapper stands where the mounted root will, the whole page, so the card sits where the shell's
+ * own card then sits. mountShell removes it; its script hides it for a document to come.
+ */
+:where(html.cd-shell-document) [data-cd-shell-prerendered] {
+  position: fixed;
+  inset: 0;
+}
+
+[data-cd-shell-prerendered][hidden] {
+  display: none;
+}
+
+/* The shell's card in the place of the static one: it was there at the first paint already. */
+.cd-shell-empty-state[data-continues-prerendered] {
+  animation: none;
+}
+
 .cd-shell-empty-state-mark {
   display: block;
   flex: none;

@@ -73,6 +73,7 @@ describe("shellConformanceCases", () => {
       "problemsList",
       "dropZone",
       "discoverability",
+      "prerenderedStart",
     ]);
   });
 
@@ -111,6 +112,7 @@ describe("registerShellConformance", () => {
       "shell conformance: problemsList",
       "shell conformance: dropZone",
       "shell conformance: discoverability",
+      "shell conformance: prerenderedStart",
     ]);
   });
 
@@ -418,7 +420,14 @@ describe("registerShellConformance", () => {
     const onSkip = vi.fn();
     const open = vi.fn(async () => {});
     const tests = register(harness({ host: "web", open }), onSkip);
-    for (const name of ["emptyState", "toasts", "problemsList", "dropZone", "discoverability"]) {
+    for (const name of [
+      "emptyState",
+      "toasts",
+      "problemsList",
+      "dropZone",
+      "discoverability",
+      "prerenderedStart",
+    ]) {
       await tests.get(`shell conformance: ${name}`)!({ page: emptyPage() });
     }
     expect(onSkip.mock.calls).toEqual([
@@ -452,6 +461,16 @@ describe("registerShellConformance", () => {
             hook: "listing",
             reason:
               "harness.listing is undefined: the head search engines and link previews read was not verified",
+          },
+        ],
+      ],
+      [
+        "prerenderedStart",
+        [
+          {
+            hook: "emptyState",
+            reason:
+              "harness.show.emptyState is undefined: the static start screen was not compared with the shell's",
           },
         ],
       ],
