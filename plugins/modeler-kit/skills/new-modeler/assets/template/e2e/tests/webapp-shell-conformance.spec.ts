@@ -1,10 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
+import { parseWebListing } from '@miragon/modeler-shell/core';
 import { registerShellConformance, type ShellSkip } from '@miragon/modeler-shell/testing';
 import { THEMES } from '@miragon/__NOTATION__-renderer/themes';
 import { EXAMPLE } from '../../apps/webapp/src/example.js';
 import { linkHash } from '../../apps/webapp/src/link.js';
 import { labelEditorHooks } from './support/label-editor.js';
 import { shortcutsDialogHooks } from './support/shortcuts-dialog.js';
+
+/** The listing the web app's Vite config writes into the head, for the discoverability case. */
+const listing = parseWebListing(
+  JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).modelerSuite
+    .listing,
+);
 
 /**
  * The shell's conformance kit against the real web app (the `web` host): geometry at three
@@ -44,6 +52,7 @@ test.describe('web app: shell conformance', () => {
   registerShellConformance<Page>(
     {
       host: 'web',
+      listing,
       themes: THEMES,
       async open(page, { size, document: documentKey }) {
         await page.setViewportSize(size);

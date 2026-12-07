@@ -1,8 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
-import { documentMode, webHeadMarkup, type Theme } from "../src/core/index.js";
+import {
+  LISTING_MARKER,
+  documentMode,
+  webHeadMarkup,
+  webListingMarkup,
+  type Theme,
+} from "../src/core/index.js";
 import tokens from "../fixtures/tokens/cd-tokens.generated.json" with { type: "json" };
+import { DEMO_LISTING } from "./demo-listing.js";
 
 const themeColors = { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] };
 
@@ -10,6 +17,7 @@ const themeColors = { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd
  * The web app's mode before the first paint (guide §13.3), as a Miragon web app writes it into its
  * index.html: `/web.html?themes=light,dark` gets the dark-capable head (static `system` and the
  * whole script), every other `/web.html` the light-only one (static `light`, the contrast line).
+ * The listing's head (`DEMO_LISTING`) takes the place of its marker, as in every web app.
  */
 function webModePlugin(): Plugin {
   return {
@@ -23,7 +31,8 @@ function webModePlugin(): Plugin {
         const mode = documentMode("system", themes, themeColors);
         return html
           .replace('data-cd-theme="light"', `data-cd-theme="${mode.theme}"`)
-          .replace("<!-- miragon-mode -->", webHeadMarkup({ themes, themeColors }));
+          .replace("<!-- miragon-mode -->", webHeadMarkup({ themes, themeColors }))
+          .replace(LISTING_MARKER, webListingMarkup(DEMO_LISTING));
       },
     },
   };

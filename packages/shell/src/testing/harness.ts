@@ -6,6 +6,7 @@ import type {
   Size,
   Theme,
   ToastStatus,
+  WebListing,
 } from "../core/index.js";
 import { createCases } from "./cases.js";
 import type { IdeHostKind } from "./csp-checks.js";
@@ -202,6 +203,12 @@ export interface ShellConformanceHarness<P extends PageLike = PageLike> {
    */
   shortcutsDialog?: ShortcutsDialogHooks<P> | undefined;
   /**
+   * Web host: the modeler's listing (`parseWebListing` of `modelerSuite.listing` in its
+   * `package.json`) for the `discoverability` case; without it the case is skipped with
+   * `hook: "listing"`. Every web app has one, so it cannot be declared absent.
+   */
+  listing?: WebListing | undefined;
+  /**
    * The islands and states the modeler does not have. An absent hook is not reported as skipped,
    * and `geometry` and `aria` assert that its island is never visible. Listing a hook that `show`
    * also gives fails every case that uses it.
@@ -239,7 +246,7 @@ export interface ShellConformanceHarness<P extends PageLike = PageLike> {
 export interface ShellSkip {
   /**
    * The harness field that would feed it: a show hook, `drop`, `labelEditor`, `documentState`,
-   * `csp`, `shortcutsDialog`, `destroy`, `documents`, or `open` when the document it opens lacks
+   * `csp`, `shortcutsDialog`, `destroy`, `documents`, `listing`, or `open` when the document it opens lacks
    * what the case needs (a shape on the canvas).
    */
   hook:
@@ -251,6 +258,7 @@ export interface ShellSkip {
     | "shortcutsDialog"
     | "destroy"
     | "documents"
+    | "listing"
     | "open";
   reason: string;
 }

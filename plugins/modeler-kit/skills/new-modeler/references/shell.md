@@ -202,6 +202,14 @@ merges the nodes by id with the contract's `mergeRecord`, and the renderer's bro
   `<!-- miragon-mode -->` marker that the Vite config replaces with `webHeadMarkup(…)`; the web
   app's `check:build` script verifies the markup, the renderer's stylesheet (the tokens and the
   renderer's rules) and the shell's licence comment in `dist`.
+- A `<!-- miragon-listing -->` marker takes what search engines and link previews read, written
+  from the listing in `modelerSuite.listing` of the root `package.json` (`parseWebListing`,
+  `webListingMarkup`): description, Open Graph and Twitter tags, `SoftwareApplication` JSON-LD,
+  and with a `url` the canonical link. The same plugin writes `robots.txt`, `404.html` and, with a
+  `url`, `sitemap.xml` into the build (`webListingFiles`); `check:build` holds them
+  (`webListingBuildProblems`). Write the listing's claim, description (at most 160 characters) and
+  keywords for the notation, and add `url` and an `image` once the web app has an address. The kit's
+  `discoverability` case compares the served head with the listing the spec passes as `listing`.
 - The web column: `primary` ("Share", the document in the URL fragment), `legal`, `file`,
   `problems` (rows from `problemSummary`), `emptyState` with the vendored Komet on a fresh start
   (end it with `setEmptyState(false)` on every other start), `dropZone` with extensions and MIME

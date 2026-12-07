@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
+import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
 import { EXAMPLE_MAP } from "../../apps/webapp/src/example.js";
 import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
@@ -6,6 +8,12 @@ import { WARDLEY_THEMES } from "../../packages/renderer/src/appearance/index.js"
 import { kettleLabelEditor } from "./support/label-editor.js";
 import { mapShortcutsDialog } from "./support/shortcuts-dialog.js";
 import { waitForViewer } from "./support/viewer.js";
+
+/** The listing the web app's Vite config writes into the head, for the discoverability case. */
+const listing = parseWebListing(
+  JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).modelerSuite
+    .listing,
+);
 
 /**
  * The shell's conformance kit against the real web app (the web host of guide §5.2): geometry at
@@ -40,6 +48,7 @@ test.describe("web app: shell conformance", () => {
   registerShellConformance<Page>(
     {
       host: "web",
+      listing,
       themes: WARDLEY_THEMES,
       // The kit emulates the system's colour scheme and contrast before every open.
       async open(page, { size, document: documentKey }) {

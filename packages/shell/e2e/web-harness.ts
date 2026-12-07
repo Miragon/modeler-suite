@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import type { Theme } from "../src/index.js";
 import type { DropFixtures, ShellConformanceHarness, ShowHooks } from "../src/testing.js";
+import { DEMO_LISTING } from "../demo/demo-listing.js";
 import { demoLabelEditor } from "./label-editor-hooks.js";
 
 export interface WebDemoHarnessOptions {
@@ -60,6 +61,7 @@ export function webDemoHarness(options: WebDemoHarnessOptions = {}): ShellConfor
   return {
     host: "web",
     themes,
+    listing: DEMO_LISTING,
     async open(page, { size, document: documentKey }) {
       if (!freshPages.has(page)) {
         freshPages.add(page);

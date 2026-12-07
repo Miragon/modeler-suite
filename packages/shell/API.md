@@ -3351,6 +3351,7 @@ interface ShellConformanceHarness<P extends PageLike = PageLike> {
   labelEditor?: LabelEditorHooks<P>; // 0.4: the label editor of the labelEditor case
   csp?: CspHooks<P>; // 0.6, ide: the production webview bundle of the csp case
   shortcutsDialog?: ShortcutsDialogHooks<P>; // 0.7: the shortcutsDialog case; every modeler has one, so never absent
+  listing?: WebListing; // web: the discoverability case; every web app has one, so never absent
   absent?: readonly AbsentFeature[]; // islands, states, the drop zone and a label editor the modeler does not have
   sizes?: readonly Size[]; // default 1280 × 900, 720 × 700, 420 × 700
   documents?: readonly string[]; // after 0.5.0: documents open loads by key besides its default one
@@ -3368,6 +3369,7 @@ interface ShellSkip {
     | "shortcutsDialog"
     | "destroy"
     | "documents"
+    | "listing"
     | "open";
   reason: string;
 }
@@ -3468,6 +3470,14 @@ hosts it applies to it asserts that nothing of it shows and passes.
 | `problemsList`          | web (embedded when the pill opens it): after `show.problems`, a click on the pill opens `role="dialog"` titled "Problems" with the rows, Escape returns the focus to the pill, an outside click closes without moving it; Enter on the pill and then ↓ to the last row, Home and End reach every row, text rows included, each scrolled into the list (WCAG 2.1.1); a row with an element closes it and focuses the canvas (skipped with `hook: "problems"` when no item has an `elementId`, unless `absent` lists `"problemSelection"`); geometry left 12, 8px above the pill, at most 320 wide and high                                                                                                                                                                                                                                                                                                                                                                            |
 | `dropZone`              | web with `harness.drop`: synthetic file drags (a `DataTransfer` built in the page) show `data-drop="over"` with the §9 colours and the 12px inset; two files (unless `drop.multiple`) and a modal stand-in show `forbidden`; a drag without files changes nothing; dropping `accepted` on the start screen opens it, `rejected` opens nothing and shows a danger toast; skips with `hook: "drop"` without the fixtures unless `absent` lists `"drop"`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
+**The listing.** One case joins after `dropZone` (`createWebCases`); outside the web host it passes
+with nothing to verify. It needs `listing` in the harness, the modeler's
+`parseWebListing(modelerSuite.listing)`, and is skipped with `hook: "listing"` without it.
+
+| Case              | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `discoverability` | web, on a fresh visit (`show.emptyState`, else the default document) at the first size: a title of at most 60 characters; one description equal to the listing's and within 160; one each of `og:type`, `og:site_name`, `og:title`, `og:description` and the Twitter tags with the listing's values; one canonical link and `og:url` exactly where the listing has `url`, the image tags exactly where it has `image`; one JSON-LD equal to `softwareApplication(listing)` |
+
 **0.2.2, the focus hand-back.** One case joins after `keys` (`createBaseCases`) and runs in every
 host:
 
@@ -3537,8 +3547,9 @@ they need content to act on. One case joins after `create` and runs in every hos
 
 - **Skips.** A case the harness cannot feed reports what it skipped as `ShellSkip`s, one per missing
   harness field, through `onSkip` (default `console.warn`). A hook that is neither in `show` nor in
-  `absent` is skipped with `hook` set to its name, a missing `drop`, `labelEditor`, `shortcutsDialog`
-  or (in the `ide` host) `csp` with `hook` set to that field, a missing `destroy` with
+  `absent` is skipped with `hook` set to its name, a missing `drop`, `labelEditor`, `shortcutsDialog`,
+  (in the `ide` host) `csp` or (in the web host) `listing` with `hook` set to that field, a missing
+  `destroy` with
   `hook: "destroy"`, a missing
   reserved key of `documents` with `hook: "documents"`, and a document that lacks what a case needs
   (a shape a pointer reaches, for `readOnly`, `reducedMotion` and `csp`; a shape or connection, for

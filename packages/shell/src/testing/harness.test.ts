@@ -72,6 +72,7 @@ describe("shellConformanceCases", () => {
       "toasts",
       "problemsList",
       "dropZone",
+      "discoverability",
     ]);
   });
 
@@ -109,6 +110,7 @@ describe("registerShellConformance", () => {
       "shell conformance: toasts",
       "shell conformance: problemsList",
       "shell conformance: dropZone",
+      "shell conformance: discoverability",
     ]);
   });
 
@@ -416,7 +418,7 @@ describe("registerShellConformance", () => {
     const onSkip = vi.fn();
     const open = vi.fn(async () => {});
     const tests = register(harness({ host: "web", open }), onSkip);
-    for (const name of ["emptyState", "toasts", "problemsList", "dropZone"]) {
+    for (const name of ["emptyState", "toasts", "problemsList", "dropZone", "discoverability"]) {
       await tests.get(`shell conformance: ${name}`)!({ page: emptyPage() });
     }
     expect(onSkip.mock.calls).toEqual([
@@ -442,6 +444,16 @@ describe("registerShellConformance", () => {
       [
         "dropZone",
         [{ hook: "drop", reason: "harness.drop is undefined: the drop zone not verified" }],
+      ],
+      [
+        "discoverability",
+        [
+          {
+            hook: "listing",
+            reason:
+              "harness.listing is undefined: the head search engines and link previews read was not verified",
+          },
+        ],
       ],
     ]);
     expect(open).not.toHaveBeenCalled();
