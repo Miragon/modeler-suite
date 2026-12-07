@@ -1,13 +1,29 @@
 import { resolve } from "node:path";
-import { webHeadMarkup } from "@miragon/modeler-shell/core";
+import { readFileSync } from "node:fs";
+import {
+  LISTING_IMAGE_FILE,
+  geistFontUrl,
+  LISTING_MARKER,
+  parseWebListing,
+  webHeadMarkup,
+  webListingFiles,
+  webListingMarkup,
+} from "@miragon/modeler-shell/core";
 import { defineConfig, type Plugin } from "vite";
 import { VALUE_CHAIN_THEMES } from "../../packages/renderer/src/appearance/themes.ts";
 import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "../../package.json" with { type: "json" };
 
 // The webapp bundles the @miragon/value-chain-* packages straight from SOURCE (like the
 // tsconfig paths). This keeps the build self-contained: no prior lib build / no dist CSS
 // filename needed. Ordering: the specific CSS subpath BEFORE the package alias.
 const r = (p: string): string => resolve(import.meta.dirname, p);
+
+const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
+const modeOptions = {
+  themes: VALUE_CHAIN_THEMES,
+  themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
+};
 
 /**
  * The web app's mode before the first paint (guide §13.3): a light-only diagram writes
@@ -18,14 +34,33 @@ const r = (p: string): string => resolve(import.meta.dirname, p);
  */
 const modeMarkup = (): Plugin => ({
   name: "miragon-mode",
-  transformIndexHtml: (html) =>
-    html.replace(
-      "<!-- miragon-mode -->",
-      webHeadMarkup({
-        themes: VALUE_CHAIN_THEMES,
-        themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
-      }),
-    ),
+  transformIndexHtml: (html) => html.replace("<!-- miragon-mode -->", webHeadMarkup(modeOptions)),
+});
+
+/**
+ * What search engines and link previews read, from the modeler's listing (`modelerSuite.listing`
+ * of its package.json): the head's description, Open Graph tags and JSON-LD in the place of the
+ * marker, and with the build robots.txt, sitemap.xml, the preview image and the 404 page.
+ */
+const listing = parseWebListing(workspace.modelerSuite.listing);
+const listingFiles = (): Plugin => ({
+  name: "miragon-listing",
+  transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+  generateBundle(_options, bundle) {
+    const notFound = {
+      ...modeOptions,
+      tokensCss: readFileSync(new URL(TOKENS_CSS, import.meta.url), "utf8"),
+      komet: "/miragon-komet-blau.svg",
+      font: geistFontUrl(Object.keys(bundle)),
+    };
+    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+      this.emitFile({ type: "asset", fileName, source });
+    }
+    if (listing.image !== undefined) {
+      const source = readFileSync(new URL(`../../${listing.image}`, import.meta.url));
+      this.emitFile({ type: "asset", fileName: LISTING_IMAGE_FILE, source });
+    }
+  },
 });
 
 export default defineConfig({
@@ -45,7 +80,7 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [modeMarkup()],
+  plugins: [modeMarkup(), listingFiles()],
   server: { port: 5181, strictPort: true },
   build: {
     target: "es2022",

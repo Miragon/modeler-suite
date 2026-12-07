@@ -10,7 +10,21 @@
   "modelerSuite": {
     "domFreePackages": [
       "schema-model"
-    ]
+    ],
+    "listing": {
+      "name": "Value Chain Modeler",
+      "claim": "One page for your whole process landscape.",
+      "description": "Draw ARIS-style value chains in your browser: your whole process landscape on one page, saved as plain .vc text. An open-source modeler by Miragon.",
+      "keywords": [
+        "value chain",
+        "value chain diagram",
+        "process landscape",
+        "aris",
+        "vacd",
+        "process map"
+      ],
+      "docsUrl": "https://miragon.github.io/modeler-suite/modelers/value-chain"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model -w packages/renderer",

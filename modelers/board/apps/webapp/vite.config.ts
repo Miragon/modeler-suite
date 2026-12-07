@@ -1,4 +1,13 @@
-import { webHeadMarkup } from "@miragon/modeler-shell/core";
+import { readFileSync } from "node:fs";
+import {
+  LISTING_IMAGE_FILE,
+  geistFontUrl,
+  LISTING_MARKER,
+  parseWebListing,
+  webHeadMarkup,
+  webListingFiles,
+  webListingMarkup,
+} from "@miragon/modeler-shell/core";
 import { sourceAliases } from "board-suite-editors/build/aliases.mjs";
 import { cssBaseAliases } from "board-suite-editors/build/css-base.mjs";
 import { bpmnSheetScopeVite } from "board-suite-editors/build/css-scope.mjs";
@@ -6,6 +15,13 @@ import { noticesPlugin } from "board-suite-editors/build/notices-build.mjs";
 import { prebundle } from "board-suite-editors/build/prebundle.mjs";
 import { defineConfig, type Plugin } from "vite";
 import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "../../package.json" with { type: "json" };
+
+const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
+const modeOptions = {
+  themes: ["light"] as const,
+  themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
+};
 
 /**
  * The page's mode before the first paint (guide §13.3). The board draws light only: index.html
@@ -14,14 +30,33 @@ import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" 
  */
 const modeMarkup = (): Plugin => ({
   name: "miragon-mode",
-  transformIndexHtml: (html) =>
-    html.replace(
-      "<!-- miragon-mode -->",
-      webHeadMarkup({
-        themes: ["light"],
-        themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
-      }),
-    ),
+  transformIndexHtml: (html) => html.replace("<!-- miragon-mode -->", webHeadMarkup(modeOptions)),
+});
+
+/**
+ * What search engines and link previews read, from the modeler's listing (`modelerSuite.listing`
+ * of its package.json): the head's description, Open Graph tags and JSON-LD in the place of the
+ * marker, and with the build robots.txt, sitemap.xml, the preview image and the 404 page.
+ */
+const listing = parseWebListing(workspace.modelerSuite.listing);
+const listingFiles = (): Plugin => ({
+  name: "miragon-listing",
+  transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+  generateBundle(_options, bundle) {
+    const notFound = {
+      ...modeOptions,
+      tokensCss: readFileSync(new URL(TOKENS_CSS, import.meta.url), "utf8"),
+      komet: "/miragon-komet-blau.svg",
+      font: geistFontUrl(Object.keys(bundle)),
+    };
+    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+      this.emitFile({ type: "asset", fileName, source });
+    }
+    if (listing.image !== undefined) {
+      const source = readFileSync(new URL(`../../${listing.image}`, import.meta.url));
+      this.emitFile({ type: "asset", fileName: LISTING_IMAGE_FILE, source });
+    }
+  },
 });
 
 export default defineConfig({
@@ -34,6 +69,7 @@ export default defineConfig({
   // The BPMN modeler's sheet is held to its editors (`css-scope.mjs`).
   plugins: [
     modeMarkup(),
+    listingFiles(),
     bpmnSheetScopeVite,
     noticesPlugin({ product: "The Modeler Board web app" }),
   ],

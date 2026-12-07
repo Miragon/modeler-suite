@@ -12,7 +12,24 @@
       "schema-model",
       "dsl",
       "transforms"
-    ]
+    ],
+    "listing": {
+      "name": "Event Storming Modeler",
+      "claim": "Map how your business really flows.",
+      "description": "Run Event Storming on a digital board in your browser: events, commands, policies and hotspots, saved as plain .storm text. An open-source modeler by Miragon.",
+      "keywords": [
+        "event storming",
+        "eventstorming",
+        "domain-driven design",
+        "ddd",
+        "domain events",
+        "workshop",
+        "online whiteboard"
+      ],
+      "url": "https://event-storming.modeler.miragon.io/",
+      "docsUrl": "https://miragon.github.io/modeler-suite/modelers/event-storming",
+      "image": "docs/screenshots/editor.png"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model -w packages/dsl -w packages/transforms -w packages/renderer",

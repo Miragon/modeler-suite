@@ -11,7 +11,20 @@
     "domFreePackages": [
       "schema-model",
       "files"
-    ]
+    ],
+    "listing": {
+      "name": "Modeler Board",
+      "claim": "A canvas of your repository's own files.",
+      "description": "A canvas of a repository's own files: models shown and edited in place next to notes, images and arrows, saved as plain .board text. A preview by Miragon.",
+      "keywords": [
+        "board",
+        "canvas",
+        "whiteboard",
+        "architecture",
+        "modeling"
+      ],
+      "docsUrl": "https://github.com/Miragon/modeler-suite/tree/main/modelers/board#readme"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model && npm run build -w packages/renderer && npm run typecheck",
