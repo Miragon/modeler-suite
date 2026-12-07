@@ -12,7 +12,24 @@
     "domFreePackages": [
       "schema-model",
       "cml"
-    ]
+    ],
+    "listing": {
+      "name": "Context Maps Modeler",
+      "claim": "Agree on boundaries before you build.",
+      "description": "Draw domain-driven design context maps in your browser: bounded contexts and their relationships, saved as plain .cm text. An open-source modeler by Miragon.",
+      "keywords": [
+        "context map",
+        "context mapping",
+        "domain-driven design",
+        "ddd",
+        "bounded context",
+        "strategic design",
+        "context mapper"
+      ],
+      "url": "https://context-maps.modeler.miragon.io/",
+      "docsUrl": "https://miragon.github.io/modeler-suite/modelers/context-maps",
+      "image": "docs/screenshots/editor.png"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model -w packages/cml -w packages/renderer",

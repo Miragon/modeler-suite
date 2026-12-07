@@ -4,6 +4,7 @@
 // carry: the debug globals the e2e suite reads on the dev server.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { webListingBuildProblems } from "@miragon/modeler-shell/core";
 
 const dist = new URL("../dist/", import.meta.url).pathname;
 const html = readFileSync(join(dist, "index.html"), "utf8");
@@ -29,9 +30,12 @@ if (!scripts.some((source) => /@license[\s\S]{0,400}Lucide/.test(source))) {
 if (scripts.some((source) => /__ttApp|__ttModeler/.test(source))) {
   problems.push("a bundle still publishes the debug globals __ttApp or __ttModeler");
 }
+problems.push(...webListingBuildProblems(html, readdirSync(dist)));
 
 if (problems.length > 0) {
   console.error(`apps/webapp build check failed:\n- ${problems.join("\n- ")}`);
   process.exit(1);
 }
-console.log("apps/webapp build check: mode markup and licence comment present, no debug globals");
+console.log(
+  "apps/webapp build check: the listing's head and files, mode markup and licence comment present, no debug globals",
+);

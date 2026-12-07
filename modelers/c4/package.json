@@ -12,7 +12,23 @@
       "schema-model",
       "dsl",
       "layout"
-    ]
+    ],
+    "listing": {
+      "name": "C4 Modeler",
+      "claim": "Show how your software is built, at every level.",
+      "description": "Draw C4 model diagrams in your browser: context, containers and components in Structurizr DSL, saved as .c4 or .dsl text. An open-source modeler by Miragon.",
+      "keywords": [
+        "c4 model",
+        "c4 diagram",
+        "structurizr",
+        "structurizr dsl",
+        "software architecture",
+        "architecture diagram"
+      ],
+      "url": "https://c4.modeler.miragon.io/",
+      "docsUrl": "https://miragon.github.io/modeler-suite/modelers/c4",
+      "image": "docs/screenshots/editor.png"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model -w packages/dsl -w packages/layout -w packages/renderer",

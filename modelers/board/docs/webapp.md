@@ -140,8 +140,11 @@ no drop zone: the board takes a dropped picture itself.
   `data-cd-theme="light"` on `<html>`, links `public/favicon.svg` (the official Miragon icon, the
   bytes Business Model Canvas's web app links, until the board has a modeler icon of its own) and
   carries the marker `<!-- miragon-mode -->`, which `vite.config.ts` replaces with the shell's
-  `webHeadMarkup`: one theme-color from the renderer's vendored tokens and the contrast line.
-  Nothing above the board carries a transform, a filter, a perspective, `contain` or `will-change`,
+  `webHeadMarkup`: one theme-color from the renderer's vendored tokens and the contrast line. The
+  marker `<!-- miragon-listing -->` takes the head the shell's `webListingMarkup` writes from the
+  board's listing (`modelerSuite.listing` in `modelers/board/package.json`): description, Open
+  Graph and Twitter tags and `SoftwareApplication` JSON-LD, with no canonical link, since the board
+  has no address yet. The build writes `robots.txt` and a `404.html` beside it. Nothing above the board carries a transform, a filter, a perspective, `contain` or `will-change`,
   and a test walks the ancestors.
 - **Storage (`src/storage.ts`).** The open document is under `miragon-board:open`, and what its
   editor keeps of it (the view) under `miragon-board:open-state`; a value of another shape there
@@ -192,7 +195,8 @@ no drop zone: the board takes a dropped picture itself.
   ("react-stack-top-frame"); the scripts keep the legal comment of `lucide-react`, of the shell and
   of the Wardley Maps, Context Maps, Value Chain, C4 and Business Model Canvas renderers (seven);
   and `dist` holds `miragon-komet-blau.svg` and the icon `index.html` links. Each of these 40
-  markers was taken out of a build once, and the check failed each time.
+  markers was taken out of a build once, and the check failed each time. The listing's head and
+  files are held by the shell's `webListingBuildProblems`, as in every web app of the suite.
 - **The notices of the build.** `vite.config.ts` has `noticesPlugin` of `apps/editors`: a
   production build writes `dist/THIRD_PARTY_NOTICES.txt` (47 packages of npm, three copied works,
   29 workspaces of the suite) and `dist/assets/dagre.esm.js.LEGAL.txt`, the licence file the C4

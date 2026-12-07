@@ -5,6 +5,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkBuildNotices } from "board-suite-editors/build/notices-check.mjs";
 import { LICENCE_COMMENTS, buildProblems } from "./build-problems.mjs";
+import { webListingBuildProblems } from "@miragon/modeler-shell/core";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const NOTICES_FILE = "THIRD_PARTY_NOTICES.txt";
@@ -35,13 +36,16 @@ const { problems, linked, later } = buildProblems({
 
 const notices = checkBuildNotices(dist, { fileName: NOTICES_FILE });
 problems.push(...notices.problems);
+problems.push(
+  ...webListingBuildProblems(readFileSync(join(dist, "index.html"), "utf8"), readdirSync(dist)),
+);
 
 if (problems.length > 0) {
   console.error(`apps/webapp build check failed:\n- ${problems.join("\n- ")}`);
   process.exit(1);
 }
 console.log(
-  `apps/webapp build check: the mode markup; the board's sheet, the shell's and the preview ` +
+  `apps/webapp build check: the listing's head and files, the mode markup; the board's sheet, the shell's and the preview ` +
     `rule in the page's sheet (${linked.join(", ")}); the shared base once and before the ` +
     `${later.length} notation sheets; the ${Object.keys(example).length} files of the example; ` +
     `React's production build; ${Object.keys(LICENCE_COMMENTS).length} licence comments kept; ` +

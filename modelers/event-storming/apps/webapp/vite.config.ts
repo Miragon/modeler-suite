@@ -1,7 +1,16 @@
 import { resolve } from "node:path";
-import { webHeadMarkup } from "@miragon/modeler-shell/core";
+import { readFileSync } from "node:fs";
+import {
+  LISTING_IMAGE_FILE,
+  LISTING_MARKER,
+  parseWebListing,
+  webHeadMarkup,
+  webListingFiles,
+  webListingMarkup,
+} from "@miragon/modeler-shell/core";
 import { defineConfig, type Plugin } from "vite";
 import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "../../package.json" with { type: "json" };
 // The renderer's DOM-free module, not its entry: the config runs in Node, before any build.
 import { EVENT_STORMING_THEMES } from "../../packages/renderer/src/theme/themes.ts";
 
@@ -21,6 +30,12 @@ const portlessBanner = (url: string): Plugin => ({
   },
 });
 
+const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
+const modeOptions = {
+  themes: EVENT_STORMING_THEMES,
+  themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
+};
+
 /**
  * The web app's mode before the first paint (guide §13.3): a light-only board writes
  * `data-cd-theme="light"` statically in index.html, one theme-color and the contrast line of the
@@ -30,14 +45,32 @@ const portlessBanner = (url: string): Plugin => ({
  */
 const modeMarkup = (): Plugin => ({
   name: "miragon-mode",
-  transformIndexHtml: (html) =>
-    html.replace(
-      "<!-- miragon-mode -->",
-      webHeadMarkup({
-        themes: EVENT_STORMING_THEMES,
-        themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
-      }),
-    ),
+  transformIndexHtml: (html) => html.replace("<!-- miragon-mode -->", webHeadMarkup(modeOptions)),
+});
+
+/**
+ * What search engines and link previews read, from the modeler's listing (`modelerSuite.listing`
+ * of its package.json): the head's description, Open Graph tags and JSON-LD in the place of the
+ * marker, and with the build robots.txt, sitemap.xml, the preview image and the 404 page.
+ */
+const listing = parseWebListing(workspace.modelerSuite.listing);
+const listingFiles = (): Plugin => ({
+  name: "miragon-listing",
+  transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+  generateBundle() {
+    const notFound = {
+      ...modeOptions,
+      tokensCss: readFileSync(new URL(TOKENS_CSS, import.meta.url), "utf8"),
+      komet: "/miragon-komet-blau.svg",
+    };
+    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+      this.emitFile({ type: "asset", fileName, source });
+    }
+    if (listing.image !== undefined) {
+      const source = readFileSync(new URL(`../../${listing.image}`, import.meta.url));
+      this.emitFile({ type: "asset", fileName: LISTING_IMAGE_FILE, source });
+    }
+  },
 });
 
 export default defineConfig({
@@ -62,7 +95,7 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [modeMarkup(), ...(portlessUrl ? [portlessBanner(portlessUrl)] : [])],
+  plugins: [modeMarkup(), listingFiles(), ...(portlessUrl ? [portlessBanner(portlessUrl)] : [])],
   server: {
     port: 5180,
     strictPort: true,

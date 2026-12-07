@@ -640,6 +640,7 @@ The web column's DOM-free parts are in `./core` as well, documented with their i
 (legal line and zoom panel), `dragVerdict` and `acceptsFile` (drop zone), `toastLifetime`,
 `toastToEvict`, `toastStackWidth`, `toastStackBottom` and their constants (toasts),
 `parseAppearanceChoice`, `documentMode`, `webModeScript` and `webHeadMarkup` (mode; they run in a
+Vite config or a build script), the listing's builders (search and link previews, likewise in a
 Vite config or a build script), `problemSummary` (problems popover).
 
 ## `.`: the chrome
@@ -1678,6 +1679,74 @@ interface AppearanceHandle {
   literal (with `<`, U+2028 and U+2029), so no value ends the `<script>` element.
 - The kit's `appearance` case drives the web host through `PageLike.emulateMedia` and the stored
   choice (see [`./testing`](#testing)).
+
+### Listing: search and link previews
+
+```ts
+// ./core
+interface WebListing {
+  name: string; // the app's name, as its <title> says it
+  claim: string; // one sentence for people: the 404 page
+  description: string; // the search result's text, at most MAX_DESCRIPTION_LENGTH (160)
+  keywords: readonly string[];
+  url?: string; // https://…/ the app is served at; without it no canonical, sitemap or image
+  docsUrl: string; // the docs page of the modeler
+  image?: string; // the preview image's file, relative to the modeler's folder; needs url
+}
+const LISTING_IMAGE_FILE = "preview.png"; // where the build serves the image
+const LISTING_MARKER = "<!-- miragon-listing -->";
+const NOT_FOUND_FILE = "404.html";
+function parseWebListing(input: unknown): WebListing; // throws an Error naming the field
+function webListingMarkup(listing: WebListing): string; // the head's metas and JSON-LD
+function softwareApplication(listing: WebListing): Record<string, unknown>; // the JSON-LD
+function listingImageUrl(listing: WebListing): string | undefined;
+function robotsTxt(listing: WebListing): string;
+function sitemapXml(listing: WebListing): string | undefined; // undefined without url
+interface NotFoundPageOptions extends WebModeScriptOptions {
+  tokensCss: string; // the vendored cd-tokens.generated.css, inlined
+  komet: string; // the address of the official Miragon icon
+}
+function webNotFoundPage(listing: WebListing, options: NotFoundPageOptions): string;
+function webListingFiles(
+  listing: WebListing,
+  notFound: NotFoundPageOptions,
+): Readonly<Record<string, string>>; // robots.txt, sitemap.xml with url, 404.html
+function webListingBuildProblems(html: string, files: readonly string[]): string[];
+```
+
+- A modeler keeps its listing in `modelerSuite.listing` of its `package.json`. The
+  web app's Vite config parses it once and, in a plugin `miragon-listing` beside `miragon-mode`,
+  replaces `LISTING_MARKER` in `index.html` with `webListingMarkup` (description, canonical link,
+  Open Graph and Twitter tags, `SoftwareApplication` JSON-LD) and emits the files of
+  `webListingFiles` and the image as `LISTING_IMAGE_FILE` in `generateBundle`:
+
+  ```ts
+  // apps/webapp/vite.config.ts
+  import workspace from "../../package.json" with { type: "json" };
+
+  const listing = parseWebListing(workspace.modelerSuite.listing);
+  const listingFiles = (): Plugin => ({
+    name: "miragon-listing",
+    transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+    generateBundle() {
+      const notFound = { ...modeOptions, tokensCss, komet: "/miragon-komet-blau.svg" };
+      for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+        this.emitFile({ type: "asset", fileName, source });
+      }
+    },
+  });
+  ```
+
+- The 404 page is static and stands alone: the start screen's card (§8) with the Komet, "Page
+  not found", the claim, a primary link "Open the modeler" to `/` and a ghost link "Read the
+  docs". It carries `webHeadMarkup` for the mode, the inlined tokens and only the `--cd-ui-*`
+  roles beside the primary button's fixed fill, `noindex`, and absolute addresses, since Netlify
+  serves it with status 404 at any unknown path.
+- Every text is escaped, and no value ends the JSON-LD's `<script>` (`<` is written as
+  `<`).
+- `webListingBuildProblems` is for the web app's `check-build.mjs`: the marker replaced, a
+  description, a `SoftwareApplication` JSON-LD, `robots.txt` and `404.html` beside `index.html`,
+  `sitemap.xml` with a canonical link and the image with an `og:image`.
 
 ### Problems popover (§5.10)
 

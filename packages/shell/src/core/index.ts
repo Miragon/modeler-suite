@@ -148,3 +148,23 @@ export {
 } from "./feedback/appearance.js";
 export type { ProblemItem, ProblemSeverity } from "./feedback/problems.js";
 export { problemSummary } from "./feedback/problems.js";
+
+export type { WebListing } from "./web-listing/listing.js";
+export {
+  LISTING_IMAGE_FILE,
+  MAX_DESCRIPTION_LENGTH,
+  listingImageUrl,
+  parseWebListing,
+  robotsTxt,
+  sitemapXml,
+  softwareApplication,
+  webListingMarkup,
+} from "./web-listing/listing.js";
+export type { NotFoundPageOptions } from "./web-listing/not-found-page.js";
+export { webNotFoundPage } from "./web-listing/not-found-page.js";
+export {
+  LISTING_MARKER,
+  NOT_FOUND_FILE,
+  webListingBuildProblems,
+  webListingFiles,
+} from "./web-listing/build.js";

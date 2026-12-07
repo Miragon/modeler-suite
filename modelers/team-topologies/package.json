@@ -11,7 +11,23 @@
   "modelerSuite": {
     "domFreePackages": [
       "schema-model"
-    ]
+    ],
+    "listing": {
+      "name": "Miragon Modeler for Team Topologies",
+      "claim": "Picture how your teams work together.",
+      "description": "Model team types, interaction modes and the flow of change with the Team Topologies notation, right in your browser. An open-source modeler by Miragon.",
+      "keywords": [
+        "team topologies",
+        "team types",
+        "interaction modes",
+        "organisation design",
+        "cognitive load",
+        "team structure"
+      ],
+      "url": "https://team-topologies.modeler.miragon.io/",
+      "docsUrl": "https://miragon.github.io/modeler-suite/modelers/team-topologies",
+      "image": "docs/screenshots/editor.png"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model -w packages/renderer",

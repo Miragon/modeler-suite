@@ -12,7 +12,24 @@
       "schema-model",
       "dsl",
       "transforms"
-    ]
+    ],
+    "listing": {
+      "name": "Wardley Maps Modeler",
+      "claim": "See where your strategy should move.",
+      "description": "Draw Wardley Maps in your browser: user needs, value chain and evolution on one canvas, saved as plain .wmap or .owm text. An open-source modeler by Miragon.",
+      "keywords": [
+        "wardley map",
+        "wardley mapping",
+        "strategy",
+        "value chain",
+        "evolution",
+        "online wardley maps",
+        "owm"
+      ],
+      "url": "https://wardley-maps.modeler.miragon.io/",
+      "docsUrl": "https://miragon.github.io/modeler-suite/modelers/wardley-maps",
+      "image": "docs/screenshots/editor.png"
+    }
   },
   "scripts": {
     "build": "npm run build -w packages/schema-model -w packages/dsl -w packages/transforms -w packages/renderer",

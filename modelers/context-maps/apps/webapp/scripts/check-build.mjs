@@ -4,6 +4,7 @@
 // and Feather, the renderer's Material star and hand) in the bundle.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { webListingBuildProblems } from "@miragon/modeler-shell/core";
 
 const dist = new URL("../dist/", import.meta.url).pathname;
 const html = readFileSync(join(dist, "index.html"), "utf8");
@@ -37,9 +38,12 @@ for (const [icons, comment] of Object.entries(LICENCE_COMMENTS)) {
     problems.push(`no bundle keeps the @license comment of ${icons}`);
   }
 }
+problems.push(...webListingBuildProblems(html, readdirSync(dist)));
 
 if (problems.length > 0) {
   console.error(`apps/webapp build check failed:\n- ${problems.join("\n- ")}`);
   process.exit(1);
 }
-console.log("apps/webapp build check: mode markup, Komet and licence comments present");
+console.log(
+  "apps/webapp build check: the listing's head and files, mode markup, Komet and licence comments present",
+);
