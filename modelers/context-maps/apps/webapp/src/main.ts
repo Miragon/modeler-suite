@@ -59,6 +59,7 @@ import {
   writeLegendOpen,
 } from "./state/persistence";
 import { THEMES } from "./themes";
+import { START_SCREEN } from "./start-screen.js";
 
 interface DiagramElement {
   id: string;
@@ -145,13 +146,10 @@ const shell = mountShell(app, {
   // hint, without "Insert example": the File group's "Show example" opens the example.
   emptyHint: {},
   emptyState: {
-    title: APP_NAME,
-    text: "Start a new diagram, or explore the example.",
+    ...START_SCREEN,
     komet: `${import.meta.env.BASE_URL}miragon-komet-blau.svg`,
     onNewDiagram: () => newDiagram(),
     onShowExample: () => showExample(),
-    // The same types the reject toast names (the accept list's extensions).
-    dropHint: "Or drop a .cm, .json, or .cml file here",
   },
   dropZone: {
     accept: DROP_TYPES,

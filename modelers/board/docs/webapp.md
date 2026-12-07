@@ -49,10 +49,10 @@ no drop zone: the board takes a dropped picture itself.
 - **The start.** The document of the last visit is opened again without a word (key
   `miragon-board:open`: `{ kind: "example" }` or `{ kind: "board", name?, text }`, outside the
   example's prefix, so a reset of the example leaves it). Without one the page shows the shell's
-  start screen ("Modeler Board", "Start a new diagram, or explore the example.", the Miragon mark
-  from `public/`, New diagram, Show example and the link "Open a file…" with its key) over a new,
-  empty board that is mounted already: New diagram only leaves the card and hands the board the
-  keys. The sentence and the button are the shell's shared terms, so the card says "diagram" where
+  start screen ("Modeler Board", the listing's claim "A canvas of your repository's own files.",
+  the Miragon mark from `public/`, New diagram, Show example and the link "Open a file…" with its
+  key) over a new, empty board that is mounted already: New diagram only leaves the card and hands
+  the board the keys. The buttons are the shell's shared terms, so the card says "diagram" where
   the thing is a board. A kept board text that is no board any more also ends on the start screen,
   with the toast "Couldn't restore the board of your last visit. Start a new board or open a
   file."; the text stays under its key until another board is kept. `?reset` in the address forgets
@@ -144,7 +144,10 @@ no drop zone: the board takes a dropped picture itself.
   marker `<!-- miragon-listing -->` takes the head the shell's `webListingMarkup` writes from the
   board's listing (`modelerSuite.listing` in `modelers/board/package.json`): description, Open
   Graph and Twitter tags and `SoftwareApplication` JSON-LD, with no canonical link, since the board
-  has no address yet. The build writes `robots.txt` and a `404.html` beside it. Nothing above the board carries a transform, a filter, a perspective, `contain` or `will-change`,
+  has no address yet. The build writes `robots.txt` and a `404.html` beside it. The marker
+  `<!-- miragon-start -->` in `#app` takes the start screen as static HTML (`webStartMarkup`,
+  texts from `src/start-screen.ts`, which `column.ts` hands the shell as well); a board kept under
+  `miragon-board:open` hides it before the first paint. Nothing above the board carries a transform, a filter, a perspective, `contain` or `will-change`,
   and a test walks the ancestors.
 - **Storage (`src/storage.ts`).** The open document is under `miragon-board:open`, and what its
   editor keeps of it (the view) under `miragon-board:open-state`; a value of another shape there

@@ -19,6 +19,7 @@ import { connectDiagramJs, shellModule } from '@miragon/modeler-shell/diagram-js
 import { svgToPng } from '@miragon/modeler-shell/export';
 import { EXAMPLE } from './example.js';
 import { linkHash, linkedText } from './link.js';
+import { START_SCREEN } from './start-screen.js';
 
 const APP_NAME = '__DISPLAY_NAME__ Modeler';
 const REPOSITORY_URL = 'https://github.com/Miragon/__REPO__';
@@ -64,12 +65,10 @@ const shell = mountShell(app, {
   // hint, without "Insert example": the File group's "Show example" opens the example.
   emptyHint: {},
   emptyState: {
-    title: APP_NAME,
-    text: 'Start a new diagram, or explore the example.',
+    ...START_SCREEN,
     komet: '/miragon-komet-blau.svg',
     onNewDiagram: () => void replaceDocument(''),
     onShowExample: () => void replaceDocument(EXAMPLE),
-    dropHint: 'Or drop a .__EXT__ file here',
   },
   dropZone: {
     accept: FILE_TYPES,

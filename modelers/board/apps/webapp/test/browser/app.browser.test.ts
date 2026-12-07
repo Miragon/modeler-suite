@@ -313,7 +313,7 @@ describe("the start screen", () => {
       expect(startCard().hidden).toBe(false);
       expect(one("h1", startCard()).textContent).toBe("Modeler Board");
       expect(one(".cd-shell-empty-state-text", startCard()).textContent).toBe(
-        "Start a new diagram, or explore the example.",
+        "A canvas of your repository's own files.",
       );
       expect(one<HTMLImageElement>("img", startCard()).getAttribute("src")).toBe(KOMET);
       // exactly two buttons and the link to a file; no drop zone, so no word of dropping one

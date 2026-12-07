@@ -6,11 +6,10 @@
 import { BOARD_EXPORT_LABEL } from "board-ide-editor";
 import { RESET_LABEL, type Session } from "./session.js";
 import type { WebColumn } from "./web-host.js";
+import { START_SCREEN } from "./start-screen.js";
 
 export const APP_NAME = "Modeler Board";
 const REPOSITORY_URL = "https://github.com/Miragon/modeler-suite/tree/main/modelers/board";
-// The suite's one sentence, with the word of the button beside it.
-const START = "Start a new diagram, or explore the example.";
 // The editor's own hint names a model, which a board without a repository cannot add.
 const BOARD_HINT = "Add a note or a group from the toolbar to start.";
 
@@ -48,8 +47,7 @@ export function webColumn(
     },
     legal: { links: [{ label: "GitHub", href: REPOSITORY_URL }] },
     emptyState: {
-      title: APP_NAME,
-      text: START,
+      ...START_SCREEN,
       komet: page.komet,
       onNewDiagram: on.startBoard,
       onShowExample: on.showExample,

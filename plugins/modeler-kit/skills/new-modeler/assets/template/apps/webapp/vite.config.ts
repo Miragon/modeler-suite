@@ -2,15 +2,18 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   LISTING_MARKER,
+  START_MARKER,
   geistFontUrl,
   parseWebListing,
   webHeadMarkup,
   webListingFiles,
   webListingMarkup,
+  webStartMarkup,
 } from '@miragon/modeler-shell/core';
 import { defineConfig, type Plugin } from 'vite';
 import tokens from '../../packages/renderer/src/theme/cd-tokens.generated.json' with { type: 'json' };
 import workspace from '../../package.json' with { type: 'json' };
+import { START_SCREEN, STORED_DOCUMENT_KEYS } from './src/start-screen.ts';
 import { THEMES } from '../../packages/renderer/src/themes.ts';
 
 const fromRoot = (path: string): string => resolve(import.meta.dirname, '../..', path);
@@ -31,15 +34,28 @@ const modeMarkup = (): Plugin => ({
 });
 
 /**
- * What search engines and link previews read, from the listing (`modelerSuite.listing` of the
- * root package.json): the head's description, Open Graph tags and JSON-LD in the place of the
- * marker, and with the build robots.txt, sitemap.xml (once the listing has a `url`) and the 404
- * page. A listing with an `image` also needs that file copied as LISTING_IMAGE_FILE.
+ * What search engines and link previews read, from the listing (`modelerSuite.listing` of the root
+ * package.json): the head's description, Open Graph tags and JSON-LD in the place of the marker,
+ * the start screen as static HTML in #app, and with the build robots.txt, sitemap.xml (once the
+ * listing has a `url`) and the 404 page. A listing with an `image` also needs that file copied as
+ * LISTING_IMAGE_FILE.
  */
 const listing = parseWebListing(workspace.modelerSuite.listing);
 const listingFiles = (): Plugin => ({
   name: 'miragon-listing',
-  transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+  transformIndexHtml: (html) =>
+    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+      START_MARKER,
+      webStartMarkup({
+        ...START_SCREEN,
+        komet: '/miragon-komet-blau.svg',
+        showExample: true,
+        dropZone: true,
+        // The File group's Open… has no shortcut here; with one, pass { shortcut: true }.
+        openFile: { shortcut: false },
+        storedDocumentKeys: STORED_DOCUMENT_KEYS,
+      }),
+    ),
   generateBundle(_options, bundle) {
     const notFound = {
       ...modeOptions,

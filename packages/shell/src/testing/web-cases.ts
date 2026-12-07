@@ -106,6 +106,7 @@ import {
   type TopRowFacts,
 } from "./web-facts.js";
 import { discoverabilityCase } from "./discoverability-case.js";
+import { prerenderedStartCase } from "./prerendered-start-case.js";
 
 /** The width steps of the web app's top and bottom rows, from wide to narrow (guide §5.15). */
 const WIDEST_STEP = 1280;
@@ -1046,5 +1047,6 @@ export function createWebCases(): ShellConformanceCase[] {
     problemsListCase,
     dropZoneCase,
     discoverabilityCase,
+    prerenderedStartCase,
   ];
 }

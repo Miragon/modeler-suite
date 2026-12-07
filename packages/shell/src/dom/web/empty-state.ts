@@ -1,4 +1,8 @@
-import { ariaKeyShortcutsFromLabel, type ShellMessages } from "../../core/index.js";
+import {
+  PRERENDERED_ATTRIBUTE,
+  ariaKeyShortcutsFromLabel,
+  type ShellMessages,
+} from "../../core/index.js";
 import { createElement } from "../element.js";
 import type { EmptyStateOptions, FileMenuAction } from "../types.js";
 
@@ -32,6 +36,19 @@ export interface EmptyStateController {
 /** The Komet's size on the card (guide §8). */
 const KOMET_SIZE = "64";
 
+/** On the card while it continues the static one of index.html in place, without its rise-in. */
+const CONTINUES_PRERENDERED_ATTRIBUTE = "data-continues-prerendered";
+
+/**
+ * Takes the static start screen of index.html (`webStartMarkup`, its script included) out of the
+ * page; whether there was one. The web host owns its document, so the page holds at most this one.
+ */
+function removePrerenderedStart(ownerDocument: Document): boolean {
+  const prerendered = [...ownerDocument.querySelectorAll(`[${PRERENDERED_ATTRIBUTE}]`)];
+  for (const element of prerendered) element.remove();
+  return prerendered.length > 0;
+}
+
 /**
  * `<section class="cd-shell-empty-state" data-chrome="empty-state" aria-labelledby>` (guide §8):
  * centred in the container, `min(400px, 100cqw − 24px)` wide, glass, `shadow-2`, radius `lg`,
@@ -42,7 +59,8 @@ const KOMET_SIZE = "64";
  * ends in a text link `messages.openFileLink` in `--cd-ui-link` (and its shortcut chip in Geist
  * Mono): not a third action, the keyboard's way to open a file. Opening keeps the card until the
  * modeler leaves it (`setEmptyState(false)` after the file loaded). Layer 20, `hidden` until
- * `setShown(true)`.
+ * `setShown(true)`. It takes the place of the static start screen of index.html, if the page has
+ * one, and continues it without its rise-in.
  */
 export function createEmptyState(context: EmptyStateContext): EmptyStateController {
   const { ownerDocument, messages, options, dropHint, open, titleId, onLeave } = context;
@@ -145,12 +163,18 @@ export function createEmptyState(context: EmptyStateContext): EmptyStateControll
     return paragraph;
   }
   element.hidden = true;
+  // The static card was there at the first paint: this one continues it instead of rising in again.
+  if (removePrerenderedStart(ownerDocument)) {
+    element.setAttribute(CONTINUES_PRERENDERED_ATTRIBUTE, "");
+  }
 
   return {
     element,
     isShown: () => !element.hidden,
     setShown(shown) {
       element.hidden = !shown;
+      // Once the card goes, the next start screen rises in as usual.
+      if (!shown) element.removeAttribute(CONTINUES_PRERENDERED_ATTRIBUTE);
     },
     focus() {
       newDiagram.focus({ preventScroll: true });

@@ -67,6 +67,7 @@ import {
   relativeLinkMessage,
   type DownloadKind,
 } from "./map-file.js";
+import { START_SCREEN } from "./start-screen.js";
 
 interface DiagramElement {
   id: string;
@@ -173,13 +174,10 @@ const shell = mountShell(app, {
   // A new, empty map says how to start, as the VS Code editor does for an empty file.
   emptyHint: {},
   emptyState: {
-    title: APP_NAME,
-    text: "Start a new diagram, or explore the example.",
+    ...START_SCREEN,
     komet: "/miragon-komet-blau.svg",
     onNewDiagram: () => void newDiagram(),
     onShowExample: () => void showExample(),
-    // The same types the reject toast names (the accept list's extensions).
-    dropHint: "Or drop a .wmap, .owm, or .json file here",
   },
   dropZone: {
     accept: MAP_FILE_TYPES,
