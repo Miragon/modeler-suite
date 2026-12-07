@@ -1,3 +1,7 @@
+---
+description: "Fill in a Business Model Canvas in your browser, VS Code or Orca: the nine building blocks in a plain .bmc file. Free and open source."
+---
+
 # Business Model Canvas
 
 **Your business model on one page.** Fill in a [Business Model Canvas](https://www.strategyzer.com/library/the-business-model-canvas) in VS Code, in your browser or in Orca, and keep it as a plain `.bmc` file next to the plans it explains.

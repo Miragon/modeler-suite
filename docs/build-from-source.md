@@ -1,3 +1,7 @@
+---
+description: "Build and run every Miragon modeler from the repository: the requirements, the setup, the commands per modeler and how the tests run."
+---
+
 # Build from source
 
 Run every modeler from the repository, for example to try Value Chain in the browser, or to work on the suite.

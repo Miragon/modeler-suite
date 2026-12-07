@@ -1,3 +1,7 @@
+---
+description: "How the Miragon Modeler Suite is tested and released: the CI jobs, release-please, and publishing to npm, the VS Code Marketplace and Open VSX."
+---
+
 # CI, releases and publishing
 
 How the suite is checked, released and published: one CI with one merge gate, one release

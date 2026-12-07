@@ -1,3 +1,7 @@
+---
+description: "Draw your organisation with Team Topologies in your browser, VS Code or Orca: team types and interaction modes in a plain .tt file. Open source."
+---
+
 # Team Topologies
 
 **Picture how your teams work together.** Draw your organisation with [Team Topologies](https://teamtopologies.com/) in VS Code, in your browser or in Orca, and keep it as a plain `.tt` file next to the code those teams own.

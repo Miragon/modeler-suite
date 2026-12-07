@@ -1,3 +1,7 @@
+---
+description: "How @miragon/modeler-shell reaches its design with diagram-js, VS Code and the browser's APIs: the notes behind the modelers' shared chrome."
+---
+
 # @miragon/modeler-shell: implementation notes
 
 `@miragon/modeler-shell` is the chrome around every Miragon diagram-js modeler: menu, palette skin,

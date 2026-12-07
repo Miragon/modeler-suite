@@ -1,3 +1,7 @@
+---
+description: "Draw ARIS-style value chains in VS Code or Orca: your whole process landscape on one page, kept as a plain .vc file. Free and open source."
+---
+
 # Value Chain
 
 **One page for your whole process landscape.** Draw an ARIS-style value chain in VS Code or in Orca, and keep it as a plain `.vc` file next to the processes it explains.

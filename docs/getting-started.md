@@ -1,3 +1,7 @@
+---
+description: "Start with a Miragon modeler in your browser, VS Code, Orca or your own app, and keep every model as plain text next to your code."
+---
+
 # Getting started
 
 The Miragon Modeler Suite draws business model canvases, value chains, Wardley Maps, Event Storming boards, context maps, team topologies and C4 models on a canvas, and saves each one as a plain-text file you keep in your repository.
