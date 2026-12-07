@@ -30,7 +30,11 @@
     "team",
     "topology",
     "diagram",
-    "architecture"
+    "architecture",
+    "team topologies diagram",
+    "interaction modes",
+    "organisation design",
+    "tt"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

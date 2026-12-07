@@ -2,6 +2,15 @@
   "name": "@miragon/board-schema-model",
   "version": "0.2.0",
   "description": "The board document model: the file format (one JSON line per element), its strict reader, the elements of a board and what a canvas draws of them.",
+  "keywords": [
+    "board",
+    "canvas",
+    "whiteboard",
+    "modeling",
+    "schema",
+    "data model",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

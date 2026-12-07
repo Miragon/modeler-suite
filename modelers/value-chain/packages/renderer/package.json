@@ -8,7 +8,7 @@
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/value-chain/packages/renderer"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/value-chain/packages/renderer#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/value-chain",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "keywords": [
     "value chain",
@@ -18,7 +18,8 @@
     "process landscape",
     "diagram-js",
     "modeler",
-    "diagram"
+    "diagram",
+    "miragon"
   ],
   "type": "module",
   "sideEffects": [

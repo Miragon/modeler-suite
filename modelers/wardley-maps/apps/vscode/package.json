@@ -30,7 +30,11 @@
     "wardley map",
     "strategy",
     "diagram",
-    "owm"
+    "owm",
+    "wardley mapping",
+    "value chain",
+    "evolution",
+    "online wardley maps"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

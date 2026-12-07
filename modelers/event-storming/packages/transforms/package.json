@@ -2,13 +2,22 @@
   "name": "@miragon/event-storming-transforms",
   "version": "0.2.5",
   "description": "Pure functions that turn an Event Storming board into a new one, such as move, kind, color and arrange.",
+  "keywords": [
+    "event storming",
+    "domain-driven design",
+    "ddd",
+    "workshop",
+    "diagram",
+    "transforms",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/event-storming/packages/transforms"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/packages/transforms#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/event-storming",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

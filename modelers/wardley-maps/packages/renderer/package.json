@@ -2,13 +2,25 @@
   "name": "@miragon/wardley-renderer",
   "version": "0.19.0",
   "description": "Render and display Wardley maps in the browser, with a viewer and modeler built on diagram-js.",
+  "keywords": [
+    "wardley map",
+    "wardley mapping",
+    "strategy",
+    "owm",
+    "diagram",
+    "diagram-js",
+    "modeler",
+    "viewer",
+    "editor",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/wardley-maps/packages/renderer"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps/packages/renderer#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/wardley-maps",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": [

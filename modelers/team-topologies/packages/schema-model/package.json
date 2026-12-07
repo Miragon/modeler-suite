@@ -2,13 +2,22 @@
   "name": "@miragon/team-topologies-schema-model",
   "version": "0.23.0",
   "description": "The Team Topologies data model with types, the notation specification, runtime validation, migrations and deterministic JSON serialization.",
+  "keywords": [
+    "team topologies",
+    "team structure",
+    "organisation design",
+    "diagram",
+    "schema",
+    "data model",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/team-topologies/packages/schema-model"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies/packages/schema-model#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/team-topologies",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,
