@@ -52,8 +52,12 @@ export function webListingBuildProblems(html: string, files: readonly string[]):
 }
 
 function holdsSoftwareApplication(html: string): boolean {
-  const json = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1];
-  if (json === undefined) return false;
+  // Found by position, not by a regular expression: a built page is no input to backtrack on.
+  const opening = '<script type="application/ld+json">';
+  const start = html.indexOf(opening);
+  const end = start === -1 ? -1 : html.indexOf("</script>", start + opening.length);
+  if (end === -1) return false;
+  const json = html.slice(start + opening.length, end);
   try {
     return (JSON.parse(json) as { "@type"?: unknown })["@type"] === "SoftwareApplication";
   } catch {
