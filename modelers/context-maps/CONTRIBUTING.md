@@ -29,8 +29,8 @@ themes: ["light"] })` and `connectDiagramJs`, with the map's parts from the rend
 (`contextMapMenu`, `contextMapShortcuts`, `createTitleDialog`, `renderLegend`); PNG export uses
 `svgToPng` of `@miragon/modeler-shell/export`. On load a shared link (`#d=…`, LZ-compressed) wins
 over the `localStorage` autosave, which wins over the start screen. It deploys to Netlify
-([`netlify.toml`](netlify.toml)): `npm run build:webapp`, publish `apps/webapp/dist`, SPA
-catch-all to `index.html`.
+([`netlify.toml`](netlify.toml)): `npm run build:webapp`, publish `apps/webapp/dist`, and no
+redirect, so an unknown path answers 404.
 
 ## Inner loop
 

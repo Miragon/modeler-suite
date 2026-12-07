@@ -16,9 +16,5 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Single-page app: the diagram lives in the URL hash (#d=...), routing is hash-based.
-# The catch-all serves index.html for any path (robust against deep links).
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Routing is hash-based, so the site needs no redirect: an unknown path answers 404 and
+# robots.txt is served as itself, as search engines expect.
