@@ -21,7 +21,7 @@ function factsOf(of: WebListing, title = of.name): DiscoverabilityFacts {
   for (const [, key, content] of markup.matchAll(
     /<meta (?:name|property)="([^"]+)" content="([^"]*)">/g,
   )) {
-    (metas[key!] ??= []).push(content!.replace(/&amp;/g, "&").replace(/&#39;/g, "'"));
+    (metas[key!] ??= []).push(content!.replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
   }
   return {
     title,
