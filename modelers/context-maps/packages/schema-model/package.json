@@ -2,13 +2,24 @@
   "name": "@miragon/context-maps-schema-model",
   "version": "0.5.1",
   "description": "The Context Maps data model with types, the notation specification, runtime validation, migrations and deterministic JSON serialization.",
+  "keywords": [
+    "context map",
+    "context mapping",
+    "domain-driven design",
+    "ddd",
+    "bounded context",
+    "diagram",
+    "schema",
+    "data model",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/context-maps/packages/schema-model"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/context-maps/packages/schema-model#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/context-maps",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

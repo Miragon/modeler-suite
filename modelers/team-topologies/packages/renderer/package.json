@@ -2,13 +2,24 @@
   "name": "@miragon/team-topologies-renderer",
   "version": "0.23.0",
   "description": "Render and edit Team Topologies diagrams in the browser, with a framework-agnostic viewer and modeler built on diagram-js.",
+  "keywords": [
+    "team topologies",
+    "team structure",
+    "organisation design",
+    "diagram",
+    "diagram-js",
+    "modeler",
+    "viewer",
+    "editor",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/team-topologies/packages/renderer"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies/packages/renderer#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/team-topologies",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": [

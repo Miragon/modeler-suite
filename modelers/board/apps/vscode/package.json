@@ -31,7 +31,10 @@
     "canvas",
     "whiteboard",
     "architecture",
-    "modeling"
+    "modeling",
+    "files",
+    "repository",
+    "diagram"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

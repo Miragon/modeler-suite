@@ -30,7 +30,11 @@
     "domain-driven design",
     "ddd",
     "diagram",
-    "architecture"
+    "architecture",
+    "context mapping",
+    "bounded context",
+    "context mapper",
+    "cml"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

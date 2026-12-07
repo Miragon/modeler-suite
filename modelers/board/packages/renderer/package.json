@@ -2,6 +2,16 @@
   "name": "@miragon/board-renderer",
   "version": "0.2.1",
   "description": "View and edit a board in the browser: a canvas of a repository's own files that implements @miragon/modeler-api.",
+  "keywords": [
+    "board",
+    "canvas",
+    "whiteboard",
+    "modeling",
+    "react flow",
+    "yjs",
+    "modeler",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

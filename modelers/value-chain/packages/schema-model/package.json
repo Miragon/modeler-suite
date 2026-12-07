@@ -8,7 +8,7 @@
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/value-chain/packages/schema-model"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/value-chain/packages/schema-model#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/value-chain",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "keywords": [
     "value chain",
@@ -17,7 +17,8 @@
     "vacd",
     "process landscape",
     "schema",
-    "zod"
+    "zod",
+    "miragon"
   ],
   "type": "module",
   "sideEffects": false,

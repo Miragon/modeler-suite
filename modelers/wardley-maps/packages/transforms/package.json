@@ -2,13 +2,22 @@
   "name": "@miragon/wardley-transforms",
   "version": "0.5.3",
   "description": "Pure functions that turn a Wardley map into a new one, such as evolve, method, inertia and pipeline.",
+  "keywords": [
+    "wardley map",
+    "wardley mapping",
+    "strategy",
+    "owm",
+    "diagram",
+    "transforms",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/wardley-maps/packages/transforms"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps/packages/transforms#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/wardley-maps",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

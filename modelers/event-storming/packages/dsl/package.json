@@ -2,13 +2,24 @@
   "name": "@miragon/event-storming-dsl",
   "version": "0.4.0",
   "description": "Convert between the Event Storming .storm text format and the Event Storming board model, with lossless round-trips.",
+  "keywords": [
+    "event storming",
+    "domain-driven design",
+    "ddd",
+    "workshop",
+    "diagram",
+    "dsl",
+    "parser",
+    "serializer",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/event-storming/packages/dsl"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/packages/dsl#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/event-storming",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

@@ -30,7 +30,10 @@
     "wertschöpfungskette",
     "process landscape",
     "aris",
-    "diagram"
+    "diagram",
+    "value chain diagram",
+    "vacd",
+    "process map"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

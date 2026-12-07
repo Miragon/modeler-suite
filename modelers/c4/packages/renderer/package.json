@@ -2,13 +2,26 @@
   "name": "@miragon/c4-renderer",
   "version": "0.2.1",
   "description": "View and edit C4 diagrams of Structurizr DSL workspaces in the browser: a diagram-js viewer and modeler implementing @miragon/modeler-api.",
+  "keywords": [
+    "c4 model",
+    "c4",
+    "structurizr",
+    "structurizr dsl",
+    "software architecture",
+    "diagram",
+    "diagram-js",
+    "modeler",
+    "viewer",
+    "editor",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/c4/packages/renderer"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/c4/packages/renderer#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/c4",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": [

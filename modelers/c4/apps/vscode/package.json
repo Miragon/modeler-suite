@@ -30,7 +30,11 @@
     "c4 model",
     "structurizr",
     "software architecture",
-    "diagram"
+    "diagram",
+    "c4 diagram",
+    "structurizr dsl",
+    "architecture diagram",
+    "dsl"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

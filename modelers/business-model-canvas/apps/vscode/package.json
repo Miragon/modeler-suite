@@ -30,7 +30,10 @@
     "bmc",
     "business model",
     "strategy",
-    "canvas"
+    "canvas",
+    "lean canvas",
+    "strategyzer",
+    "startup"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",

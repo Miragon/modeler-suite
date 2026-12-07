@@ -2,13 +2,24 @@
   "name": "@miragon/c4-layout",
   "version": "0.1.0",
   "description": "Lay out C4 views automatically and place new elements next to their neighbours, without the DOM.",
+  "keywords": [
+    "c4 model",
+    "c4",
+    "structurizr",
+    "structurizr dsl",
+    "software architecture",
+    "diagram",
+    "layout",
+    "auto layout",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/c4/packages/layout"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/c4/packages/layout#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/c4",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

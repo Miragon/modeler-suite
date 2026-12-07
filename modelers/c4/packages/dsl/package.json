@@ -2,13 +2,25 @@
   "name": "@miragon/c4-dsl",
   "version": "0.1.0",
   "description": "Read and edit Structurizr DSL workspaces losslessly: a byte-exact syntax tree, the C4 model it defines and edits that change only what they touch.",
+  "keywords": [
+    "c4 model",
+    "c4",
+    "structurizr",
+    "structurizr dsl",
+    "software architecture",
+    "diagram",
+    "dsl",
+    "parser",
+    "serializer",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/c4/packages/dsl"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/c4/packages/dsl#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/c4",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

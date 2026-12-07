@@ -2,13 +2,23 @@
   "name": "@miragon/event-storming-schema-model",
   "version": "0.3.1",
   "description": "The Event Storming board data model with types, validation, migrations and stable JSON serialization.",
+  "keywords": [
+    "event storming",
+    "domain-driven design",
+    "ddd",
+    "workshop",
+    "diagram",
+    "schema",
+    "data model",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/event-storming/packages/schema-model"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/packages/schema-model#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/event-storming",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

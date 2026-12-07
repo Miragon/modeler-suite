@@ -2,13 +2,24 @@
   "name": "@miragon/wardley-dsl",
   "version": "0.10.0",
   "description": "Convert between the Online Wardley Maps text format and the Wardley map model, with lossless round-trips.",
+  "keywords": [
+    "wardley map",
+    "wardley mapping",
+    "strategy",
+    "owm",
+    "diagram",
+    "dsl",
+    "parser",
+    "serializer",
+    "miragon"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/wardley-maps/packages/dsl"
   },
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps/packages/dsl#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/wardley-maps",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",
   "sideEffects": false,

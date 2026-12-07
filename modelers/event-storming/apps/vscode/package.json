@@ -30,7 +30,11 @@
     "DDD",
     "domain-driven design",
     "workshop",
-    "modeling"
+    "modeling",
+    "eventstorming",
+    "domain events",
+    "big picture",
+    "storm"
   ],
   "main": "./dist/extension.cjs",
   "type": "module",
