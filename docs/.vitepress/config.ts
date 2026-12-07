@@ -34,6 +34,7 @@ const modelers = [
 
 export default miragonDocs({
   repo: "Miragon/modeler-suite",
+  siteUrl: "https://miragon.github.io",
   title: "Miragon Modeler Suite",
   description:
     "Seven modelers for strategy and architecture notations: draw on a canvas in your browser, VS Code, Orca or your own app, and commit plain text.",
