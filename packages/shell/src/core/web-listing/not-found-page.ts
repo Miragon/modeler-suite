@@ -9,17 +9,37 @@ export interface NotFoundPageOptions extends WebModeScriptOptions {
   tokensCss: string;
   /** The address of the official Miragon icon (Komet on blue), as the start screen shows it. */
   komet: string;
+  /**
+   * The address of the build's Geist file for Latin (`geistFontUrl`); without it the page writes
+   * in the system sans.
+   */
+  font?: string | undefined;
 }
 
 /**
- * The web app's `404.html`: a static page in the start screen's card (guide §8), with the Komet, a
- * heading, the listing's claim, a primary link "Open the modeler" to `/` and a ghost link to the
- * docs. It carries the mode markup of `webHeadMarkup`, so it shows the mode the app would, reads
- * only the `--cd-ui-*` roles (and guide §8's fixed fill of the primary button) and asks search
- * engines not to index it. Every address is absolute: Netlify serves it at any unknown path.
+ * The address of the Geist file for Latin among the build's file names (Vite's
+ * `assets/geist-latin-wght-normal-<hash>.woff2`), for `NotFoundPageOptions.font`.
+ */
+export function geistFontUrl(fileNames: readonly string[]): string | undefined {
+  const file = fileNames.find((name) => /(^|\/)geist-latin-wght-normal[-.][^/]*woff2$/.test(name));
+  return file === undefined ? undefined : `/${file}`;
+}
+
+/**
+ * The web app's `404.html`: a static page in the start screen's card (guide §8). The Komet, the
+ * heading "Nothing here", the listing's claim as the way back ("…: the modeler runs right in your
+ * browser."), a primary link "Start a diagram" to `/` and a ghost link to the docs. It carries the
+ * mode markup of `webHeadMarkup`, so it shows the mode the app would, writes in Geist when the
+ * build hands its file, reads only the `--cd-ui-*` roles (and guide §8's fixed fill of the primary
+ * button) and asks search engines not to index it. Every address is absolute: Netlify serves it at
+ * any unknown path.
  */
 export function webNotFoundPage(listing: WebListing, options: NotFoundPageOptions): string {
   const theme = documentMode("system", options.themes, options.themeColors).theme;
+  const claim = listing.claim.trim().replace(/[.!]$/, "");
+  const fontFace = options.font
+    ? `@font-face { font-family: "Geist Variable"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("${escapeHtml(options.font)}") format("woff2"); }`
+    : "";
   return `<!doctype html>
 <html lang="en" data-cd-theme="${theme}">
 <head>
@@ -30,6 +50,7 @@ export function webNotFoundPage(listing: WebListing, options: NotFoundPageOption
 ${webHeadMarkup(options)}
 <title>Page not found · ${escapeHtml(listing.name)}</title>
 <style>
+${fontFace}
 ${options.tokensCss}
 ${NOT_FOUND_CSS}
 </style>
@@ -37,10 +58,10 @@ ${NOT_FOUND_CSS}
 <body>
 <main class="not-found" aria-labelledby="not-found-title">
 <img class="not-found-mark" src="${escapeHtml(options.komet)}" width="64" height="64" alt="">
-<h1 class="not-found-title" id="not-found-title">Page not found</h1>
-<p class="not-found-text">There is no page at this address. ${escapeHtml(listing.name)}: ${escapeHtml(listing.claim)}</p>
+<h1 class="not-found-title" id="not-found-title">Nothing here</h1>
+<p class="not-found-text">${escapeHtml(claim)}: the modeler runs right in your browser.</p>
 <div class="not-found-actions">
-<a class="not-found-button" data-variant="primary" href="/">Open the modeler</a>
+<a class="not-found-button" data-variant="primary" href="/">Start a diagram</a>
 <a class="not-found-button" data-variant="ghost" href="${escapeHtml(listing.docsUrl)}">Read the docs</a>
 </div>
 </main>
@@ -59,6 +80,7 @@ body {
   color: var(--cd-ui-text);
   font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   background: var(--cd-ui-grund);
+  -webkit-font-smoothing: antialiased;
 }
 .not-found {
   box-sizing: border-box;

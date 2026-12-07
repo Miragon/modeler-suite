@@ -161,7 +161,7 @@ export {
   webListingMarkup,
 } from "./web-listing/listing.js";
 export type { NotFoundPageOptions } from "./web-listing/not-found-page.js";
-export { webNotFoundPage } from "./web-listing/not-found-page.js";
+export { geistFontUrl, webNotFoundPage } from "./web-listing/not-found-page.js";
 export {
   LISTING_MARKER,
   NOT_FOUND_FILE,

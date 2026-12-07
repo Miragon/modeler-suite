@@ -9,7 +9,7 @@ import {
   webListingMarkup,
   type WebListing,
 } from "./listing.js";
-import { webNotFoundPage } from "./not-found-page.js";
+import { geistFontUrl, webNotFoundPage } from "./not-found-page.js";
 
 const listed = {
   name: "Wardley Maps Modeler",
@@ -131,11 +131,33 @@ describe("webNotFoundPage", () => {
     expect(page).toContain(`<meta name="robots" content="noindex">`);
     expect(page).toContain(`data-cd-theme="light"`);
     expect(page).toContain(options.tokensCss);
-    expect(page).toContain(`<h1 class="not-found-title" id="not-found-title">Page not found</h1>`);
-    expect(page).toContain(listed.claim);
-    expect(page).toContain(`href="/">Open the modeler</a>`);
+    expect(page).toContain(`<h1 class="not-found-title" id="not-found-title">Nothing here</h1>`);
+    expect(page).toContain(
+      `<p class="not-found-text">See where your strategy should move: the modeler runs right in your browser.</p>`,
+    );
+    expect(page).toContain(`href="/">Start a diagram</a>`);
     expect(page).toContain(`href="${listed.docsUrl}">Read the docs</a>`);
     expect(page).toContain(`src="/miragon-komet-blau.svg"`);
+  });
+
+  it("writes in Geist when the build hands its file, and in the system sans without", () => {
+    const font = "/assets/geist-latin-wght-normal-BgDaEnEv.woff2";
+    expect(webNotFoundPage(parseWebListing(listed), { ...options, font })).toContain(
+      `src: url("${font}") format("woff2")`,
+    );
+    expect(webNotFoundPage(parseWebListing(listed), options)).not.toContain("@font-face");
+  });
+
+  it("finds the build's Geist file for Latin among its file names", () => {
+    expect(
+      geistFontUrl([
+        "index.html",
+        "assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+        "assets/geist-latin-wght-italic-dTnRTFFJ.woff2",
+        "assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+      ]),
+    ).toBe("/assets/geist-latin-wght-normal-BgDaEnEv.woff2");
+    expect(geistFontUrl(["assets/geist-mono-latin-wght-normal-X.woff2"])).toBeUndefined();
   });
 
   it("follows the system mode where the modeler can show dark", () => {

@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import { readFileSync } from "node:fs";
 import {
   LISTING_IMAGE_FILE,
+  geistFontUrl,
   LISTING_MARKER,
   parseWebListing,
   webHeadMarkup,
@@ -56,11 +57,12 @@ const listing = parseWebListing(workspace.modelerSuite.listing);
 const listingFiles = (): Plugin => ({
   name: "miragon-listing",
   transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
-  generateBundle() {
+  generateBundle(_options, bundle) {
     const notFound = {
       ...modeOptions,
       tokensCss: readFileSync(new URL(TOKENS_CSS, import.meta.url), "utf8"),
       komet: "/miragon-komet-blau.svg",
+      font: geistFontUrl(Object.keys(bundle)),
     };
     for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
       this.emitFile({ type: "asset", fileName, source });

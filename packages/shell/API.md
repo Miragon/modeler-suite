@@ -1705,7 +1705,9 @@ function sitemapXml(listing: WebListing): string | undefined; // undefined witho
 interface NotFoundPageOptions extends WebModeScriptOptions {
   tokensCss: string; // the vendored cd-tokens.generated.css, inlined
   komet: string; // the address of the official Miragon icon
+  font?: string; // the build's Geist file for Latin; without it the system sans
 }
+function geistFontUrl(fileNames: readonly string[]): string | undefined; // "/assets/geist-latin-wght-normal-<hash>.woff2"
 function webNotFoundPage(listing: WebListing, options: NotFoundPageOptions): string;
 function webListingFiles(
   listing: WebListing,
@@ -1728,8 +1730,9 @@ function webListingBuildProblems(html: string, files: readonly string[]): string
   const listingFiles = (): Plugin => ({
     name: "miragon-listing",
     transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
-    generateBundle() {
-      const notFound = { ...modeOptions, tokensCss, komet: "/miragon-komet-blau.svg" };
+    generateBundle(_options, bundle) {
+      const font = geistFontUrl(Object.keys(bundle));
+      const notFound = { ...modeOptions, tokensCss, komet: "/miragon-komet-blau.svg", font };
       for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
         this.emitFile({ type: "asset", fileName, source });
       }
@@ -1737,13 +1740,15 @@ function webListingBuildProblems(html: string, files: readonly string[]): string
   });
   ```
 
-- The 404 page is static and stands alone: the start screen's card (§8) with the Komet, "Page
-  not found", the claim, a primary link "Open the modeler" to `/` and a ghost link "Read the
-  docs". It carries `webHeadMarkup` for the mode, the inlined tokens and only the `--cd-ui-*`
-  roles beside the primary button's fixed fill, `noindex`, and absolute addresses, since Netlify
-  serves it with status 404 at any unknown path.
+- The 404 page is static and stands alone: the start screen's card (§8) with the Komet, "Nothing
+  here", the claim as the way back ("<claim>: the modeler runs right in your browser."), a
+  primary link "Start a diagram" to `/` and a ghost link "Read the docs". It carries
+  `webHeadMarkup` for the mode, the inlined tokens and only the `--cd-ui-*` roles beside the
+  primary button's fixed fill, `noindex`, and absolute addresses, since Netlify serves it with
+  status 404 at any unknown path. It writes in Geist when the plugin hands it the build's file:
+  `font: geistFontUrl(Object.keys(bundle))` in `generateBundle(options, bundle)`.
 - Every text is escaped, and no value ends the JSON-LD's `<script>` (`<` is written as
-  `<`).
+  `\u003c`).
 - `webListingBuildProblems` is for the web app's `check-build.mjs`: the marker replaced, a
   description, a `SoftwareApplication` JSON-LD, `robots.txt` and `404.html` beside `index.html`,
   `sitemap.xml` with a canonical link and the image with an `og:image`.
