@@ -485,11 +485,11 @@ export abstract class WardleyBaseViewer {
 
   /** The Modeler's command API, or null in the read-only viewers. */
   private _wardleyModeling(): WardleyModeling | null {
-    return this._ensureDiagram().get<WardleyModeling>("wardleyModeling", false);
+    return this._ensureDiagram().get<WardleyModeling>("wardleyModeling", false) ?? null;
   }
 
   private _livePreview(): LivePreview | null {
-    return this._ensureDiagram().get<LivePreview>("wardleyLivePreview", false);
+    return this._ensureDiagram().get<LivePreview>("wardleyLivePreview", false) ?? null;
   }
 
   private _root(): (Root & { businessObject?: RootBusinessObject }) | undefined {

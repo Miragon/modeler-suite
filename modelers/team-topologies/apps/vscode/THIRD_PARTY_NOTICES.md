@@ -298,7 +298,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## diagram-js 15.28.1 (MIT)
+## diagram-js 15.30.1 (MIT)
 
 ```text
 The MIT License (MIT)
@@ -324,7 +324,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## didi 11.0.1 (MIT)
+## didi 12.0.0 (MIT)
 
 ```text
 The MIT License
@@ -618,7 +618,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## lucide-react 1.70.0 (ISC)
+## lucide-react 1.84.0 (ISC)
 
 ```text
 ISC License

@@ -50,7 +50,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## @dagrejs/dagre 3.1.3 (MIT)
+## @dagrejs/dagre 3.1.4 (MIT)
 
 ```text
 Copyright (c) 2012-2014 Chris Pettitt
@@ -74,7 +74,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @dagrejs/graphlib 4.0.6 (MIT)
+## @dagrejs/graphlib 4.0.8 (MIT)
 
 ```text
 Copyright (c) 2012-2014 Chris Pettitt
@@ -346,7 +346,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## diagram-js 15.28.1 (MIT)
+## diagram-js 15.30.1 (MIT)
 
 ```text
 The MIT License (MIT)
@@ -372,7 +372,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## didi 11.0.1 (MIT)
+## didi 12.0.0 (MIT)
 
 ```text
 The MIT License

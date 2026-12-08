@@ -123,7 +123,7 @@ export abstract class CmBaseViewer {
 
   /** A service only some of the viewers have (the Modeler's editing services), else null. */
   private _optional<T>(name: string): T | null {
-    return this._ensureDiagram().get<T>(name, false);
+    return this._ensureDiagram().get<T>(name, false) ?? null;
   }
 
   on<T = unknown>(event: string, callback: EventCallback<T>, priority = 1000): void {
