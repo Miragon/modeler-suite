@@ -69,9 +69,9 @@
     "jsdom": "31.0.0",
     "tiny-svg": "4.1.4",
     "typescript": "6.0.3",
-    "vite": "8.3.7",
+    "vite": "8.4.1",
     "vite-plugin-dts": "5.1.2",
-    "vitest": "5.1.0",
+    "vitest": "5.1.2",
     "zod": "4.6.7"
   }
 }

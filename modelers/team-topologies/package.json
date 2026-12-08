@@ -54,11 +54,11 @@
   },
   "devDependencies": {
     "@miragon/modeler-shell": "0.16.0",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vscode/test-electron": "3.1.0",
     "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-refresh": "0.5.7",
-    "playwright-core": "1.65.0"
+    "eslint-plugin-react-refresh": "0.5.8",
+    "playwright-core": "1.65.2"
   }
 }

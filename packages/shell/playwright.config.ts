@@ -24,7 +24,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `vite --config demo/vite.config.ts --host 127.0.0.1 --port ${DEMO_PORT} --strictPort`,
+    // CI runs Playwright twice in one container: the first run's killed server stays a zombie
+    // that Vite's process lock takes for a live one. --strictPort guards the port instead.
+    command: `vite --config demo/vite.config.ts --host 127.0.0.1 --port ${DEMO_PORT} --strictPort --bypass-lock`,
     url: `http://127.0.0.1:${DEMO_PORT}`,
     reuseExistingServer: !process.env.CI,
   },
