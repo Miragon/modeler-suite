@@ -74,6 +74,7 @@ describe("shellConformanceCases", () => {
       "dropZone",
       "discoverability",
       "prerenderedStart",
+      "watermark",
     ]);
   });
 
@@ -113,6 +114,7 @@ describe("registerShellConformance", () => {
       "shell conformance: dropZone",
       "shell conformance: discoverability",
       "shell conformance: prerenderedStart",
+      "shell conformance: watermark",
     ]);
   });
 

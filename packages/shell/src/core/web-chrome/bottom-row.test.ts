@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zoomRowRaised } from "./bottom-row.js";
+import { watermarkPlace, zoomRowRaised, type WatermarkObstacle } from "./bottom-row.js";
 
 describe("zoomRowRaised (web bottom row)", () => {
   const ZOOM = 173;
@@ -41,5 +41,46 @@ describe("zoomRowRaised (web bottom row)", () => {
     expect(
       zoomRowRaised({ containerWidth: 360, legalRight: undefined, zoomWidth: undefined }),
     ).toBe(false);
+  });
+});
+
+describe("watermarkPlace", () => {
+  const mark = { markWidth: 160, markHeight: 24 };
+  const box = (left: number, right: number, bottom: number, top: number): WatermarkObstacle => ({
+    left,
+    right,
+    bottom,
+    top,
+  });
+
+  it("stands in the middle of the bottom row where nothing is near", () => {
+    const zoom = box(1095, 1268, 12, 52);
+    expect(watermarkPlace({ containerWidth: 1280, ...mark, obstacles: [zoom] })).toEqual({
+      centerX: 640,
+      bottom: 12,
+    });
+  });
+
+  it("stands left of the zoom panel, level with it, where the middle is taken", () => {
+    const zoom = box(215, 388, 60, 100);
+    const legal = box(12, 388, 12, 52);
+    expect(watermarkPlace({ containerWidth: 400, ...mark, obstacles: [zoom, legal] })).toEqual({
+      centerX: 127,
+      bottom: 68,
+    });
+  });
+
+  it("stands right of the part when the left has no room", () => {
+    const pill = box(12, 560, 12, 52);
+    const place = watermarkPlace({ containerWidth: 1000, ...mark, obstacles: [pill] });
+    expect(place).toEqual({ centerX: 648, bottom: 20 });
+  });
+
+  it("rises above the stack when no side has room", () => {
+    const stack = box(12, 388, 12, 52);
+    expect(watermarkPlace({ containerWidth: 400, ...mark, obstacles: [stack] })).toEqual({
+      centerX: 200,
+      bottom: 60,
+    });
   });
 });

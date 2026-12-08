@@ -228,6 +228,10 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
   of a primary and a destructive button: `--cd-blau` (hover `--cd-blau-link`) and `--cd-danger`,
   with `--cd-weiss` text in both modes, as the dialogs of Wardley Maps, Team Topologies, Context
   Maps and C4 use it. The canvas draws light, exports stay light.
+- The shell renders the Miragon watermark (comet and wordmark, a link to https://www.miragon.io/) in
+  every host, like the bpmn.io watermark the licence of bpmn-js asks for. It has no option to hide
+  it and must stay fully visible and not covered by other elements; the shell conformance kit's case
+  `watermark` checks that. Never remove or change it in passing.
 - The official notation colours of Team Topologies (`notation.ts` in its `schema-model`) stay as
   they are, for fidelity to the official templates. Its strokes below 3:1 on the canvas ground are
   an accepted exception, recorded in guide §10.6 since release 1.22.0; the modeler's

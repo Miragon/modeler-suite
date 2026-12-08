@@ -2242,12 +2242,13 @@ describe("legal line content and the zoom row", () => {
   });
 
   it("probes the toast stack where the widest card's column keeps 12px and 4px to the bottom row", () => {
-    // beside the legal line 2 × (392.5 + 12) + 398.7 = 1207.7, beside the zoom panel 2 × 197 + 398.7
+    // the zoom panel decides, as the watermark lifts the stack above the legal line's row anyway:
+    // 2 × (12 + 12 + 173) + 398.7 = 792.7
     expect(toastLiftProbes(bottomRow({ legal, zoom }, 398.7))).toEqual([
-      { distance: 12, width: 1208 },
-      { distance: 4, width: 1192 },
+      { distance: 12, width: 793 },
+      { distance: 4, width: 777 },
     ]);
-    // without a legal line the zoom panel decides: 2 × (12 + 12 + 173) + 200
+    // without a legal line too: 2 × (12 + 12 + 173) + 200
     expect(toastLiftProbes(bottomRow({ zoom }, 200))).toEqual([
       { distance: 12, width: 594 },
       { distance: 4, width: 578 },

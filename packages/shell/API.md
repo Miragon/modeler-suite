@@ -1471,6 +1471,19 @@ function decideTopRow(input: TopRowInput): TopRow;
 - One primary action in 0.2; the further actions "links daneben mit 8px Lücke" (§5.7) are a later
   candidate. Hidden on the start screen, never locked by `setReadOnly`.
 
+### Miragon watermark
+
+Every host (web, IDE, embedded) renders one `<a class="cd-shell-watermark" data-chrome="watermark">`
+with the comet and the wordmark, a link to `https://www.miragon.io/` (`target="_blank"`,
+`rel="noopener noreferrer"`, `aria-label="Miragon"`), like the bpmn.io watermark for diagram-js
+tools. There is no option to hide it, and the geometry keeps it free: it stands at the bottom centre
+(box 160 × 24px, glass like the legal line), beside the part of the bottom stack that is in its way
+(left of the zoom panel in a narrow container), else above the stack; the toast stack and the
+inspector's bottom sheet clear it. The conformance kit's case `watermark` checks link, size,
+visibility and that nothing covers it, at every size, in light and dark. The comet and wordmark
+geometry is copied unchanged from `Miragon/corporate-identity` (`docs/public/logo/`, vendored in
+`fixtures/brand/`).
+
 ### Legal line (§5.10, §2)
 
 ```ts
