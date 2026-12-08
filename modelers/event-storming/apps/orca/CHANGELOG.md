@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.6](https://github.com/Miragon/modeler-suite/compare/event-storming-orca-v0.4.5...event-storming-orca-v0.4.6) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+    * event-storming-ide-editor bumped from 0.0.7 to 0.0.8
+
 ## [0.4.5](https://github.com/Miragon/modeler-suite/compare/event-storming-orca-v0.4.4...event-storming-orca-v0.4.5) (2026-11-20)
 
 

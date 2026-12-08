@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.3](https://github.com/Miragon/modeler-suite/compare/board-ide-editor-v0.2.2...board-ide-editor-v0.2.3) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+
 ## [0.2.2](https://github.com/Miragon/modeler-suite/compare/board-ide-editor-v0.2.1...board-ide-editor-v0.2.2) (2026-11-20)
 
 

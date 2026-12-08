@@ -1,6 +1,6 @@
 {
   "name": "board-ide-editor",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "The board inside the suite's shell: the editor the VS Code extension mounts in its webview.",
   "license": "MIT",
@@ -18,7 +18,7 @@
     "@miragon/board-host": "0.3.1",
     "@miragon/board-renderer": "0.2.1",
     "@miragon/board-schema-model": "0.2.0",
-    "@miragon/modeler-shell": "0.15.0",
+    "@miragon/modeler-shell": "0.16.0",
     "@xyflow/react": "12.12.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

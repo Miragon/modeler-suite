@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.9](https://github.com/Miragon/modeler-suite/compare/c4-vscode-v0.1.8...c4-vscode-v0.1.9) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+
 ## [0.1.8](https://github.com/Miragon/modeler-suite/compare/c4-vscode-v0.1.7...c4-vscode-v0.1.8) (2026-11-20)
 
 

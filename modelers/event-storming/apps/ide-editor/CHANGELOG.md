@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.8](https://github.com/Miragon/modeler-suite/compare/event-storming-ide-editor-v0.0.7...event-storming-ide-editor-v0.0.8) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+
 ## [0.0.7](https://github.com/Miragon/modeler-suite/compare/event-storming-ide-editor-v0.0.6...event-storming-ide-editor-v0.0.7) (2026-11-20)
 
 
