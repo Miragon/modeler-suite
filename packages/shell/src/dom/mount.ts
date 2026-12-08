@@ -160,6 +160,7 @@ function placeWatermark(
 function clearWatermarkPlace(root: HTMLElement): void {
   root.style.removeProperty(WATERMARK_BOTTOM_PROPERTY);
   root.style.removeProperty(WATERMARK_CENTER_PROPERTY);
+  if (root.getAttribute("style") === "") root.removeAttribute("style");
 }
 
 /** The boxes of the visible bottom-row elements, as the toast stack's obstacles. */
