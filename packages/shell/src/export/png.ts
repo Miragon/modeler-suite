@@ -1,5 +1,5 @@
 import { embedGeist, type GeistFace } from "./geist.js";
-import { parseSvg, svgSize, type PixelSize } from "./svg.js";
+import { parseSvg, svgSize, withoutLoneSurrogates, type PixelSize } from "./svg.js";
 
 export interface PngExportOptions {
   /**
@@ -50,8 +50,9 @@ export async function svgToPng(svg: string, options: PngExportOptions): Promise<
       `@miragon/modeler-shell: svgToPng got "${background}", no colour a canvas fills; pass a value of the tokens' hell.`,
     );
   }
-  const size = svgSize(parseSvg(svg).documentElement);
-  const image = await loadImage(await inGeist(svg, options));
+  const wellFormedSvg = withoutLoneSurrogates(svg);
+  const size = svgSize(parseSvg(wellFormedSvg).documentElement);
+  const image = await loadImage(await inGeist(wellFormedSvg, options));
   for (const pixels of attemptSizes(size, scale)) {
     const png = await drawPng(image, pixels, background);
     if (png) return png;

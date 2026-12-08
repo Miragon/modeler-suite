@@ -19,6 +19,14 @@ export function parseSvg(svg: string): Document {
   return parsed;
 }
 
+/**
+ * The SVG with every unpaired UTF-16 surrogate as U+FFFD. diagram-js leaves one where it breaks a
+ * label inside an emoji, and since Chromium 159 the XML parser rejects the whole SVG for it.
+ */
+export function withoutLoneSurrogates(svg: string): string {
+  return svg.replace(/\p{Surrogate}/gu, "\uFFFD");
+}
+
 export function createSvgElement(owner: Document, name: string): Element {
   return owner.createElementNS(SVG_NAMESPACE, name);
 }
