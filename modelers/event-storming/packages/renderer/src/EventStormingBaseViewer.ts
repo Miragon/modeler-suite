@@ -105,7 +105,7 @@ function cancelGesture(diagram: Diagram): void {
 }
 
 function gesturesOf(diagram: Diagram): EventStormingGestures | null {
-  return diagram.get<EventStormingGestures | null>("eventStormingGestures", false);
+  return diagram.get<EventStormingGestures>("eventStormingGestures", false) ?? null;
 }
 
 function annotationTexts(board: EventStormingBoard): string[] {
