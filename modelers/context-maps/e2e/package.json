@@ -12,6 +12,6 @@
   },
   "devDependencies": {
     "@miragon/modeler-shell": "0.16.0",
-    "@playwright/test": "1.65.0"
+    "@playwright/test": "1.65.2"
   }
 }
