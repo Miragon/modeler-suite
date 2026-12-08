@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.7](https://github.com/Miragon/modeler-suite/compare/value-chain-vscode-v0.11.6...value-chain-vscode-v0.11.7) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+    * value-chain-ide-editor bumped from 0.1.6 to 0.1.7
+
 ## [0.11.6](https://github.com/Miragon/modeler-suite/compare/value-chain-vscode-v0.11.5...value-chain-vscode-v0.11.6) (2026-11-20)
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.18.5](https://github.com/Miragon/modeler-suite/compare/wardley-vscode-v0.18.4...wardley-vscode-v0.18.5) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+    * wardley-maps-ide-editor bumped from 0.2.4 to 0.2.5
+
 ## [0.18.4](https://github.com/Miragon/modeler-suite/compare/wardley-vscode-v0.18.3...wardley-vscode-v0.18.4) (2026-11-20)
 
 

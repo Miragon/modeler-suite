@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.7](https://github.com/Miragon/modeler-suite/compare/context-maps-ide-editor-v0.1.6...context-maps-ide-editor-v0.1.7) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+
 ## [0.1.6](https://github.com/Miragon/modeler-suite/compare/context-maps-ide-editor-v0.1.5...context-maps-ide-editor-v0.1.6) (2026-11-20)
 
 

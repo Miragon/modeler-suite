@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.16.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.15.0...modeler-shell-v0.16.0) (2026-12-08)
+
+
+### Features
+
+* **shell:** add a discoverability case to the conformance kit ([#696](https://github.com/Miragon/modeler-suite/issues/696)) ([0a10cc9](https://github.com/Miragon/modeler-suite/commit/0a10cc965814f6b4c90e699fdd2dfe6e32f0c16e))
+* **shell:** generate web app head metadata from a modeler listing ([#694](https://github.com/Miragon/modeler-suite/issues/694)) ([f94bb20](https://github.com/Miragon/modeler-suite/commit/f94bb2039e9d502e5399d10f4b63118650a82042)), closes [#691](https://github.com/Miragon/modeler-suite/issues/691)
+* **shell:** prerender the start screen into the web app html ([#697](https://github.com/Miragon/modeler-suite/issues/697)) ([776ac01](https://github.com/Miragon/modeler-suite/commit/776ac013a0c672e00105a877423c7559e677ff58))
+
 ## [0.15.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.14.2...modeler-shell-v0.15.0) (2026-11-20)
 
 

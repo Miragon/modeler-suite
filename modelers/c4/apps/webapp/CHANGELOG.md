@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0](https://github.com/Miragon/modeler-suite/compare/c4-webapp-v0.1.8...c4-webapp-v0.2.0) (2026-12-08)
+
+
+### Features
+
+* **shell:** generate web app head metadata from a modeler listing ([#694](https://github.com/Miragon/modeler-suite/issues/694)) ([f94bb20](https://github.com/Miragon/modeler-suite/commit/f94bb2039e9d502e5399d10f4b63118650a82042)), closes [#691](https://github.com/Miragon/modeler-suite/issues/691)
+* **shell:** prerender the start screen into the web app html ([#697](https://github.com/Miragon/modeler-suite/issues/697)) ([776ac01](https://github.com/Miragon/modeler-suite/commit/776ac013a0c672e00105a877423c7559e677ff58))
+
+
+### Bug Fixes
+
+* serve real 404s and head metadata in the web apps ([#692](https://github.com/Miragon/modeler-suite/issues/692)) ([3700472](https://github.com/Miragon/modeler-suite/commit/3700472288a92aa26a50e1676dfa715963eaeee4)), closes [#691](https://github.com/Miragon/modeler-suite/issues/691)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+
 ## [0.1.8](https://github.com/Miragon/modeler-suite/compare/c4-webapp-v0.1.7...c4-webapp-v0.1.8) (2026-11-20)
 
 

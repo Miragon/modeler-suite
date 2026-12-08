@@ -1,6 +1,6 @@
 {
   "name": "business-model-canvas-ide-editor",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "The Business Model Canvas editor that the VS Code extension and the Orca plugin both mount.",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "@miragon/business-model-canvas-dsl": "0.3.0",
     "@miragon/business-model-canvas-renderer": "0.3.0",
     "@miragon/business-model-canvas-schema-model": "0.2.0",
-    "@miragon/modeler-shell": "0.15.0",
+    "@miragon/modeler-shell": "0.16.0",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   }

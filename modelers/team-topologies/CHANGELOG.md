@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.24.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.23.0...team-topologies-v0.24.0) (2026-12-08)
+
+
+### Features
+
+* **shell:** add a discoverability case to the conformance kit ([#696](https://github.com/Miragon/modeler-suite/issues/696)) ([0a10cc9](https://github.com/Miragon/modeler-suite/commit/0a10cc965814f6b4c90e699fdd2dfe6e32f0c16e))
+* **shell:** generate web app head metadata from a modeler listing ([#694](https://github.com/Miragon/modeler-suite/issues/694)) ([f94bb20](https://github.com/Miragon/modeler-suite/commit/f94bb2039e9d502e5399d10f4b63118650a82042)), closes [#691](https://github.com/Miragon/modeler-suite/issues/691)
+* **shell:** prerender the start screen into the web app html ([#697](https://github.com/Miragon/modeler-suite/issues/697)) ([776ac01](https://github.com/Miragon/modeler-suite/commit/776ac013a0c672e00105a877423c7559e677ff58))
+
+
+### Bug Fixes
+
+* serve real 404s and head metadata in the web apps ([#692](https://github.com/Miragon/modeler-suite/issues/692)) ([3700472](https://github.com/Miragon/modeler-suite/commit/3700472288a92aa26a50e1676dfa715963eaeee4)), closes [#691](https://github.com/Miragon/modeler-suite/issues/691)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @miragon/modeler-shell bumped from 0.15.0 to 0.16.0
+
 ## [0.23.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.22.2...team-topologies-v0.23.0) (2026-11-20)
 
 
