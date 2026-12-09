@@ -1,0 +1,31 @@
+{
+  "name": "event-storming-notion",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike: the Event Storming Modeler as a Notion custom block, the board kept as .storm text in a database row.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/index.js --log-level=warning",
+    "build:block": "vite build blocks/board",
+    "typecheck": "tsc -p tsconfig.json && tsc -p blocks/board/tsconfig.json"
+  },
+  "devDependencies": {
+    "@notionhq/custom-blocks": "0.10.1",
+    "@notionhq/custom-blocks-dev-shell": "0.7.0",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@miragon/event-storming-renderer": "0.11.0",
+    "@miragon/modeler-shell": "0.16.0",
+    "@notionhq/workers": "0.9.14",
+    "diagram-js": "15.30.1",
+    "didi": "12.0.0",
+    "event-storming-ide-editor": "0.0.8",
+    "tiny-svg": "4.1.4",
+    "zod": "4.6.7"
+  }
+}

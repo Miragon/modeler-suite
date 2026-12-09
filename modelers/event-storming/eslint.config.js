@@ -8,4 +8,10 @@ const grandfatheredDslCeilings = {
   },
 };
 
-export default modelerEslintConfig(import.meta.dirname, grandfatheredDslCeilings);
+const notionDevShellCache = { ignores: ["apps/notion/.dev-shell/**"] };
+
+export default modelerEslintConfig(
+  import.meta.dirname,
+  grandfatheredDslCeilings,
+  notionDevShellCache,
+);
