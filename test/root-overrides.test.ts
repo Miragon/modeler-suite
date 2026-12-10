@@ -2,8 +2,8 @@
  * The root `overrides`. An override lifts a
  * transitive dependency past a security advisory when no release of the package that pulls it in
  * accepts the fixed version yet. Every override is an exact pin, as every dependency is, and every
- * copy in the lockfile is on it. The advisories below stay out of the lockfile: one is fixed by an
- * override, the other by a newer `@azure/identity` within `@vscode/vsce`'s own range.
+ * copy in the lockfile is on it. The advisories below stay out of the lockfile: the minimatch ones are
+ * fixed by an override, the MSAL Node one by a newer `@azure/identity` within `@vscode/vsce`'s own range.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -31,6 +31,10 @@ const lockedVersionsOf = (name: string): string[] =>
 const ADVISORIES = [
   { id: "GHSA-xcx6-jx8p-x3h5", name: "@azure/msal-node", vulnerable: ">=5.0.0-beta.0 <7.1.0" },
   { id: "GHSA-g3hv-75wg-m249", name: "minimatch", vulnerable: "<11.0.1" },
+  { id: "GHSA-cf2h-pxjq-68xw", name: "minimatch", vulnerable: ">=11.0.0 <=11.0.6" },
+  { id: "GHSA-c859-jr93-m5j4", name: "minimatch", vulnerable: ">=7.4.0 <=11.0.7" },
+  { id: "GHSA-hqmv-qgp3-jx75", name: "minimatch", vulnerable: ">=11.0.3 <=11.0.7" },
+  { id: "GHSA-3924-r96c-gp9w", name: "minimatch", vulnerable: ">=11.0.6 <=11.0.9" },
 ];
 
 describe("the root overrides", () => {
