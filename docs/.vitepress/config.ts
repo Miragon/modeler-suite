@@ -77,6 +77,7 @@ const kit = miragonDocs({
     { text: "Examples", link: "/examples" },
     { text: "Modelers", items: modelers },
     { text: "Platform", link: "/platform/api" },
+    { text: "More tools", link: "https://miragon.io/tools/" },
   ],
   sidebar: [
     {

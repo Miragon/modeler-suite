@@ -164,7 +164,7 @@ The driver and the container are documented in the shell's README,
 
 ### Orca plugins
 
-Every modeler but C4 and the board is also an [Orca](https://www.onorca.dev) custom editor in
+Every modeler but C4 and the board is also an [Orca](https://orca.dev) custom editor in
 `apps/orca`: the editor the VS Code webview mounts too (`apps/ide-editor`), on the shell's
 `orcaEditorHost` with the notation's merge (`mergeOwmText`, `mergeStormText`, …), which Orca calls
 for an agent's write under unsaved edits. Orca keeps the file, its dirty state, saving and

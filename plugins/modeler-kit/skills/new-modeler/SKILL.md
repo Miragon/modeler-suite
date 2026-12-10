@@ -8,7 +8,7 @@ description: Build a new Miragon modeler end to end, or bring an existing diagra
 
 A Miragon modeler is one notation in one repository: a plain-text file is the source of truth, a
 diagram-js renderer shows and edits it, and three apps put the renderer in front of users, a web
-app, a VS Code custom editor and an [Orca](https://www.onorca.dev) custom editor. Two shared
+app, a VS Code custom editor and an [Orca](https://orca.dev) custom editor. Two shared
 packages keep the family uniform: [`@miragon/modeler-api`][api] (the collaborative-modeler contract every host binds, with its
 conformance kit) and [`@miragon/modeler-shell`][shell] (the chrome around the canvas, with its
 conformance kit). Seven modelers follow this recipe, all in

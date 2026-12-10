@@ -71,4 +71,12 @@ changes.
 ·
 [Third-party licences](https://github.com/Miragon/modeler-suite/blob/main/modelers/value-chain/apps/vscode/THIRD_PARTY_NOTICES.md)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/value-chain/LICENSE)

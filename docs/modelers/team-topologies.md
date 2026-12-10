@@ -61,7 +61,7 @@ A `.tt` or `.ttm.json` file is small, stable JSON that diffs cleanly. Teams are 
 
 - **In the browser:** [team-topologies.modeler.miragon.io](https://team-topologies.modeler.miragon.io)
 - **In VS Code:** the [Team Topologies Modeler](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.team-topologies-modeler) opens `.tt` and `.ttm.json` files as diagrams, with the text side by side. Also on [Open VSX](https://open-vsx.org/extension/miragon-gmbh/team-topologies-modeler).
-- **In Orca:** [open the plugin in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/team-topologies-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies/apps/orca#readme)).
+- **In Orca:** [open the plugin in Orca](https://orca.dev/plugins/miragon/orca-plugins/team-topologies-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies/apps/orca#readme)).
 - **With Claude Code:** the [`team-topologies-modeler` plugin](https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies/plugins/team-topologies-modeler#readme) designs a topology from your organisation or reviews one.
 - **In your own app:** `npm install @miragon/team-topologies-renderer`
 

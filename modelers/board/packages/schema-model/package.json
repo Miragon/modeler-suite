@@ -17,6 +17,10 @@
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/board/packages/schema-model"
   },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
   "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/board/packages/schema-model#readme",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",

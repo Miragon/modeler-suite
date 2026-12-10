@@ -241,6 +241,12 @@ npm run context-maps test:browser                 # renderer integration tests i
 npm run context-maps typecheck
 ```
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 [MIT](../../LICENSE). diagram-js and its dependencies are MIT / ISC / Apache-2.0. The icons of the

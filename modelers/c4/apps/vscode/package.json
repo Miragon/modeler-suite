@@ -16,7 +16,7 @@
     "directory": "modelers/c4/apps/vscode"
   },
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/c4/apps/vscode#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/c4",
   "license": "MIT",
   "engines": {
     "vscode": "^1.96.0"

@@ -18,6 +18,10 @@
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/wardley-maps/packages/schema-model"
   },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
   "homepage": "https://miragon.github.io/modeler-suite/modelers/wardley-maps",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",

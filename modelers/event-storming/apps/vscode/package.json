@@ -16,7 +16,7 @@
     "directory": "modelers/event-storming/apps/vscode"
   },
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
-  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/apps/vscode#readme",
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/event-storming",
   "license": "MIT",
   "engines": {
     "vscode": "^1.96.0"

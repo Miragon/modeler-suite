@@ -56,7 +56,7 @@ Place Order -> #agg_order_place
 
 - **In the browser:** [event-storming.modeler.miragon.io](https://event-storming.modeler.miragon.io). Open or drop a board; **Share** copies a link that holds the whole board.
 - **In VS Code:** the [Event Storming Modeler](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.event-storming-modeler) opens `.storm` files as boards, with the text side by side. Also on [Open VSX](https://open-vsx.org/extension/miragon-gmbh/event-storming-modeler).
-- **In Orca:** [open the plugin in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/event-storming-modeler): each change your coding agent writes to the board shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/apps/orca#readme)).
+- **In Orca:** [open the plugin in Orca](https://orca.dev/plugins/miragon/orca-plugins/event-storming-modeler): each change your coding agent writes to the board shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/apps/orca#readme)).
 - **With Claude Code:** the [`event-storming-modeler` plugin](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming/plugins/event-storming-modeler#readme) drafts a board from your notes or reviews one.
 - **In your own app:** `npm install @miragon/event-storming-renderer`
 

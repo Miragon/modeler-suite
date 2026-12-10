@@ -1095,6 +1095,12 @@ zero runtime dependencies (the smoke driver's two peers optional, mirrored by ex
 devDependencies, loaded lazily and by nothing else), the exact devDependency pins, the token-only
 stylesheets and the published files (`dist`, `src` without its tests, `API.md` and the notices).
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 MIT. The inlined Lucide icons are ISC (© Lucide Icons and Contributors), and `check`, `circle-x`,

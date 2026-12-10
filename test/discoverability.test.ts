@@ -77,3 +77,65 @@ describe("the listings against the packages and extensions", () => {
     },
   );
 });
+
+// Every listing a store or registry shows names Miragon as its maker and points to its other
+// tools, in a Credits section before the licence, as the `write-readme` skill of Miragon/skills
+// sets it.
+describe("Miragon as the maker of every published listing", () => {
+  const MIRAGON = "https://miragon.io/";
+  const BUILT_BY_MIRAGON = `Built and maintained by [Miragon](${MIRAGON}), a consultancy for process automation and software architecture.`;
+  const LOOKING_FOR_MORE = `Looking for more? See [our other tools](${MIRAGON}tools/).`;
+
+  const publicPackageFolders = [
+    join(ROOT, "packages", "api"),
+    join(ROOT, "packages", "shell"),
+    ...modelers.flatMap(({ root }) =>
+      readdirSync(join(root, "packages")).map((folder) => join(root, "packages", folder)),
+    ),
+  ].filter((folder) => {
+    const path = join(folder, "package.json");
+    return existsSync(path) && readManifest(path).private !== true;
+  });
+
+  const listingReadmes = [
+    join(ROOT, "README.md"),
+    join(ROOT, "extensions", "modeler-collection", "README.md"),
+    ...publicPackageFolders.map((folder) => join(folder, "README.md")),
+    ...modelers.flatMap(({ root }) => [
+      join(root, "apps", "vscode", "README.md"),
+      join(root, "apps", "orca", "README.md"),
+    ]),
+  ].filter((path) => existsSync(path));
+
+  const orcaManifests = modelers
+    .map(({ root }) => join(root, "apps", "orca", "orca-plugin.json"))
+    .filter((path) => existsSync(path));
+
+  const relative = (path: string) => path.slice(ROOT.length);
+
+  it.each(publicPackageFolders.map(relative))("%s names Miragon GmbH as its author", (folder) => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, folder, "package.json"), "utf8")) as {
+      author?: unknown;
+    };
+    expect(manifest.author).toEqual({ name: "Miragon GmbH", url: MIRAGON });
+  });
+
+  it.each(orcaManifests.map(relative))("%s names Miragon GmbH as its author", (path) => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, path), "utf8")) as { author?: unknown };
+    expect(manifest.author).toEqual({ name: "Miragon GmbH", url: MIRAGON });
+  });
+
+  it.each(modelers)("$name's extension links its docs as homepage", ({ listing, extension }) => {
+    expect(extension.homepage).toBe(listing!.docsUrl);
+  });
+
+  it.each(listingReadmes.map(relative))("%s credits Miragon before its licence", (path) => {
+    const sections = readFileSync(join(ROOT, path), "utf8").split(/^## /m);
+    const credits = sections.findIndex((section) => section.startsWith("Credits\n"));
+    const licence = sections.findIndex((section) => /^Licen[cs]e/.test(section));
+    const [built, more] = sections[credits]?.split("\n\n").slice(1) ?? [];
+    expect(built?.slice(0, BUILT_BY_MIRAGON.length)).toBe(BUILT_BY_MIRAGON);
+    expect(more?.trim()).toBe(LOOKING_FOR_MORE);
+    expect(licence).toBe(credits + 1);
+  });
+});

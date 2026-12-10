@@ -8,7 +8,7 @@
 Seven modelers for the notations teams use to think about their business and their systems:
 Wardley Maps, Event Storming, Team Topologies, Context Maps, Value Chain, the C4 model and the
 Business Model Canvas. Each
-one runs in the browser, in VS Code and in [Orca](https://www.onorca.dev).
+one runs in the browser, in VS Code and in [Orca](https://orca.dev).
 
 [Documentation](https://miragon.github.io/modeler-suite/) ·
 [Extension pack](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.miragon-modeler-collection) ·
@@ -38,7 +38,7 @@ in a text editor, or let your AI assistant write it.
 | [C4 model](modelers/c4/README.md)                                 | `.c4`, `.dsl` (Structurizr DSL)                       | [c4.modeler.miragon.io](https://c4.modeler.miragon.io)                                       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.c4-modeler) · [Open VSX](https://open-vsx.org/extension/miragon-gmbh/c4-modeler)                           |
 | [Business Model Canvas](modelers/business-model-canvas/README.md) | `.bmc` (YAML: the nine blocks and their stickies)     | [business-model-canvas.modeler.miragon.io](https://business-model-canvas.modeler.miragon.io) | [Marketplace](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.business-model-canvas-modeler)                                                                             |
 
-Every modeler above except C4 is also an [Orca](https://www.onorca.dev) plugin (Orca 1.4.252 or
+Every modeler above except C4 is also an [Orca](https://orca.dev) plugin (Orca 1.4.252 or
 later): search for **Miragon** in Settings → Plugins, or see
 [Miragon/orca-plugins](https://github.com/Miragon/orca-plugins#install). Each modeler's README
 covers its features, its file format and its npm packages.
@@ -111,8 +111,11 @@ implement them, not affiliated with or endorsed by their authors.
   the modeler carries that attribution. The hints are Miragon's own. This project is not affiliated
   with or endorsed by Strategyzer AG.
 
-The canvases are built on [diagram-js](https://github.com/bpmn-io/diagram-js) by bpmn.io (MIT),
-the board's on [React Flow](https://github.com/xyflow/xyflow) by xyflow (MIT).
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. The canvases build on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/), the board on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
 
 ## License
 

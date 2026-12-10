@@ -58,7 +58,7 @@ value-propositions:
 
 - **In the browser:** [business-model-canvas.modeler.miragon.io](https://business-model-canvas.modeler.miragon.io)
 - **In VS Code:** the [Business Model Canvas Modeler](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.business-model-canvas-modeler) opens `.bmc` files as canvases, with the text side by side. Also on [Open VSX](https://open-vsx.org/extension/miragon-gmbh/business-model-canvas-modeler).
-- **In Orca:** [open the plugin in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/business-model-canvas-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/business-model-canvas/apps/orca#readme)).
+- **In Orca:** [open the plugin in Orca](https://orca.dev/plugins/miragon/orca-plugins/business-model-canvas-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/business-model-canvas/apps/orca#readme)).
 - **With Claude Code:** the [`business-model-canvas-modeler` plugin](https://github.com/Miragon/modeler-suite/tree/main/modelers/business-model-canvas/plugins/business-model-canvas-modeler#readme) drafts a canvas from your notes or reviews one.
 
 The modeler publishes no npm package.

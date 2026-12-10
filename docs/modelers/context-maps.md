@@ -61,7 +61,7 @@ A `.cm` or `.cm.json` file is small, readable JSON: a list of contexts and the r
 
 - **In the browser:** [context-maps.modeler.miragon.io](https://context-maps.modeler.miragon.io)
 - **In VS Code:** the [Context Maps Modeler](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.context-maps-modeler) opens your maps as diagrams, with the JSON side by side. Also on [Open VSX](https://open-vsx.org/extension/miragon-gmbh/context-maps-modeler).
-- **In Orca:** [open the plugin in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/context-maps-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/context-maps/apps/orca#readme)).
+- **In Orca:** [open the plugin in Orca](https://orca.dev/plugins/miragon/orca-plugins/context-maps-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/context-maps/apps/orca#readme)).
 - **In your own app:** `npm install @miragon/context-maps-renderer`
 
 ## Next steps

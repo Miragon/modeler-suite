@@ -5,14 +5,14 @@
 ![Miragon Modeler for the Business Model Canvas: business models from plain .bmc files, edited by you and your agents](images/cover.webp)
 
 See the business models your agent writes, and edit them right next to it. In
-[Orca](https://www.onorca.dev), a `.bmc` file opens as a Business Model Canvas instead of text: the
+[Orca](https://orca.dev), a `.bmc` file opens as a Business Model Canvas instead of text: the
 nine building blocks of a business model, with stickies in tape colours that mean what your team
 makes them mean, and notes for what you still have to test. The file stays plain text (YAML), so
 your agent reads and writes it like code.
 
 Free and open source (MIT). No account, no network access, and it sees only the file you open.
 
-**[Open in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/business-model-canvas-modeler)**
+**[Open in Orca](https://orca.dev/plugins/miragon/orca-plugins/business-model-canvas-modeler)**
 
 ## Get started
 
@@ -75,4 +75,12 @@ picture carries the canvas's attribution, and the `.bmc` file stays the source y
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/business-model-canvas/LICENSE)
