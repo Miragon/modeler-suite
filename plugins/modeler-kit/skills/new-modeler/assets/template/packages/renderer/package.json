@@ -8,6 +8,10 @@
     "url": "git+https://github.com/Miragon/__REPO__.git",
     "directory": "packages/renderer"
   },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
   "homepage": "https://github.com/Miragon/__REPO__/tree/main/packages/renderer#readme",
   "bugs": "https://github.com/Miragon/__REPO__/issues",
   "type": "module",

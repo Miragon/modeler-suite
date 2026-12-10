@@ -185,3 +185,5 @@ npm run team-topologies typecheck                        # tsc, compiled WITHOUT
 ## License
 
 [MIT](../../LICENSE).
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

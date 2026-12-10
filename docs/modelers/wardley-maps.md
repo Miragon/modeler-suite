@@ -60,7 +60,7 @@ Online Order -> Meal Planner
 
 - **In the browser:** [wardley-maps.modeler.miragon.io](https://wardley-maps.modeler.miragon.io). Open or drop a file, or paste OWM text; **Share** copies a link that holds the whole map.
 - **In VS Code:** the [Wardley Mapping Modeler](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.wardley-mapping-modeler) opens your maps as diagrams, with the text side by side. Also on [Open VSX](https://open-vsx.org/extension/miragon-gmbh/wardley-mapping-modeler).
-- **In Orca:** [open the plugin in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/wardley-maps-modeler): each change your coding agent writes to the map shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps/apps/orca#readme)).
+- **In Orca:** [open the plugin in Orca](https://orca.dev/plugins/miragon/orca-plugins/wardley-maps-modeler): each change your coding agent writes to the map shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps/apps/orca#readme)).
 - **With Claude Code:** the [`wardley-maps-modeler` plugin](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps/plugins/wardley-maps-modeler#readme) drafts a map from your strategy notes or reviews one.
 
 In your own app: `npm install @miragon/wardley-renderer`

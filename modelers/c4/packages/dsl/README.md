@@ -120,3 +120,5 @@ Part of the [C4 Modeler](../../README.md) in the
 ## License
 
 [MIT](../../LICENSE).
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

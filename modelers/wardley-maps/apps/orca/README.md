@@ -5,13 +5,13 @@
 ![Miragon Modeler for Wardley Maps: Wardley maps from plain .wmap files, edited by you and your agents](images/cover.webp)
 
 See the [Wardley maps](https://learnwardleymapping.com/) your agent writes, and edit them right
-next to it. In [Orca](https://www.onorca.dev), a `.wmap` or `.owm` file opens as a map instead of
+next to it. In [Orca](https://orca.dev), a `.wmap` or `.owm` file opens as a map instead of
 text. The file stays plain text in the [Online Wardley Maps](https://onlinewardleymaps.com/)
 format, so your agent reads and writes it like code.
 
 Free and open source (MIT). No account, no network access, and it sees only the file you open.
 
-**[Open in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/wardley-maps-modeler)**
+**[Open in Orca](https://orca.dev/plugins/miragon/orca-plugins/wardley-maps-modeler)**
 
 ## Get started
 
@@ -82,4 +82,4 @@ you can ask it to draft a map from your strategy notes or to review one:
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

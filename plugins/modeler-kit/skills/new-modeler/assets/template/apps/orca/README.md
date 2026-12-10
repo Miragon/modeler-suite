@@ -1,6 +1,6 @@
 # __DISPLAY_NAME__ Modeler for Orca
 
-View and edit __DISPLAY_NAME__ diagrams in [Orca](https://www.onorca.dev): a `.__EXT__` file opens
+View and edit __DISPLAY_NAME__ diagrams in [Orca](https://orca.dev): a `.__EXT__` file opens
 as a canvas instead of text. The file stays plain text, so your agent reads and writes it like
 code, and Orca keeps its dirty state and saving.
 
@@ -10,3 +10,5 @@ code, and Orca keeps its dirty state and saving.
 - **+** in the tab bar starts a new diagram from the example.
 - Export the diagram as PNG or SVG from the canvas's menu.
 - Needs the Orca desktop app, version 1.4.252 or later.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

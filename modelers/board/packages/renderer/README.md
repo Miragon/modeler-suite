@@ -163,3 +163,5 @@ package's own sources.
 
 Part of the [Modeler Board](https://github.com/Miragon/modeler-suite/tree/main/modelers/board) in
 the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

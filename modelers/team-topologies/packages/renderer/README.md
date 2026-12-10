@@ -363,3 +363,5 @@ npm run team-topologies typecheck
 ## License
 
 [MIT](../../LICENSE). diagram-js and its dependencies are MIT / ISC / Apache-2.0.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

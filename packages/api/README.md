@@ -1148,3 +1148,5 @@ Recommendations today, proposed as hard laws for the next major:
 ## License
 
 MIT
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

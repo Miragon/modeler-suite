@@ -92,3 +92,5 @@ Part of the [Wardley Maps Modeler](https://github.com/Miragon/modeler-suite/tree
 ## License
 
 MIT
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

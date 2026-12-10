@@ -98,3 +98,5 @@ A complete example lives in
 ## License
 
 [MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/value-chain/LICENSE)
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

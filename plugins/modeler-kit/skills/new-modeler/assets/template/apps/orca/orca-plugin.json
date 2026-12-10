@@ -7,7 +7,7 @@
   "description": "Open .__EXT__ files as __DISPLAY_NAME__ diagrams, and keep an agent's changes to the file merged with yours.",
   "author": {
     "name": "Miragon GmbH",
-    "url": "https://www.miragon.io"
+    "url": "https://miragon.io/"
   },
   "repository": "https://github.com/Miragon/__REPO__",
   "license": "MIT",

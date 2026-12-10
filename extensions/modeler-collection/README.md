@@ -64,4 +64,4 @@ Team Topologies and the Business Model Canvas:
 ·
 [Source](https://github.com/Miragon/modeler-suite/tree/main/extensions/modeler-collection)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

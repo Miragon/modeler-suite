@@ -7,7 +7,7 @@
   "description": "Open .vc and .vc.json files as value chain diagrams: model process steps, org units and their connections, and keep an agent's changes to the file merged with yours.",
   "author": {
     "name": "Miragon GmbH",
-    "url": "https://www.miragon.io"
+    "url": "https://miragon.io/"
   },
   "repository": "https://github.com/Miragon/modeler-suite",
   "homepage": "https://miragon.github.io/modeler-suite/",

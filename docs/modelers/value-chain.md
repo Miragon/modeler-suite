@@ -59,7 +59,7 @@ A `.vc` or `.vc.json` file is deterministic JSON: a list of elements with their 
 ## Use it where you work
 
 - **In VS Code:** the [Value Chain Modeler](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.value-chain-modeler) opens `.vc` files as diagrams, with the text side by side. Also on [Open VSX](https://open-vsx.org/extension/miragon-gmbh/value-chain-modeler).
-- **In Orca:** [open the plugin in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/value-chain-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/value-chain/apps/orca#readme)).
+- **In Orca:** [open the plugin in Orca](https://orca.dev/plugins/miragon/orca-plugins/value-chain-modeler): each change your coding agent writes shows up as it happens ([what it does in Orca](https://github.com/Miragon/modeler-suite/tree/main/modelers/value-chain/apps/orca#readme)).
 - **In your own app:** `npm install @miragon/value-chain-renderer`
 - **In the browser, from source:** the web app has no public deployment yet. `npm run value-chain dev:webapp` opens it at `http://localhost:5181`.
 

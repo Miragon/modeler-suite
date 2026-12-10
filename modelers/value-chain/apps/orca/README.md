@@ -5,14 +5,14 @@
 ![Miragon Modeler for Value Chain: Value chains from plain .vc files, edited by you and your agents](images/cover.webp)
 
 See the value chains your agent writes, and edit them right next to it. In
-[Orca](https://www.onorca.dev), a `.vc` or `.vc.json` file opens as a value chain diagram in the
+[Orca](https://orca.dev), a `.vc` or `.vc.json` file opens as a value chain diagram in the
 style of ARIS (Wertschöpfungskettendiagramme) instead of text: the steps that create value, how
 they break down, and the organizational units that own them. The file stays plain JSON, so your
 agent reads and writes it like code.
 
 Free and open source (MIT). No account, no network access, and it sees only the file you open.
 
-**[Open in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/value-chain-modeler)**
+**[Open in Orca](https://orca.dev/plugins/miragon/orca-plugins/value-chain-modeler)**
 
 ## Get started
 
@@ -69,4 +69,4 @@ Export a diagram as PNG or SVG from the menu. Orca's save dialog asks where to p
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

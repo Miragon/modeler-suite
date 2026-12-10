@@ -4,7 +4,7 @@ import { withBase } from "vitepress";
 type Client = { name: string; href: string; icon: keyof typeof icons };
 
 const marketplace = (id: string) => `https://marketplace.visualstudio.com/items?itemName=${id}`;
-const orca = (slug: string) => `https://www.onorca.dev/plugins/miragon/orca-modelers/${slug}`;
+const orca = (slug: string) => `https://orca.dev/plugins/miragon/orca-plugins/${slug}`;
 const npm = (name: string) => `https://www.npmjs.com/package/${name}`;
 
 const icons = {

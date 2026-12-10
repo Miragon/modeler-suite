@@ -8,6 +8,10 @@
     "url": "git+https://github.com/Miragon/__REPO__.git",
     "directory": "packages/dsl"
   },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
   "homepage": "https://github.com/Miragon/__REPO__/tree/main/packages/dsl#readme",
   "bugs": "https://github.com/Miragon/__REPO__/issues",
   "type": "module",

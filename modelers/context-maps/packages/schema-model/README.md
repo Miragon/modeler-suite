@@ -179,3 +179,5 @@ npm run context-maps typecheck                        # tsc, compiled WITHOUT th
 ## License
 
 [MIT](../../LICENSE).
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

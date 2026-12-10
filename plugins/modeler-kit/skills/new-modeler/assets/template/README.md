@@ -38,3 +38,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, releases and the checks CI r
 ## License
 
 MIT
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

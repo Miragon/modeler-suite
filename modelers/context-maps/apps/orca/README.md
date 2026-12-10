@@ -5,14 +5,14 @@
 ![Miragon Modeler for Context Maps: Context maps from plain .cm files, edited by you and your agents](images/cover.webp)
 
 See the context maps your agent writes, and edit them right next to it. In
-[Orca](https://www.onorca.dev), a `.cm` or `.cm.json` file opens as a map of the strategic view of
+[Orca](https://orca.dev), a `.cm` or `.cm.json` file opens as a map of the strategic view of
 Domain-Driven Design instead of text: the bounded contexts of a business, how important each one
 is, and how their teams work together. The file stays plain JSON, so your agent reads and writes
 it like code.
 
 Free and open source (MIT). No account, no network access, and it sees only the file you open.
 
-**[Open in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/context-maps-modeler)**
+**[Open in Orca](https://orca.dev/plugins/miragon/orca-plugins/context-maps-modeler)**
 
 ## Get started
 
@@ -78,4 +78,4 @@ CML. Orca's save dialog asks where to put the file. The `.cm` file stays the sou
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

@@ -17,6 +17,10 @@
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "modelers/event-storming/packages/transforms"
   },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
   "homepage": "https://miragon.github.io/modeler-suite/modelers/event-storming",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",

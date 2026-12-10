@@ -169,3 +169,5 @@ Part of the [C4 Modeler](../../README.md) in the
 
 [MIT](../../LICENSE). The icons are [Lucide](https://lucide.dev) (ISC), inlined with their notice;
 the drawing runs on diagram-js (MIT).
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

@@ -5,14 +5,14 @@
 ![Miragon Modeler for Team Topologies: Team Topologies diagrams from plain .tt files, edited by you and your agents](images/cover.webp)
 
 See the team topologies your agent writes, and edit them right next to it. In
-[Orca](https://www.onorca.dev), a `.tt` or `.ttm.json` file opens as a
+[Orca](https://orca.dev), a `.tt` or `.ttm.json` file opens as a
 [Team Topologies](https://teamtopologies.com/) diagram instead of text: the teams, how they
 interact, and the flow of change. The file stays plain JSON, so your agent reads and writes it
 like code.
 
 Free and open source (MIT). No account, no network access, and it sees only the file you open.
 
-**[Open in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/team-topologies-modeler)**
+**[Open in Orca](https://orca.dev/plugins/miragon/orca-plugins/team-topologies-modeler)**
 
 ## Get started
 
@@ -89,5 +89,7 @@ organisation or to review one:
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-Made by [Miragon](https://www.miragon.io). MIT licence. "Team Topologies" is a trademark of Team
-Topologies Ltd; this is an independent tool that implements their openly published notation.
+"Team Topologies" is a trademark of Team Topologies Ltd; this is an independent tool that
+implements their openly published notation.
+
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

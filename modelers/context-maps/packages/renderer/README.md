@@ -252,3 +252,5 @@ dialog and the legend, and the team glyph on the canvas are [Lucide](https://luc
 and supporting subdomains are notation glyphs, the paths of
 [Material Icons](https://github.com/google/material-design-icons) `star` and `pan_tool` (Apache-2.0,
 © Google LLC), copied into `src/draw/subdomainGlyphs.ts`.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

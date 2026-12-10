@@ -326,3 +326,5 @@ explore mode's chips (`chevron-up`, `chevron-down`) are copied from [Lucide](htt
 
 The other icons (the anchor, accelerator and deaccelerator glyphs of the canvas and the palette)
 are [Material Icons](https://fonts.google.com/icons) by Google, under the Apache License 2.0.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

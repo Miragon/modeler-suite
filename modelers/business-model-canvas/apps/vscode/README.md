@@ -93,4 +93,4 @@ changes. For Claude Code, the `business-model-canvas-modeler` plugin teaches the
 ·
 [Third-party licences](https://github.com/Miragon/modeler-suite/blob/main/modelers/business-model-canvas/apps/vscode/THIRD_PARTY_NOTICES.md)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

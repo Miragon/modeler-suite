@@ -18,6 +18,10 @@
     "url": "git+https://github.com/Miragon/modeler-suite.git",
     "directory": "packages/shell"
   },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
   "homepage": "https://miragon.github.io/modeler-suite/platform/shell",
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
   "type": "module",

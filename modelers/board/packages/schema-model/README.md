@@ -106,3 +106,5 @@ the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
 ## Licence
 
 [MIT](../../LICENSE).
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

@@ -42,7 +42,7 @@
     "color": "#1A2A3A",
     "theme": "dark"
   },
-  "homepage": "https://www.miragon.io",
+  "homepage": "https://miragon.io/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",

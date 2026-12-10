@@ -1109,3 +1109,5 @@ default; `build.rolldownOptions.output.comments.legal: true` keeps the notice in
 [notes]: https://github.com/Miragon/modeler-suite/blob/main/docs/shell/implementation-notes.md
 [api]: https://github.com/Miragon/modeler-suite/blob/main/packages/shell/API.md
 [board-deviations]: https://github.com/Miragon/modeler-suite/blob/main/modelers/board/docs/ide-editor.md#three-deviations-under-the-shell-each-with-an-end
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

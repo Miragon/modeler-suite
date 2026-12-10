@@ -101,3 +101,5 @@ Part of the [Event Storming Modeler](https://github.com/Miragon/modeler-suite/tr
 ## License
 
 MIT
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

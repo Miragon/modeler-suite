@@ -164,3 +164,5 @@ empty-file hint. For PNG use `svgToPng(svg, { background: COLORS.surround })` of
 [Lucide](https://lucide.dev) icons are ISC (© Lucide Icons and Contributors); `trash` derives from
 Feather, MIT (© Cole Bemis), as Lucide's LICENSE lists it. The bundle keeps both notices as a
 legal comment.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

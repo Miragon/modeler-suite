@@ -175,7 +175,7 @@ filter or an import queue of its own. Undo is VS Code's.
 
 ### Orca
 
-`apps/orca` is the same editor as an [Orca](https://www.onorca.dev) custom editor (template:
+`apps/orca` is the same editor as an [Orca](https://orca.dev) custom editor (template:
 [`apps/orca/`](../assets/template/apps/orca/)). Orca keeps the file, its dirty state, saving and
 read-only tabs; the editor owns undo. `orcaEditorHost` needs the notation's `merge`, a
 `ModelTextMerge` of the contract that Orca calls when an agent writes the file under the user's

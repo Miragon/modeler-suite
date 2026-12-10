@@ -99,3 +99,5 @@ Part of the [C4 Modeler](../../README.md) in the
 ## License
 
 [MIT](../../LICENSE). `@dagrejs/dagre` and the graphlib inside it are MIT as well.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

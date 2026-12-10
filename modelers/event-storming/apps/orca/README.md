@@ -5,14 +5,14 @@
 ![Miragon Modeler for Event Storming: Event Storming boards from plain .storm files, edited by you and your agents](images/cover.webp)
 
 See the [Event Storming](https://www.eventstorming.com) boards your agent writes, and edit them
-right next to it. In [Orca](https://www.onorca.dev), a `.storm` file opens as a board of sticky
+right next to it. In [Orca](https://orca.dev), a `.storm` file opens as a board of sticky
 notes instead of text: domain events on a timeline, the commands that trigger them, and the
 people, policies and systems around them. The file stays plain text, so your agent reads and
 writes it like code.
 
 Free and open source (MIT). No account, no network access, and it sees only the file you open.
 
-**[Open in Orca](https://www.onorca.dev/plugins/miragon/orca-modelers/event-storming-modeler)**
+**[Open in Orca](https://orca.dev/plugins/miragon/orca-plugins/event-storming-modeler)**
 
 ## Get started
 
@@ -88,4 +88,4 @@ format, so you can ask it to draft a board from your notes or to review one:
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

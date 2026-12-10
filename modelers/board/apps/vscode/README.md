@@ -146,4 +146,4 @@ Report a problem or an idea in the
 [issues of the modeler suite](https://github.com/Miragon/modeler-suite/issues). The source is in
 the [modeler suite](https://github.com/Miragon/modeler-suite), under `modelers/board`.
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

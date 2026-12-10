@@ -13,3 +13,5 @@ diagram, opens the example and puts the source beside the canvas.
   **File › New File…** as **New __DISPLAY_NAME__ Diagram from Example**).
 - **__DISPLAY_NAME__: Open Source to the Side**: the text beside the diagram, also a button in the
   diagram's editor title; **Open Diagram to the Side** in the text editor's title does the reverse.
+
+Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

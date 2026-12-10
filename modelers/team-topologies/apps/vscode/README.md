@@ -95,4 +95,4 @@ your organisation or to review one:
 ·
 [Third-party licences](https://github.com/Miragon/modeler-suite/blob/main/modelers/team-topologies/apps/vscode/THIRD_PARTY_NOTICES.md)
 
-Made by [Miragon](https://www.miragon.io). MIT licence.
+MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
