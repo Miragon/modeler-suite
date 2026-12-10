@@ -79,10 +79,12 @@ describe("the listings against the packages and extensions", () => {
 });
 
 // Every listing a store or registry shows names Miragon as its maker and points to its other
-// tools, the same way everywhere (the `write-readme` skill of Miragon/skills sets the line).
+// tools, in a Credits section before the licence, as the `write-readme` skill of Miragon/skills
+// sets it.
 describe("Miragon as the maker of every published listing", () => {
   const MIRAGON = "https://miragon.io/";
-  const MADE_BY_MIRAGON = `Made by [Miragon](${MIRAGON}) · [More tools](${MIRAGON}tools/)`;
+  const BUILT_BY_MIRAGON = `Built and maintained by [Miragon](${MIRAGON}), a consultancy for process automation and software architecture.`;
+  const LOOKING_FOR_MORE = `Looking for more? See [our other tools](${MIRAGON}tools/).`;
 
   const publicPackageFolders = [
     join(ROOT, "packages", "api"),
@@ -127,8 +129,13 @@ describe("Miragon as the maker of every published listing", () => {
     expect(extension.homepage).toBe(listing!.docsUrl);
   });
 
-  it.each(listingReadmes.map(relative))("%s ends with the Made by Miragon line", (path) => {
-    const lines = readFileSync(join(ROOT, path), "utf8").trimEnd().split("\n");
-    expect(lines.at(-1)).toContain(MADE_BY_MIRAGON);
+  it.each(listingReadmes.map(relative))("%s credits Miragon before its licence", (path) => {
+    const sections = readFileSync(join(ROOT, path), "utf8").split(/^## /m);
+    const credits = sections.findIndex((section) => section.startsWith("Credits\n"));
+    const licence = sections.findIndex((section) => /^Licen[cs]e/.test(section));
+    const [built, more] = sections[credits]?.split("\n\n").slice(1) ?? [];
+    expect(built?.slice(0, BUILT_BY_MIRAGON.length)).toBe(BUILT_BY_MIRAGON);
+    expect(more?.trim()).toBe(LOOKING_FOR_MORE);
+    expect(licence).toBe(credits + 1);
   });
 });

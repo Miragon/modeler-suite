@@ -1145,8 +1145,12 @@ Recommendations today, proposed as hard laws for the next major:
     (guide §13.5); a host that owns it passes `undoRedoKeys: false` and undoes
     through its document, and L4 defines undo across an import.
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 MIT
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

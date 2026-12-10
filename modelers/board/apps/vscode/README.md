@@ -146,4 +146,12 @@ Report a problem or an idea in the
 [issues of the modeler suite](https://github.com/Miragon/modeler-suite/issues). The source is in
 the [modeler suite](https://github.com/Miragon/modeler-suite), under `modelers/board`.
 
-MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/board/LICENSE)

@@ -75,4 +75,12 @@ picture carries the canvas's attribution, and the `.bmc` file stays the source y
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/business-model-canvas/LICENSE)

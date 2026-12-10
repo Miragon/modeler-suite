@@ -111,11 +111,12 @@ implement them, not affiliated with or endorsed by their authors.
   the modeler carries that attribution. The hints are Miragon's own. This project is not affiliated
   with or endorsed by Strategyzer AG.
 
-The canvases are built on [diagram-js](https://github.com/bpmn-io/diagram-js) by bpmn.io (MIT),
-the board's on [React Flow](https://github.com/xyflow/xyflow) by xyflow (MIT).
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. The canvases build on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/), the board on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
 
 ## License
 
 Distributed under the [MIT License](LICENSE).
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

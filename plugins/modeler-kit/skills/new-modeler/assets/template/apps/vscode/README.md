@@ -14,4 +14,12 @@ diagram, opens the example and puts the source beside the canvas.
 - **__DISPLAY_NAME__: Open Source to the Side**: the text beside the diagram, also a button in the
   diagram's editor title; **Open Diagram to the Side** in the text editor's title does the reverse.
 
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/__REPO__/blob/main/LICENSE)

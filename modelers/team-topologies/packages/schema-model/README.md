@@ -182,8 +182,12 @@ npm run team-topologies test                             # Vitest unit tests
 npm run team-topologies typecheck                        # tsc, compiled WITHOUT the DOM lib
 ```
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 [MIT](../../LICENSE).
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

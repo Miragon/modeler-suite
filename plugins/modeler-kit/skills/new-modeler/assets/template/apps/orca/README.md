@@ -11,4 +11,12 @@ code, and Orca keeps its dirty state and saving.
 - Export the diagram as PNG or SVG from the canvas's menu.
 - Needs the Orca desktop app, version 1.4.252 or later.
 
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/__REPO__/blob/main/LICENSE)

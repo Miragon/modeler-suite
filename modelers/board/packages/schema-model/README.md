@@ -103,8 +103,12 @@ npm run board typecheck
 Part of the [Modeler Board](https://github.com/Miragon/modeler-suite/tree/main/modelers/board) in
 the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## Licence
 
 [MIT](../../LICENSE).
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

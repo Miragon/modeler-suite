@@ -89,7 +89,12 @@ organisation or to review one:
 [Source and contributing](../../../../CONTRIBUTING.md#orca-plugins) ·
 [All Miragon modelers for Orca](https://github.com/Miragon/orca-plugins)
 
-"Team Topologies" is a trademark of Team Topologies Ltd; this is an independent tool that
-implements their openly published notation.
+## Credits
 
-MIT licence. Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
+## License
+
+[MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/team-topologies/LICENSE). "Team Topologies" is a trademark of Team Topologies Ltd; this is an independent tool that implements their openly published notation.

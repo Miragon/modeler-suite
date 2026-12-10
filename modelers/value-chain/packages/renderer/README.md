@@ -158,11 +158,15 @@ empty-file hint. For PNG use `svgToPng(svg, { background: COLORS.surround })` of
   drops for a row of sub-steps or as the ARIS rake for a column.
 - **assignment**: plain solid edge between an organizational unit and a step.
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 [MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/value-chain/LICENSE). The inlined
 [Lucide](https://lucide.dev) icons are ISC (© Lucide Icons and Contributors); `trash` derives from
 Feather, MIT (© Cole Bemis), as Lucide's LICENSE lists it. The bundle keeps both notices as a
 legal comment.
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

@@ -152,6 +152,12 @@ What the board writes, and what a host may read or style:
   a `perspective`, a `contain` or a `will-change`: an armed editor's fixed popups are placed
   against the window.
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/) and [Yjs](https://github.com/yjs/yjs).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## Licence and notices
 
 [MIT](../../LICENSE). The built sheet carries two works of others, React Flow's sheet
@@ -163,5 +169,3 @@ package's own sources.
 
 Part of the [Modeler Board](https://github.com/Miragon/modeler-suite/tree/main/modelers/board) in
 the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

@@ -89,8 +89,12 @@ locateUrlAddresses("title Shop\nurl Payment [details/payment.wmap]\n");
 
 Part of the [Wardley Maps Modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps) in the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 MIT
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

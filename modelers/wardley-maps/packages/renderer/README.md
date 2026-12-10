@@ -273,6 +273,12 @@ No fonts ship and nothing loads from a CDN. Provide Geist, e.g.
 
 Part of the [Wardley Maps Modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps) in the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 MIT
@@ -326,5 +332,3 @@ explore mode's chips (`chevron-up`, `chevron-down`) are copied from [Lucide](htt
 
 The other icons (the anchor, accelerator and deaccelerator glyphs of the canvas and the palette)
 are [Material Icons](https://fonts.google.com/icons) by Google, under the Apache License 2.0.
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

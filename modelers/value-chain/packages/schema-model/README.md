@@ -95,8 +95,12 @@ too-deep nestings.
 A complete example lives in
 [`example/porter.vc.json`](https://github.com/Miragon/modeler-suite/blob/main/modelers/value-chain/example/porter.vc.json).
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 [MIT](https://github.com/Miragon/modeler-suite/blob/main/modelers/value-chain/LICENSE)
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

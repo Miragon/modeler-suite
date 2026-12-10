@@ -96,8 +96,12 @@ Part of the [C4 Modeler](../../README.md) in the
 `npm run build -w @miragon/c4-layout` (the renderer's and the dsl's tests read `dist`); test and lint with `npm run c4 test` and
 `npm run c4 lint` from the suite's root.
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [dagre](https://github.com/dagrejs/dagre).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 [MIT](../../LICENSE). `@dagrejs/dagre` and the graphlib inside it are MIT as well.
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

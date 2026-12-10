@@ -35,8 +35,12 @@ npm run dev:webapp:plain     # the web app on plain Vite, http://127.0.0.1:5180
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, releases and the checks CI runs.
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 MIT
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)

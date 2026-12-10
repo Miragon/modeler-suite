@@ -165,9 +165,13 @@ Part of the [C4 Modeler](../../README.md) in the
 [Miragon modeler suite](https://github.com/Miragon/modeler-suite): `npm run c4 build`, `test`,
 `test:browser` and `lint` from the suite's root.
 
+## Credits
+
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).
+
+Looking for more? See [our other tools](https://miragon.io/tools/).
+
 ## License
 
 [MIT](../../LICENSE). The icons are [Lucide](https://lucide.dev) (ISC), inlined with their notice;
 the drawing runs on diagram-js (MIT).
-
-Made by [Miragon](https://miragon.io/) · [More tools](https://miragon.io/tools/)
