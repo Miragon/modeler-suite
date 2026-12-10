@@ -165,8 +165,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   `dependencies` only. Of the board, the schema model and the renderer are public; its files and
   host packages and its apps stay `private`.
 - The toolchain (TypeScript, Vitest, tsup, Vite, ESLint, Prettier, Playwright, …) is pinned once in
-  the root `package.json`, with `overrides` for `vite` and `@types/node`; a workspace declares only
-  what it alone needs. Keep `@playwright/test` in the `e2e` workspaces and `playwright-core` in
+  the root `package.json`; a workspace declares only what it alone needs. Keep `@playwright/test` in the `e2e` workspaces and `playwright-core` in
   `apps/vscode` on the root `playwright` version.
 - A root `overrides` entry also lifts a transitive dependency past a security advisory when no
   release of what pulls it in accepts the fix yet: `minimatch` 11.0.3 for GHSA-g3hv-75wg-m249,

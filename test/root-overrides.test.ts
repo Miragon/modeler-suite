@@ -1,5 +1,5 @@
 /**
- * The root `overrides`. Besides the toolchain (`vite`, `@types/node`), an override lifts a
+ * The root `overrides`. An override lifts a
  * transitive dependency past a security advisory when no release of the package that pulls it in
  * accepts the fixed version yet. Every override is an exact pin, as every dependency is, and every
  * copy in the lockfile is on it. The advisories below stay out of the lockfile: one is fixed by an
