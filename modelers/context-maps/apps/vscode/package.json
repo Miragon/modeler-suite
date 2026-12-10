@@ -300,8 +300,8 @@
     "package": "vsce package --no-dependencies -o context-maps-modeler.vsix"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/context-maps-cml": "0.1.8",
     "@miragon/context-maps-renderer": "0.10.1",
     "@miragon/context-maps-schema-model": "0.5.1",

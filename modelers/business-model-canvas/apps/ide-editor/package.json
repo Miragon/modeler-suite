@@ -17,7 +17,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist": "5.3.1",
     "@miragon/business-model-canvas-dsl": "0.3.0",
     "@miragon/business-model-canvas-renderer": "0.3.0",
     "@miragon/business-model-canvas-schema-model": "0.2.0",
