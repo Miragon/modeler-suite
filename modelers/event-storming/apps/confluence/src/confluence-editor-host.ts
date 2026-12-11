@@ -19,6 +19,8 @@ export interface ConfluenceEditorHostOptions {
   fullScreen?: FullScreenOptions | undefined;
   /** Realtime between the board's open copies; the poll then only backs it up. */
   signal?: BoardSignal | undefined;
+  /** Called with each version this board saved. */
+  onSaved?: ((version: number) => void) | undefined;
   saveDelayMs?: number | undefined;
   pollMs?: number | undefined;
 }
@@ -125,6 +127,7 @@ export function confluenceEditorHost(
         canWrite: () => editable && documentOptions.canWrite(),
         merge: options.merge,
         signal: options.signal,
+        onSaved: options.onSaved,
         saveDelayMs: options.saveDelayMs,
         pollMs: options.pollMs ?? (options.signal ? 60_000 : undefined),
         onConflict: (error, restoreMine) => {

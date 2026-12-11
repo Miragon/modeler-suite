@@ -2,6 +2,7 @@ import { Modal, realtime, requestConfluence, showFlag, view } from "@forge/bridg
 import { boardChannel } from "../../src/board-channel.js";
 import type { BoardSignal } from "../../src/board-signal.js";
 import { boardCustomContent } from "../../src/board-custom-content.js";
+import { boardPreviewAttachment } from "../../src/board-preview-attachment.js";
 import type { ConfluenceBridge } from "../../src/confluence-bridge.js";
 import { mountBoard } from "../../src/mount-board.js";
 
@@ -100,26 +101,28 @@ if (!contentId) {
   );
   const store = boardCustomContent(forgeBridge, contentId);
   /** In a page the board can open larger; its own view fills the content area already. */
-  mountBoard(
-    forgeBridge,
+  mountBoard({
+    bridge: forgeBridge,
     store,
-    inMacro || inModal
-      ? (flush) => ({
-          active: inModal,
-          toggle: inModal
-            ? async () => {
-                await flush();
-                await view.close();
-              }
-            : () =>
-                void new Modal({
-                  resource: "editor",
-                  size: "max",
-                  closeOnEscape: false,
-                  context: { contentId },
-                }).open(),
-        })
-      : undefined,
-    realtimeSignal(contentId),
-  );
+    fullScreen:
+      inMacro || inModal
+        ? (flush) => ({
+            active: inModal,
+            toggle: inModal
+              ? async () => {
+                  await flush();
+                  await view.close();
+                }
+              : () =>
+                  void new Modal({
+                    resource: "editor",
+                    size: "max",
+                    closeOnEscape: false,
+                    context: { contentId },
+                  }).open(),
+          })
+        : undefined,
+    signal: realtimeSignal(contentId),
+    preview: boardPreviewAttachment(forgeBridge, contentId),
+  });
 }

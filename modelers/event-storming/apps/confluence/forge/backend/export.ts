@@ -1,11 +1,12 @@
 import api from "@forge/api";
 import { outlineBoard } from "./board-text.js";
-import { confluenceBoards } from "./confluence-boards.js";
+import { confluenceBoards, type BoardPicture } from "./confluence-boards.js";
 
 /**
  * The embedded board in a page's PDF and Word export and in the page history. The export cannot
- * run the canvas, so it writes what the board says: its title with a link, the timeline and the
- * aggregates. It reads as the app, since an export may run without a user.
+ * run the canvas: it shows the picture the board keeps of itself (rendered in the browser after
+ * its saves), then what the board says as text, its timeline and aggregates. It reads as the app,
+ * since an export may run without a user.
  */
 interface ExportPayload {
   exportType?: string;
@@ -42,6 +43,12 @@ const bulletList = (items: readonly string[]): AdfNode => ({
   content: items.map((item) => ({ type: "listItem", content: [paragraph(text(item))] })),
 });
 const doc = (...content: AdfNode[]): AdfNode => ({ type: "doc", version: 1, content });
+/** Confluence's exports take a picture as a `data:` URL in an external media node. */
+const picture = ({ dataUrl, width, height }: BoardPicture): AdfNode => ({
+  type: "mediaSingle",
+  attrs: { layout: "center" },
+  content: [{ type: "media", attrs: { type: "external", url: dataUrl, width, height } }],
+});
 
 const MAX_TIMELINE = 200;
 
@@ -49,11 +56,19 @@ export async function adfExport(payload: ExportPayload): Promise<AdfNode> {
   const contentId = configuredBoardId(payload);
   if (!contentId) return doc(paragraph(text("Event Storming board: no board chosen yet.")));
   try {
-    const board = await confluenceBoards(api.asApp()).read(contentId);
+    const boards = confluenceBoards(api.asApp());
+    const [board, boardPicture] = await Promise.all([
+      boards.read(contentId),
+      boards.picture(contentId).catch((error: unknown) => {
+        console.warn("event-storming-confluence: no picture for the export", error);
+        return undefined;
+      }),
+    ]);
     const outline = outlineBoard(board.text);
     const timeline = outline.timeline.slice(0, MAX_TIMELINE);
     return doc(
       heading(3, `Event Storming board: ${board.title}`, board.url),
+      ...(boardPicture ? [picture(boardPicture)] : []),
       ...(timeline.length > 0
         ? [heading(4, "Timeline"), bulletList(timeline)]
         : [paragraph(text("The board is empty."))]),

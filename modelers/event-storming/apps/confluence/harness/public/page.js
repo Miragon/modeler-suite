@@ -8,6 +8,9 @@ const editorUrl = (extra = {}) =>
   `editor/index.html?${new URLSearchParams({ board: boardId, theme, ...extra })}`;
 
 document.getElementById("board-id").textContent = boardId;
+const preview = document.getElementById("preview");
+preview.addEventListener("error", () => (preview.hidden = true));
+preview.addEventListener("load", () => (preview.hidden = false));
 document.getElementById("macro").src = editorUrl();
 
 async function readBoard() {
@@ -17,6 +20,7 @@ async function readBoard() {
 async function showVersion() {
   const board = await readBoard();
   document.getElementById("version").textContent = `version ${board.version.number}`;
+  preview.src = `preview.png?${new URLSearchParams({ board: boardId, at: String(Date.now()) })}`;
   return board;
 }
 

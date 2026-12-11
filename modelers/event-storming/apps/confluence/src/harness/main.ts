@@ -1,4 +1,5 @@
 import { boardCustomContent } from "../board-custom-content.js";
+import { boardPreviewAttachment } from "../board-preview-attachment.js";
 import { boardChannel } from "../board-channel.js";
 import type { BoardSignal } from "../board-signal.js";
 import type { ConfluenceBridge, FlagAction } from "../confluence-bridge.js";
@@ -52,10 +53,10 @@ if (inModal) document.documentElement.dataset.macroMode = "fullscreen";
 
 const boardId = params.get("board") ?? "demo-board";
 const store = boardCustomContent(harnessBridge, boardId);
-export const editor = mountBoard(
-  harnessBridge,
+export const editor = mountBoard({
+  bridge: harnessBridge,
   store,
-  (flush) => ({
+  fullScreen: (flush) => ({
     active: inModal,
     toggle: async () => {
       if (inModal) await flush();
@@ -65,5 +66,6 @@ export const editor = mountBoard(
       );
     },
   }),
-  broadcastSignal(boardId),
-);
+  signal: broadcastSignal(boardId),
+  preview: boardPreviewAttachment(harnessBridge, boardId),
+});

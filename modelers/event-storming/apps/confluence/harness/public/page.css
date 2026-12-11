@@ -48,3 +48,8 @@ textarea {
   border: 0;
   border-radius: 8px;
 }
+
+#preview {
+  max-width: 100%;
+  border: 1px solid GrayText;
+}

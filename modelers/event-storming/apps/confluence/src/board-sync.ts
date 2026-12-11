@@ -18,6 +18,8 @@ export interface BoardSyncOptions {
   onConflict(error: unknown, restoreMine: () => void): void;
   /** Tells the board's other open copies about a saved version, and hears theirs. */
   signal?: BoardSignal | undefined;
+  /** Called with each version this board saved. */
+  onSaved?: ((version: number) => void) | undefined;
   onSaveFailed(error: unknown): void;
   /** Quiet time after an edit before it is uploaded, default 800 ms. */
   saveDelayMs?: number | undefined;
@@ -115,6 +117,7 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
       const draft = reconciledText;
       saved = { text: draft, version: await store.write(draft, saved.version) };
       options.signal?.announce(saved.version);
+      options.onSaved?.(saved.version);
     } catch (error) {
       if (error instanceof VersionConflictError) await absorb(await store.read());
       else options.onSaveFailed(error);

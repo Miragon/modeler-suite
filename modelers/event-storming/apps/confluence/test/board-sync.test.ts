@@ -219,4 +219,13 @@ describe("connectBoardSync", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(read).not.toHaveBeenCalled();
   });
+
+  it("tells onSaved about each version it saves", async () => {
+    const page = memoryBoard("a");
+    const onSaved = vi.fn();
+    const { edit, settle } = await connect(page, vi.fn(), { onSaved });
+    edit("a\nb");
+    await settle(150);
+    expect(onSaved).toHaveBeenCalledWith(2);
+  });
 });

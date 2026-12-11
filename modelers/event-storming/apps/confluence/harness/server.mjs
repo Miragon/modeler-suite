@@ -5,6 +5,7 @@
 // the .storm text can be read and edited on disk. No dependencies: Node's own http server.
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { Readable } from "node:stream";
 import { extname, join, normalize, resolve } from "node:path";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,7 +111,29 @@ function operations(response, id) {
   });
 }
 
+const previewPath = (id) => join(dataDir, `${safeId(id)}.preview.png`);
+
+/** Confluence's v1 attachment upload: the board's picture, a multipart form with its `file`. */
+async function uploadPreview(request, response, url, id) {
+  const form = await new Request(url, {
+    method: "PUT",
+    headers: request.headers,
+    body: Readable.toWeb(request),
+    duplex: "half",
+  }).formData();
+  const file = form.get("file");
+  if (!(file instanceof Blob)) return json(response, 400, { message: "No file in the form" });
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(previewPath(id), Buffer.from(await file.arrayBuffer()));
+  console.log(`[harness] ${id} picture (${file.size} bytes)`);
+  return json(response, 200, { results: [{ title: file.name }] });
+}
+
 async function handleApi(request, response, url) {
+  const upload = url.pathname.match(/^\/wiki\/rest\/api\/content\/([^/]+)\/child\/attachment$/);
+  if (upload && request.method === "PUT") {
+    return uploadPreview(request, response, url, decodeURIComponent(upload[1]));
+  }
   const match = url.pathname.match(/^\/wiki\/api\/v2\/custom-content\/([^/]+?)(\/operations)?$/);
   if (!match) return json(response, 404, { message: "Not a harness route" });
   const id = decodeURIComponent(match[1]);
@@ -121,6 +144,16 @@ async function handleApi(request, response, url) {
   }
   if (request.method === "PUT") return updateBoard(request, response, id);
   return json(response, 405, { message: "Method not allowed" });
+}
+
+async function handlePreview(response, url) {
+  const id = url.searchParams.get("board") ?? "";
+  try {
+    response.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+    response.end(await readFile(previewPath(id)));
+  } catch {
+    json(response, 404, { message: "The board has no picture yet" });
+  }
 }
 
 async function handleStatic(response, url) {
@@ -140,7 +173,9 @@ createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
   const handle = url.pathname.startsWith("/wiki/")
     ? handleApi(request, response, url)
-    : handleStatic(response, url);
+    : url.pathname === "/preview.png"
+      ? handlePreview(response, url)
+      : handleStatic(response, url);
   handle.catch((error) => {
     console.error(error);
     if (!response.headersSent) json(response, 500, { message: String(error) });

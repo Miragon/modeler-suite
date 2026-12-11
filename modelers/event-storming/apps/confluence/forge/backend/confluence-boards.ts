@@ -1,5 +1,6 @@
 import type api from "@forge/api";
-import { getAppContext, route } from "@forge/api";
+import { assumeTrustedRoute, getAppContext, route } from "@forge/api";
+import { BOARD_PREVIEW_FILE_NAME } from "../../src/board-preview.js";
 
 const MODULE_KEY = "event-storming-board";
 
@@ -29,6 +30,29 @@ interface ConfluenceResponse {
   readonly status: number;
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+/** The board's picture, ready for an ADF `media` node. */
+export interface BoardPicture {
+  readonly dataUrl: string;
+  /** The picture is rendered at twice its size; these are the CSS pixels to show it in. */
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A PNG's size from its IHDR chunk, which always follows the 8-byte signature. */
+function pngSize(png: Uint8Array): { width: number; height: number } {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+function base64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
 }
 
 /** The custom content type of this app's boards: `forge:<app>:<environment>:<module>`. */
@@ -66,6 +90,31 @@ export function confluenceBoards(requester: Requester) {
         "find the space",
       );
       return results[0]?.id;
+    },
+    /** The picture the board keeps for exports, or nothing when it has none yet. */
+    async picture(boardId: string): Promise<BoardPicture | undefined> {
+      const { results } = await json<{ results: { id: string }[] }>(
+        await requester.requestConfluence(
+          route`/wiki/api/v2/custom-content/${boardId}/attachments?filename=${BOARD_PREVIEW_FILE_NAME}`,
+        ),
+        "find the board's picture",
+      );
+      const attachment = results[0];
+      if (!attachment) return undefined;
+      const download = await requester.requestConfluence(
+        assumeTrustedRoute(
+          `/wiki/rest/api/content/${encodeURIComponent(boardId)}/child/attachment/${encodeURIComponent(attachment.id)}/download`,
+        ),
+      );
+      if (!download.ok)
+        throw new Error(`Confluence refused the board's picture (HTTP ${download.status})`);
+      const png = new Uint8Array(await download.arrayBuffer());
+      const { width, height } = pngSize(png);
+      return {
+        dataUrl: `data:image/png;base64,${base64(png)}`,
+        width: Math.round(width / 2),
+        height: Math.round(height / 2),
+      };
     },
     async read(boardId: string): Promise<StoredBoardContent> {
       const content = await json<CustomContentResponse>(

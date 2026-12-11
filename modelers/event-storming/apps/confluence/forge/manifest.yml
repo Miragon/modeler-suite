@@ -121,6 +121,10 @@ permissions:
     - write:custom-content:confluence
     - read:space:confluence
     - read:page:confluence
+    - read:attachment:confluence
+    - write:attachment:confluence
+    - write:confluence-file
+    - readonly:content.attachment:confluence
   content:
     styles:
       - unsafe-inline
