@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.8](https://github.com/Miragon/modeler-suite/compare/wardley-maps-orca-v0.4.7...wardley-maps-orca-v0.4.8) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 4 updates ([#716](https://github.com/Miragon/modeler-suite/issues/716)) ([a4641b2](https://github.com/Miragon/modeler-suite/commit/a4641b202d9353a4cb66763ee9b24ffbbde23ec1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.16.0 to 0.17.0
+    * wardley-maps-ide-editor bumped from 0.2.5 to 0.2.6
+
 ## [0.4.7](https://github.com/Miragon/modeler-suite/compare/wardley-maps-orca-v0.4.6...wardley-maps-orca-v0.4.7) (2026-12-08)
 
 

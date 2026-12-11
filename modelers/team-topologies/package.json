@@ -1,6 +1,6 @@
 {
   "name": "@miragon/team-topologies-modeler-workspace",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "private": true,
   "description": "A web-based modeler and VS Code extension for the Team Topologies notation (team types & interaction modes).",
   "license": "MIT",
@@ -53,7 +53,7 @@
     "depcruise": "depcruise packages apps --config .dependency-cruiser.cjs"
   },
   "devDependencies": {
-    "@miragon/modeler-shell": "0.16.0",
+    "@miragon/modeler-shell": "0.17.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vscode/test-electron": "3.1.0",

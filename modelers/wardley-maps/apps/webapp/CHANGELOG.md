@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.17.1](https://github.com/Miragon/modeler-suite/compare/wardley-webapp-v0.17.0...wardley-webapp-v0.17.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 4 updates ([#716](https://github.com/Miragon/modeler-suite/issues/716)) ([a4641b2](https://github.com/Miragon/modeler-suite/commit/a4641b202d9353a4cb66763ee9b24ffbbde23ec1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.16.0 to 0.17.0
+
 ## [0.17.0](https://github.com/Miragon/modeler-suite/compare/wardley-webapp-v0.16.4...wardley-webapp-v0.17.0) (2026-12-08)
 
 

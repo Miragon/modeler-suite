@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.17.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.16.0...modeler-shell-v0.17.0) (2026-12-11)
+
+
+### Features
+
+* **shell:** add an optional full screen button to the zoom panel ([#720](https://github.com/Miragon/modeler-suite/issues/720)) ([e4f957f](https://github.com/Miragon/modeler-suite/commit/e4f957f9926ed69460803efdb72073ba1e763827))
+* **shell:** let an IDE host that cannot save files hide the exports ([#721](https://github.com/Miragon/modeler-suite/issues/721)) ([e186cb2](https://github.com/Miragon/modeler-suite/commit/e186cb28b6d29456b91e02e990f2222bb68fbfa0))
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 4 updates ([#716](https://github.com/Miragon/modeler-suite/issues/716)) ([a4641b2](https://github.com/Miragon/modeler-suite/commit/a4641b202d9353a4cb66763ee9b24ffbbde23ec1))
+* **shell:** export a PNG of a label broken inside an emoji in Chromium 159 ([#703](https://github.com/Miragon/modeler-suite/issues/703)) ([f682789](https://github.com/Miragon/modeler-suite/commit/f682789ad1ad7258c5927c4648fa2a828f0f8021)), closes [#687](https://github.com/Miragon/modeler-suite/issues/687)
+* **shell:** offer no example on a read-only empty document ([#726](https://github.com/Miragon/modeler-suite/issues/726)) ([2739428](https://github.com/Miragon/modeler-suite/commit/2739428022eb1ce314e4450d11b1a6f015f6153a))
+
 ## [0.16.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.15.0...modeler-shell-v0.16.0) (2026-12-08)
 
 

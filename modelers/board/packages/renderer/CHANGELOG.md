@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/Miragon/modeler-suite/compare/board-renderer-v0.2.1...board-renderer-v0.2.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 4 updates ([#716](https://github.com/Miragon/modeler-suite/issues/716)) ([a4641b2](https://github.com/Miragon/modeler-suite/commit/a4641b202d9353a4cb66763ee9b24ffbbde23ec1))
+
 ## [0.2.1](https://github.com/Miragon/modeler-suite/compare/board-renderer-v0.2.0...board-renderer-v0.2.1) (2026-11-20)
 
 
