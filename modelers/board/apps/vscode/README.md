@@ -146,6 +146,10 @@ Report a problem or an idea in the
 [issues of the modeler suite](https://github.com/Miragon/modeler-suite/issues). The source is in
 the [modeler suite](https://github.com/Miragon/modeler-suite), under `modelers/board`.
 
+## Sponsor
+
+We keep Modeler Board for VS Code open source and maintain it between client projects. If you lay out your repository's models on a board with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/).

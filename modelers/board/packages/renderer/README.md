@@ -152,6 +152,10 @@ What the board writes, and what a host may read or style:
   a `perspective`, a `contain` or a `will-change`: an armed editor's fixed popups are placed
   against the window.
 
+## Sponsor
+
+We keep @miragon/board-renderer open source and maintain it between client projects. If your app shows boards with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/) and [Yjs](https://github.com/yjs/yjs).

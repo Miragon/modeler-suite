@@ -85,6 +85,10 @@ The repository layout, setup, tests and conventions are in [CONTRIBUTING.md](CON
 Want to build a modeler for another notation? The `modeler-kit` plugin starts one from a runnable
 template.
 
+## Sponsor
+
+We keep Miragon modeler suite open source and maintain it between client projects. If your strategy and architecture diagrams live next to your code with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Support
 
 Questions, ideas or commercial support? Write to [info@miragon.io](mailto:info@miragon.io) or open

@@ -92,6 +92,10 @@ format, so you can ask Claude to draft a board from your notes or to review one:
 ·
 [Third-party licences](https://github.com/Miragon/modeler-suite/blob/main/modelers/event-storming/apps/vscode/THIRD_PARTY_NOTICES.md)
 
+## Sponsor
+
+We keep Event Storming for VS Code open source and maintain it between client projects. If you run your Event Storming boards with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).

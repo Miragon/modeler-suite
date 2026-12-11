@@ -102,6 +102,10 @@ changes.
 ·
 [Third-party licences](https://github.com/Miragon/modeler-suite/blob/main/modelers/c4/apps/vscode/THIRD_PARTY_NOTICES.md)
 
+## Sponsor
+
+We keep C4 Model for VS Code open source and maintain it between client projects. If you draw your software architecture with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).

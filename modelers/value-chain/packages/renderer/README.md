@@ -158,6 +158,10 @@ empty-file hint. For PNG use `svgToPng(svg, { background: COLORS.surround })` of
   drops for a row of sub-steps or as the ARIS rake for a column.
 - **assignment**: plain solid edge between an organizational unit and a step.
 
+## Sponsor
+
+We keep @miragon/value-chain-renderer open source and maintain it between client projects. If your app draws value chain diagrams with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).

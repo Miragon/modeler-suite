@@ -67,6 +67,10 @@ It is not a full CML implementation: it reads the `ContextMap` block and nothing
 - **Documentation:** the Context Maps Modeler at [miragon.github.io/modeler-suite](https://miragon.github.io/modeler-suite/modelers/context-maps).
 - **Bugs and ideas:** [open an issue](https://github.com/Miragon/modeler-suite/issues).
 
+## Sponsor
+
+We keep @miragon/context-maps-cml open source and maintain it between client projects. If you move maps between Context Mapper and your tools with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It reads and writes the CML of [Context Mapper](https://contextmapper.org/).
