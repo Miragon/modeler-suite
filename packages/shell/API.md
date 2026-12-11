@@ -2353,7 +2353,7 @@ the shell through the host, connects diagram-js and the document, and wires the 
 - **Imports** keep the viewbox and the selection; the first takes the view the host kept (VS Code's
   webview state) or fits. A text the canvas already shows (`sameText`) is not imported again. A
   refused text locks canvas and shell at once, hides the empty-file hint and shows the invalid-file
-  status after `INVALID_STATUS_DELAY_MS`; a read-only document (Orca's agent transcripts) stays locked. The menu
+  status after `INVALID_STATUS_DELAY_MS`; a read-only document (Orca's agent transcripts) stays locked and never offers "Insert example". The menu
   is built again after each import and on `commandStack.changed`.
 - **Exports** run from the menu (`context.exportAction(format)`) and, in VS Code, from the commands
   `export<Format>` (`png-transparent` is `exportPngTransparent`), next to `fitView`. A failure is

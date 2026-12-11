@@ -258,6 +258,15 @@ describe("mountIdeEditor in Orca", () => {
     expect(editor.shell.isReadOnly()).toBe(true);
   });
 
+  it("offers no example on an empty read-only file", async () => {
+    installOrcaEditorStub({ text: "", readOnly: true });
+    const board = definition();
+    const root = appRoot();
+    const editor = mountIdeEditor(orcaEditorHost({ merge }), board);
+    await editor.ready;
+    expect(root.querySelector<HTMLElement>(".cd-shell-hint")?.hidden).toBe(true);
+  });
+
   it("inserts the example itself and writes it", async () => {
     const orca = installOrcaEditorStub({ text: "" });
     const board = definition();

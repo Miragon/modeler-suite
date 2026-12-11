@@ -338,15 +338,16 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
     const options = delayMs === undefined ? undefined : { delayMs };
     definition.setCanvasReadOnly(modeler, readOnly, options);
     shell.setReadOnly(readOnly, options);
+    if (readOnly) shell.setEmptyHint(false);
   }
   function showValid(): void {
-    lock(documentConnection?.readOnly === true);
+    const readOnly = documentConnection?.readOnly === true;
+    lock(readOnly);
     shell.setStatus(null);
-    shell.setEmptyHint(definition.isEmpty(modeler));
+    shell.setEmptyHint(!readOnly && definition.isEmpty(modeler));
   }
   function showInvalid(): void {
     lock(true, INVALID_STATUS_DELAY_MS);
-    shell.setEmptyHint(false);
     shell.setStatus(
       { severity: "danger", text: shell.messages.invalidFile(definition.name) },
       { delayMs: INVALID_STATUS_DELAY_MS },
