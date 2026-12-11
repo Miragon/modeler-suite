@@ -9,6 +9,7 @@ import {
   mountIdeEditor,
   type IdeEditorContext,
   type IdeEditorDefinition,
+  type IdeEditorHost,
   type IdeModelerOptions,
 } from "./index.js";
 
@@ -169,6 +170,16 @@ describe("mountIdeEditor in VS Code", () => {
     );
   });
 
+  it("runs no export command on a host that cannot save files", async () => {
+    const { api, posted } = vsCode();
+    appRoot();
+    mountIdeEditor({ ...vsCodeEditorHost({}, api), savesFiles: false }, definition());
+    window.postMessage({ type: "command", name: "exportPng" }, "*");
+    await later();
+    await later();
+    expect(posted.filter((message) => message.type === "export")).toEqual([]);
+  });
+
   it("locks the canvas at once and shows the invalid file after the delay", async () => {
     const { api } = vsCode();
     const board = definition();
@@ -213,6 +224,28 @@ describe("mountIdeEditor in Orca", () => {
     await vi.waitFor(() => expect(orca.saved).toHaveLength(1));
     expect(orca.saved[0]).toMatchObject({ suggestedName: "board.png", mimeType: "image/png" });
     expect(orca.saved[0]?.data).toBeInstanceOf(ArrayBuffer);
+  });
+
+  it("offers the exports only on a host that saves files, also after an import", async () => {
+    installOrcaEditorStub({ text: "title A\n" });
+    const exportGroupEntries = async (host: IdeEditorHost): Promise<number[]> => {
+      document.body.replaceChildren();
+      appRoot();
+      const editor = mountIdeEditor(host, definition());
+      const count = (): number => {
+        editor.shell.menu.open();
+        return editor.shell.menu.dropdown.querySelectorAll('[data-menu-group="export"]').length;
+      };
+      const onMount = count();
+      await editor.ready;
+      return [onMount, count()];
+    };
+    const [savingOnMount, savingAfterImport] = await exportGroupEntries(orcaEditorHost({ merge }));
+    expect(savingOnMount).toBeGreaterThan(0);
+    expect(savingAfterImport).toBeGreaterThan(0);
+    expect(await exportGroupEntries({ ...orcaEditorHost({ merge }), savesFiles: false })).toEqual([
+      0, 0,
+    ]);
   });
 
   it("locks the canvas of a read-only file", async () => {

@@ -2376,6 +2376,11 @@ the shell through the host, connects diagram-js and the document, and wires the 
 `vsCodeEditorHost` acquires the VS Code API, so call it once; `options.onMessage` takes the
 extension's own messages (a save flush, a PNG request).
 
+After 0.16.0: both hosts leave out the optional `savesFiles`, which means `true`. A host that
+cannot save a file the user exports, such as a sandboxed frame without downloads, sets it to
+`false`: `mountIdeEditor` then leaves the Export group out of the menu and registers no export
+command, so the user is never offered an export that fails.
+
 ## `./orca/webview`: an Orca custom editor (0.11)
 
 ```ts

@@ -96,6 +96,11 @@ export interface IdeEditorHost {
   readonly state: IdeEditorState;
   mountShell(root: HTMLElement, options: IdeShellOptions): ShellHandle;
   connectDocument(shell: ShellHandle, options: IdeDocumentOptions): Promise<IdeDocument>;
+  /**
+   * Whether the host can save a file the user exports; default `true`. A host that cannot (a
+   * sandboxed frame without downloads) gets no Export group in the menu.
+   */
+  readonly savesFiles?: boolean | undefined;
   /** Saves an export the user asked for: VS Code's save dialog, or Orca's. */
   saveExport(file: IdeExportFile): Promise<void>;
   /** A notification for an action the user took (guide §13.5). */
@@ -218,6 +223,26 @@ function commandName(format: string): string {
     .join("")}`;
 }
 
+/** VS Code's commands: `fitView`, and an export per format on a host that saves files. */
+function editorCommands(
+  host: IdeEditorHost,
+  exportFormats: readonly string[],
+  viewport: DiagramJsConnection["viewport"],
+  runExport: (format: string) => Promise<void>,
+): Record<string, () => unknown> {
+  const commands: Record<string, () => unknown> = { fitView: () => viewport.fit() };
+  if (host.savesFiles === false) return commands;
+  for (const format of exportFormats) {
+    commands[commandName(format)] = () => runExport(format);
+  }
+  return commands;
+}
+
+/** The menu without its Export group on a host that cannot save a file. */
+function menuForHost(host: IdeEditorHost, groups: MenuGroups): MenuGroups {
+  return host.savesFiles === false ? { ...groups, export: undefined } : groups;
+}
+
 /**
  * Mounts a modeler's IDE editor into `#app` (or `root`): the diagram, the shell through the host,
  * the diagram-js connection, the document sync and the exports. Imports keep the view and the
@@ -290,7 +315,7 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
       return connection;
     },
     exportAction: (format) => ({ onSelect: () => void runExport(format) }),
-    refreshMenu: () => shell.menu.setGroups(definition.menu(context)),
+    refreshMenu: () => shell.menu.setGroups(menuForHost(host, definition.menu(context))),
   };
 
   const shell = host.mountShell(root, {
@@ -299,7 +324,7 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
     messages: { canvas: definition.name },
     emptyHint: { onInsertExample: () => documentConnection?.insertExample() },
     ...definition.shellOptions?.(modeler, host),
-    menu: definition.menu(context),
+    menu: menuForHost(host, definition.menu(context)),
   });
   connection = connectDiagramJs(shell, diagram, {
     modeler,
@@ -363,10 +388,7 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
     documentConnection?.disconnect();
   });
 
-  const commands: Record<string, () => unknown> = { fitView: () => viewport.fit() };
-  for (const format of Object.keys(definition.exports)) {
-    commands[commandName(format)] = () => runExport(format);
-  }
+  const commands = editorCommands(host, Object.keys(definition.exports), viewport, runExport);
 
   const documentReady = host.connectDocument(shell, {
     importText,
