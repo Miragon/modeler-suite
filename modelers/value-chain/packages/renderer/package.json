@@ -3,6 +3,7 @@
   "version": "0.11.1",
   "description": "diagram-js based value chain modeler: renderer, viewer, modeler, import/export, CSS.",
   "license": "MIT",
+  "funding": "https://github.com/sponsors/Miragon",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
