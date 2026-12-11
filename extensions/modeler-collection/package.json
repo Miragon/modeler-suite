@@ -5,6 +5,9 @@
   "version": "1.6.0",
   "private": true,
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "license": "MIT",
   "icon": "assets/icon.png",
   "engines": {

@@ -5,6 +5,9 @@
   "displayName": "Value Chain Modeler",
   "description": "View and edit value chain diagrams (Wertschöpfungskettendiagramme) directly in VS Code as *.vc or *.vc.json files.",
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "icon": "icon.png",
   "galleryBanner": {
     "color": "#335DE5",

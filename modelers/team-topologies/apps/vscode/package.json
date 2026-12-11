@@ -5,6 +5,9 @@
   "displayName": "Team Topologies Modeler",
   "description": "View and edit Team Topologies diagrams directly in VS Code, including .tt and .ttm.json files.",
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "icon": "icon.png",
   "galleryBanner": {
     "color": "#335DE5",

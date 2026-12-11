@@ -5,6 +5,9 @@
   "displayName": "Modeler Board",
   "description": "View and edit boards directly in VS Code: a canvas of a repository's own files, with its models edited in place, as plain-text *.board files.",
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "preview": true,
   "icon": "icon.png",
   "galleryBanner": {
