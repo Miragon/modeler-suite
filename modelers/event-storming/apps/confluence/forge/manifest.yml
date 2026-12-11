@@ -5,7 +5,7 @@ app:
     name: nodejs24.x
   rovo:
     tag: storming
-    description: Reads Event Storming boards from Confluence as .storm text for agents.
+    description: Reads and saves Event Storming boards in Confluence as .storm text for agents.
     keywords:
       - event-storming
       - domain-model
@@ -46,6 +46,7 @@ modules:
       tools:
         - list-event-storming-boards
         - get-event-storming-board
+        - save-event-storming-board
   action:
     - key: list-event-storming-boards
       name: List Event Storming boards
@@ -73,6 +74,29 @@ modules:
           type: string
           required: true
           description: The board's id, as List Event Storming boards names it.
+    - key: save-event-storming-board
+      name: Save an Event Storming board
+      function: mcp-save-board
+      actionVerb: UPDATE
+      description: >
+        Saves an edited Event Storming board as .storm text. Changes made since baseVersion are
+        merged in; parser findings or edits to the same elements save nothing and say why.
+      inputs:
+        boardId:
+          title: Board id
+          type: string
+          required: true
+          description: The board's id, as List Event Storming boards names it.
+        stormText:
+          title: Board text
+          type: string
+          required: true
+          description: The whole board as .storm text (Miragon's Event Storming DSL).
+        baseVersion:
+          title: Base version
+          type: number
+          required: true
+          description: The board version the text builds on, as Get an Event Storming board returned it.
   function:
     - key: board-export
       handler: generated/backend.adfExport
@@ -80,6 +104,8 @@ modules:
       handler: generated/backend.listBoards
     - key: mcp-get-board
       handler: generated/backend.getBoard
+    - key: mcp-save-board
+      handler: generated/backend.saveBoard
 
 resources:
   - key: editor

@@ -1,4 +1,5 @@
 import { boardCustomContent } from "../board-custom-content.js";
+import { boardChannel } from "../board-channel.js";
 import type { BoardSignal } from "../board-signal.js";
 import type { ConfluenceBridge, FlagAction } from "../confluence-bridge.js";
 import { mountBoard } from "../mount-board.js";
@@ -32,7 +33,7 @@ const harnessBridge: ConfluenceBridge = {
 
 /** Forge Realtime's stand-in: every frame of the board in this browser, other tabs included. */
 function broadcastSignal(boardId: string): BoardSignal {
-  const channel = new BroadcastChannel(`event-storming-board-${boardId}`);
+  const channel = new BroadcastChannel(boardChannel(boardId));
   return {
     announce: (version) => channel.postMessage({ version }),
     listen: (onVersion) => {

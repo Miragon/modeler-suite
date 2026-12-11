@@ -1,5 +1,5 @@
 import { Modal, realtime, requestConfluence, showFlag, view } from "@forge/bridge";
-import { Confluence } from "@forge/bridge/realtime";
+import { boardChannel } from "../../src/board-channel.js";
 import type { BoardSignal } from "../../src/board-signal.js";
 import { boardCustomContent } from "../../src/board-custom-content.js";
 import type { ConfluenceBridge } from "../../src/confluence-bridge.js";
@@ -57,29 +57,20 @@ const forgeBridge: ConfluenceBridge = {
   },
 };
 
-/**
- * Forge Realtime between the board's open copies: its own view and every page that embeds it. A
- * channel's default scope is the module on one page, so the copies meet on the space instead,
- * which holds the board and every page that may embed it. Only a version number travels.
- */
+/** Forge Realtime between the board's open copies and the app's MCP tools (`boardChannel`). */
 function realtimeSignal(boardId: string): BoardSignal {
-  const channel = `event-storming-board-${boardId}`;
-  const options = { contextOverrides: [Confluence.Space] };
+  const channel = boardChannel(boardId);
   return {
     announce: (version) => {
-      realtime.publish(channel, { version }, options).catch((error: unknown) => {
+      realtime.publishGlobal(channel, { version }).catch((error: unknown) => {
         console.warn("event-storming-confluence: realtime publish failed", error);
       });
     },
     listen: (onVersion) => {
-      const subscription = realtime.subscribe(
-        channel,
-        (payload) => {
-          const version = typeof payload === "object" ? payload.version : undefined;
-          if (typeof version === "number") onVersion(version);
-        },
-        options,
-      );
+      const subscription = realtime.subscribeGlobal(channel, (payload) => {
+        const version = typeof payload === "object" ? payload.version : undefined;
+        if (typeof version === "number") onVersion(version);
+      });
       return () => void subscription.then((active) => active.unsubscribe());
     },
   };

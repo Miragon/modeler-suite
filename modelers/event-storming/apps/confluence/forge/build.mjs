@@ -41,7 +41,7 @@ async function buildPage(entry, name) {
 
 /**
  * The app's functions (page export, MCP tools), bundled with the suite's DOM-free Event Storming
- * packages into one file under src/, where Forge looks for handlers; `@forge/api` stays for Forge.
+ * packages into one file under src/, where Forge looks for handlers; the `@forge/*` packages stay for Forge.
  */
 await esbuild.build({
   entryPoints: [resolve(here, "backend/index.ts")],
@@ -50,7 +50,7 @@ await esbuild.build({
   format: "esm",
   platform: "node",
   target: "node22",
-  external: ["@forge/api"],
+  external: ["@forge/*"],
   logLevel: "warning",
 });
 

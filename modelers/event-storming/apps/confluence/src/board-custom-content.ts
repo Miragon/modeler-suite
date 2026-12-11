@@ -1,3 +1,4 @@
+import type { AgentBoardStore } from "./agent-save.js";
 import { expectOk, VersionConflictError, type BoardStore } from "./board-store.js";
 import type { ConfluenceBridge } from "./confluence-bridge.js";
 
@@ -26,7 +27,10 @@ async function isStaleVersion(response: Response): Promise<boolean> {
  * update only for the next version of the one it knows, so a write on a stale base is refused
  * instead of overwriting a version written in between.
  */
-export function boardCustomContent(bridge: ConfluenceBridge, contentId: string): BoardStore {
+export function boardCustomContent(
+  bridge: Pick<ConfluenceBridge, "requestConfluence">,
+  contentId: string,
+): BoardStore & AgentBoardStore {
   const contentPath = `/wiki/api/v2/custom-content/${encodeURIComponent(contentId)}`;
 
   async function get(query: string): Promise<CustomContent> {
@@ -61,6 +65,8 @@ export function boardCustomContent(bridge: ConfluenceBridge, contentId: string):
     canEdit,
     currentVersion: async () => (await get("include-version=true")).version.number,
     read: async () => stored(await get("body-format=raw")),
+    readVersion: async (version: number) =>
+      stored(await get(`body-format=raw&version=${encodeURIComponent(version)}`)),
     async write(text, baseVersion) {
       const current = await get("include-version=true");
       const response = await bridge.requestConfluence(contentPath, {
