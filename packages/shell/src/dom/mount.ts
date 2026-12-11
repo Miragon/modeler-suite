@@ -74,6 +74,8 @@ function nextMountIndex(): number {
 
 const DEFAULT_THEMES: readonly Theme[] = ["light"];
 
+const defined = (element: HTMLElement | undefined): element is HTMLElement => element !== undefined;
+
 /** The legal line's height on the root, which the stack above it (pill, legend, zoom row) adds. */
 const LEGAL_HEIGHT_PROPERTY = "--modeler-shell-legal-height";
 
@@ -403,6 +405,7 @@ function renderShell(
     platform,
     tooltip,
     focusCanvas,
+    fullScreen: options.fullScreen,
   });
   ledger.defer(() => zoomPanel.destroy());
   // The IDE and the embedding host own all feedback (guide §5.2, §9, §13.5): no stack, no regions.
@@ -417,8 +420,6 @@ function renderShell(
     : undefined;
   if (toaster) ledger.defer(() => toaster.destroy());
 
-  const defined = (element: HTMLElement | undefined): element is HTMLElement =>
-    element !== undefined;
   root.prepend(...[menu.trigger, primary?.element, canvas].filter(defined));
   root.append(
     ...[

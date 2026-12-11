@@ -663,6 +663,7 @@ interface ShellOptions {
   legend?: LegendOptions;
   inspector?: InspectorOptions;
   emptyHint?: EmptyHintOptions;
+  fullScreen?: FullScreenOptions; // { active: boolean; toggle(): void }: one more zoom panel button
   // 0.2, read in the web host only (see Web host below)
   primary?: PrimaryActionOptions;
   legal?: LegalLineOptions;
@@ -672,6 +673,11 @@ interface ShellOptions {
   dropZone?: DropZoneOptions;
 }
 ```
+
+`fullScreen` is for a host that can show the canvas larger than its frame, as a Confluence macro opens
+its board in a modal: the zoom panel gets one more button after Fit, "Full screen" (`expand`) while
+`active` is false and "Exit full screen" (`shrink`) while it is true, and its click calls `toggle`.
+The host decides what full screen is; without the option the panel is as before.
 
 `mountShell` turns `root` into the shell: class `cd-shell`, `container: cd-shell / size`,
 `isolation: isolate`. `root` must be sized from outside, otherwise size containment collapses it to 0:

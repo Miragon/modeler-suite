@@ -12,6 +12,7 @@ export type {
   StorageLike,
   ToastHandle,
   WebAppearanceOptions,
+  FullScreenOptions,
   InspectorHandle,
   InspectorOptions,
   LegendHandle,
