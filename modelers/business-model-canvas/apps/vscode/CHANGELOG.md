@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.3](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-vscode-v0.2.2...business-model-canvas-vscode-v0.2.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 4 updates ([#716](https://github.com/Miragon/modeler-suite/issues/716)) ([a4641b2](https://github.com/Miragon/modeler-suite/commit/a4641b202d9353a4cb66763ee9b24ffbbde23ec1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.16.0 to 0.17.0
+    * business-model-canvas-ide-editor bumped from 0.1.5 to 0.1.6
+
 ## [0.2.2](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-vscode-v0.2.1...business-model-canvas-vscode-v0.2.2) (2026-12-08)
 
 

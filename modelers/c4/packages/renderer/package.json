@@ -1,6 +1,6 @@
 {
   "name": "@miragon/c4-renderer",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "View and edit C4 diagrams of Structurizr DSL workspaces in the browser: a diagram-js viewer and modeler implementing @miragon/modeler-api.",
   "keywords": [
     "c4 model",

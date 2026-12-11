@@ -1,6 +1,6 @@
 {
   "name": "@miragon/c4-webapp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,9 +15,9 @@
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/c4-dsl": "0.1.0",
     "@miragon/c4-layout": "0.1.0",
-    "@miragon/c4-renderer": "0.2.1",
+    "@miragon/c4-renderer": "0.2.2",
     "@miragon/c4-schema-model": "0.1.0",
-    "@miragon/modeler-shell": "0.16.0",
+    "@miragon/modeler-shell": "0.17.0",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
     "tiny-svg": "4.1.4"

@@ -1,6 +1,6 @@
 {
   "name": "@miragon/value-chain-webapp",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/modeler-shell": "0.16.0",
+    "@miragon/modeler-shell": "0.17.0",
     "@miragon/value-chain-renderer": "0.11.1",
     "@miragon/value-chain-schema-model": "0.7.3",
     "diagram-js": "15.30.1",

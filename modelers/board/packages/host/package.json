@@ -1,6 +1,6 @@
 {
   "name": "@miragon/board-host",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "What every host of a board shares: a modeler of @miragon/modeler-api as an editor in a model node, and a board host built from the files of a repository and a registry of editors.",
   "license": "MIT",
@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@miragon/board-files": "0.1.0",
-    "@miragon/board-renderer": "0.2.1",
+    "@miragon/board-renderer": "0.2.2",
     "@miragon/modeler-api": "2.0.0"
   },
   "devDependencies": {
