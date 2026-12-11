@@ -3,6 +3,7 @@
   "version": "0.7.3",
   "description": "The value chain data model with types, validation, migrations and stable JSON serialization.",
   "license": "MIT",
+  "funding": "https://github.com/sponsors/Miragon",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Miragon/modeler-suite.git",
