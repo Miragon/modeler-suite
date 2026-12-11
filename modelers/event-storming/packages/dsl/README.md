@@ -55,6 +55,10 @@ throwing.
 
 Part of the [Event Storming Modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming) in the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
 
+## Sponsor
+
+We keep @miragon/event-storming-dsl open source and maintain it between client projects. If your tool reads or writes `.storm` files with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.

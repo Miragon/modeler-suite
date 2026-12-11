@@ -360,6 +360,10 @@ npm run team-topologies test:browser                 # renderer integration test
 npm run team-topologies typecheck
 ```
 
+## Sponsor
+
+We keep @miragon/team-topologies-renderer open source and maintain it between client projects. If your app draws Team Topologies diagrams with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).

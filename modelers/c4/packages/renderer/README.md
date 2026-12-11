@@ -165,6 +165,10 @@ Part of the [C4 Modeler](../../README.md) in the
 [Miragon modeler suite](https://github.com/Miragon/modeler-suite): `npm run c4 build`, `test`,
 `test:browser` and `lint` from the suite's root.
 
+## Sponsor
+
+We keep @miragon/c4-renderer open source and maintain it between client projects. If your app draws C4 diagrams with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. It builds on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/).

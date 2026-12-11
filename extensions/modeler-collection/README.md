@@ -64,6 +64,10 @@ Team Topologies and the Business Model Canvas:
 ·
 [Source](https://github.com/Miragon/modeler-suite/tree/main/extensions/modeler-collection)
 
+## Sponsor
+
+We keep Miragon Modeler Collection open source and maintain it between client projects. If your team's diagrams live in your repository with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.

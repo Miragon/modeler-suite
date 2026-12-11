@@ -117,6 +117,10 @@ Part of the [C4 Modeler](../../README.md) in the
 `npm run build -w @miragon/c4-dsl` (the renderer's and the apps' tests read `dist`); test and lint with `npm run c4 test` and
 `npm run c4 lint` from the suite's root.
 
+## Sponsor
+
+We keep @miragon/c4-dsl open source and maintain it between client projects. If your tool reads or edits Structurizr DSL with it, we'd appreciate it if you give it a star on GitHub or [sponsor it](https://github.com/sponsors/Miragon).
+
 ## Credits
 
 Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture.
