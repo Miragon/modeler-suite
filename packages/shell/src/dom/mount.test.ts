@@ -43,6 +43,7 @@ describe("mountShell: DOM", () => {
       "problems",
       "legend",
       "zoom",
+      "watermark",
       "cd-shell-layer",
     ]);
     const layer = root.querySelector(".cd-shell-layer");
