@@ -37,9 +37,8 @@ export interface BoardSync {
 /**
  * Keeps the canvas and the board's store in step. Confluence's version of the board is the base:
  * before an upload, and every `pollMs`, a newer version written elsewhere (another browser, an agent
- * through the REST API) is merged into the user's unsaved edits. A store that refuses a stale write
- * gets the newer version merged in; one that cannot refuse reports the version its write landed on,
- * which is merged back in the same way.
+ * through the REST API) is merged into the user's unsaved edits; a write Confluence refuses as
+ * stale gets the newer version merged in the same way.
  */
 export async function connectBoardSync(options: BoardSyncOptions): Promise<BoardSync> {
   const { store, merge } = options;
@@ -92,18 +91,12 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
     }
   }
 
-  /** Shows `base` → `outside` merged into the user's text and saves the result if it is new. */
-  async function takeOutsideChanges(base: string, outside: string): Promise<void> {
-    const next = mergedWithUserText(base, outside);
-    if (next !== reconciledText) await show(next);
-    if (hasUnsavedEdit()) scheduleSave();
-  }
-
   /** A newer version written elsewhere becomes the base, with the user's edits merged in. */
   async function absorb(outside: StoredBoard): Promise<void> {
-    const base = saved.text;
+    const next = mergedWithUserText(saved.text, outside.text);
     saved = outside;
-    await takeOutsideChanges(base, outside.text);
+    if (next !== reconciledText) await show(next);
+    if (hasUnsavedEdit()) scheduleSave();
   }
 
   async function save(): Promise<void> {
@@ -113,11 +106,8 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
         await absorb(await store.read());
         return;
       }
-      const base = saved.text;
       const draft = reconciledText;
-      const written = await store.write(draft, saved.version);
-      saved = { text: draft, version: written.version };
-      if (written.overwritten) await takeOutsideChanges(base, written.overwritten.text);
+      saved = { text: draft, version: await store.write(draft, saved.version) };
     } catch (error) {
       if (error instanceof VersionConflictError) await absorb(await store.read());
       else options.onSaveFailed(error);

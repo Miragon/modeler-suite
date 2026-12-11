@@ -1,18 +1,19 @@
 // A stand-in for Confluence Cloud: serves a fake page with the board macro in a frame and answers
-// the attachment calls the macro makes, as Confluence Cloud serves them today: v2's listing and
-// download link, v1's upload (v1's other content endpoints answer HTTP 410). Every upload is kept
-// as its own version under harness/data/<page>/<file>.v<n>, so the .storm files can be read and
-// edited on disk. No dependencies: Node's own http server and Request.formData().
-import { createReadStream } from "node:fs";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+// the custom content calls the board makes, as Confluence Cloud does today: the raw body of a
+// version, and an update that only takes the next version number (HTTP 400 "Version must be
+// incremented … Current Version" otherwise). Every version is kept as harness/data/<id>.v<n>, so
+// the .storm text can be read and edited on disk. No dependencies: Node's own http server.
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, resolve } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const publicDir = resolve(here, "public");
 const dataDir = resolve(process.env.HARNESS_DATA_DIR ?? join(here, "data"));
 const port = Number(process.env.PORT ?? 5198);
+const TYPE = "forge:harness:local:event-storming-board";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -24,46 +25,29 @@ const TYPES = {
   ".svg": "image/svg+xml",
 };
 
-const attachmentId = (fileName) => `att-${Buffer.from(fileName).toString("base64url")}`;
-const safeSegment = (segment) => segment.replace(/[^A-Za-z0-9._-]/g, "_");
+const safeId = (id) => id.replace(/[^A-Za-z0-9_-]/g, "_");
+const versionPath = (id, version) => join(dataDir, `${safeId(id)}.v${version}`);
 
-async function versionsOf(pageId, fileName) {
-  const dir = join(dataDir, safeSegment(pageId));
-  const prefix = `${safeSegment(fileName)}.v`;
-  const names = await readdir(dir).catch(() => []);
-  return names
+async function latestVersion(id) {
+  const prefix = `${safeId(id)}.v`;
+  const names = await readdir(dataDir).catch(() => []);
+  const versions = names
     .filter((name) => name.startsWith(prefix))
-    .map((name) => Number(name.slice(prefix.length)))
-    .filter(Number.isInteger)
-    .sort((a, b) => a - b);
+    .map((name) => Number(name.slice(prefix.length)));
+  return Math.max(0, ...versions.filter(Number.isInteger));
 }
 
-async function latest(pageId, fileName) {
-  const versions = await versionsOf(pageId, fileName);
-  const version = versions.at(-1);
-  if (version === undefined) return undefined;
-  const path = join(dataDir, safeSegment(pageId), `${safeSegment(fileName)}.v${version}`);
-  return { version, path };
+async function writeVersion(id, version, text) {
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(versionPath(id, version), text);
 }
 
-async function attachmentsOf(pageId) {
-  const names = await readdir(join(dataDir, safeSegment(pageId))).catch(() => []);
-  const files = [...new Set(names.map((name) => name.replace(/\.v\d+$/, "")))];
-  return Promise.all(
-    files.map(async (fileName) => {
-      const { version, path } = await latest(pageId, fileName);
-      return {
-        id: attachmentId(fileName),
-        status: "current",
-        title: fileName,
-        pageId,
-        mediaType: "text/plain",
-        fileSize: (await stat(path)).size,
-        downloadLink: `/download/attachments/${encodeURIComponent(pageId)}/${encodeURIComponent(fileName)}?version=${version}&api=v2`,
-        version: { number: version },
-      };
-    }),
-  );
+/** A board the harness has not seen yet starts empty, as version 1. */
+async function ensureBoard(id) {
+  const version = await latestVersion(id);
+  if (version > 0) return version;
+  await writeVersion(id, 1, "");
+  return 1;
 }
 
 function json(response, status, body) {
@@ -71,76 +55,58 @@ function json(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-/** v2's listing of a page's attachments. */
-async function listAttachments(response, url, pageId) {
-  const filename = url.searchParams.get("filename");
-  const all = await attachmentsOf(pageId);
-  const results = filename ? all.filter((attachment) => attachment.title === filename) : all;
-  return json(response, 200, { results, _links: { base: `${url.origin}/wiki` } });
-}
-
-/** A `downloadLink` of the listing, for its `version` (the latest without one). */
-async function download(response, url, pageId, fileName) {
-  const requested = Number(url.searchParams.get("version"));
-  const found = await latest(pageId, fileName);
-  if (!found) return json(response, 404, { message: "No such attachment" });
-  const version = requested > 0 ? requested : found.version;
-  const path = join(dataDir, safeSegment(pageId), `${safeSegment(fileName)}.v${version}`);
-  response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-  return createReadStream(path).pipe(response);
-}
-
-/** v1's upload, which Confluence Cloud still serves: a new file or the next version of one. */
-async function upload(request, response, url, pageId) {
-  if (request.headers["x-atlassian-token"] !== "nocheck") {
-    return json(response, 403, { message: "XSRF check failed" });
+async function getBoard(response, url, id) {
+  const latest = await ensureBoard(id);
+  const version = Number(url.searchParams.get("version")) || latest;
+  const content = {
+    id,
+    type: TYPE,
+    status: "current",
+    title: `Harness board ${id}`,
+    spaceId: "harness",
+    version: { number: version },
+  };
+  if (url.searchParams.get("body-format") === "raw") {
+    content.body = { raw: { value: await readFile(versionPath(id, version), "utf8") } };
   }
-  const form = await new Request(url, {
-    method: "PUT",
-    headers: request.headers,
-    body: request,
-    duplex: "half",
-  }).formData();
-  const file = form.get("file");
-  if (!(file instanceof File)) return json(response, 400, { message: "No file in the upload" });
-  const version = ((await latest(pageId, file.name))?.version ?? 0) + 1;
-  const dir = join(dataDir, safeSegment(pageId));
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, `${safeSegment(file.name)}.v${version}`), await file.text());
-  const result = { id: attachmentId(file.name), title: file.name, version: { number: version } };
-  console.log(`[harness] ${pageId}/${file.name} v${version} (${form.get("comment") ?? ""})`);
-  return json(response, 200, { results: [result], size: 1 });
+  return json(response, 200, content);
 }
 
-const ROUTES = [
-  [
-    "GET",
-    /^\/wiki\/api\/v2\/pages\/([^/]+)\/attachments$/,
-    (req, res, url, [page]) => listAttachments(res, url, page),
-  ],
-  [
-    "GET",
-    /^\/wiki\/download\/attachments\/([^/]+)\/([^/]+)$/,
-    (req, res, url, [page, file]) => download(res, url, page, file),
-  ],
-  [
-    "PUT",
-    /^\/wiki\/rest\/api\/content\/([^/]+)\/child\/attachment$/,
-    (req, res, url, [page]) => upload(req, res, url, page),
-  ],
-];
+async function updateBoard(request, response, id) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const update = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const current = await ensureBoard(id);
+  const provided = update.version?.number;
+  if (provided !== current + 1) {
+    return json(response, 400, {
+      errors: [
+        {
+          status: 400,
+          code: "BAD_REQUEST",
+          title: `Version must be incremented when updating a ${TYPE}. Current Version: [${current}]. Provided version: [${provided}]`,
+        },
+      ],
+    });
+  }
+  await writeVersion(id, provided, update.body?.value ?? "");
+  console.log(`[harness] ${id} v${provided} (${update.version?.message ?? ""})`);
+  return json(response, 200, {
+    id,
+    type: TYPE,
+    status: "current",
+    title: update.title,
+    version: { number: provided },
+  });
+}
 
 async function handleApi(request, response, url) {
-  for (const [method, pattern, handle] of ROUTES) {
-    const match = url.pathname.match(pattern);
-    if (match && request.method === method) {
-      return handle(request, response, url, match.slice(1).map(decodeURIComponent));
-    }
-  }
-  if (url.pathname.startsWith("/wiki/rest/api/content/")) {
-    return json(response, 410, { message: "This deprecated endpoint has been removed." });
-  }
-  return json(response, 404, { message: "Not a harness route" });
+  const match = url.pathname.match(/^\/wiki\/api\/v2\/custom-content\/([^/]+)$/);
+  if (!match) return json(response, 404, { message: "Not a harness route" });
+  const id = decodeURIComponent(match[1]);
+  if (request.method === "GET") return getBoard(response, url, id);
+  if (request.method === "PUT") return updateBoard(request, response, id);
+  return json(response, 405, { message: "Method not allowed" });
 }
 
 async function handleStatic(response, url) {

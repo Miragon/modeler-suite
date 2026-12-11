@@ -1,48 +1,45 @@
-// The fake page around the macro frame: page and macro ids in the URL, the page's attachments,
-// and an upload "as someone else" to see a write from outside merge into the board.
+// The fake page around the macro frame: the board's id in the URL, the board's current version,
+// and a write "as someone else" to see a change from outside merge into the board.
 const params = new URLSearchParams(location.search);
-const pageId = params.get("page") ?? "demo-page";
-const macroId = params.get("macro") ?? "board-1";
+const boardId = params.get("board") ?? "demo-board";
 const theme = params.get("theme") ?? "light";
-const fileName = `event-storming-${macroId.replace(/[^A-Za-z0-9_-]/g, "")}.storm`;
-const listPath = `/wiki/api/v2/pages/${encodeURIComponent(pageId)}/attachments`;
-const uploadPath = `/wiki/rest/api/content/${encodeURIComponent(pageId)}/child/attachment`;
+const boardPath = `/wiki/api/v2/custom-content/${encodeURIComponent(boardId)}`;
+const editorUrl = (extra = {}) =>
+  `editor/index.html?${new URLSearchParams({ board: boardId, theme, ...extra })}`;
 
-document.getElementById("page-id").textContent = pageId;
-document.getElementById("macro").src =
-  `editor/index.html?${new URLSearchParams({ page: pageId, macro: macroId, theme })}`;
+document.getElementById("board-id").textContent = boardId;
+document.getElementById("macro").src = editorUrl();
 
-async function listAttachments() {
-  const { results } = await (await fetch(listPath)).json();
-  document.getElementById("attachments").replaceChildren(
-    ...results.map((attachment) => {
-      const item = document.createElement("li");
-      item.textContent = `${attachment.title} · version ${attachment.version.number}`;
-      return item;
-    }),
-  );
-  return results;
+async function readBoard() {
+  return (await fetch(`${boardPath}?body-format=raw`)).json();
+}
+
+async function showVersion() {
+  const board = await readBoard();
+  document.getElementById("version").textContent = `version ${board.version.number}`;
+  return board;
 }
 
 document.getElementById("outside-text").addEventListener("focus", async (event) => {
-  if (event.target.value) return;
-  const [attachment] = (await listAttachments()).filter((a) => a.title === fileName);
-  if (attachment) {
-    event.target.value = await (await fetch(`/wiki${attachment.downloadLink}`)).text();
-  }
+  if (!event.target.value) event.target.value = (await readBoard()).body.raw.value;
 });
 
 document.getElementById("outside-write").addEventListener("click", async () => {
-  const form = new FormData();
-  form.append("file", new Blob([document.getElementById("outside-text").value]), fileName);
-  form.append("comment", "Written from outside the board");
-  await fetch(uploadPath, {
+  const board = await readBoard();
+  await fetch(boardPath, {
     method: "PUT",
-    headers: { "X-Atlassian-Token": "nocheck" },
-    body: form,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: board.id,
+      type: board.type,
+      status: "current",
+      title: board.title,
+      body: { representation: "raw", value: document.getElementById("outside-text").value },
+      version: { number: board.version.number + 1, message: "Written from outside the board" },
+    }),
   });
   document.getElementById("outside-text").value = "";
-  await listAttachments();
+  await showVersion();
 });
 
 /** Forge's `Modal` with `size: "max"`: the same editor in a second frame over the page. */
@@ -51,7 +48,7 @@ function openModal() {
   overlay.id = "modal";
   const frame = document.createElement("iframe");
   frame.title = "Event Storming board, full screen";
-  frame.src = `editor/index.html?${new URLSearchParams({ page: pageId, macro: macroId, theme, modal: "1" })}`;
+  frame.src = editorUrl({ modal: "1" });
   overlay.append(frame);
   document.body.append(overlay);
 }
@@ -65,5 +62,5 @@ window.addEventListener("message", (event) => {
   document.getElementById("flags").prepend(item);
 });
 
-await listAttachments();
-setInterval(listAttachments, 3000);
+await showVersion();
+setInterval(showVersion, 3000);

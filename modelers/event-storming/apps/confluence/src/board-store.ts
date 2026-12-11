@@ -4,25 +4,15 @@ export interface StoredBoard {
   readonly version: number;
 }
 
-/**
- * Where Confluence keeps a board: the `.storm` attachment of a page (the macro) or the body of a
- * custom content of its own (the board as content, like a whiteboard).
- */
+/** Where Confluence keeps a board: the `.storm` text in the body of a custom content. */
 export interface BoardStore {
   currentVersion(): Promise<number>;
   read(): Promise<StoredBoard>;
   /**
-   * Writes `text` as the next version after `baseVersion`. A store that can refuse a write on a
-   * stale base throws `VersionConflictError`; one that cannot writes anyway and reports the version
-   * its write landed on as `overwritten`.
+   * Writes `text` as the next version after `baseVersion` and returns its number; throws
+   * `VersionConflictError` when Confluence already has a newer version than the base.
    */
-  write(text: string, baseVersion: number): Promise<WrittenBoard>;
-}
-
-/** The version a write got, and the one written in between that it landed on, if any. */
-export interface WrittenBoard {
-  readonly version: number;
-  readonly overwritten?: StoredBoard | undefined;
+  write(text: string, baseVersion: number): Promise<number>;
 }
 
 /** Confluence refused a write because a newer version than its base exists. */

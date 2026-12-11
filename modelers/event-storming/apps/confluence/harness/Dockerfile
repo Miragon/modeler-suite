@@ -1,4 +1,4 @@
-# The local harness as an image: the fake Confluence page and its attachment API, serving the
+# The local harness as an image: the fake Confluence page and its custom content API, serving the
 # board bundle built on the host (npm run build -w modelers/event-storming/apps/confluence).
 # Boards persist in the volume /data.
 FROM docker.io/library/node:24-alpine

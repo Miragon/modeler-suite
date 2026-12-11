@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VersionConflictError, type BoardStore, type StoredBoard } from "../src/board-store.js";
 import { connectBoardSync, type BoardSync } from "../src/board-sync.js";
 
-/** The page's attachment in memory; `writeFromOutside` is another browser or an agent. */
-function memoryAttachment(initial?: string, options: { conditionalWrites?: boolean } = {}) {
+/** A board's custom content in memory; `writeFromOutside` is another browser or an agent. */
+function memoryBoard(initial?: string) {
   const versions: string[] = initial === undefined ? [] : [initial];
-  const attachment: BoardStore = {
+  const store: BoardStore = {
     currentVersion: async () => versions.length,
     read: async (): Promise<StoredBoard> => ({
       text: versions.at(-1) ?? "",
@@ -14,17 +14,13 @@ function memoryAttachment(initial?: string, options: { conditionalWrites?: boole
     write: async (text, baseVersion) => {
       beforeNextWrite?.();
       beforeNextWrite = undefined;
-      if (options.conditionalWrites && baseVersion !== versions.length) {
-        throw new VersionConflictError(baseVersion);
-      }
-      const version = versions.push(text);
-      if (version === baseVersion + 1) return { version };
-      return { version, overwritten: { text: versions[version - 2] ?? "", version: version - 1 } };
+      if (baseVersion !== versions.length) throw new VersionConflictError(baseVersion);
+      return versions.push(text);
     },
   };
   let beforeNextWrite: (() => void) | undefined;
   return {
-    attachment,
+    store,
     versions,
     writeFromOutside: (text: string) => versions.push(text),
     /** A write that lands between the board's version check and its upload. */
@@ -66,10 +62,10 @@ describe("connectBoardSync", () => {
     vi.useRealTimers();
   });
 
-  async function connect(page: ReturnType<typeof memoryAttachment>, onConflict = vi.fn()) {
+  async function connect(page: ReturnType<typeof memoryBoard>, onConflict = vi.fn()) {
     const view = fakeCanvas();
     sync = await connectBoardSync({
-      store: page.attachment,
+      store: page.store,
       importText: view.importText,
       exportText: view.exportText,
       merge: lineMerge,
@@ -92,13 +88,13 @@ describe("connectBoardSync", () => {
     return { canvas: view.canvas, edit, settle, onConflict };
   }
 
-  it("shows the attachment's text first", async () => {
-    const { canvas } = await connect(memoryAttachment("a"));
+  it("shows the board's text first", async () => {
+    const { canvas } = await connect(memoryBoard("a"));
     expect(canvas.shown).toEqual(["a"]);
   });
 
   it("uploads an edit as the next version once the user pauses", async () => {
-    const page = memoryAttachment("a");
+    const page = memoryBoard("a");
     const { edit, settle } = await connect(page);
     edit("a\nb");
     await settle(50);
@@ -107,8 +103,8 @@ describe("connectBoardSync", () => {
     expect(page.versions).toEqual(["a", "a\nb"]);
   });
 
-  it("creates the attachment on the first save of a page without one", async () => {
-    const page = memoryAttachment();
+  it("saves a board that starts empty as its first version", async () => {
+    const page = memoryBoard();
     const { edit, settle } = await connect(page);
     edit("a");
     await settle(150);
@@ -116,7 +112,7 @@ describe("connectBoardSync", () => {
   });
 
   it("merges a version written elsewhere into the user's unsaved edit", async () => {
-    const page = memoryAttachment("a");
+    const page = memoryBoard("a");
     const { canvas, edit, settle } = await connect(page);
     edit("a\nmine");
     page.writeFromOutside("a\ntheirs");
@@ -127,7 +123,7 @@ describe("connectBoardSync", () => {
   });
 
   it("shows a version written elsewhere while the user has no unsaved edit", async () => {
-    const page = memoryAttachment("a");
+    const page = memoryBoard("a");
     const { canvas, settle } = await connect(page);
     page.writeFromOutside("a\ntheirs");
     await settle(1000);
@@ -135,19 +131,8 @@ describe("connectBoardSync", () => {
     expect(page.versions).toHaveLength(2);
   });
 
-  it("merges back a version written between its check and its upload", async () => {
-    const page = memoryAttachment("a");
-    const { canvas, edit, settle } = await connect(page);
-    edit("a\nmine");
-    page.writeFromOutsideDuringNextUpload("a\ntheirs");
-    await settle(150);
-    expect(canvas.current).toBe("a\ntheirs\nmine");
-    await settle(150);
-    expect(page.versions).toEqual(["a", "a\ntheirs", "a\nmine", "a\ntheirs\nmine"]);
-  });
-
-  it("merges a version written in between when the store refuses the stale write", async () => {
-    const page = memoryAttachment("a", { conditionalWrites: true });
+  it("merges a version written between its check and its write, which Confluence refuses as stale", async () => {
+    const page = memoryBoard("a");
     const { canvas, edit, settle } = await connect(page);
     edit("a\nmine");
     page.writeFromOutsideDuringNextUpload("a\ntheirs");
@@ -158,7 +143,7 @@ describe("connectBoardSync", () => {
   });
 
   it("shows the saved version and reports a conflict it cannot merge", async () => {
-    const page = memoryAttachment("a");
+    const page = memoryBoard("a");
     const { canvas, edit, settle, onConflict } = await connect(page);
     edit("conflict");
     page.writeFromOutside("a\ntheirs");

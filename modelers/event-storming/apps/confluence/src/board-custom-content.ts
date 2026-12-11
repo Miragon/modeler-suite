@@ -64,7 +64,7 @@ export function boardCustomContent(bridge: ConfluenceBridge, contentId: string):
       });
       if (await isStaleVersion(response)) throw new VersionConflictError(baseVersion);
       await expectOk(response, "save the board");
-      return { version: ((await response.json()) as CustomContent).version.number };
+      return ((await response.json()) as CustomContent).version.number;
     },
   };
 }
