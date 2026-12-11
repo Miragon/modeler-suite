@@ -136,6 +136,8 @@ describe("resolveMessages", () => {
       zoomToActual: (percent) => `Auf ${percent}`,
       zoomToActualNow: (percent, now) => `Auf ${percent} (jetzt ${now})`,
       fit: "Einpassen",
+      enterFullScreen: "Vollbild",
+      exitFullScreen: "Vollbild beenden",
       legend: "Legende",
       closeLegend: "Legende schließen",
       problems: (count, formatted) => `${formatted} ${count === 1 ? "Problem" : "Probleme"}`,

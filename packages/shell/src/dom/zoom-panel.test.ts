@@ -238,3 +238,31 @@ describe("zoom panel (guide §5.8)", () => {
     expect(second.listeners.size).toBe(0);
   });
 });
+
+describe("zoom panel's full screen button", () => {
+  const fullScreenButton = (root: HTMLElement) =>
+    chrome(root, "zoom").querySelector<HTMLButtonElement>("[data-full-screen]");
+
+  it("is absent unless the host offers full screen", () => {
+    const { root } = mount();
+    expect(fullScreenButton(root)).toBeNull();
+  });
+
+  it("comes after Fit and asks the host to open full screen", () => {
+    const toggle = vi.fn();
+    const { root } = mount({ fullScreen: { active: false, toggle } });
+    const button = fullScreenButton(root);
+    expect(chrome(root, "zoom").lastElementChild).toBe(button);
+    expect(button?.getAttribute("aria-label")).toBe("Full screen");
+    expect(button?.getAttribute("data-full-screen")).toBe("enter");
+    button?.click();
+    expect(toggle).toHaveBeenCalledOnce();
+  });
+
+  it("leaves full screen where the canvas is full screen", () => {
+    const { root } = mount({ fullScreen: { active: true, toggle: () => undefined } });
+    const button = fullScreenButton(root);
+    expect(button?.getAttribute("aria-label")).toBe("Exit full screen");
+    expect(button?.getAttribute("data-full-screen")).toBe("exit");
+  });
+});

@@ -50,6 +50,11 @@ export interface ShellOptions {
   menu?: MenuGroups | undefined;
   /** The problems pill; omitted = the modeler has no diagnostics. */
   problems?: ProblemsOptions | undefined;
+  /**
+   * A host that can show the canvas full screen (a Confluence macro and its modal): one more button
+   * in the zoom panel; omitted = no button.
+   */
+  fullScreen?: FullScreenOptions | undefined;
   /** The legend card; omitted = the notation has no legend. */
   legend?: LegendOptions | undefined;
   /** The inspector slot; omitted = the modeler has no inspector. */
@@ -477,4 +482,11 @@ export interface DropZoneOptions {
 export interface ToastHandle {
   /** Closes the toast (slide and fade out); a second call does nothing. */
   dismiss(): void;
+}
+
+/** The zoom panel's full screen button: the host opens or leaves full screen in `toggle`. */
+export interface FullScreenOptions {
+  /** Whether the canvas is full screen now: the button then leaves it. */
+  readonly active: boolean;
+  toggle(): void;
 }

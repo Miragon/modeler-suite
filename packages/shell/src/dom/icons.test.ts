@@ -14,6 +14,8 @@ const COMMON_SET: readonly ShellIconName[] = [
   "minus",
   "plus",
   "maximize",
+  "expand",
+  "shrink",
   "check",
   "x",
   "file-plus",

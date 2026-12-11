@@ -13,6 +13,7 @@ import {
 import { createElement, isPointerClick, toggleAttribute } from "./element.js";
 import { iconElement, type ShellIconName } from "./icons.js";
 import type { TooltipController } from "./tooltip.js";
+import type { FullScreenOptions } from "./types.js";
 
 export interface ZoomPanelContext {
   ownerDocument: Document;
@@ -22,6 +23,8 @@ export interface ZoomPanelContext {
   tooltip: TooltipController;
   /** After a pointer click on a button: hands the focus to the canvas (guide §5.8). */
   focusCanvas(): void;
+  /** The host's full screen, as one more button after Fit; omitted = no button. */
+  fullScreen?: FullScreenOptions | undefined;
 }
 
 export interface ZoomPanel {
@@ -96,6 +99,21 @@ export function createZoomPanel(context: ZoomPanelContext): ZoomPanel {
     separator,
     fit,
   );
+  if (context.fullScreen) element.append(fullScreenButton(context.fullScreen));
+
+  function fullScreenButton(fullScreen: FullScreenOptions): HTMLButtonElement {
+    const label = fullScreen.active ? messages.exitFullScreen : messages.enterFullScreen;
+    const fullScreenElement = createElement(ownerDocument, "button", {
+      type: "button",
+      class: "cd-shell-target",
+      "data-full-screen": fullScreen.active ? "exit" : "enter",
+      "aria-label": label,
+    });
+    fullScreenElement.append(iconElement(fullScreen.active ? "shrink" : "expand"));
+    fullScreenElement.addEventListener("click", () => fullScreen.toggle());
+    detachers.push(tooltip.attach(fullScreenElement, { label }));
+    return fullScreenElement;
+  }
 
   function render(): void {
     frame = undefined;

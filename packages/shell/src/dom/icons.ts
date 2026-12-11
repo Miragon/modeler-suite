@@ -24,6 +24,8 @@ export type ShellIconName =
   | "minus"
   | "plus"
   | "maximize"
+  | "expand"
+  | "shrink"
   | "check"
   | "x"
   | "file-plus"
@@ -57,6 +59,22 @@ export const ICONS: Readonly<Record<ShellIconName, IconNode>> = {
     ["path", { d: "M21 8V5a2 2 0 0 0-2-2h-3" }],
     ["path", { d: "M3 16v3a2 2 0 0 0 2 2h3" }],
     ["path", { d: "M16 21h3a2 2 0 0 0 2-2v-3" }],
+  ],
+  expand: [
+    ["path", { d: "m15 15 6 6" }],
+    ["path", { d: "m15 9 6-6" }],
+    ["path", { d: "M21 16v5h-5" }],
+    ["path", { d: "M21 8V3h-5" }],
+    ["path", { d: "M3 16v5h5" }],
+    ["path", { d: "m3 21 6-6" }],
+    ["path", { d: "M3 8V3h5" }],
+    ["path", { d: "M9 9 3 3" }],
+  ],
+  shrink: [
+    ["path", { d: "m15 15 6 6m-6-6v4.8m0-4.8h4.8" }],
+    ["path", { d: "M9 19.8V15m0 0H4.2M9 15l-6 6" }],
+    ["path", { d: "M15 4.2V9m0 0h4.8M15 9l6-6" }],
+    ["path", { d: "M9 4.2V9m0 0H4.2M9 9 3 3" }],
   ],
   check: [["path", { d: "M20 6 9 17l-5-5" }]],
   x: [

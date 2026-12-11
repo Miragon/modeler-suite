@@ -5,7 +5,7 @@ export default sharedPackageEslintConfig(
   grandfatheredCeilings("src/dom/feedback/problems-popover.ts", { functionLines: 215 }),
   grandfatheredCeilings("src/dom/feedback/toasts.ts", { functionLines: 308 }),
   grandfatheredCeilings("src/dom/menu.ts", { functionLines: 344 }),
-  grandfatheredCeilings("src/dom/mount.ts", { complexity: 79, functionLines: 631 }),
+  grandfatheredCeilings("src/dom/mount.ts", { complexity: 79, functionLines: 630 }),
   grandfatheredCeilings("src/dom/tooltip.ts", { functionLines: 205 }),
   grandfatheredCeilings("src/testing/cases.ts", { functionLines: 155, fileLines: 1290 }),
   grandfatheredCeilings("src/testing/checks.ts", { complexity: 55, fileLines: 1025 }),

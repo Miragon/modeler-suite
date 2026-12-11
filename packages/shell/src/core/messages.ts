@@ -22,6 +22,9 @@ export interface ShellMessages {
   /** `aria-label` of the readout: "Zoom to 100% (now 86%)". */
   zoomToActualNow(percent: string, now: string): string;
   fit: string;
+  /** The zoom panel's full screen button, for a host that offers one (`ShellOptions.fullScreen`). */
+  enterFullScreen: string;
+  exitFullScreen: string;
   /** Legend title and the Model-group checkbox. */
   legend: string;
   closeLegend: string;
@@ -116,6 +119,8 @@ export const defaultMessages: ShellMessages = {
   zoomToActual: (percent) => `Zoom to ${percent}`,
   zoomToActualNow: (percent, now) => `Zoom to ${percent} (now ${now})`,
   fit: "Fit to view",
+  enterFullScreen: "Full screen",
+  exitFullScreen: "Exit full screen",
   legend: "Legend",
   closeLegend: "Close legend",
   problems: (count, formattedCount) => `${formattedCount} ${count === 1 ? "problem" : "problems"}`,
