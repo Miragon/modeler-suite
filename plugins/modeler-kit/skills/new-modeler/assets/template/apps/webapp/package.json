@@ -11,8 +11,8 @@
     "check:build": "node scripts/check-build.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/__NOTATION__-dsl": "0.0.0",
     "@miragon/__NOTATION__-renderer": "0.0.0",
     "@miragon/__NOTATION__-schema-model": "0.0.0",

@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist": "5.3.1",
     "@miragon/modeler-shell": "0.16.0",
     "@miragon/team-topologies-renderer": "0.24.0",
     "@miragon/team-topologies-schema-model": "0.24.0",

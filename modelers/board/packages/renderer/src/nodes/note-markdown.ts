@@ -48,7 +48,7 @@ export function loadNoteRenderer(): Promise<RenderNote> {
           ALLOWED_ATTR: ["href", "start"],
           ALLOW_DATA_ATTR: false,
           RETURN_DOM_FRAGMENT: true,
-        });
+        }) ?? new DocumentFragment();
       return loaded;
     },
   );

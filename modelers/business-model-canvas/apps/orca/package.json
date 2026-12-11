@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/business-model-canvas-renderer": "0.3.0",
     "@miragon/modeler-shell": "0.16.0",
     "business-model-canvas-ide-editor": "0.1.5",

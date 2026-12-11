@@ -305,8 +305,8 @@
     "package": "vsce package --no-dependencies -o c4-modeler.vsix"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/c4-dsl": "0.1.0",
     "@miragon/c4-layout": "0.1.0",
     "@miragon/c4-renderer": "0.2.1",
