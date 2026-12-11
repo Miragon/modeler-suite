@@ -5,6 +5,9 @@
   "displayName": "C4 Modeler",
   "description": "View and edit C4 model diagrams directly in VS Code, backed by plain-text Structurizr DSL files (.c4, .dsl).",
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "icon": "icon.png",
   "galleryBanner": {
     "color": "#335DE5",

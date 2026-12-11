@@ -5,6 +5,9 @@
   "displayName": "Business Model Canvas Modeler",
   "description": "View and edit Business Model Canvases directly in VS Code as plain-text *.bmc files.",
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "icon": "icon.png",
   "galleryBanner": {
     "color": "#335DE5",

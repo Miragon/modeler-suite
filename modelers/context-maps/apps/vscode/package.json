@@ -5,6 +5,9 @@
   "displayName": "Context Maps Modeler",
   "description": "View and edit Context Maps diagrams directly in VS Code, including .cm and .cm.json files.",
   "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
   "icon": "icon.png",
   "galleryBanner": {
     "color": "#335DE5",
