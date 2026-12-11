@@ -8,7 +8,8 @@
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/index.js --log-level=warning",
     "build:block": "vite build blocks/board",
-    "typecheck": "tsc -p tsconfig.json && tsc -p blocks/board/tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p blocks/board/tsconfig.json",
+    "stage:deploy": "node scripts/stage-deploy.mjs"
   },
   "devDependencies": {
     "@notionhq/custom-blocks": "0.10.1",

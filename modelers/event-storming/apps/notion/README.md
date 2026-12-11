@@ -26,10 +26,18 @@ ntn workers customblocks dev     # sample rows from data/worker_boards.json
 Custom blocks are a beta on Business and Enterprise workspaces. `ntn login`, then
 `ntn workers availability --json` must report `customBlocksAvailability: "enabled"`.
 
+Notion builds a Worker in its own sandbox from public npm, which knows none of the suite's
+workspace packages. So the block is built here and uploaded as a static block from `.deploy/`:
+
 ```sh
-ntn workers deploy --name event-storming-board
+npm run stage:deploy -w modelers/event-storming/apps/notion   # from the repository root
+cd modelers/event-storming/apps/notion/.deploy
+ntn workers deploy --no-git --name event-storming-board
 ntn workers customblocks make --key eventStormingBoard --target <a row page of the boards database>
 ```
+
+`customblocks make` needs a token with access to the Notion API; without it, type `/event-storming`
+on the row's page instead.
 
 Bind the block's **Event Storming boards** data source to a database with a title and a text
 property, then open one of its rows.

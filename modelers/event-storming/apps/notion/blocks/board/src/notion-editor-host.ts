@@ -14,16 +14,31 @@ import {
 } from "@miragon/modeler-shell";
 import {
   withBeforeDestroy,
+  type IdeDocument,
   type IdeEditorHost,
   type IdeShellOptions,
 } from "@miragon/modeler-shell/ide";
 import { applyAppearance } from "@miragon/modeler-shell/vscode/webview";
-import { resolveBoardRow } from "./board-row.js";
+import { resolveBoardRow, type BoardRow } from "./board-row.js";
 import { connectRowDocumentSync, type TextMerge } from "./row-document-sync.js";
 
 const STATE_PREFIX = "miragon.modeler.";
 const LEGEND_KEY = "legendOpen";
 const WRITE_DEBOUNCE_MS = 400;
+const NOT_CONNECTED =
+  "No board to show. Connect a database under Data access in this block's settings.";
+const ROW_UNREACHABLE =
+  "Couldn't read or save the board in Notion. Check the block's Data access and try again.";
+
+/** What the editor gets when no row holds the board: a locked, empty canvas. */
+const unconnectedDocument: IdeDocument = {
+  pushEdit: () => undefined,
+  ready: Promise.resolve(),
+  imported: () => Promise.resolve(),
+  readOnly: true,
+  insertExample: () => undefined,
+  disconnect: () => undefined,
+};
 
 function storedValue(key: string): unknown {
   try {
@@ -57,20 +72,11 @@ function mountNotionShell(root: HTMLElement, options: IdeShellOptions): ShellHan
   return withBeforeDestroy(shell, () => stops.forEach((stop) => stop()));
 }
 
-function download(name: string, data: string | Blob, mimeType: string): void {
-  const blob = typeof data === "string" ? new Blob([data], { type: mimeType }) : data;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 /**
  * A Notion custom block as an `IdeEditorHost`: the board is the `.storm` text of a row in the
  * bound boards database, kept in step by `connectRowDocumentSync` with the notation's `merge`.
- * Notion keeps no history for the block, so the canvas owns undo.
+ * Notion keeps no history for the block, so the canvas owns undo, and its sandbox saves no files,
+ * so the menu offers no exports.
  */
 export function notionEditorHost(options: { merge: TextMerge }): IdeEditorHost {
   const legendOpen = storedValue(LEGEND_KEY);
@@ -86,15 +92,27 @@ export function notionEditorHost(options: { merge: TextMerge }): IdeEditorHost {
       persistView: () => () => undefined,
     },
     mountShell: mountNotionShell,
-    async connectDocument(_shell, documentOptions) {
+    async connectDocument(shell, documentOptions) {
+      const showProblem = (text: string): void => shell.setStatus({ severity: "danger", text });
+      let row: BoardRow;
+      try {
+        row = await resolveBoardRow();
+      } catch (error) {
+        console.error("event-storming-notion: no row for the board", error);
+        showProblem(NOT_CONNECTED);
+        return unconnectedDocument;
+      }
       const sync = connectRowDocumentSync({
-        row: await resolveBoardRow(),
+        row,
         importText: documentOptions.importText,
         exportText: documentOptions.exportText,
         canWrite: documentOptions.canWrite,
         merge: options.merge,
         debounceMs: WRITE_DEBOUNCE_MS,
-        onError: (message) => console.error(`event-storming-notion: ${message}`),
+        onError: (message) => {
+          console.error(`event-storming-notion: ${message}`);
+          showProblem(ROW_UNREACHABLE);
+        },
       });
       const { withExampleInserted } = documentOptions;
       return {
@@ -108,8 +126,9 @@ export function notionEditorHost(options: { merge: TextMerge }): IdeEditorHost {
         disconnect: sync.disconnect,
       };
     },
-    async saveExport(file) {
-      download(file.suggestedName, file.data, file.mimeType);
+    savesFiles: false,
+    async saveExport() {
+      throw new Error("Notion's sandbox lets a custom block neither download nor upload a file.");
     },
     notify: (severity, message) =>
       severity === "error" ? console.error(message) : console.warn(message),
