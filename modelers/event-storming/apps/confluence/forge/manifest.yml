@@ -3,6 +3,12 @@ app:
   id: ari:cloud:ecosystem::app/1231f9bb-ce3b-4e6f-a5b7-4f52b22f9fcf
   runtime:
     name: nodejs24.x
+  rovo:
+    tag: storming
+    description: Reads Event Storming boards from Confluence as .storm text for agents.
+    keywords:
+      - event-storming
+      - domain-model
 
 modules:
   confluence:customContent:
@@ -26,11 +32,54 @@ modules:
         resource: board-picker
         title: Choose an Event Storming board
         viewportSize: medium
+      adfExport:
+        function: board-export
   confluence:spacePage:
     - key: event-storming-boards
       title: Event Storming boards
       resource: boards
       route: event-storming-boards
+
+  rovo:mcp:
+    - key: event-storming-mcp
+      name: Event Storming boards
+      tools:
+        - list-event-storming-boards
+        - get-event-storming-board
+  action:
+    - key: list-event-storming-boards
+      name: List Event Storming boards
+      function: mcp-list-boards
+      actionVerb: GET
+      description: >
+        Lists the Event Storming boards in Confluence that the user may read, with their ids and
+        titles; optionally only those of one space.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: The key of a Confluence space, for example ENG. Leave it out for every space.
+    - key: get-event-storming-board
+      name: Get an Event Storming board
+      function: mcp-get-board
+      actionVerb: GET
+      description: >
+        Returns one Event Storming board as .storm text (Miragon's Event Storming DSL), with its
+        aggregates and the commands and events they handle, to bring the board into a repository.
+      inputs:
+        boardId:
+          title: Board id
+          type: string
+          required: true
+          description: The board's id, as List Event Storming boards names it.
+  function:
+    - key: board-export
+      handler: generated/backend.adfExport
+    - key: mcp-list-boards
+      handler: generated/backend.listBoards
+    - key: mcp-get-board
+      handler: generated/backend.getBoard
 
 resources:
   - key: editor

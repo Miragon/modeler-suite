@@ -100,11 +100,25 @@ async function updateBoard(request, response, id) {
   });
 }
 
+/** A board whose id starts with "readonly-" is one the harness user may only read. */
+const readOnly = (id) => id.startsWith("readonly-");
+
+function operations(response, id) {
+  const allowed = readOnly(id) ? ["read"] : ["read", "update", "delete"];
+  return json(response, 200, {
+    operations: allowed.map((operation) => ({ operation, targetType: "custom-content" })),
+  });
+}
+
 async function handleApi(request, response, url) {
-  const match = url.pathname.match(/^\/wiki\/api\/v2\/custom-content\/([^/]+)$/);
+  const match = url.pathname.match(/^\/wiki\/api\/v2\/custom-content\/([^/]+?)(\/operations)?$/);
   if (!match) return json(response, 404, { message: "Not a harness route" });
   const id = decodeURIComponent(match[1]);
+  if (match[2]) return operations(response, id);
   if (request.method === "GET") return getBoard(response, url, id);
+  if (request.method === "PUT" && readOnly(id)) {
+    return json(response, 403, { message: "Not permitted to update this board" });
+  }
   if (request.method === "PUT") return updateBoard(request, response, id);
   return json(response, 405, { message: "Method not allowed" });
 }

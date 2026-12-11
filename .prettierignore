@@ -38,3 +38,4 @@ plugins/modeler-kit/skills/new-modeler/assets/template/**/*.md
 
 # written by brand-assets.mjs of the miragon-brand plugin (re-run it to update, never reformat)
 .miragon/brand-assets.yaml
+modelers/event-storming/apps/confluence/forge/src/generated/

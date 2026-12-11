@@ -59,6 +59,17 @@ window.addEventListener("message", (event) => {
   if (event.data?.type !== "harness-flag") return;
   const item = document.createElement("li");
   item.textContent = `${event.data.severity}: ${event.data.message}`;
+  if (event.data.actionText) {
+    const button = Object.assign(document.createElement("button"), {
+      type: "button",
+      textContent: event.data.actionText,
+    });
+    button.addEventListener("click", () => {
+      event.source?.postMessage({ type: "harness-flag-action", flagId: event.data.flagId }, "*");
+      button.remove();
+    });
+    item.append(" ", button);
+  }
   document.getElementById("flags").prepend(item);
 });
 

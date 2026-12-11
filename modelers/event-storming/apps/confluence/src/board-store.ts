@@ -7,6 +7,8 @@ export interface StoredBoard {
 /** Where Confluence keeps a board: the `.storm` text in the body of a custom content. */
 export interface BoardStore {
   currentVersion(): Promise<number>;
+  /** Whether the current user may change the board; a reader gets a locked canvas. */
+  canEdit(): Promise<boolean>;
   read(): Promise<StoredBoard>;
   /**
    * Writes `text` as the next version after `baseVersion` and returns its number; throws

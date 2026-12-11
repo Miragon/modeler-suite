@@ -2,7 +2,15 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "baseUrl": "..",
-    "typeRoots": ["./node_modules/@types"]
+    "typeRoots": ["./node_modules/@types"],
+    "allowJs": true,
+    "checkJs": false
   },
-  "include": ["src/**/*.ts", "../src/**/*.ts", "../../ide-editor/src/css.d.ts"]
+  "include": [
+    "src/**/*.ts",
+    "backend/**/*.ts",
+    "../src/**/*.ts",
+    "../../ide-editor/src/css.d.ts",
+    "src/generated/*.js"
+  ]
 }

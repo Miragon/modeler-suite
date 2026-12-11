@@ -14,8 +14,12 @@ const confluenceHarnessPage = {
   languageOptions: { globals: globals.browser },
 };
 
+/** The Forge app's functions as one bundle, built from apps/confluence/forge/backend. */
+const confluenceGeneratedBundle = { ignores: ["apps/confluence/forge/src/generated/**"] };
+
 export default modelerEslintConfig(
   import.meta.dirname,
+  confluenceGeneratedBundle,
   grandfatheredDslCeilings,
   confluenceHarnessPage,
 );

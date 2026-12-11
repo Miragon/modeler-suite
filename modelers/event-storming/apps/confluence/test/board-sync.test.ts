@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VersionConflictError, type BoardStore, type StoredBoard } from "../src/board-store.js";
-import { connectBoardSync, type BoardSync } from "../src/board-sync.js";
+import { connectBoardSync, type BoardSync, type BoardSyncOptions } from "../src/board-sync.js";
+import type { BoardSignal } from "../src/board-signal.js";
 
 /** A board's custom content in memory; `writeFromOutside` is another browser or an agent. */
 function memoryBoard(initial?: string) {
   const versions: string[] = initial === undefined ? [] : [initial];
   const store: BoardStore = {
+    canEdit: async () => true,
     currentVersion: async () => versions.length,
     read: async (): Promise<StoredBoard> => ({
       text: versions.at(-1) ?? "",
@@ -40,6 +42,20 @@ function lineMerge(base: string, outside: string, draft: string): string {
   return [...outside.split("\n").filter((line) => !removed.has(line)), ...added].join("\n");
 }
 
+/** Realtime between the open boards: `arrive` is a version another board announced. */
+function fakeSignal() {
+  let listener: ((version: number) => void) | undefined;
+  const announced: number[] = [];
+  const signal: BoardSignal = {
+    announce: (version) => announced.push(version),
+    listen: (onVersion) => {
+      listener = onVersion;
+      return () => (listener = undefined);
+    },
+  };
+  return { signal, announced, arrive: (version: number) => listener?.(version) };
+}
+
 /** The canvas: what it shows, and an edit the way the shell reports one. */
 function fakeCanvas() {
   const canvas = { shown: [] as string[], current: "" };
@@ -62,7 +78,11 @@ describe("connectBoardSync", () => {
     vi.useRealTimers();
   });
 
-  async function connect(page: ReturnType<typeof memoryBoard>, onConflict = vi.fn()) {
+  async function connect(
+    page: ReturnType<typeof memoryBoard>,
+    onConflict: BoardSyncOptions["onConflict"] = vi.fn(),
+    more: Partial<BoardSyncOptions> = {},
+  ) {
     const view = fakeCanvas();
     sync = await connectBoardSync({
       store: page.store,
@@ -75,6 +95,7 @@ describe("connectBoardSync", () => {
       },
       saveDelayMs: 100,
       pollMs: 1000,
+      ...more,
     });
     await sync.ready;
     const edit = (text: string) => {
@@ -151,5 +172,51 @@ describe("connectBoardSync", () => {
     expect(onConflict).toHaveBeenCalledOnce();
     expect(canvas.current).toBe("a\ntheirs");
     expect(page.versions).toEqual(["a", "a\ntheirs"]);
+  });
+
+  it("lets the user take their edit back after a conflict, as the next version", async () => {
+    const page = memoryBoard("a");
+    let restoreMine: (() => void) | undefined;
+    const { canvas, edit, settle } = await connect(page, (_error, restore) => {
+      restoreMine = restore;
+    });
+    edit("conflict");
+    page.writeFromOutside("a\ntheirs");
+    await settle(150);
+    expect(canvas.current).toBe("a\ntheirs");
+    restoreMine?.();
+    await settle(150);
+    expect(canvas.current).toBe("conflict");
+    expect(page.versions).toEqual(["a", "a\ntheirs", "conflict"]);
+  });
+
+  it("announces each version it saves to the other open boards", async () => {
+    const page = memoryBoard("a");
+    const realtime = fakeSignal();
+    const { edit, settle } = await connect(page, vi.fn(), { signal: realtime.signal });
+    edit("a\nb");
+    await settle(150);
+    expect(realtime.announced).toEqual([2]);
+  });
+
+  it("shows a newer version at once when another board announces it, without waiting to poll", async () => {
+    const page = memoryBoard("a");
+    const realtime = fakeSignal();
+    const { canvas, settle } = await connect(page, vi.fn(), { signal: realtime.signal, pollMs: 0 });
+    page.writeFromOutside("a\ntheirs");
+    realtime.arrive(2);
+    await settle(0);
+    expect(canvas.current).toBe("a\ntheirs");
+  });
+
+  it("ignores an announcement of a version it already has", async () => {
+    const page = memoryBoard("a");
+    const realtime = fakeSignal();
+    const read = vi.spyOn(page.store, "read");
+    await connect(page, vi.fn(), { signal: realtime.signal, pollMs: 0 });
+    read.mockClear();
+    realtime.arrive(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).not.toHaveBeenCalled();
   });
 });

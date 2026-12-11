@@ -1,4 +1,6 @@
-import { Modal, requestConfluence, showFlag, view } from "@forge/bridge";
+import { Modal, realtime, requestConfluence, showFlag, view } from "@forge/bridge";
+import { Confluence } from "@forge/bridge/realtime";
+import type { BoardSignal } from "../../src/board-signal.js";
 import { boardCustomContent } from "../../src/board-custom-content.js";
 import type { ConfluenceBridge } from "../../src/confluence-bridge.js";
 import { mountBoard } from "../../src/mount-board.js";
@@ -27,18 +29,61 @@ const contentId = inModal
 
 const forgeBridge: ConfluenceBridge = {
   requestConfluence: (path, init) => requestConfluence(path, init),
-  showFlag: (severity, message) =>
-    void showFlag(
+  showFlag: (severity, message, action) => {
+    const id = `board-${Date.now()}`;
+    const flag = showFlag(
       severity === "error"
         ? {
-            id: `board-${Date.now()}`,
+            id,
             title: "Event Storming board",
             description: message,
             type: "error",
+            ...(action
+              ? {
+                  actions: [
+                    {
+                      text: action.text,
+                      onClick: () => {
+                        action.onClick();
+                        void flag.close();
+                      },
+                    },
+                  ],
+                }
+              : {}),
           }
-        : { id: `board-${Date.now()}`, title: message, type: "info", isAutoDismiss: true },
-    ),
+        : { id, title: message, type: "info", isAutoDismiss: true },
+    );
+  },
 };
+
+/**
+ * Forge Realtime between the board's open copies: its own view and every page that embeds it. A
+ * channel's default scope is the module on one page, so the copies meet on the space instead,
+ * which holds the board and every page that may embed it. Only a version number travels.
+ */
+function realtimeSignal(boardId: string): BoardSignal {
+  const channel = `event-storming-board-${boardId}`;
+  const options = { contextOverrides: [Confluence.Space] };
+  return {
+    announce: (version) => {
+      realtime.publish(channel, { version }, options).catch((error: unknown) => {
+        console.warn("event-storming-confluence: realtime publish failed", error);
+      });
+    },
+    listen: (onVersion) => {
+      const subscription = realtime.subscribe(
+        channel,
+        (payload) => {
+          const version = typeof payload === "object" ? payload.version : undefined;
+          if (typeof version === "number") onVersion(version);
+        },
+        options,
+      );
+      return () => void subscription.then((active) => active.unsubscribe());
+    },
+  };
+}
 
 await view.theme.enable();
 
@@ -84,5 +129,6 @@ if (!contentId) {
                 }).open(),
         })
       : undefined,
+    realtimeSignal(contentId),
   );
 }

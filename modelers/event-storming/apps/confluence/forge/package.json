@@ -11,6 +11,7 @@
     "forge": "forge"
   },
   "dependencies": {
+    "@forge/api": "8.6.0",
     "@forge/bridge": "7.5.0"
   },
   "devDependencies": {

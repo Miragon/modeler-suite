@@ -1,4 +1,5 @@
 import type { DocumentImportContext } from "@miragon/modeler-shell/ide";
+import type { BoardSignal } from "./board-signal.js";
 import { VersionConflictError, type BoardStore, type StoredBoard } from "./board-store.js";
 
 /** The notation's three-way merge (`ModelTextMerge` of `@miragon/modeler-api`); throws on a conflict. */
@@ -10,8 +11,13 @@ export interface BoardSyncOptions {
   exportText(reconciledText: string): string;
   canWrite?: (() => boolean) | undefined;
   merge: BoardTextMerge;
-  /** A change made elsewhere could not be merged with the user's: Confluence's version is shown. */
-  onConflict(error: unknown): void;
+  /**
+   * A change made elsewhere could not be merged with the user's: Confluence's version is shown, and
+   * `restoreMine` brings the user's edit back as the next version.
+   */
+  onConflict(error: unknown, restoreMine: () => void): void;
+  /** Tells the board's other open copies about a saved version, and hears theirs. */
+  signal?: BoardSignal | undefined;
   onSaveFailed(error: unknown): void;
   /** Quiet time after an edit before it is uploaded, default 800 ms. */
   saveDelayMs?: number | undefined;
@@ -86,7 +92,7 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
     try {
       return merge(base, outside, draft);
     } catch (error) {
-      options.onConflict(error);
+      options.onConflict(error, () => replaceDocument(draft));
       return outside;
     }
   }
@@ -108,6 +114,7 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
       }
       const draft = reconciledText;
       saved = { text: draft, version: await store.write(draft, saved.version) };
+      options.signal?.announce(saved.version);
     } catch (error) {
       if (error instanceof VersionConflictError) await absorb(await store.read());
       else options.onSaveFailed(error);
@@ -130,12 +137,22 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
     }
   }
 
+  function replaceDocument(text: string): void {
+    void enqueue(async () => {
+      await show(text);
+      scheduleSave();
+    });
+  }
+
   const ready = enqueue(async () => {
     saved = await store.read();
     await show(saved.text);
   });
   const poll =
     pollMs > 0 ? setInterval(() => void enqueue(checkForOutsideChanges), pollMs) : undefined;
+  const stopListening = options.signal?.listen((version) => {
+    if (version > saved.version) void enqueue(checkForOutsideChanges);
+  });
 
   return {
     pushEdit: () => {
@@ -147,12 +164,7 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
     },
     ready,
     idle: () => work,
-    replaceDocument: (text) => {
-      void enqueue(async () => {
-        await show(text);
-        scheduleSave();
-      });
-    },
+    replaceDocument,
     flush: () => {
       clearTimeout(saveTimer);
       return enqueue(save);
@@ -161,6 +173,7 @@ export async function connectBoardSync(options: BoardSyncOptions): Promise<Board
       disconnected = true;
       clearTimeout(saveTimer);
       clearInterval(poll);
+      stopListening?.();
     },
   };
 }

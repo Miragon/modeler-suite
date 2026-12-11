@@ -6,6 +6,7 @@ import {
 } from "@miragon/modeler-shell";
 import { withBeforeDestroy, type IdeEditorHost } from "@miragon/modeler-shell/ide";
 import { applyAppearance } from "@miragon/modeler-shell/vscode/webview";
+import type { BoardSignal } from "./board-signal.js";
 import { connectBoardSync, type BoardTextMerge } from "./board-sync.js";
 import type { BoardStore } from "./board-store.js";
 import type { ConfluenceBridge } from "./confluence-bridge.js";
@@ -16,6 +17,8 @@ export interface ConfluenceEditorHostOptions {
   merge: BoardTextMerge;
   /** The zoom panel's full screen button: the board opens its modal, the modal closes itself. */
   fullScreen?: FullScreenOptions | undefined;
+  /** Realtime between the board's open copies; the poll then only backs it up. */
+  signal?: BoardSignal | undefined;
   saveDelayMs?: number | undefined;
   pollMs?: number | undefined;
 }
@@ -108,19 +111,28 @@ export function confluenceEditorHost(
       }
     },
     async connectDocument(_shell, documentOptions) {
+      const editable = await store.canEdit().catch((error: unknown) => {
+        console.warn(
+          "event-storming-confluence: permissions unknown, the board stays editable",
+          error,
+        );
+        return true;
+      });
       const sync = await connectBoardSync({
         store,
         importText: documentOptions.importText,
         exportText: documentOptions.exportText,
-        canWrite: documentOptions.canWrite,
+        canWrite: () => editable && documentOptions.canWrite(),
         merge: options.merge,
+        signal: options.signal,
         saveDelayMs: options.saveDelayMs,
-        pollMs: options.pollMs,
-        onConflict: (error) => {
+        pollMs: options.pollMs ?? (options.signal ? 60_000 : undefined),
+        onConflict: (error, restoreMine) => {
           console.warn("event-storming-confluence: merge conflict", error);
           bridge.showFlag(
             "error",
-            "The board was changed elsewhere in the same place as your edit. The board now shows the saved version.",
+            "Someone changed the same sticky as you. The board shows their version.",
+            { text: "Restore my edit", onClick: restoreMine },
           );
         },
         onSaveFailed: (error) => {
@@ -134,7 +146,7 @@ export function confluenceEditorHost(
         pushEdit: sync.pushEdit,
         ready: sync.ready,
         imported: sync.idle,
-        readOnly: false,
+        readOnly: !editable,
         insertExample: () => {
           if (withExampleInserted) sync.replaceDocument(withExampleInserted(""));
         },

@@ -44,7 +44,21 @@ export function boardCustomContent(bridge: ConfluenceBridge, contentId: string):
     version: content.version.number,
   });
 
+  async function canEdit(): Promise<boolean> {
+    const response = await expectOk(
+      await bridge.requestConfluence(`${contentPath}/operations`, {
+        headers: { Accept: "application/json" },
+      }),
+      "read the board's permissions",
+    );
+    const { operations = [] } = (await response.json()) as {
+      operations?: { operation: string }[];
+    };
+    return operations.some(({ operation }) => operation === "update");
+  }
+
   return {
+    canEdit,
     currentVersion: async () => (await get("include-version=true")).version.number,
     read: async () => stored(await get("body-format=raw")),
     async write(text, baseVersion) {
