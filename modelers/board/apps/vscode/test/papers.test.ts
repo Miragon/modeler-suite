@@ -145,6 +145,7 @@ describe("the README", () => {
       "Good to know",
       "Third-party software",
       "Feedback",
+      "Sponsor",
       "Credits",
       "License",
     ]);
