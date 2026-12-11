@@ -1,0 +1,25 @@
+/*
+ * Confluence sizes a macro's frame to its content: Forge's iframe resizer sets `height: auto` on
+ * <html> and <body>, which beats the shell's `height: 100%`. So the board itself takes the height;
+ * in the full screen modal it takes the whole frame.
+ */
+#app {
+  height: 640px;
+}
+
+html[data-macro-mode="fullscreen"] #app {
+  height: 100vh;
+}
+
+/* The board as content of its own (forge-board): as high as the screen allows. */
+html[data-macro-mode="content"] #app {
+  height: var(--board-content-height, 640px);
+}
+
+/* A board macro without a board yet. */
+.macro-hint {
+  margin: 0;
+  padding: 16px;
+  font: 14px/1.5 var(--modeler-shell-font);
+  color: var(--cd-ui-text-leise);
+}

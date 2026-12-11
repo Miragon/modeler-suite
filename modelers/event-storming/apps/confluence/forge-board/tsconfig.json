@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "typeRoots": ["./node_modules/@types"]
+  },
+  "include": ["src/**/*.ts", "../src/**/*.ts", "../../ide-editor/src/css.d.ts"]
+}

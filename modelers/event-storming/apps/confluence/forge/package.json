@@ -1,0 +1,22 @@
+{
+  "name": "event-storming-confluence-forge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Forge app of the Event Storming Confluence prototype. Its own npm project, outside the suite's workspaces: @forge/bridge brings Atlaskit and React 18, which must stay out of the suite's lockfile.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "forge": "forge"
+  },
+  "dependencies": {
+    "@forge/bridge": "7.5.0"
+  },
+  "devDependencies": {
+    "@forge/cli": "16.1.0"
+  },
+  "volta": {
+    "node": "24.22.3"
+  }
+}

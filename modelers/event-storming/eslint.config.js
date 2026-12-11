@@ -1,3 +1,4 @@
+import globals from "globals";
 import { modelerEslintConfig } from "../../tooling/eslint.mjs";
 
 const grandfatheredDslCeilings = {
@@ -8,4 +9,13 @@ const grandfatheredDslCeilings = {
   },
 };
 
-export default modelerEslintConfig(import.meta.dirname, grandfatheredDslCeilings);
+const confluenceHarnessPage = {
+  files: ["apps/confluence/harness/public/**/*.js"],
+  languageOptions: { globals: globals.browser },
+};
+
+export default modelerEslintConfig(
+  import.meta.dirname,
+  grandfatheredDslCeilings,
+  confluenceHarnessPage,
+);

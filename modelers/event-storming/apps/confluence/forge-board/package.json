@@ -1,0 +1,22 @@
+{
+  "name": "event-storming-confluence-board-forge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike: the Event Storming board as Confluence custom content of its own, like a whiteboard, next to the macro app in ../forge. Its own npm project, outside the suite's workspaces, for the same reason as ../forge.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "forge": "forge"
+  },
+  "dependencies": {
+    "@forge/bridge": "7.5.0"
+  },
+  "devDependencies": {
+    "@forge/cli": "16.1.0"
+  },
+  "volta": {
+    "node": "24.22.3"
+  }
+}

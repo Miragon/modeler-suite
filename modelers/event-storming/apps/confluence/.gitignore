@@ -1,0 +1,6 @@
+harness/public/editor/
+harness/data/
+forge/static/
+forge/node_modules/
+forge-board/static/
+forge-board/node_modules/

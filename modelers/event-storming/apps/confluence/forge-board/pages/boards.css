@@ -1,0 +1,65 @@
+/* The space page around the boards: Confluence's own design tokens, as Forge serves them. */
+body {
+  margin: 0;
+  font:
+    14px/1.5 "Geist Variable",
+    system-ui,
+    sans-serif;
+  color: var(--ds-text);
+  background: var(--ds-surface);
+}
+
+main {
+  max-width: 720px;
+  padding: 24px 32px;
+}
+
+form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--ds-border-input);
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: var(--ds-background-input);
+}
+
+button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+form button {
+  color: var(--ds-text-inverse);
+  background: var(--ds-background-brand-bold);
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li button {
+  width: 100%;
+  text-align: left;
+  color: var(--ds-link);
+  background: none;
+}
+
+li button:hover {
+  background: var(--ds-background-neutral-subtle-hovered);
+}
+
+/* The macro's settings are a modal: less room than the space page. */
+body:has(#new-board) main {
+  padding: 16px 24px;
+}

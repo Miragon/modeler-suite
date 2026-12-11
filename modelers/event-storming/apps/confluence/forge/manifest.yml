@@ -1,0 +1,31 @@
+# The app id comes from `forge register` (npm run forge -- register), which writes it here.
+app:
+  id: ari:cloud:ecosystem::app/9abc490e-220a-4bdd-8cc8-0e3befbe20ba
+  runtime:
+    name: nodejs24.x
+
+modules:
+  macro:
+    - key: event-storming-board
+      resource: editor
+      title: Event Storming board
+      description: An Event Storming board, saved as a .storm file attached to this page.
+      layout: block
+
+resources:
+  - key: editor
+    path: static/editor
+    tunnel:
+      port: 5199
+
+permissions:
+  scopes:
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - write:confluence-file
+    - readonly:content.attachment:confluence
+    - read:attachment:confluence
+    - write:attachment:confluence
+  content:
+    styles:
+      - unsafe-inline
