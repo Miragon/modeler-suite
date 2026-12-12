@@ -16,6 +16,7 @@ workflows live in [`.github/workflows/`](../.github/workflows), their logic in
 | pull request, `main`, weekly | [`codeql.yml`](../.github/workflows/codeql.yml)                                                                                                                                       | `analyze` (not for a pull request that changes only prose)                                                                               |
 | Dependabot pull request      | [`dependabot-automerge-eligibility.yml`](../.github/workflows/dependabot-automerge-eligibility.yml), then [`dependabot-automerge.yml`](../.github/workflows/dependabot-automerge.yml) | `label-eligible`, then `auto-merge` of npm patch and minor updates                                                                       |
 | push to `main`               | [`ci.yml`](../.github/workflows/ci.yml), [`release-please.yml`](../.github/workflows/release-please.yml), [`docs.yml`](../.github/workflows/docs.yml)                                 | CI as on a pull request; `plan`, `build / …`, `publish / …` when a release pull request is merged; the docs deploy when `docs/` changed  |
+| push to `main`               | [`confluence-staging.yml`](../.github/workflows/confluence-staging.yml)                                                                                                               | `deploy` of the Confluence app to Forge's staging environment, while `DEPLOY_CONFLUENCE_STAGING` is `'true'`                             |
 | Mondays                      | [`smoke-weekly.yml`](../.github/workflows/smoke-weekly.yml)                                                                                                                           | every modeler's VS Code smoke and every Orca plugin's smoke; an issue when one fails                                                     |
 
 ## CI and the merge gate
@@ -37,6 +38,7 @@ commit and decides which jobs it can break:
 | `packages/**`, `.github/workflows/{ci,vscode-smoke,orca-smoke}.yml`, `.github/{actions,scripts}/**`, any other root file                                                                          | the shared jobs, the template job and every modeler                                                                                                     |
 | `plugins/modeler-kit/**`, `modelers/event-storming/packages/renderer/src/theme/**`                                                                                                                | the template job (and, for the theme, Event Storming)                                                                                                   |
 | `docs/**`                                                                                                                                                                                         | the docs job                                                                                                                                            |
+| `extensions/confluence/**`, `modelers/<m>/apps/confluence/**`, and `modelers/<m>/packages/**` or `modelers/<m>/apps/ide-editor/**` of a modeler with an `apps/confluence`                         | the Confluence job (as do the paths that run everything)                                                                                                |
 | `modelers/<m>/docs/**`, Markdown at the root or at the top of a modeler, `LICENSE`, `plugins/**`, `test/**`, `extensions/**`, `.claude-plugin/**`, `.husky/**`, every other file under `.github/` | nothing but the always-on jobs                                                                                                                          |
 
 Markdown elsewhere is no documentation here: skills under `modelers/<m>/plugins/` feed drift tests,
@@ -82,6 +84,7 @@ that cannot be fetched run everything; so does any path no rule names.
   (`npm run build:shared`, then `node .github/scripts/template-instance.mjs <empty folder>`;
   `npx playwright install chromium` once). The drift test of `test:plugin` only type-checks the
   template against the sources.
+- **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, `forge lint`, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs.
 - **Docs** (`docs`): the VitePress site in `docs/` as [`docs.yml`](../.github/workflows/docs.yml)
   deploys it from `main`: a build with the Miragon docs kit (`@miragon/docs-starter`), which fails
   on a dead link.
@@ -286,6 +289,8 @@ jobs builds again and then publishes.
   a re-run starts from the new main. No build output lands in this repository: Orca installs the
   files of the pinned commit in miragon/orca-plugins.
 
+- **Confluence (Forge)**: `build / forge` builds the app in `extensions/confluence` with every notation, runs `forge lint`, loads its functions in Node and runs the harness spec, and uploads `static/` and `src/generated/` as the artifact `forge-app`; `publish / forge` deploys that build to Forge's production environment in the environment `atlassian`, only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`. See [The Confluence app on Atlassian Forge](#the-confluence-app-on-atlassian-forge).
+
 A release runs from `main` only. Started by hand with `dry_run`, on any branch, the workflow runs
 every build job for every package, extension and plugin and publishes nothing.
 
@@ -361,6 +366,16 @@ extension that exists, so the first release of a new extension needs one manual 
 3. Register the trusted publisher for the extension as above.
 4. Re-run the failed publish job. It passes with `--skip-duplicate`; later releases publish without
    a token.
+
+### The Confluence app on Atlassian Forge
+
+The Miragon Modeler for Confluence ([`extensions/confluence`](../extensions/confluence/README.md)) is one Forge app that bundles `@miragon/modeler-confluence`, the shared packages and the `apps/confluence` of every notation in `notation-apps.mjs`, with their IDE editors and packages. Its components (`modeler-confluence` and `<modeler>-confluence`, Team Topologies' in lockstep with its modeler) are private and publish nothing to npm. The plan's output `forge` is `true` when a release holds a shared package or one of those components of a notation the app carries, and in the dry run; then `build / forge` runs.
+
+- **The gate.** `publish / forge` deploys only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`, as other Miragon repositories gate a publish behind a variable. Until then a release builds and checks the app and deploys nothing, as a dry run does.
+- **Secrets** of the environment `atlassian` (with required reviewers, like `npm` and `orca`): `FORGE_EMAIL` and `FORGE_API_TOKEN`, the address and a scoped API token of a Miragon service account that is a contributor to the app in Miragon's developer space. Rotate the token before it expires; Forge CLI reads both from the environment.
+- **Major versions.** A change of the manifest's scopes or permissions is a Forge major version: every installation keeps the old version until its site admin accepts the new one, while a minor version reaches every installation on its own. The release never approves a major: `forge deploy` fails, and the job's error asks for a run of the Release workflow started by hand on `main` with `approve_major_version`, which builds the app from that commit and deploys it with `--approve MAJOR_VERSION_RULE`.
+- **Staging.** [`confluence-staging.yml`](../.github/workflows/confluence-staging.yml) deploys every push to `main` that reaches the app to Forge's staging environment and upgrades its installation on Miragon's test site, while `DEPLOY_CONFLUENCE_STAGING` is `'true'`. It runs in the environment `atlassian-staging` (no reviewers, the same two secrets) and reads the site from `CONFLUENCE_STAGING_SITE`. On the test site a major version is approved without asking.
+- **By hand, once or now and then.** Registering the production app in Miragon's developer space (its app id replaces the developer app's in `manifest.yml`), the service account and its token, the Atlassian Marketplace listing, its pricing and the security questionnaire are no workflow's.
 
 ## Web apps on Netlify
 

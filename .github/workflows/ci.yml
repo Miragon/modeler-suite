@@ -32,6 +32,7 @@ jobs:
       shared: ${{ steps.paths.outputs.shared }}
       template: ${{ steps.paths.outputs.template }}
       docs: ${{ steps.paths.outputs.docs }}
+      confluence: ${{ steps.paths.outputs.confluence }}
       modelers: ${{ steps.paths.outputs.modelers }}
       orca-modelers: ${{ steps.paths.outputs.orca-modelers }}
       playwright: ${{ steps.playwright.outputs.version }}
@@ -241,6 +242,50 @@ jobs:
           path: modelers/${{ matrix.modeler }}/e2e/playwright-report/
           retention-days: 7
 
+  # The Confluence app: @miragon/modeler-confluence (lint with its layer rules, unit tests), the
+  # Forge app in extensions/confluence (its own npm project: build with its manifest check and
+  # dependency rules, type check, its functions loaded in Node, forge lint) and the harness spec
+  # against every notation it carries. Forge CLI needs the Node of the app's Volta pin.
+  confluence:
+    needs: changes
+    if: needs.changes.outputs.confluence == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: forge-node
+        run: echo "version=$(node -p "require('./extensions/confluence/package.json').volta.node")" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ steps.forge-node.outputs.version }}
+      - run: npm run build:shared
+      - run: npm run lint -w @miragon/modeler-confluence
+      - run: npm run typecheck -w @miragon/modeler-confluence
+      - run: npm test -w @miragon/modeler-confluence
+      - run: npm ci
+        working-directory: extensions/confluence
+      - run: npm run build
+        working-directory: extensions/confluence
+      - run: npm run typecheck
+        working-directory: extensions/confluence
+      - name: Load the functions in Node, as Forge's runtime does
+        run: node -e 'import("./src/generated/backend.js").then((m) => console.log(Object.keys(m)))'
+        working-directory: extensions/confluence
+      - run: npx forge lint
+        working-directory: extensions/confluence
+        env:
+          FORGE_DISABLE_ANALYTICS: "true"
+      - run: npm run test:e2e -w @miragon/modeler-confluence
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces-confluence
+          path: packages/confluence/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # A modeler created from the new-modeler template (plugins/modeler-kit), on the shared packages of
   # this checkout packed as they are published, with that modeler's own checks. The drift test only
   # type-checks the template; this is the one place that installs, builds and runs it, so a kit case
@@ -443,6 +488,7 @@ jobs:
       - template
       - template-vscode-smoke
       - template-orca-smoke
+      - confluence
       - docs
       - dependency-review
       - vscode-smoke

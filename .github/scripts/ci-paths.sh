@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The path decisions of CI, so a change runs the jobs it can break and no more:
 #   ci-paths.sh affected   which modelers a change reaches (and which of them have an Orca plugin),
-#                          and whether it reaches the shared packages, the new-modeler template and
-#                          the docs site
+#                          and whether it reaches the shared packages, the new-modeler template, the
+#                          docs site and the Confluence app
 #   ci-paths.sh modelers   every modeler and every modeler with an Orca plugin (the weekly smokes)
 # Each writes key=value lines to $GITHUB_OUTPUT. The event comes from EVENT_NAME and the base commit
 # from PULL_REQUEST_BASE_SHA or PUSH_BEFORE_SHA. Whenever there is nothing to compare with, or a
@@ -120,9 +120,28 @@ reaches_board() {
   esac
 }
 
+# The Confluence app (extensions/confluence) bundles every notation's apps/confluence, which mounts
+# that modeler's IDE editor on its packages: a change to one of those runs its job. The modeler's
+# folder is cut off as in reaches_board; a modeler without apps/confluence is in no notation list.
+reaches_confluence() {
+  local rest modeler
+  case "$1" in
+    extensions/confluence/*) return 0 ;;
+    modelers/*/*) ;;
+    *) return 1 ;;
+  esac
+  rest=${1#modelers/}
+  modeler=${rest%%/*}
+  case "${rest#*/}" in
+    apps/confluence/*) ;;
+    packages/* | apps/ide-editor/*) [[ -f "modelers/$modeler/apps/confluence/package.json" ]] || return 1 ;;
+    *) return 1 ;;
+  esac
+}
+
 affected() {
   local changed reach path all
-  local everything=false template=false docs=false modelers=""
+  local everything=false template=false docs=false confluence=false modelers=""
   all=$(all_modelers)
   changed=$(mktemp)
   if ! changed_paths "$changed"; then
@@ -133,6 +152,7 @@ affected() {
       echo "$path: $reach"
       if reaches_template "$path"; then template=true; fi
       if reaches_board "$path"; then modelers+="board"$'\n'; fi
+      if reaches_confluence "$path"; then confluence=true; fi
       if [[ "$path" == docs/* ]]; then docs=true; fi
       case "$reach" in
         all) everything=true ;;
@@ -143,13 +163,15 @@ affected() {
   if [[ "$everything" == true ]]; then
     template=true
     docs=true
+    confluence=true
     modelers=$all
   fi
   modelers=$(printf '%s' "$modelers" | sort -u | sed '/^$/d')
-  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' ')"
+  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' ')"
   output shared "$everything"
   output template "$template"
   output docs "$docs"
+  output confluence "$confluence"
   output modelers "$(lines_to_json "$modelers")"
   output orca-modelers "$(lines_to_json "$(with_orca_plugin "$modelers")")"
 }

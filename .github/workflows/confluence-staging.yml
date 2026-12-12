@@ -1,0 +1,63 @@
+name: Confluence staging
+
+# Deploys the Confluence app (extensions/confluence) from main to Forge's staging environment and
+# upgrades its installation on Miragon's test site, so a change is tried in a real Confluence before
+# a release deploys it to production. Off until the repository variable DEPLOY_CONFLUENCE_STAGING
+# is 'true'; CONFLUENCE_STAGING_SITE names the site (example.atlassian.net). The test site takes a
+# major version (a scope change) without asking: production never does (release-please.yml).
+on:
+  push:
+    branches: [main]
+    paths:
+      - extensions/confluence/**
+      - packages/confluence/**
+      - packages/api/**
+      - packages/shell/**
+      - modelers/*/apps/confluence/**
+      - modelers/*/apps/ide-editor/**
+      - modelers/*/packages/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: confluence-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_CONFLUENCE_STAGING == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: atlassian-staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: forge-node
+        run: echo "version=$(node -p "require('./extensions/confluence/package.json').volta.node")" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ steps.forge-node.outputs.version }}
+      - run: npm run build:shared
+      - run: npm ci
+        working-directory: extensions/confluence
+      - run: npm run build
+        working-directory: extensions/confluence
+      - name: Deploy to Forge's staging environment and upgrade the test site
+        working-directory: extensions/confluence
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FORGE_DISABLE_ANALYTICS: "true"
+          SITE: ${{ vars.CONFLUENCE_STAGING_SITE }}
+        run: |
+          if [[ -z "$SITE" ]]; then
+            echo "::error::Set the repository variable CONFLUENCE_STAGING_SITE to the test site."
+            exit 1
+          fi
+          npx forge deploy -e staging --non-interactive --approve MAJOR_VERSION_RULE
+          npx forge install --upgrade -e staging --site "$SITE" --product confluence --confirm-scopes --non-interactive

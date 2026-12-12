@@ -18,11 +18,14 @@ const CI_GATE = join(ROOT, ".github/scripts/ci-gate.sh");
 const CI_WORKFLOW = ".github/workflows/ci.yml";
 const MODELERS = ["board", "event-storming", "wardley-maps"];
 const MODELERS_WITH_ORCA_PLUGIN = ["event-storming"];
+/** The modelers with an `apps/confluence`, whose notation the Confluence app bundles. */
+const MODELERS_IN_CONFLUENCE = ["event-storming"];
 
 interface Reach {
   shared: boolean;
   template: boolean;
   docs: boolean;
+  confluence: boolean;
   modelers: string[];
   orcaModelers: string[];
 }
@@ -31,6 +34,7 @@ const NOTHING: Reach = {
   shared: false,
   template: false,
   docs: false,
+  confluence: false,
   modelers: [],
   orcaModelers: [],
 };
@@ -40,6 +44,7 @@ const EVERYTHING: Reach = {
   shared: true,
   template: true,
   docs: true,
+  confluence: true,
   modelers: MODELERS,
   orcaModelers: MODELERS_WITH_ORCA_PLUGIN,
 };
@@ -56,6 +61,8 @@ const withTheBoard = (name: string): Reach => ({
   ...modeler(name),
   modelers: ["board", name].sort(),
 });
+/** The Confluence app bundles a notation's apps/confluence, its IDE editor and its packages. */
+const inConfluence = (reach: Reach): Reach => ({ ...reach, confluence: true });
 
 /** Edits only: the base commit holds each of these files. */
 const REACH_OF_AN_EDIT: [string, Reach][] = [
@@ -90,12 +97,27 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
     "modelers/wardley-maps/plugins/wardley-maps-modeler/.claude-plugin/plugin.json",
     modeler("wardley-maps"),
   ],
-  ["modelers/event-storming/apps/ide-editor/src/editor.ts", modeler("event-storming")],
+  [
+    "modelers/event-storming/apps/ide-editor/src/editor.ts",
+    inConfluence(modeler("event-storming")),
+  ],
+  [
+    "modelers/event-storming/apps/confluence/src/notation.ts",
+    inConfluence(modeler("event-storming")),
+  ],
+  ["modelers/wardley-maps/apps/confluence/src/notation.ts", inConfluence(modeler("wardley-maps"))],
+  ["modelers/wardley-maps/apps/ide-editor/src/editor.ts", modeler("wardley-maps")],
+  [
+    "modelers/event-storming/packages/dsl/src/index.ts",
+    inConfluence(withTheBoard("event-storming")),
+  ],
+  ["extensions/confluence/manifest.yml", inConfluence(NOTHING)],
+  ["extensions/confluence/README.md", inConfluence(NOTHING)],
   ["modelers/event-storming/apps/orca/src/main.ts", modeler("event-storming")],
   ["modelers/event-storming/.claude/rules/rule.md", modeler("event-storming")],
   [
     "modelers/event-storming/packages/renderer/src/theme/cd-canvas.css",
-    { ...withTheBoard("event-storming"), template: true },
+    { ...inConfluence(withTheBoard("event-storming")), template: true },
   ],
   ["modelers/wardley-maps/packages/renderer/src/theme/cd-canvas.css", withTheBoard("wardley-maps")],
   ["modelers/board/packages/renderer/src/index.ts", modeler("board")],
@@ -163,6 +185,9 @@ describe("the paths a change reaches in CI", () => {
         "{}",
       ]),
     ),
+    ...Object.fromEntries(
+      MODELERS_IN_CONFLUENCE.map((name) => [`modelers/${name}/apps/confluence/package.json`, "{}"]),
+    ),
   });
   afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
 
@@ -200,6 +225,7 @@ describe("the paths a change reaches in CI", () => {
       shared: flag("shared"),
       template: flag("template"),
       docs: flag("docs"),
+      confluence: flag("confluence"),
       modelers: list("modelers"),
       orcaModelers: list("orca-modelers"),
     };

@@ -7,8 +7,14 @@ name: Release
 # until those are updated.
 #
 # Every target takes the same three steps: build and check (no environment), one approval, publish.
-# Each publish job needs every build job, so all three environments ask for approval at the same
-# moment and one "Review deployments" approves them; a build that fails publishes nothing.
+# Each publish job needs every build job, so all environments ask for approval at the same moment
+# and one "Review deployments" approves them; a build that fails publishes nothing.
+#
+# The Confluence app (extensions/confluence) is deployed to Atlassian Forge's production
+# environment only while the repository variable PUBLISH_CONFLUENCE is 'true'; until then its build
+# runs and nothing is deployed, as in a dry run. A Forge major version (a new scope or permission)
+# reaches no site without each site admin's consent, so the release never approves one: its deploy
+# fails and asks for a run started by hand with approve_major_version.
 on:
   push:
     branches: [main]
@@ -16,6 +22,10 @@ on:
     inputs:
       dry_run:
         description: "Build and smoke-test every package, extension and plugin without releasing"
+        type: boolean
+        default: false
+      approve_major_version:
+        description: "Deploy the Confluence app from this commit, approving a Forge major version (a scope change)"
         type: boolean
         default: false
 
@@ -45,6 +55,8 @@ jobs:
       npm: ${{ steps.plan.outputs.npm || '[]' }}
       vscode: ${{ steps.plan.outputs.vscode || '[]' }}
       orca: ${{ steps.plan.outputs.orca || '[]' }}
+      # A run started by hand to approve a major version deploys the app without a release.
+      forge: ${{ inputs.approve_major_version && 'true' || steps.plan.outputs.forge || 'false' }}
     steps:
       - if: ${{ !inputs.dry_run }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -227,9 +239,50 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  # The Confluence app (extensions/confluence, its own npm project): built with its manifest check
+  # and dependency rules, forge lint, its functions loaded in Node and the harness spec against
+  # every notation it carries. publish-forge deploys this very build. Forge CLI needs the Node of
+  # the app's Volta pin.
+  build-forge:
+    name: build / forge
+    needs: plan
+    if: needs.plan.outputs.forge == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: forge-node
+        run: echo "version=$(node -p "require('./extensions/confluence/package.json').volta.node")" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ steps.forge-node.outputs.version }}
+      - run: npm run build:shared
+      - run: npm ci
+        working-directory: extensions/confluence
+      - run: npm run build
+        working-directory: extensions/confluence
+      - run: node -e 'import("./src/generated/backend.js")'
+        working-directory: extensions/confluence
+      - run: npx forge lint
+        working-directory: extensions/confluence
+        env:
+          FORGE_DISABLE_ANALYTICS: "true"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -w @miragon/modeler-confluence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forge-app
+          path: |
+            extensions/confluence/static/
+            extensions/confluence/src/generated/
+          if-no-files-found: error
+          retention-days: 7
+
   publish-npm:
     name: publish / npm (${{ matrix.package.name }})
-    needs: [plan, build-npm, build-vscode, build-orca]
+    needs: [plan, build-npm, build-vscode, build-orca, build-forge]
     if: ${{ !cancelled() && !inputs.dry_run && !contains(needs.*.result, 'failure') && needs.plan.outputs.npm != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -279,7 +332,7 @@ jobs:
   # --skip-duplicate lets a re-run pass a marketplace that already has the version.
   publish-vscode:
     name: publish / ${{ matrix.marketplace }} (${{ matrix.extension.name }})
-    needs: [plan, build-npm, build-vscode, build-orca]
+    needs: [plan, build-npm, build-vscode, build-orca, build-forge]
     if: ${{ !cancelled() && !inputs.dry_run && !contains(needs.*.result, 'failure') && needs.plan.outputs.vscode != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -320,7 +373,7 @@ jobs:
   # already.
   publish-orca:
     name: publish / orca
-    needs: [plan, build-npm, build-vscode, build-orca]
+    needs: [plan, build-npm, build-vscode, build-orca, build-forge]
     if: ${{ !cancelled() && !inputs.dry_run && !contains(needs.*.result, 'failure') && needs.plan.outputs.orca != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -345,3 +398,47 @@ jobs:
           plugins-dir: orca-plugins
           source-repo: ${{ github.repository }}
           source-ref: ${{ github.sha }}
+
+  # The Confluence app to Forge's production environment, with the credentials of Miragon's
+  # service account. A minor version reaches every installation; a major version needs the input
+  # approve_major_version and then each site admin's consent.
+  publish-forge:
+    name: publish / forge
+    needs: [plan, build-npm, build-vscode, build-orca, build-forge]
+    if: ${{ !cancelled() && !inputs.dry_run && !contains(needs.*.result, 'failure') && needs.plan.outputs.forge == 'true' && vars.PUBLISH_CONFLUENCE == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: atlassian
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: extensions/confluence
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: extensions/confluence/package.json
+          cache: npm
+          cache-dependency-path: extensions/confluence/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forge-app
+          path: extensions/confluence
+      - name: Deploy to Forge's production environment
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FORGE_DISABLE_ANALYTICS: "true"
+          APPROVE_MAJOR_VERSION: ${{ inputs.approve_major_version }}
+        run: |
+          approve=()
+          if [[ "$APPROVE_MAJOR_VERSION" == "true" ]]; then approve=(--approve MAJOR_VERSION_RULE); fi
+          if npx forge deploy -e production --non-interactive "${approve[@]}" 2>&1 | tee "$RUNNER_TEMP/deploy.log"; then
+            exit 0
+          fi
+          if grep -q "MAJOR_VERSION_RULE" "$RUNNER_TEMP/deploy.log"; then
+            echo "::error::This deploy is a Forge major version (a new scope or permission), which every site admin has to accept again. Approve it by starting the Release workflow by hand on main with approve_major_version."
+          fi
+          exit 1
