@@ -1,4 +1,4 @@
-import type { CustomContentModels, ModelSummary } from "../confluence/custom-content-models.js";
+import type { CustomContentModels, ModelSummary } from "../confluence/index.js";
 
 export interface ModelChooserOptions {
   models: CustomContentModels;

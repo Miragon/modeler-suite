@@ -6,8 +6,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.mjs && npm run depcruise",
     "typecheck": "tsc -p tsconfig.json",
+    "depcruise": "depcruise backend src generated --config .dependency-cruiser.cjs",
     "forge": "forge"
   },
   "dependencies": {

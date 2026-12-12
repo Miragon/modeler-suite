@@ -1,15 +1,18 @@
-import { AgentModelSave, type AgentSaveResult } from "../core/agent-model-save.js";
-import { ContentType } from "../core/content-type.js";
-import { ModelId } from "../core/model-id.js";
-import { ModelVersion } from "../core/model-version.js";
-import type { ConfluenceNotation } from "../core/notation.js";
-import type { ConfluenceClient } from "../confluence/confluence-client.js";
-import { ConfluenceSpaces } from "../confluence/confluence-spaces.js";
 import {
+  AgentModelSave,
+  type AgentSaveResult,
+  ContentType,
+  ModelId,
+  ModelVersion,
+  type ConfluenceNotation,
+} from "../core/index.js";
+import {
+  type ConfluenceClient,
+  ConfluenceSpaces,
   CustomContentModel,
   CustomContentModels,
   type ModelDetails,
-} from "../confluence/custom-content-models.js";
+} from "../confluence/index.js";
 
 /** What the tools need of the platform they run on: Forge in the app. */
 export interface ModelToolsPlatform {

@@ -91,23 +91,19 @@ for (const app of notationApps) {
   }
 }
 
-/** `virtual:notations`: every notation's DOM-free part, for the functions. */
+/** Every notation's DOM-free part, for the functions: `virtual:notations` resolves to it. */
+const notationList = await entry(
+  "notations",
+  notationApps
+    .map((app, index) => `import { confluenceNotation as n${index} } from "${app}/notation";`)
+    .join("\n") +
+    `\nexport const notations = [${notationApps.map((_, index) => `n${index}`).join(", ")}];\n`,
+);
+
 const notationsModule = {
   name: "notations",
   setup(build) {
-    build.onResolve({ filter: /^virtual:notations$/ }, () => ({
-      path: "notations",
-      namespace: "notations",
-    }));
-    build.onLoad({ filter: /.*/, namespace: "notations" }, () => ({
-      resolveDir: here,
-      loader: "js",
-      contents:
-        notationApps
-          .map((app, index) => `import { confluenceNotation as n${index} } from "${app}/notation";`)
-          .join("\n") +
-        `\nexport const notations = [${notationApps.map((_, index) => `n${index}`).join(", ")}];\n`,
-    }));
+    build.onResolve({ filter: /^virtual:notations$/ }, () => ({ path: notationList }));
   },
 };
 

@@ -1,5 +1,5 @@
 import type { IdeCollaborativeModeler, IdeEditorDefinition } from "@miragon/modeler-shell/ide";
-import type { ConfluenceNotation } from "../core/notation.js";
+import type { ConfluenceNotation } from "../core/index.js";
 
 /** What an editor may ask of the frame it runs in: Forge in the app, the browser in the harness. */
 export interface EditorPlatform {

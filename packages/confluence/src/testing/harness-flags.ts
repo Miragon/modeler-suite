@@ -1,4 +1,4 @@
-import type { ConfluenceFlags, FlagAction } from "../browser/flags.js";
+import type { ConfluenceFlags, FlagAction } from "../browser/index.js";
 
 /**
  * Flags on the fake page around the frame; a flag's button comes back as a message with its id.

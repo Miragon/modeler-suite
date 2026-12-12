@@ -1,6 +1,4 @@
-import type { ModelId } from "../core/model-id.js";
-import { ModelPicture } from "../core/model-picture.js";
-import type { ModelPictures } from "../core/ports.js";
+import { type ModelId, ModelPicture, type ModelPictures } from "../core/index.js";
 import type { ConfluenceClient } from "./confluence-client.js";
 
 /** The picture of a model that page exports show, kept as an attachment of the model. */

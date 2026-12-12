@@ -5,9 +5,13 @@ import {
   type IdeEditorDefinition,
   type IdeEditorHandle,
 } from "@miragon/modeler-shell/ide";
-import type { ConfluenceNotation } from "../core/notation.js";
-import { PictureRefresh } from "../core/picture-refresh.js";
-import type { ModelChannel, ModelPictures, ModelRepository } from "../core/ports.js";
+import {
+  type ConfluenceNotation,
+  PictureRefresh,
+  type ModelChannel,
+  type ModelPictures,
+  type ModelRepository,
+} from "../core/index.js";
 import { ConfluenceEditorHost } from "./confluence-editor-host.js";
 import type { ConfluenceFlags } from "./flags.js";
 

@@ -1,11 +1,9 @@
 import type { FullScreenOptions } from "@miragon/modeler-shell";
-import { ModelId } from "../core/model-id.js";
-import { ConfluenceClient } from "../confluence/confluence-client.js";
-import { CustomContentModel } from "../confluence/custom-content-models.js";
-import { PictureAttachment } from "../confluence/picture-attachment.js";
+import { ModelId } from "../core/index.js";
+import { ConfluenceClient, CustomContentModel, PictureAttachment } from "../confluence/index.js";
+import type { EditorPlatform } from "../browser/index.js";
 import { BroadcastModelChannel } from "./broadcast-model-channel.js";
 import { HarnessFlags } from "./harness-flags.js";
-import type { EditorPlatform } from "../browser/confluence-editor.js";
 
 /**
  * Forge's stand-ins for an editor frame in the local harness, from the frame's URL: REST calls to

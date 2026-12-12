@@ -1,6 +1,4 @@
-import type { ModelId } from "../core/model-id.js";
-import { ModelVersion } from "../core/model-version.js";
-import type { ModelChannel } from "../core/ports.js";
+import { type ModelId, ModelVersion, type ModelChannel } from "../core/index.js";
 
 /**
  * Forge Realtime's stand-in: every frame of a model in this browser, other tabs included.

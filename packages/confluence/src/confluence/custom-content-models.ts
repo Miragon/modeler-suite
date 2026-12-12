@@ -1,8 +1,11 @@
-import type { ContentType } from "../core/content-type.js";
-import { ModelId } from "../core/model-id.js";
-import { ModelVersion } from "../core/model-version.js";
-import { VersionConflictError, type ModelRepository } from "../core/ports.js";
-import { StoredModel } from "../core/stored-model.js";
+import {
+  type ContentType,
+  ModelId,
+  ModelVersion,
+  VersionConflictError,
+  type ModelRepository,
+  StoredModel,
+} from "../core/index.js";
 import type { ConfluenceClient } from "./confluence-client.js";
 
 export interface ModelSummary {

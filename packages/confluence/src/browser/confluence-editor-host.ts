@@ -15,9 +15,12 @@ import {
 } from "@miragon/modeler-shell/ide";
 import { applyAppearance } from "@miragon/modeler-shell/vscode/webview";
 import type { ModelTextMerge } from "@miragon/modeler-api";
-import { ModelSync } from "../core/model-sync.js";
-import type { ModelVersion } from "../core/model-version.js";
-import type { ModelChannel, ModelRepository } from "../core/ports.js";
+import {
+  ModelSync,
+  type ModelVersion,
+  type ModelChannel,
+  type ModelRepository,
+} from "../core/index.js";
 import type { ConfluenceFlags } from "./flags.js";
 import { FrameStorage } from "./frame-storage.js";
 

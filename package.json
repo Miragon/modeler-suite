@@ -31,7 +31,7 @@
     "test:browser:shared": "npm run test:browser -w @miragon/modeler-shell",
     "test:e2e": "npm run test:e2e:shared && npm run modelers test:e2e",
     "test:e2e:shared": "npm run test:e2e -w @miragon/modeler-shell",
-    "depcruise": "npm run modelers depcruise",
+    "depcruise": "npm run depcruise -w @miragon/modeler-confluence && npm run modelers depcruise",
     "publint": "npm run publint -w @miragon/modeler-api -w @miragon/modeler-shell",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

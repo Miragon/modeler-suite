@@ -1,5 +1,4 @@
-import type { ModelPicture } from "../core/model-picture.js";
-import type { OutlineSection } from "../core/model-outline.js";
+import type { ModelPicture, OutlineSection } from "../core/index.js";
 
 type AdfNode = Readonly<Record<string, unknown>>;
 

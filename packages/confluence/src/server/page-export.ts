@@ -1,9 +1,9 @@
-import { ContentType } from "../core/content-type.js";
-import { ModelId } from "../core/model-id.js";
-import type { ConfluenceNotation } from "../core/notation.js";
-import type { ConfluenceClient } from "../confluence/confluence-client.js";
-import { CustomContentModel } from "../confluence/custom-content-models.js";
-import { PictureAttachment } from "../confluence/picture-attachment.js";
+import { ContentType, ModelId, type ConfluenceNotation } from "../core/index.js";
+import {
+  type ConfluenceClient,
+  CustomContentModel,
+  PictureAttachment,
+} from "../confluence/index.js";
 import { AdfDocument } from "./adf-document.js";
 
 /**
