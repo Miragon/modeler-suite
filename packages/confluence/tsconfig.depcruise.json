@@ -1,8 +1,0 @@
-{
-  "//": "dependency-cruiser's view of the package: the contract from its source, so a type-only import of it stays type-only before the shared packages are built (lint:shared runs first).",
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": { "@miragon/modeler-api": ["../api/src/index.ts"] }
-  }
-}

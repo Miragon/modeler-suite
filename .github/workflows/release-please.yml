@@ -240,8 +240,9 @@ jobs:
           retention-days: 7
 
   # The Confluence app (extensions/confluence, its own npm project): built with its manifest check
-  # and dependency rules, forge lint, its functions loaded in Node and the harness spec against
-  # every notation it carries. publish-forge deploys this very build. Forge CLI needs the Node of
+  # and dependency rules, its functions loaded in Node and the harness spec against every notation
+  # it carries. forge lint needs a login, so it runs in publish-forge, as part of forge deploy.
+  # publish-forge deploys this very build. Forge CLI needs the Node of
   # the app's Volta pin.
   build-forge:
     name: build / forge
@@ -265,10 +266,6 @@ jobs:
         working-directory: extensions/confluence
       - run: node -e 'import("./src/generated/backend.js")'
         working-directory: extensions/confluence
-      - run: npx forge lint
-        working-directory: extensions/confluence
-        env:
-          FORGE_DISABLE_ANALYTICS: "true"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -w @miragon/modeler-confluence
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -84,7 +84,7 @@ that cannot be fetched run everything; so does any path no rule names.
   (`npm run build:shared`, then `node .github/scripts/template-instance.mjs <empty folder>`;
   `npx playwright install chromium` once). The drift test of `test:plugin` only type-checks the
   template against the sources.
-- **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, `forge lint`, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs.
+- **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
 - **Docs** (`docs`): the VitePress site in `docs/` as [`docs.yml`](../.github/workflows/docs.yml)
   deploys it from `main`: a build with the Miragon docs kit (`@miragon/docs-starter`), which fails
   on a dead link.
@@ -289,7 +289,7 @@ jobs builds again and then publishes.
   a re-run starts from the new main. No build output lands in this repository: Orca installs the
   files of the pinned commit in miragon/orca-plugins.
 
-- **Confluence (Forge)**: `build / forge` builds the app in `extensions/confluence` with every notation, runs `forge lint`, loads its functions in Node and runs the harness spec, and uploads `static/` and `src/generated/` as the artifact `forge-app`; `publish / forge` deploys that build to Forge's production environment in the environment `atlassian`, only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`. See [The Confluence app on Atlassian Forge](#the-confluence-app-on-atlassian-forge).
+- **Confluence (Forge)**: `build / forge` builds the app in `extensions/confluence` with every notation, loads its functions in Node and runs the harness spec, and uploads `static/` and `src/generated/` as the artifact `forge-app`; `publish / forge` deploys that build to Forge's production environment in the environment `atlassian`, only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`. See [The Confluence app on Atlassian Forge](#the-confluence-app-on-atlassian-forge).
 
 A release runs from `main` only. Started by hand with `dry_run`, on any branch, the workflow runs
 every build job for every package, extension and plugin and publishes nothing.

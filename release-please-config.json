@@ -1101,7 +1101,7 @@
         },
         {
           "type": "json",
-          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "path": "apps/confluence/package.json",
           "jsonpath": "$.version"
         },
         {
@@ -1116,7 +1116,7 @@
         },
         {
           "type": "json",
-          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "path": "apps/confluence/package.json",
           "jsonpath": "$.dependencies['@miragon/team-topologies-renderer']"
         },
         {
@@ -1126,7 +1126,7 @@
         },
         {
           "type": "json",
-          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "path": "apps/confluence/package.json",
           "jsonpath": "$.dependencies['@miragon/team-topologies-schema-model']"
         },
         {
@@ -1136,7 +1136,7 @@
         },
         {
           "type": "json",
-          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "path": "apps/confluence/package.json",
           "jsonpath": "$.dependencies['team-topologies-ide-editor']"
         }
       ]
