@@ -91,7 +91,7 @@ module.exports = {
       severity: "error",
       from: { path: "^src/" },
       to: {
-        path: [`(^|/)node_modules/${anyOf(modelerWorkspaceNames())}/`, "(^|/)modelers/"],
+        path: [`(^|/node_modules/)${anyOf(modelerWorkspaceNames())}(/|$)`, "(^|/)modelers/"],
       },
     },
     {
