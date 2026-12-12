@@ -45,7 +45,9 @@ Then one line in `extensions/confluence/notation-apps.mjs` and its modules in th
 
 ## Tests
 
-`npm test -w @miragon/modeler-confluence`: the use cases against an in-memory repository and the value objects. A notation's harness runs the whole frame against the fake Confluence: `npm run build` and `npm run harness` in its `apps/confluence` (http://localhost:5198, `?model=…&theme=dark`; an id starting with `readonly-` is read-only).
+- `npm test -w @miragon/modeler-confluence`: the use cases against an in-memory repository and the value objects.
+- `npm run test:e2e -w @miragon/modeler-confluence`: one Playwright spec (`e2e/harness.spec.ts`) against every notation of `extensions/confluence/notation-apps.mjs`, a project and a harness server each (ports from 5310, `CONFLUENCE_E2E_PORT`): an edit saved as the next version, another open copy following it, the lock for a reader, full screen, the picture for page exports. Needs `npx playwright install chromium` once.
+- A notation's harness by hand: `npm run build` and `npm run harness` in its `apps/confluence` (http://localhost:5198, `?model=…&theme=dark`; an id starting with `readonly-` is read-only).
 
 ## What Confluence and Forge do (found on Confluence Cloud, December 2026)
 

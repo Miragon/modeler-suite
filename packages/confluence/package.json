@@ -21,16 +21,18 @@
   },
   "scripts": {
     "lint": "eslint . && npm run depcruise",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
-    "harness:image": "docker build -t modeler-confluence-harness src/testing"
+    "harness:image": "docker build -t modeler-confluence-harness src/testing",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@miragon/modeler-api": "2.0.0",
     "@miragon/modeler-shell": "0.17.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "esbuild": "0.28.2"
   }
 }
