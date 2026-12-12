@@ -1,8 +1,12 @@
 import type { CustomContentModels, ModelSummary } from "../confluence/index.js";
 
 export interface ModelChooserOptions {
+  /** Where the chooser renders its "New" form, its status line and its list. */
+  root: HTMLElement;
   models: CustomContentModels;
   spaceId: string;
+  /** What a model of the notation is called, such as "Event Storming board". */
+  modelName: string;
   /** The text a new model starts with: the notation's example. */
   exampleText: string;
   /** What choosing a model does: open it (space page) or embed it (macro settings). */
@@ -10,22 +14,23 @@ export interface ModelChooserOptions {
 }
 
 /**
- * The list of a space's models and the "New" form, for the space page and the macro's settings.
- * The page brings the elements: `#models` (a list), `#new-model` (a form with `#title`), `#status`.
+ * One notation's models in a space and the "New" form, for the space page and the macro's settings.
  */
 export class ModelChooser {
   readonly #options: ModelChooserOptions;
-  readonly #list = document.getElementById("models") as HTMLUListElement;
-  readonly #form = document.getElementById("new-model") as HTMLFormElement;
-  readonly #title = document.getElementById("title") as HTMLInputElement;
-  readonly #status = document.getElementById("status") as HTMLParagraphElement;
+  readonly #list = document.createElement("ul");
+  readonly #title = Object.assign(document.createElement("input"), {
+    name: "title",
+    placeholder: "Title",
+    required: true,
+  });
+  readonly #status = Object.assign(document.createElement("p"), { className: "status" });
 
   constructor(options: ModelChooserOptions) {
     this.#options = options;
-    this.#form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      void this.#create();
-    });
+    this.#list.className = "models";
+    this.#status.setAttribute("role", "status");
+    options.root.replaceChildren(this.#form(), this.#status, this.#list);
   }
 
   /** Lists the space's models as buttons that choose them. */
@@ -33,6 +38,25 @@ export class ModelChooser {
     const models = await this.#options.models.list(this.#options.spaceId);
     this.#list.replaceChildren(...models.map((model) => this.#item(model)));
     this.#status.textContent = models.length === 0 ? "Nothing in this space yet." : "";
+  }
+
+  #form(): HTMLFormElement {
+    const form = Object.assign(document.createElement("form"), { className: "new-model" });
+    this.#title.id = `title-${this.#options.models.type.moduleKey}`;
+    const label = Object.assign(document.createElement("label"), {
+      htmlFor: this.#title.id,
+      textContent: `New ${this.#options.modelName}`,
+    });
+    const create = Object.assign(document.createElement("button"), {
+      type: "submit",
+      textContent: "Create",
+    });
+    form.append(label, this.#title, create);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.#create();
+    });
+    return form;
   }
 
   #item(model: ModelSummary): HTMLLIElement {

@@ -6,7 +6,7 @@ Every Miragon modeler in Confluence Cloud, without knowing any notation: the edi
 
 ## How a model lives in Confluence
 
-- A model is **custom content of its own** in a space, its text in the `raw` body (Event Storming: `.storm`). A space page lists and creates a notation's models; a macro embeds one by its id in any page and opens it full screen.
+- A model is **custom content of its own** in a space, its text in the `raw` body (Event Storming: `.storm`). The space page "Miragon models" lists and creates the models of every notation; a macro embeds one by its id in any page and opens it full screen.
 - Every write goes through **Confluence's version check**: a write on a stale version is refused, and the newer version is merged into the user's edit with the notation's merge.
 - The open copies of a model (its own view, the macros, the MCP tools) announce each saved version on the model's **Forge Realtime** channel; only the version number travels, the text is read under each reader's permissions. Polling every 60 s backs it up.
 - A reader without `update` among the model's operations gets a **locked canvas**.
@@ -24,7 +24,7 @@ Every Miragon modeler in Confluence Cloud, without knowing any notation: the edi
 | [`src/testing`](src/testing/README.md)       | The local harness: a fake Confluence page and API, and the ports for an editor frame in it                             | core, confluence, browser                  |
 | `src/build`                                  | `bundleModelEditor`: one notation's editor bundle with the editor page                                                 | esbuild                                    |
 
-Dependencies point inward: `browser`, `server` and `testing` → `confluence` → `core`. Nothing here imports `@forge/*` or a notation: the Forge app hands in its access to Confluence (`ConfluenceFetch`), its realtime (`ModelChannel`) and its flags (`ConfluenceFlags`).
+Dependencies point inward: `browser`, `server` and `testing` → `confluence` → `core`, and another folder is used through its `index.ts` only. Nothing here imports `@forge/*` or a notation: the Forge app hands in its access to Confluence (`ConfluenceFetch`), its realtime (`ModelChannel`), its flags (`ConfluenceFlags`) and what an editor may ask of the frame (`EditorPlatform`: opening a link outside Confluence). `.dependency-cruiser.cjs` holds these rules (`npm run depcruise`, part of `lint`), and `test/confluence-boundaries.test.ts` at the root checks that each rule still rejects an import it forbids.
 
 | Export                                                                    | For                                                                                  |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -35,12 +35,13 @@ Dependencies point inward: `browser`, `server` and `testing` → `confluence` �
 
 ## A notation in Confluence
 
-A modeler adds `apps/confluence` with two files (see `modelers/event-storming/apps/confluence`):
+A modeler adds `apps/confluence` (see `modelers/event-storming/apps/confluence`; Wardley Maps, Team Topologies, Context Maps, Value Chain and the Business Model Canvas have one too):
 
-- `src/notation.ts`, without DOM: `confluenceNotation: ConfluenceNotation`: its module key (the custom content type, never renamed), name, file suffix, example, merge, parser findings and outline.
-- `src/editor.ts`: `confluenceEditor = { notation, editor }`, its IDE editor (the one VS Code and Orca mount), with the editor's stylesheets.
+- `src/notation.ts`, without DOM: `confluenceNotation: ConfluenceNotation`: its module key (the custom content type, never renamed), name, file suffix, example, merge, parser findings and outline. The Forge functions bundle it for Node, so it and its reading class import no shell, no stylesheet and no editor (rule `confluence-notation-dom-free` of the suite's dependency-cruiser preset).
+- `src/editor.ts`: `createConfluenceEditor(platform): ConfluenceEditor`, the notation with its IDE editor (the one VS Code and Orca mount) and the editor's stylesheets; one per frame, as an editor may keep what it mounts.
+- `esbuild.mjs`: `confluenceEditorBundle`, the editor's esbuild options, and where the functions need options of their own, `confluenceFunctionsBundle`.
 
-Then one line in `extensions/confluence/notation-apps.mjs` and its modules in the manifest.
+Then one line in `extensions/confluence/notation-apps.mjs` and its modules in the manifest, which the app's build checks.
 
 ## Tests
 

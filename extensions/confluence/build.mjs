@@ -1,22 +1,142 @@
 // Builds the Forge app from the notations in notation-apps.mjs: per notation its editor (the
-// model's own view, the macro and the macro's modal), its space page and its macro settings, into
-// static/<modeler>/; and the functions (MCP tools, page export) for every notation into
-// src/generated/backend.js, where Forge looks for handlers. The app id from manifest.yml goes into
-// the pages, which need it for the custom content type `forge:<app>:<environment>:<module>`.
+// model's own view, the macro and the macro's modal) and its macro settings into static/<modeler>/;
+// once the space page "Miragon models" into static/models/; and the functions (MCP tools, page
+// export) for every notation into src/generated/backend.js, where Forge looks for handlers. The app
+// id from manifest.yml goes into the pages, which need it for the custom content type
+// `forge:<app>:<environment>:<module>`. Before it writes anything it checks that manifest.yml has
+// the modules of every notation, so the list and the manifest cannot drift apart.
 import { bundleModelEditor } from "@miragon/modeler-confluence/build";
 import * as esbuild from "esbuild";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { notationApps } from "./notation-apps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const manifest = await readFile(resolve(here, "manifest.yml"), "utf8");
-const appId = manifest.match(/ari:cloud:ecosystem::app\/([0-9a-f-]{36})/)?.[1];
+const manifestText = await readFile(resolve(here, "manifest.yml"), "utf8");
+const appId = manifestText.match(/ari:cloud:ecosystem::app\/([0-9a-f-]{36})/)?.[1];
 if (!appId) throw new Error("manifest.yml has no app id yet: run `npm run forge -- register`");
 const entries = resolve(here, "generated");
 await rm(entries, { recursive: true, force: true });
 await mkdir(entries, { recursive: true });
+
+async function entry(name, source) {
+  const path = resolve(entries, `${name}.ts`);
+  await writeFile(path, source);
+  return path;
+}
+
+/** A notation's resource key in manifest.yml: Forge allows 23 characters. */
+const modelerOf = (app) => app.replace(/-confluence$/, "");
+
+const bundles = Object.fromEntries(
+  await Promise.all(notationApps.map(async (app) => [app, await import(`${app}/esbuild`)])),
+);
+
+/** Every notation's packages from source, for the functions and the pages that list notations. */
+const notationAlias = Object.assign(
+  {},
+  ...notationApps.map((app) => ({
+    ...bundles[app].confluenceEditorBundle.alias,
+    ...bundles[app].confluenceFunctionsBundle?.alias,
+  })),
+);
+
+/** Every notation's DOM-free part: the functions take it as `virtual:notations`. */
+const notationList = await entry(
+  "notations",
+  notationApps
+    .map((app, index) => `import { confluenceNotation as n${index} } from "${app}/notation";`)
+    .join("\n") +
+    `\nexport const notations = [${notationApps.map((_, index) => `n${index}`).join(", ")}];\n`,
+);
+
+/** The notations as Node loads them: what the manifest is checked against. */
+async function loadNotations() {
+  const outfile = resolve(await mkdtemp(resolve(tmpdir(), "miragon-notations-")), "notations.mjs");
+  await esbuild.build({
+    entryPoints: [notationList],
+    outfile,
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    alias: notationAlias,
+    logLevel: "error",
+  });
+  return (await import(outfile)).notations;
+}
+
+/** What manifest.yml lacks for the notations: one line per missing module or resource. */
+function missingModules(manifest, notations) {
+  const modules = manifest.modules ?? {};
+  const has = (type, matches) => (modules[type] ?? []).some(matches);
+  const resources = manifest.resources ?? [];
+  const missing = [];
+  notationApps.forEach((app, index) => {
+    const modeler = modelerOf(app);
+    const { moduleKey } = notations[index];
+    if (
+      !has(
+        "confluence:customContent",
+        (m) => m.key === moduleKey && m.resource === `${modeler}/editor`,
+      )
+    ) {
+      missing.push(`confluence:customContent ${moduleKey} (resource ${modeler}/editor)`);
+    }
+    const macro = (m) =>
+      m.key === `${moduleKey}-embed` &&
+      m.resource === `${modeler}/editor` &&
+      m.config?.resource === `${modeler}/picker` &&
+      m.adfExport?.function === "model-export";
+    if (!has("macro", macro)) {
+      missing.push(`macro ${moduleKey}-embed (editor, picker ${modeler}/picker, adfExport)`);
+    }
+    const resource = resources.find((each) => each.key === modeler);
+    if (
+      resource?.path !== `static/${modeler}` ||
+      !resource.entry?.editor ||
+      !resource.entry?.picker
+    ) {
+      missing.push(`resource ${modeler} (path static/${modeler}, entries editor and picker)`);
+    }
+  });
+  if (!has("confluence:spacePage", (m) => m.key === "miragon-models" && m.resource === "models")) {
+    missing.push("confluence:spacePage miragon-models (resource models)");
+  }
+  if (!resources.some((each) => each.key === "models" && each.path === "static/models")) {
+    missing.push("resource models (path static/models)");
+  }
+  return missing;
+}
+
+const notations = await loadNotations();
+const missing = missingModules(parse(manifestText), notations);
+if (missing.length > 0) {
+  throw new Error(`manifest.yml lacks what notation-apps.mjs needs:\n- ${missing.join("\n- ")}`);
+}
+
+/** A page around the model choosers: its bundle, `pages/<page>.html` and `models.css`. */
+async function buildPage(outDir, page, entryPoint) {
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  await esbuild.build({
+    entryPoints: [entryPoint],
+    outfile: resolve(outDir, "dist/main.js"),
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    alias: notationAlias,
+    loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
+    assetNames: "fonts/[name]-[hash]",
+    define: { __APP_ID__: JSON.stringify(appId) },
+    logLevel: "warning",
+  });
+  await cp(resolve(here, `pages/${page}.html`), resolve(outDir, "index.html"));
+  await cp(resolve(here, "pages/models.css"), resolve(outDir, "models.css"));
+}
 
 /**
  * A resource's entries are HTML files directly in its folder (`<entry>.html`, which Forge's modal
@@ -28,48 +148,10 @@ async function entryPage(resourceDir, part) {
   await writeFile(resolve(resourceDir, `${part}.html`), rebased);
 }
 
-async function entry(name, source) {
-  const path = resolve(entries, `${name}.ts`);
-  await writeFile(path, source);
-  return path;
-}
-
-/** A page of a notation: its bundle, `pages/<page>.html` and the shared `models.css`. */
-async function buildPage(app, modeler, page, place) {
-  const outDir = resolve(here, `static/${modeler}/${page}`);
-  await rm(outDir, { recursive: true, force: true });
-  await mkdir(outDir, { recursive: true });
-  await esbuild.build({
-    entryPoints: [
-      await entry(
-        `${app}-${page}`,
-        `import { confluenceNotation } from "${app}/notation";\n` +
-          `import { ModelsPage } from "../src/models-page.ts";\n` +
-          `await new ModelsPage(confluenceNotation, "${place}").start();\n`,
-      ),
-    ],
-    outfile: resolve(outDir, "dist/main.js"),
-    bundle: true,
-    format: "esm",
-    platform: "browser",
-    target: "es2022",
-    loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
-    assetNames: "fonts/[name]-[hash]",
-    define: { __APP_ID__: JSON.stringify(appId) },
-    logLevel: "warning",
-  });
-  await cp(resolve(here, `pages/${page}.html`), resolve(outDir, "index.html"));
-  await cp(resolve(here, "pages/models.css"), resolve(outDir, "models.css"));
-}
-
-/** A notation's resource key in manifest.yml: Forge allows 23 characters. */
-const modelerOf = (app) => app.replace(/-confluence$/, "");
-
 await rm(resolve(here, "static"), { recursive: true, force: true });
 
 for (const app of notationApps) {
   const modeler = modelerOf(app);
-  const { confluenceEditorBundle } = await import(`${app}/esbuild`);
   await bundleModelEditor({
     entry: await entry(
       `${app}-editor`,
@@ -78,26 +160,36 @@ for (const app of notationApps) {
         `await new ForgeEditor(createConfluenceEditor).start();\n`,
     ),
     outDir: resolve(here, `static/${modeler}/editor`),
-    esbuildOptions: confluenceEditorBundle,
+    esbuildOptions: bundles[app].confluenceEditorBundle,
     define: {
       __APP_ID__: JSON.stringify(appId),
       __EDITOR_RESOURCE__: JSON.stringify(`${modeler}/editor`),
     },
   });
-  await buildPage(app, modeler, "models", "space page");
-  await buildPage(app, modeler, "picker", "macro settings");
-  for (const part of ["editor", "models", "picker"]) {
+  await buildPage(
+    resolve(here, `static/${modeler}/picker`),
+    "picker",
+    await entry(
+      `${app}-picker`,
+      `import { confluenceNotation } from "${app}/notation";\n` +
+        `import { MacroPicker } from "../src/models-page.ts";\n` +
+        `await new MacroPicker(confluenceNotation).start();\n`,
+    ),
+  );
+  for (const part of ["editor", "picker"]) {
     await entryPage(resolve(here, `static/${modeler}`), part);
   }
 }
 
-/** Every notation's DOM-free part, for the functions: `virtual:notations` resolves to it. */
-const notationList = await entry(
-  "notations",
-  notationApps
-    .map((app, index) => `import { confluenceNotation as n${index} } from "${app}/notation";`)
-    .join("\n") +
-    `\nexport const notations = [${notationApps.map((_, index) => `n${index}`).join(", ")}];\n`,
+await buildPage(
+  resolve(here, "static/models"),
+  "models",
+  await entry(
+    "space-page",
+    `import { notations } from "./notations.ts";\n` +
+      `import { SpacePage } from "../src/models-page.ts";\n` +
+      `await new SpacePage(notations).start();\n`,
+  ),
 );
 
 const notationsModule = {
@@ -116,6 +208,7 @@ await esbuild.build({
   // Forge's bundler parses this file again with a Babel that knows no private class methods.
   target: "es2020",
   external: ["@forge/*"],
+  alias: notationAlias,
   plugins: [notationsModule],
   logLevel: "warning",
 });

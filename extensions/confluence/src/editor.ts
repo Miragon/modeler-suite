@@ -79,7 +79,7 @@ export class ForgeEditor<M extends IdeCollaborativeModeler> {
     document.getElementById("app")?.replaceWith(
       Object.assign(document.createElement("p"), {
         className: "macro-hint",
-        textContent: `Choose a ${this.#confluenceEditor.notation.name} in this macro's settings (the pencil while you edit the page).`,
+        textContent: `No ${this.#confluenceEditor.notation.name} chosen yet: choose one in this macro's settings (the pencil while you edit the page).`,
       }),
     );
   }

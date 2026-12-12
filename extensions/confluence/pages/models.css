@@ -59,7 +59,17 @@ li button:hover {
   background: var(--ds-background-neutral-subtle-hovered);
 }
 
+section + section {
+  margin-top: 24px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
 /* The macro's settings are a modal: less room than the space page. */
-body:has(#new-model) main {
+.picker main {
   padding: 16px 24px;
 }

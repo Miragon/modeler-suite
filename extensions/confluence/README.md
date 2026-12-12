@@ -1,28 +1,37 @@
 # Miragon Modeler for Confluence
 
-The one Atlassian Forge app that brings the Miragon modelers into Confluence Cloud, on [`@miragon/modeler-confluence`](../../packages/confluence/README.md). Today it carries Event Storming; every notation in [`notation-apps.mjs`](notation-apps.mjs) gets the same modules. **A prototype** (#724): deployed to a developer site only.
+The one Atlassian Forge app that brings the Miragon modelers into Confluence Cloud, on [`@miragon/modeler-confluence`](../../packages/confluence/README.md). It carries six notations, each from its modeler's `apps/confluence`: Event Storming, Wardley Maps, Team Topologies, Context Maps, Value Chain and the Business Model Canvas. Every notation in [`notation-apps.mjs`](notation-apps.mjs) gets the same modules. C4 and the board are not in it yet: C4 has no IDE editor to mount, and the board's editor follows another contract. **A prototype** (#724): deployed to a developer site only.
 
 Its own npm project, outside the suite's workspaces: `@forge/bridge` brings Atlaskit and React 18, which would replace the modelers' React 19 at the root of the suite's lockfile. `package.json` pins Node 24.22.3 through Volta, which Forge CLI 16 needs.
 
 ## What it has
 
-Per notation (Event Storming: `event-storming-board`):
+Per notation, keyed by its module key:
+
+| Notation              | Module key              | Text     | Resource                |
+| --------------------- | ----------------------- | -------- | ----------------------- |
+| Event Storming        | `event-storming-board`  | `.storm` | `event-storming`        |
+| Wardley Maps          | `wardley-map`           | `.wmap`  | `wardley-maps`          |
+| Team Topologies       | `team-topology`         | `.tt`    | `team-topologies`       |
+| Context Maps          | `context-map`           | `.cm`    | `context-maps`          |
+| Value Chain           | `value-chain`           | `.vc`    | `value-chain`           |
+| Business Model Canvas | `business-model-canvas` | `.bmc`   | `business-model-canvas` |
 
 | Module                     | Where                                      | What                                                                                                                  |
 | -------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | `confluence:customContent` | `/wiki/display/<space>/customcontent/<id>` | the model's own view; its key is part of the content's type, so it is never renamed                                   |
-| `confluence:spacePage`     | the space sidebar, under Space apps        | lists the space's models and creates one                                                                              |
 | `macro` with `adfExport`   | any page, `/` menu                         | its settings pick or create a model; it embeds it with full screen; PDF and Word exports show its picture and outline |
 
-Once for all notations: `rovo:mcp` with the tools **List models**, **Get a model** and **Save a model** (Preview), served at `https://mcp.atlassian.com/forge/<app id>`.
+Once for all notations: the space page **Miragon models** (`confluence:spacePage`, in the space sidebar under Space apps), a section per notation with the space's models and "New"; and `rovo:mcp` with the tools **List models**, **Get a model** and **Save a model** (Preview), served at `https://mcp.atlassian.com/forge/<app id>`. The tools find a model's notation from its content type.
 
-| File                | What                                                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `notation-apps.mjs` | the notations, as their `apps/confluence` workspaces: the one list                                                                        |
-| `build.mjs`         | per notation its editor, space page and macro settings into `static/<modeler>/`; the functions into `src/generated/backend.js`            |
-| `src/`              | the frames (`ForgeEditor` with `EditorPlace`, `ModelsPage`) and the Forge adapters (`ForgeBrowser`, `ForgeFlags`, `ForgeRealtimeChannel`) |
-| `backend/`          | the functions Forge calls (`index.ts`, one line each), `ForgeServer` and `MacroExportPayload`                                             |
-| `pages/`            | the space page and the macro settings                                                                                                     |
+| File                      | What                                                                                                                                                                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notation-apps.mjs`       | the notations, as their `apps/confluence` workspaces: the one list                                                                                                                                                                                                           |
+| `build.mjs`               | checks the manifest against the list; per notation its editor and macro settings into `static/<modeler>/`, the space page into `static/models/`, the functions into `src/generated/backend.js`                                                                               |
+| `src/`                    | the frames (`ForgeEditor` with `EditorPlace`, `SpacePage`, `MacroPicker`) and the Forge adapters (`ForgeBrowser`, `ForgeFlags`, `ForgeRealtimeChannel`)                                                                                                                      |
+| `backend/`                | the functions Forge calls (`index.ts`, one line each), `ForgeServer` and `MacroExportPayload`                                                                                                                                                                                |
+| `pages/`                  | the space page and the macro settings                                                                                                                                                                                                                                        |
+| `.dependency-cruiser.cjs` | the two sides: `backend/` on the package's `./server` and the notations' `./notation`, `src/` on its browser entry and the notations' `./editor`; `@forge/api` only in the functions, `@forge/bridge` only in the frames. `npm run build` runs it after writing `generated/` |
 
 ## Deploy to a developer site
 
@@ -42,7 +51,7 @@ npm run forge -- install         # pick Confluence and the site; later --upgrade
 
 - Layout: custom content sits in Confluence's content column with its padding; `layout: blank` is refused for it, and `global:fullPage` (Preview) is edge to edge but has no Confluence navigation.
 - Macro frame: Forge's resizer sets `height: auto` on `<html>` and `<body>`, so the editor's root takes the macro's height.
-- Resources: a key has at most 23 characters; one resource per notation with the entries `editor`, `models` and `picker` (`<resource>/<entry>`), each an HTML file directly in its folder.
+- Resources: a key has at most 23 characters; one resource per notation with the entries `editor` and `picker` (`<resource>/<entry>`), each an HTML file directly in its folder, and one, `models`, for the space page.
 - Realtime: a channel's default scope is one module on one page; a model's views and the MCP tools share no Confluence context, so each model has a global channel, on which only version numbers travel.
 - MCP: `rovo:mcp` needs `app.rovo` metadata from January 2027. The sign-in asks for Atlassian's broad MCP scopes (writing Jira issues, pages, Compass), more than the tools use. `asUser()` needs the user's consent to the app.
 - Versions: every scope change is a major version each site accepts again. `forge deploy` reports the app as eligible for "Runs on Atlassian".
