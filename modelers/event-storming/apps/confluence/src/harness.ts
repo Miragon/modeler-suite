@@ -1,6 +1,7 @@
 import { ModelFrame } from "@miragon/modeler-confluence";
 import { HarnessPorts } from "@miragon/modeler-confluence/testing";
-import { confluenceEditor } from "./editor.js";
+import { createConfluenceEditor } from "./editor.js";
 
 /** The board in the local harness, against the fake Confluence of `@miragon/modeler-confluence`. */
-export const frame = ModelFrame.mount({ ...confluenceEditor, ...HarnessPorts.fromLocation() });
+const ports = HarnessPorts.fromLocation();
+export const frame = ModelFrame.mount({ ...createConfluenceEditor(ports.platform), ...ports });

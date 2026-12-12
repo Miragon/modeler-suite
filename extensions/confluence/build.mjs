@@ -73,9 +73,9 @@ for (const app of notationApps) {
   await bundleModelEditor({
     entry: await entry(
       `${app}-editor`,
-      `import { confluenceEditor } from "${app}/editor";\n` +
+      `import { createConfluenceEditor } from "${app}/editor";\n` +
         `import { ForgeEditor } from "../src/editor.ts";\n` +
-        `await new ForgeEditor(confluenceEditor).start();\n`,
+        `await new ForgeEditor(createConfluenceEditor).start();\n`,
     ),
     outDir: resolve(here, `static/${modeler}/editor`),
     esbuildOptions: confluenceEditorBundle,

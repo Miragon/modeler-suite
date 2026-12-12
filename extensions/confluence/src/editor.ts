@@ -1,12 +1,13 @@
-import { Modal, view } from "@forge/bridge";
+import { Modal, router, view } from "@forge/bridge";
 import {
   CustomContentModel,
   ModelFrame,
   ModelId,
   PictureAttachment,
-  type ConfluenceNotation,
+  type ConfluenceEditor,
+  type ConfluenceEditorFactory,
 } from "@miragon/modeler-confluence";
-import type { IdeCollaborativeModeler, IdeEditorDefinition } from "@miragon/modeler-shell/ide";
+import type { IdeCollaborativeModeler } from "@miragon/modeler-shell/ide";
 import { EditorPlace } from "./editor-place.js";
 import { ForgeBrowser, ForgeFlags, ForgeRealtimeChannel } from "./forge-browser.js";
 
@@ -17,12 +18,12 @@ declare const __EDITOR_RESOURCE__: string;
  * A notation's editor in a Forge frame: the model's own view, a macro, or the macro's modal.
  */
 export class ForgeEditor<M extends IdeCollaborativeModeler> {
-  readonly #notation: ConfluenceNotation;
-  readonly #editor: IdeEditorDefinition<M>;
+  readonly #confluenceEditor: ConfluenceEditor<M>;
 
-  constructor(confluenceEditor: { notation: ConfluenceNotation; editor: IdeEditorDefinition<M> }) {
-    this.#notation = confluenceEditor.notation;
-    this.#editor = confluenceEditor.editor;
+  constructor(createConfluenceEditor: ConfluenceEditorFactory<M>) {
+    this.#confluenceEditor = createConfluenceEditor({
+      openExternalLink: (url) => void router.open(url),
+    });
   }
 
   async start(): Promise<void> {
@@ -46,13 +47,14 @@ export class ForgeEditor<M extends IdeCollaborativeModeler> {
 
   #mount(place: EditorPlace, id: ModelId): void {
     const { client } = new ForgeBrowser();
+    const { notation, editor } = this.#confluenceEditor;
     ModelFrame.mount({
-      notation: this.#notation,
-      editor: this.#editor,
+      notation,
+      editor,
       repository: new CustomContentModel(client, id),
       pictures: new PictureAttachment(client, id),
       channel: new ForgeRealtimeChannel(id),
-      flags: new ForgeFlags(this.#notation.name),
+      flags: new ForgeFlags(notation.name),
       fullScreen: place.offersFullScreen
         ? (flush) => ({
             active: place.inModal,
@@ -77,7 +79,7 @@ export class ForgeEditor<M extends IdeCollaborativeModeler> {
     document.getElementById("app")?.replaceWith(
       Object.assign(document.createElement("p"), {
         className: "macro-hint",
-        textContent: `Choose a ${this.#notation.name} in this macro's settings (the pencil while you edit the page).`,
+        textContent: `Choose a ${this.#confluenceEditor.notation.name} in this macro's settings (the pencil while you edit the page).`,
       }),
     );
   }

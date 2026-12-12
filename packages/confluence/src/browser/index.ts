@@ -11,6 +11,11 @@ export {
   type ModelDetails,
   type ModelSummary,
 } from "../confluence/index.js";
+export type {
+  ConfluenceEditor,
+  ConfluenceEditorFactory,
+  EditorPlatform,
+} from "./confluence-editor.js";
 export {
   ConfluenceEditorHost,
   type ConfluenceEditorHostOptions,
