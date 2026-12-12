@@ -1,0 +1,272 @@
+# Miragon Modeler for Confluence. Per notation of notation-apps.mjs: a custom content type (key =
+# the notation's moduleKey, part of its content's type: never rename it), a macro that embeds it
+# and a resource; build.mjs checks that each is here. Once for all: the space page "Miragon
+# models", the MCP tools and their functions.
+# The app id comes from `forge register` (npm run forge -- register), which writes it here.
+app:
+  id: ari:cloud:ecosystem::app/1231f9bb-ce3b-4e6f-a5b7-4f52b22f9fcf
+  runtime:
+    name: nodejs24.x
+  rovo:
+    tag: modeler
+    description: Reads and saves Miragon models in Confluence for agents, Event Storming to Wardley Maps.
+    # At most 50 characters together.
+    keywords:
+      - modeling
+      - event-storming
+      - wardley-maps
+      - ddd
+
+modules:
+  confluence:customContent:
+    - key: event-storming-board
+      title: Event Storming board
+      description: An Event Storming board as content of its own, saved as .storm text.
+      resource: event-storming/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+    - key: wardley-map
+      title: Wardley Map
+      description: A Wardley Map as content of its own, saved as .wmap text.
+      resource: wardley-maps/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+    - key: team-topology
+      title: Team Topology
+      description: A Team Topologies diagram as content of its own, saved as .tt text.
+      resource: team-topologies/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+    - key: context-map
+      title: Context Map
+      description: A DDD context map as content of its own, saved as .cm text.
+      resource: context-maps/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+    - key: value-chain
+      title: Value Chain
+      description: A value chain diagram as content of its own, saved as .vc text.
+      resource: value-chain/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+    - key: business-model-canvas
+      title: Business Model Canvas
+      description: A Business Model Canvas as content of its own, saved as .bmc text.
+      resource: business-model-canvas/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+  macro:
+    - key: event-storming-board-embed
+      title: Event Storming board
+      description: Embeds an Event Storming board of this space, or a new one, in the page.
+      resource: event-storming/editor
+      layout: block
+      config:
+        resource: event-storming/picker
+        title: Choose an Event Storming board
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: wardley-map-embed
+      title: Wardley Map
+      description: Embeds a Wardley Map of this space, or a new one, in the page.
+      resource: wardley-maps/editor
+      layout: block
+      config:
+        resource: wardley-maps/picker
+        title: Choose a Wardley Map
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: team-topology-embed
+      title: Team Topology
+      description: Embeds a Team Topologies diagram of this space, or a new one, in the page.
+      resource: team-topologies/editor
+      layout: block
+      config:
+        resource: team-topologies/picker
+        title: Choose a Team Topologies diagram
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: context-map-embed
+      title: Context Map
+      description: Embeds a Context Map of this space, or a new one, in the page.
+      resource: context-maps/editor
+      layout: block
+      config:
+        resource: context-maps/picker
+        title: Choose a Context Map
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: value-chain-embed
+      title: Value Chain
+      description: Embeds a Value Chain of this space, or a new one, in the page.
+      resource: value-chain/editor
+      layout: block
+      config:
+        resource: value-chain/picker
+        title: Choose a Value Chain
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: business-model-canvas-embed
+      title: Business Model Canvas
+      description: Embeds a Business Model Canvas of this space, or a new one, in the page.
+      resource: business-model-canvas/editor
+      layout: block
+      config:
+        resource: business-model-canvas/picker
+        title: Choose a Business Model Canvas
+        viewportSize: medium
+      adfExport:
+        function: model-export
+  confluence:spacePage:
+    - key: miragon-models
+      title: Miragon models
+      resource: models
+      route: miragon-models
+
+  rovo:mcp:
+    - key: miragon-models-mcp
+      name: Miragon models
+      tools:
+        - list-models
+        - get-model
+        - save-model
+  action:
+    - key: list-models
+      name: List models
+      function: mcp-list-models
+      actionVerb: GET
+      description: >
+        Lists the Miragon models in Confluence that the user may read (Event Storming boards,
+        Wardley Maps, Team Topologies, Context Maps, Value Chains, Business Model Canvases), with
+        id, notation and title; optionally of one space.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: The key of a Confluence space, for example ENG. Leave it out for every space.
+    - key: get-model
+      name: Get a model
+      function: mcp-get-model
+      actionVerb: GET
+      description: >
+        Returns one model as the text of its notation (such as .storm for Event Storming or .wmap
+        for a Wardley Map), with an outline of what it says, to bring the model into a repository.
+      inputs:
+        modelId:
+          title: Model id
+          type: string
+          required: true
+          description: The model's id, as List models names it.
+    - key: save-model
+      name: Save a model
+      function: mcp-save-model
+      actionVerb: UPDATE
+      description: >
+        Saves an edited model as the text of its notation. Changes made since baseVersion are
+        merged in; parser findings or edits to the same elements save nothing and say why.
+      inputs:
+        modelId:
+          title: Model id
+          type: string
+          required: true
+          description: The model's id, as List models names it.
+        text:
+          title: Model text
+          type: string
+          required: true
+          description: The whole model as the text of its notation.
+        baseVersion:
+          title: Base version
+          type: number
+          required: true
+          description: The model version the text builds on, as Get a model returned it.
+  function:
+    - key: model-export
+      handler: generated/backend.adfExport
+    - key: mcp-list-models
+      handler: generated/backend.listModels
+    - key: mcp-get-model
+      handler: generated/backend.getModel
+    - key: mcp-save-model
+      handler: generated/backend.saveModel
+
+# Per notation of notation-apps.mjs: one resource <modeler> (the app's name without "-confluence")
+# with the entries editor and picker, as build.mjs lays them out in static/<modeler>/. Once: the
+# space page in static/models/.
+resources:
+  - key: event-storming
+    path: static/event-storming
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: wardley-maps
+    path: static/wardley-maps
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: team-topologies
+    path: static/team-topologies
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: context-maps
+    path: static/context-maps
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: value-chain
+    path: static/value-chain
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: business-model-canvas
+    path: static/business-model-canvas
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: models
+    path: static/models
+
+permissions:
+  scopes:
+    - read:custom-content:confluence
+    - write:custom-content:confluence
+    - read:space:confluence
+    - read:page:confluence
+    - read:attachment:confluence
+    - write:attachment:confluence
+    - write:confluence-file
+    - readonly:content.attachment:confluence
+  content:
+    styles:
+      - unsafe-inline

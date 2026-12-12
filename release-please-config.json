@@ -85,6 +85,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-api']"
         }
       ]
     },
@@ -391,6 +401,51 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/webapp'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
         }
       ]
     },
@@ -436,6 +491,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/wardley-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/wardley-schema-model']"
         }
       ]
     },
@@ -471,6 +531,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/wardley-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/wardley-dsl']"
         }
       ]
     },
@@ -516,6 +581,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/wardley-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/wardley-renderer']"
         }
       ]
     },
@@ -536,6 +606,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/orca'].dependencies['wardley-maps-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['wardley-maps-ide-editor']"
         }
       ]
     },
@@ -606,6 +681,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/packages/transforms'].dependencies['@miragon/event-storming-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-schema-model']"
         }
       ]
     },
@@ -631,6 +711,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/packages/renderer'].dependencies['@miragon/event-storming-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-dsl']"
         }
       ]
     },
@@ -676,6 +761,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/event-storming-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-renderer']"
         }
       ]
     },
@@ -696,6 +786,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/orca'].dependencies['event-storming-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['event-storming-ide-editor']"
         }
       ]
     },
@@ -1003,6 +1098,46 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/team-topologies-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/team-topologies-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['team-topologies-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.dependencies['team-topologies-ide-editor']"
         }
       ]
     },
@@ -1043,6 +1178,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/context-maps-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/context-maps-schema-model']"
         }
       ]
     },
@@ -1103,6 +1243,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/context-maps-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/context-maps-renderer']"
         }
       ]
     },
@@ -1123,6 +1268,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/apps/orca'].dependencies['context-maps-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['context-maps-ide-editor']"
         }
       ]
     },
@@ -1178,6 +1328,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/value-chain-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/value-chain-schema-model']"
         }
       ]
     },
@@ -1213,6 +1368,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/value-chain-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/value-chain-renderer']"
         }
       ]
     },
@@ -1233,6 +1393,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/value-chain/apps/orca'].dependencies['value-chain-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['value-chain-ide-editor']"
         }
       ]
     },
@@ -1470,6 +1635,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/business-model-canvas/apps/webapp'].dependencies['@miragon/business-model-canvas-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/business-model-canvas-schema-model']"
         }
       ]
     },
@@ -1506,6 +1676,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/business-model-canvas-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/business-model-canvas-dsl']"
         }
       ]
     },
@@ -1542,6 +1717,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/business-model-canvas-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/business-model-canvas-renderer']"
         }
       ]
     },
@@ -1563,6 +1743,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/business-model-canvas/apps/orca'].dependencies['business-model-canvas-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['business-model-canvas-ide-editor']"
         }
       ]
     },
@@ -1789,6 +1974,107 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/webapp'].version"
+        }
+      ]
+    },
+    "packages/confluence": {
+      "component": "modeler-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        }
+      ]
+    },
+    "modelers/event-storming/apps/confluence": {
+      "component": "event-storming-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/wardley-maps/apps/confluence": {
+      "component": "wardley-maps-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/context-maps/apps/confluence": {
+      "component": "context-maps-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/value-chain/apps/confluence": {
+      "component": "value-chain-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/business-model-canvas/apps/confluence": {
+      "component": "business-model-canvas-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].version"
         }
       ]
     }

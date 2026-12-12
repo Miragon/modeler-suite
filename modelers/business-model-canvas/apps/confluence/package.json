@@ -1,0 +1,38 @@
+{
+  "name": "business-model-canvas-confluence",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Business Model Canvas in Confluence: the notation for the Miragon Modeler for Confluence (extensions/confluence) and its editor entry, on @miragon/modeler-confluence.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./notation": "./src/notation.ts",
+    "./editor": "./src/editor.ts",
+    "./esbuild": "./esbuild.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "harness": "HARNESS_EDITOR_DIR=harness-build HARNESS_MODULE_KEY=business-model-canvas modeler-confluence-harness",
+    "harness:docker": "npm run build && npm run harness:image -w @miragon/modeler-confluence && docker run --rm -p 5198:5198 -v \"$PWD/harness-build:/editor:ro\" -e HARNESS_MODULE_KEY=business-model-canvas -v business-model-canvas-confluence-harness:/data modeler-confluence-harness"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@miragon/business-model-canvas-dsl": "0.3.0",
+    "@miragon/business-model-canvas-renderer": "0.3.0",
+    "@miragon/business-model-canvas-schema-model": "0.2.0",
+    "@miragon/modeler-confluence": "0.0.0",
+    "@miragon/modeler-shell": "0.17.0",
+    "business-model-canvas-ide-editor": "0.1.6",
+    "diagram-js": "15.30.1",
+    "didi": "12.0.0",
+    "tiny-svg": "4.1.4",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

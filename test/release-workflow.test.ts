@@ -20,8 +20,9 @@ const RELEASE = join(ROOT, ".github/workflows/release-please.yml");
 
 interface Job {
   needs?: string | string[];
+  if?: string;
   environment?: string;
-  steps?: { run?: string }[];
+  steps?: { run?: string; env?: Record<string, string> }[];
 }
 
 const jobs = (parseYaml(readFileSync(RELEASE, "utf8")) as { jobs: Record<string, Job> }).jobs;
@@ -36,8 +37,8 @@ describe("the release workflow", () => {
 
   it("plans, builds and publishes, with nothing in between", () => {
     expect(ids).toEqual(["plan", ...buildJobs, ...publishJobs]);
-    expect(buildJobs).toEqual(["build-npm", "build-vscode", "build-orca"]);
-    expect(publishJobs).toEqual(["publish-npm", "publish-vscode", "publish-orca"]);
+    expect(buildJobs).toEqual(["build-npm", "build-vscode", "build-orca", "build-forge"]);
+    expect(publishJobs).toEqual(["publish-npm", "publish-vscode", "publish-orca", "publish-forge"]);
   });
 
   it("builds without an environment, so nothing waits for an approval before it is checked", () => {
@@ -60,6 +61,25 @@ describe("the release workflow", () => {
     );
     expect(publishing).toEqual(["publish-npm"]);
     expect(jobs["publish-npm"]?.environment).toBe("npm");
+  });
+
+  it("deploys the Confluence app in the environment atlassian only, and only while PUBLISH_CONFLUENCE is 'true'", () => {
+    const deploying = ids.filter((id) =>
+      jobs[id]?.steps?.some((step) => /\bforge deploy\b/.test(step.run ?? "")),
+    );
+    expect(deploying).toEqual(["publish-forge"]);
+    expect(jobs["publish-forge"]?.environment).toBe("atlassian");
+    expect(jobs["publish-forge"]?.if).toContain("vars.PUBLISH_CONFLUENCE == 'true'");
+    expect(jobs["publish-forge"]?.if).toContain("!inputs.dry_run");
+  });
+
+  it("approves a Forge major version only for the input approve_major_version", () => {
+    const deploy = jobs["publish-forge"]?.steps?.find((step) =>
+      /forge deploy/.test(step.run ?? ""),
+    );
+    expect(deploy?.env?.["APPROVE_MAJOR_VERSION"]).toBe("${{ inputs.approve_major_version }}");
+    expect(deploy?.run).toMatch(/"\$APPROVE_MAJOR_VERSION" == "true".*MAJOR_VERSION_RULE/);
+    expect(deploy?.run).toContain("--non-interactive");
   });
 });
 
@@ -90,6 +110,16 @@ function plan(argument: string, root = ROOT, eventPath = ""): Plan {
     return JSON.parse(line) as Plan["npm"];
   };
   return { npm: matrix("npm"), vscode: matrix("vscode"), orca: matrix("orca") };
+}
+
+/** Whether the plan deploys the Confluence app for a release of these paths. */
+function deploysConfluence(argument: string): boolean {
+  const printed = execFileSync(process.execPath, [PLAN, argument], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_EVENT_PATH: "" },
+  });
+  return /^forge=true$/m.test(printed);
 }
 
 function names(planned: Plan): Record<(typeof MATRICES)[number], string[]> {
@@ -164,6 +194,23 @@ describe("the release plan", () => {
       vscode: ["c4-modeler"],
       orca: [],
     });
+  });
+
+  it.each([
+    ["the Confluence package", "packages/confluence", true],
+    ["the shell", "packages/shell", true],
+    ["a notation's Confluence app", "modelers/wardley-maps/apps/confluence", true],
+    ["a notation's IDE editor", "modelers/value-chain/apps/ide-editor", true],
+    ["a notation's renderer", "modelers/event-storming/packages/renderer", true],
+    ["Team Topologies in lockstep", "modelers/team-topologies", true],
+    ["a notation's VS Code extension", "modelers/event-storming/apps/vscode", false],
+    ["a modeler the app does not carry", "modelers/c4/packages/renderer", false],
+  ])("deploys the Confluence app for a release of %s: %s", (_, component, deploys) => {
+    expect(deploysConfluence(JSON.stringify([component]))).toBe(deploys);
+  });
+
+  it("deploys the Confluence app in the dry run, which builds it", () => {
+    expect(deploysConfluence("--all")).toBe(true);
   });
 
   it("holds back exactly the modelers this test names", () => {

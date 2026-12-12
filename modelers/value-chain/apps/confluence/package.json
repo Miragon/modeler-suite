@@ -1,0 +1,36 @@
+{
+  "name": "value-chain-confluence",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Value Chain in Confluence: the notation for the Miragon Modeler for Confluence (extensions/confluence) and its editor entry, on @miragon/modeler-confluence.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./notation": "./src/notation.ts",
+    "./editor": "./src/editor.ts",
+    "./esbuild": "./esbuild.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "harness": "HARNESS_EDITOR_DIR=harness-build HARNESS_MODULE_KEY=value-chain modeler-confluence-harness",
+    "harness:docker": "npm run build && npm run harness:image -w @miragon/modeler-confluence && docker run --rm -p 5198:5198 -v \"$PWD/harness-build:/editor:ro\" -e HARNESS_MODULE_KEY=value-chain -v value-chain-confluence-harness:/data modeler-confluence-harness"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@miragon/modeler-confluence": "0.0.0",
+    "@miragon/modeler-shell": "0.17.0",
+    "@miragon/value-chain-renderer": "0.11.1",
+    "@miragon/value-chain-schema-model": "0.7.3",
+    "diagram-js": "15.30.1",
+    "didi": "12.0.0",
+    "tiny-svg": "4.1.4",
+    "value-chain-ide-editor": "0.1.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

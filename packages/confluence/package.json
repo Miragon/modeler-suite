@@ -1,0 +1,38 @@
+{
+  "name": "@miragon/modeler-confluence",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Every Miragon modeler in Confluence Cloud: the host, storage, sync, agent tools and page export of the Forge app, without any notation.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "bin": {
+    "modeler-confluence-harness": "./src/testing/harness-server.mjs"
+  },
+  "exports": {
+    ".": "./src/browser/index.ts",
+    "./server": "./src/server/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./testing/harness-server": "./src/testing/harness-server.mjs",
+    "./testing/page/*": "./src/testing/page/*",
+    "./editor-page/*": "./src/browser/editor-page/*",
+    "./build": "./src/build/bundle.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "lint": "eslint . && npm run depcruise",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
+    "harness:image": "docker build -t modeler-confluence-harness src/testing",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@miragon/modeler-api": "2.0.0",
+    "@miragon/modeler-shell": "0.17.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,25 @@
+/** The browser side: a modeler's editor in a Confluence frame, and the model chooser. */
+export * from "../core/index.js";
+export {
+  ConfluenceClient,
+  ConfluenceSpaces,
+  CustomContentModel,
+  CustomContentModels,
+  PictureAttachment,
+  type ConfluenceFetch,
+  type ConfluenceResponse,
+  type ModelDetails,
+  type ModelSummary,
+} from "../confluence/index.js";
+export type {
+  ConfluenceEditor,
+  ConfluenceEditorFactory,
+  EditorPlatform,
+} from "./confluence-editor.js";
+export {
+  ConfluenceEditorHost,
+  type ConfluenceEditorHostOptions,
+} from "./confluence-editor-host.js";
+export type { ConfluenceFlags, FlagAction } from "./flags.js";
+export { ModelChooser, type ModelChooserOptions } from "./model-chooser.js";
+export { ModelFrame, type ModelFrameOptions } from "./model-frame.js";

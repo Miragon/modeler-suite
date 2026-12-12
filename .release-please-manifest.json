@@ -52,5 +52,11 @@
   "modelers/board/apps/ide-editor": "0.2.4",
   "modelers/board/apps/vscode": "0.4.3",
   "modelers/board/apps/webapp": "0.4.1",
-  "extensions/modeler-collection": "1.6.0"
+  "extensions/modeler-collection": "1.6.0",
+  "packages/confluence": "0.0.0",
+  "modelers/event-storming/apps/confluence": "0.0.0",
+  "modelers/wardley-maps/apps/confluence": "0.0.0",
+  "modelers/context-maps/apps/confluence": "0.0.0",
+  "modelers/value-chain/apps/confluence": "0.0.0",
+  "modelers/business-model-canvas/apps/confluence": "0.0.0"
 }
