@@ -2,7 +2,8 @@
 
 The board's notation for the Miragon Modeler for Confluence ([`extensions/confluence`](../../../../extensions/confluence/README.md)), on [`@miragon/modeler-confluence`](../../../../packages/confluence/README.md). A prototype (#724).
 
-- `src/notation.ts`, without DOM: `confluenceNotation`: module key `event-storming-board`, `.storm`, the example, `mergeStormText`, the parser's findings, and the outline (the timeline, the aggregates).
+- `src/notation.ts`, without DOM: `confluenceNotation`: module key `event-storming-board`, `.storm`, the example and `mergeStormText`.
+- `src/board-reading.ts`: `BoardReading`, a board's text read once: the parser's findings, the timeline, the aggregates, the outline.
 - `src/editor.ts`: `confluenceEditor`, the board's IDE editor (`boardEditor`) with its stylesheets.
 - `src/harness.ts`: the board in the local harness.
 

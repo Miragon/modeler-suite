@@ -1,6 +1,8 @@
 import type { ConfluenceClient } from "./confluence-client.js";
 
-/** Confluence's spaces, as far as the models need them: a space by its key or by one of its pages. */
+/**
+ * Confluence's spaces, as far as the models need them: a space by its key or by one of its pages.
+ */
 export class ConfluenceSpaces {
   readonly #client: ConfluenceClient;
 

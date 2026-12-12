@@ -12,7 +12,9 @@ export {
   type SyncNotices,
 } from "./model-sync.js";
 export { ModelVersion } from "./model-version.js";
-export type { ConfluenceNotation, ModelOutline } from "./notation.js";
+export type { ConfluenceNotation } from "./notation.js";
+export { ModelOutline, type OutlineSection } from "./model-outline.js";
+export { ModelPicture } from "./model-picture.js";
 export { PictureRefresh, type PictureRefreshOptions } from "./picture-refresh.js";
 export {
   VersionConflictError,

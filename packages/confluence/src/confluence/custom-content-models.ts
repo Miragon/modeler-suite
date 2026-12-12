@@ -3,7 +3,7 @@ import { ModelId } from "../core/model-id.js";
 import { ModelVersion } from "../core/model-version.js";
 import { VersionConflictError, type ModelRepository } from "../core/ports.js";
 import { StoredModel } from "../core/stored-model.js";
-import type { ConfluenceClient, ConfluenceReply } from "./confluence-client.js";
+import type { ConfluenceClient } from "./confluence-client.js";
 
 export interface ModelSummary {
   readonly id: ModelId;
@@ -35,13 +35,6 @@ const summary = (content: CustomContent): ModelSummary => ({
   title: content.title,
   spaceId: content.spaceId,
 });
-
-/**
- * Confluence refuses an update on a stale version with HTTP 400, "Version must be incremented …
- * Current Version: [n]" (seen on Confluence Cloud, December 2026), not with the 409 of its docs.
- */
-const isStaleVersion = (reply: ConfluenceReply): boolean =>
-  reply.status === 409 || (reply.status === 400 && /Current Version/i.test(reply.text));
 
 /**
  * One model as custom content of its own, its text in the `raw` body. Confluence takes an update
@@ -105,7 +98,7 @@ export class CustomContentModel implements ModelRepository {
         version: { number: base.next().number, message: "Saved by the Miragon modeler" },
       }),
     });
-    if (isStaleVersion(reply)) throw new VersionConflictError(base);
+    if (reply.refusesStaleVersion()) throw new VersionConflictError(base);
     return ModelVersion.of(reply.json<CustomContent>("save the model").version.number);
   }
 
@@ -118,7 +111,9 @@ export class CustomContentModel implements ModelRepository {
   }
 }
 
-/** One notation's models: the custom content of one type, in one space or in all. */
+/**
+ * One notation's models: the custom content of one type, in one space or in all.
+ */
 export class CustomContentModels {
   readonly #client: ConfluenceClient;
 

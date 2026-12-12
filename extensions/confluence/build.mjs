@@ -44,8 +44,8 @@ async function buildPage(app, modeler, page, place) {
       await entry(
         `${app}-${page}`,
         `import { confluenceNotation } from "${app}/notation";\n` +
-          `import { startModelsPage } from "../src/models-page.ts";\n` +
-          `await startModelsPage(confluenceNotation, "${place}");\n`,
+          `import { ModelsPage } from "../src/models-page.ts";\n` +
+          `await new ModelsPage(confluenceNotation, "${place}").start();\n`,
       ),
     ],
     outfile: resolve(outDir, "dist/main.js"),
@@ -74,8 +74,8 @@ for (const app of notationApps) {
     entry: await entry(
       `${app}-editor`,
       `import { confluenceEditor } from "${app}/editor";\n` +
-        `import { startEditor } from "../src/editor.ts";\n` +
-        `await startEditor(confluenceEditor);\n`,
+        `import { ForgeEditor } from "../src/editor.ts";\n` +
+        `await new ForgeEditor(confluenceEditor).start();\n`,
     ),
     outDir: resolve(here, `static/${modeler}/editor`),
     esbuildOptions: confluenceEditorBundle,

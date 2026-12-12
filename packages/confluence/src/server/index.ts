@@ -11,5 +11,6 @@ export {
   type ModelDetails,
   type ModelSummary,
 } from "../confluence/index.js";
-export { ModelTools, type ModelToolsOptions } from "./model-tools.js";
+export { AdfDocument } from "./adf-document.js";
+export { ModelTools, type ModelToolsOptions, type ModelToolsPlatform } from "./model-tools.js";
 export { PageExport } from "./page-export.js";

@@ -1,9 +1,5 @@
 import type { ModelTextMerge } from "@miragon/modeler-api";
-
-/** What a reader sees in a model, as text: sections of lines, for page exports and agents. */
-export interface ModelOutline {
-  readonly sections: readonly { readonly title: string; readonly lines: readonly string[] }[];
-}
+import type { ModelOutline } from "./model-outline.js";
 
 /**
  * One notation in Confluence, as its modeler provides it. Everything that differs between Event

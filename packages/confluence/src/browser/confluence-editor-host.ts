@@ -19,6 +19,7 @@ import { ModelSync } from "../core/model-sync.js";
 import type { ModelVersion } from "../core/model-version.js";
 import type { ModelChannel, ModelRepository } from "../core/ports.js";
 import type { ConfluenceFlags } from "./flags.js";
+import { FrameStorage } from "./frame-storage.js";
 
 export interface ConfluenceEditorHostOptions {
   repository: ModelRepository;
@@ -31,51 +32,6 @@ export interface ConfluenceEditorHostOptions {
   onSaved?: ((version: ModelVersion) => void) | undefined;
   /** The zoom panel's full screen button: the macro opens its modal, the modal closes itself. */
   fullScreen?: FullScreenOptions | undefined;
-}
-
-const STATE_PREFIX = "miragon.modeler.";
-
-/** The modeler's own preferences, in the frame's storage when it has one. */
-const frameState = {
-  read(key: string): unknown {
-    try {
-      const raw = localStorage.getItem(STATE_PREFIX + key);
-      return raw === null ? undefined : (JSON.parse(raw) as unknown);
-    } catch {
-      return undefined;
-    }
-  },
-  write(key: string, value: unknown): void {
-    try {
-      localStorage.setItem(STATE_PREFIX + key, JSON.stringify(value));
-    } catch {
-      // A frame without storage keeps the preference for the session only.
-    }
-  },
-};
-
-/**
- * Follows Confluence's mode: Forge's `view.theme.enable()` writes `data-color-mode` on `<html>`,
- * the harness writes the same attribute.
- */
-function followConfluenceMode(themes: readonly Theme[]): () => void {
-  const html = document.documentElement;
-  const show = (): void => {
-    const theme = html.getAttribute("data-color-mode") === "dark" ? "dark" : "light";
-    applyAppearance(resolveAppearance({ theme }, themes));
-  };
-  show();
-  const observer = new MutationObserver(show);
-  observer.observe(html, { attributes: true, attributeFilter: ["data-color-mode"] });
-  return () => observer.disconnect();
-}
-
-function download(file: IdeExportFile): void {
-  const blob =
-    typeof file.data === "string" ? new Blob([file.data], { type: file.mimeType }) : file.data;
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement("a"), { href: url, download: file.suggestedName }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /**
@@ -92,13 +48,14 @@ export class ConfluenceEditorHost implements IdeEditorHost {
 
   constructor(options: ConfluenceEditorHostOptions) {
     this.#options = options;
-    const legendOpen = frameState.read("legendOpen");
+    const storage = new FrameStorage();
+    const legendOpen = storage.read("legendOpen");
     this.state = {
       view: undefined,
       legendOpen: typeof legendOpen === "boolean" ? legendOpen : undefined,
-      writeLegendOpen: (open) => frameState.write("legendOpen", open),
-      read: frameState.read,
-      write: frameState.write,
+      writeLegendOpen: (open) => storage.write("legendOpen", open),
+      read: (key) => storage.read(key),
+      write: (key, value) => storage.write(key, value),
       persistView: () => () => undefined,
     };
     window.addEventListener("pagehide", () => void this.flush());
@@ -110,7 +67,7 @@ export class ConfluenceEditorHost implements IdeEditorHost {
   }
 
   mountShell(root: HTMLElement, shellOptions: IdeShellOptions) {
-    const stopFollowingMode = followConfluenceMode(shellOptions.themes);
+    const stopFollowingMode = this.#followConfluenceMode(shellOptions.themes);
     try {
       const shell = mountShell(root, {
         ...shellOptions,
@@ -174,11 +131,32 @@ export class ConfluenceEditorHost implements IdeEditorHost {
     };
   }
 
+  /** An export the user asked for, downloaded from the frame. */
   async saveExport(file: IdeExportFile): Promise<void> {
-    download(file);
+    const blob =
+      typeof file.data === "string" ? new Blob([file.data], { type: file.mimeType }) : file.data;
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement("a"), { href: url, download: file.suggestedName }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   notify(severity: "info" | "error", message: string): void {
     this.#options.flags.show(severity, message);
+  }
+
+  /**
+   * Follows Confluence's mode: Forge's `view.theme.enable()` writes `data-color-mode` on `<html>`,
+   * the harness writes the same attribute. Returns the stop.
+   */
+  #followConfluenceMode(themes: readonly Theme[]): () => void {
+    const html = document.documentElement;
+    const show = (): void => {
+      const theme = html.getAttribute("data-color-mode") === "dark" ? "dark" : "light";
+      applyAppearance(resolveAppearance({ theme }, themes));
+    };
+    show();
+    const observer = new MutationObserver(show);
+    observer.observe(html, { attributes: true, attributeFilter: ["data-color-mode"] });
+    return () => observer.disconnect();
   }
 }

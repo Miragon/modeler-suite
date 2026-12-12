@@ -16,5 +16,5 @@ export {
   type ConfluenceEditorHostOptions,
 } from "./confluence-editor-host.js";
 export type { ConfluenceFlags, FlagAction } from "./flags.js";
-export { mountModel, type MountModelOptions } from "./mount-model.js";
-export { renderModelChooser, type ModelChooserOptions } from "./model-chooser.js";
+export { ModelChooser, type ModelChooserOptions } from "./model-chooser.js";
+export { ModelFrame, type ModelFrameOptions } from "./model-frame.js";

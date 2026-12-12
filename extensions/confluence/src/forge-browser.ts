@@ -5,66 +5,90 @@ import {
   ModelVersion,
   type ConfluenceFlags,
   type ConfluenceNotation,
+  type FlagAction,
   type ModelChannel,
   type ModelId,
 } from "@miragon/modeler-confluence";
 
 declare const __APP_ID__: string;
 
-/** Confluence as the user of the frame: `requestConfluence` of `@forge/bridge`. */
-export const forgeClient = new ConfluenceClient((path, init) => requestConfluence(path, init));
+/**
+ * Atlassian's flags; an error flag can carry one button, which also closes it.
+ */
+export class ForgeFlags implements ConfluenceFlags {
+  readonly #title: string;
 
-/** The content type of a notation's models in the environment the frame runs in. */
-export const contentTypeOf = (notation: ConfluenceNotation, environmentId: string) =>
-  new ContentType(__APP_ID__, environmentId, notation.moduleKey);
+  constructor(title: string) {
+    this.#title = title;
+  }
 
-/** Atlassian's flags; an error flag can carry one button. */
-export function forgeFlags(title: string): ConfluenceFlags {
-  return {
-    show(severity, message, action) {
-      const id = `modeler-${Date.now()}`;
-      if (severity === "info") {
-        showFlag({ id, title: message, type: "info", isAutoDismiss: true });
-        return;
-      }
-      const flag = showFlag({
-        id,
-        title,
-        description: message,
-        type: "error",
-        ...(action
-          ? {
-              actions: [
-                {
-                  text: action.text,
-                  onClick: () => {
-                    action.onClick();
-                    void flag.close();
-                  },
+  show(severity: "info" | "error", message: string, action?: FlagAction): void {
+    const id = `modeler-${Date.now()}`;
+    if (severity === "info") {
+      showFlag({ id, title: message, type: "info", isAutoDismiss: true });
+      return;
+    }
+    const flag = showFlag({
+      id,
+      title: this.#title,
+      description: message,
+      type: "error",
+      ...(action
+        ? {
+            actions: [
+              {
+                text: action.text,
+                onClick: () => {
+                  action.onClick();
+                  void flag.close();
                 },
-              ],
-            }
-          : {}),
-      });
-    },
-  };
+              },
+            ],
+          }
+        : {}),
+    });
+  }
 }
 
-/** Forge Realtime on the model's global channel, which the MCP tools publish on too. */
-export function forgeChannel(id: ModelId): ModelChannel {
-  const channel = id.realtimeChannel();
-  return {
-    announce: (version) => {
-      realtime.publishGlobal(channel, { version: version.number }).catch((error: unknown) => {
-        console.warn("modeler-confluence: realtime publish failed", error);
-      });
-    },
-    listen: (onVersion) => {
-      const subscription = realtime.subscribeGlobal(channel, (payload) => {
-        const version = typeof payload === "object" ? payload.version : undefined;
-        if (typeof version === "number") onVersion(ModelVersion.of(version));
-      });
-      return () => void subscription.then((active) => active.unsubscribe());
-    },
-  };
+/**
+ * Forge Realtime on the model's global channel, which the MCP tools publish on too.
+ */
+export class ForgeRealtimeChannel implements ModelChannel {
+  readonly #channel: string;
+
+  constructor(id: ModelId) {
+    this.#channel = id.realtimeChannel();
+  }
+
+  announce(version: ModelVersion): void {
+    realtime.publishGlobal(this.#channel, { version: version.number }).catch((error: unknown) => {
+      console.warn("modeler-confluence: realtime publish failed", error);
+    });
+  }
+
+  listen(onVersion: (version: ModelVersion) => void): () => void {
+    const subscription = realtime.subscribeGlobal(this.#channel, (payload) => {
+      const version = typeof payload === "object" ? payload.version : undefined;
+      if (typeof version === "number") onVersion(ModelVersion.of(version));
+    });
+    return () => void subscription.then((active) => active.unsubscribe());
+  }
+}
+
+/**
+ * Confluence from a Custom UI frame: as the frame's user, in the environment it runs in.
+ */
+export class ForgeBrowser {
+  readonly client = new ConfluenceClient((path, init) => requestConfluence(path, init));
+  readonly #environmentId: string | undefined;
+
+  constructor(environmentId?: string) {
+    this.#environmentId = environmentId;
+  }
+
+  /** The content type of a notation's models in this installation; needs the environment. */
+  contentTypeOf(notation: ConfluenceNotation): ContentType {
+    if (!this.#environmentId) throw new Error("The frame's context names no environment");
+    return new ContentType(__APP_ID__, this.#environmentId, notation.moduleKey);
+  }
 }

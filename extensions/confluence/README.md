@@ -16,13 +16,13 @@ Per notation (Event Storming: `event-storming-board`):
 
 Once for all notations: `rovo:mcp` with the tools **List models**, **Get a model** and **Save a model** (Preview), served at `https://mcp.atlassian.com/forge/<app id>`.
 
-| File                | What                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `notation-apps.mjs` | the notations, as their `apps/confluence` workspaces: the one list                                                             |
-| `build.mjs`         | per notation its editor, space page and macro settings into `static/<modeler>/`; the functions into `src/generated/backend.js` |
-| `src/`              | the frame entries (`editor.ts`, `models-page.ts`) and the Forge adapters (`forge-browser.ts`)                                  |
-| `backend/`          | the functions (`index.ts`) and the Forge adapters (`forge-server.ts`)                                                          |
-| `pages/`            | the space page and the macro settings                                                                                          |
+| File                | What                                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `notation-apps.mjs` | the notations, as their `apps/confluence` workspaces: the one list                                                                        |
+| `build.mjs`         | per notation its editor, space page and macro settings into `static/<modeler>/`; the functions into `src/generated/backend.js`            |
+| `src/`              | the frames (`ForgeEditor` with `EditorPlace`, `ModelsPage`) and the Forge adapters (`ForgeBrowser`, `ForgeFlags`, `ForgeRealtimeChannel`) |
+| `backend/`          | the functions Forge calls (`index.ts`, one line each), `ForgeServer` and `MacroExportPayload`                                             |
+| `pages/`            | the space page and the macro settings                                                                                                     |
 
 ## Deploy to a developer site
 

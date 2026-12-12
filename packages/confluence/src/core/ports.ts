@@ -1,4 +1,5 @@
 import type { ModelId } from "./model-id.js";
+import type { ModelPicture } from "./model-picture.js";
 import type { ModelVersion } from "./model-version.js";
 import type { StoredModel } from "./stored-model.js";
 
@@ -17,8 +18,8 @@ export interface ModelRepository {
 /** Where a model keeps its picture for page exports. */
 export interface ModelPictures {
   upload(png: Blob): Promise<void>;
-  /** The picture's PNG bytes, or nothing while the model has none. */
-  download(): Promise<Uint8Array | undefined>;
+  /** The picture, or nothing while the model has none. */
+  download(): Promise<ModelPicture | undefined>;
 }
 
 /**
@@ -31,7 +32,9 @@ export interface ModelChannel {
   listen(onVersion: (version: ModelVersion) => void): () => void;
 }
 
-/** Confluence refused a write because a newer version than its base exists. */
+/**
+ * Confluence refused a write because a newer version than its base exists.
+ */
 export class VersionConflictError extends Error {
   constructor(readonly base: ModelVersion) {
     super(`A newer version than ${base.number} exists`);

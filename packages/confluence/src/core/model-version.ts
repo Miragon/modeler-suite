@@ -1,4 +1,6 @@
-/** A version of a model as Confluence counts them; `none` is a model with no version yet. */
+/**
+ * A version of a model as Confluence counts them; `none` is a model with no version yet.
+ */
 export class ModelVersion {
   static readonly none = new ModelVersion(0);
 

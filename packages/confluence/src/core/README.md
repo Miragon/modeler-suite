@@ -2,6 +2,6 @@
 
 What a model in Confluence is and does, without DOM, Forge or a notation.
 
-- **Value objects:** `ModelId` (with its realtime channel), `ModelVersion`, `StoredModel`, `ContentType` (`forge:<app>:<environment>:<module>`, built and read only here).
+- **Value objects:** `ModelId` (with its realtime channel), `ModelVersion`, `StoredModel`, `ContentType` (`forge:<app>:<environment>:<module>`, built and read only here), `ModelPicture` (a PNG with its size and `data:` URL), `ModelOutline` (sections of lines, as Markdown).
 - **Ports:** `ModelRepository`, `ModelPictures`, `ModelChannel`, and `ConfluenceNotation`, what a notation brings.
 - **Use cases:** `ModelSync` (canvas ↔ repository: debounced saves, the repository's version as base, merges), `AgentModelSave` (an agent's save: findings, merge, retry), `PictureRefresh` (the picture once the saves settle).

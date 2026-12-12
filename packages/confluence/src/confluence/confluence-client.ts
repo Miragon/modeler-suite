@@ -13,7 +13,9 @@ export interface ConfluenceResponse {
  */
 export type ConfluenceFetch = (path: string, init?: RequestInit) => Promise<ConfluenceResponse>;
 
-/** Confluence's answer to a call, read once. */
+/**
+ * Confluence's answer to a call, read once.
+ */
 export class ConfluenceReply {
   constructor(
     readonly status: number,
@@ -24,6 +26,15 @@ export class ConfluenceReply {
     return this.status >= 200 && this.status < 300;
   }
 
+  /**
+   * Whether Confluence refused an update because its base version is stale: HTTP 400 "Version
+   * must be incremented … Current Version: [n]" (Confluence Cloud, December 2026), or the 409 of
+   * its docs.
+   */
+  refusesStaleVersion(): boolean {
+    return this.status === 409 || (this.status === 400 && /Current Version/i.test(this.text));
+  }
+
   /** The body as JSON, or a `ConfluenceRequestError` naming `action` when the call failed. */
   json<T>(action: string): T {
     if (!this.ok) throw new ConfluenceRequestError(this.status, action, this.text);
@@ -31,7 +42,7 @@ export class ConfluenceReply {
   }
 }
 
-export class ConfluenceRequestError extends Error {
+class ConfluenceRequestError extends Error {
   constructor(
     readonly status: number,
     action: string,
@@ -43,7 +54,9 @@ export class ConfluenceRequestError extends Error {
 
 const JSON_HEADERS = { Accept: "application/json" };
 
-/** Confluence's REST API, through whichever `ConfluenceFetch` the caller has. */
+/**
+ * Confluence's REST API, through whichever `ConfluenceFetch` the caller has.
+ */
 export class ConfluenceClient {
   readonly #fetch: ConfluenceFetch;
 

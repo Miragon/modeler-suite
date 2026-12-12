@@ -2,7 +2,7 @@ import { AgentModelSave, type AgentSaveResult } from "../core/agent-model-save.j
 import { ContentType } from "../core/content-type.js";
 import { ModelId } from "../core/model-id.js";
 import { ModelVersion } from "../core/model-version.js";
-import type { ConfluenceNotation, ModelOutline } from "../core/notation.js";
+import type { ConfluenceNotation } from "../core/notation.js";
 import type { ConfluenceClient } from "../confluence/confluence-client.js";
 import { ConfluenceSpaces } from "../confluence/confluence-spaces.js";
 import {
@@ -11,22 +11,20 @@ import {
   type ModelDetails,
 } from "../confluence/custom-content-models.js";
 
-export interface ModelToolsOptions {
-  /** Confluence as the user the agent acts for, so Confluence's permissions apply. */
-  client: ConfluenceClient;
-  notations: readonly ConfluenceNotation[];
+/** What the tools need of the platform they run on: Forge in the app. */
+export interface ModelToolsPlatform {
   /** The content type of a notation's models in this installation. */
-  contentType(notation: ConfluenceNotation): ContentType;
+  contentTypeOf(notation: ConfluenceNotation): ContentType;
   /** Tells the model's open copies about a version an agent saved. */
   announce(id: ModelId, version: ModelVersion): Promise<void>;
 }
 
-const outlineLines = (outline: ModelOutline): string[] =>
-  outline.sections.flatMap((section) => [
-    "",
-    `## ${section.title}`,
-    ...section.lines.map((line) => `- ${line}`),
-  ]);
+export interface ModelToolsOptions {
+  /** Confluence as the user the agent acts for, so Confluence's permissions apply. */
+  client: ConfluenceClient;
+  notations: readonly ConfluenceNotation[];
+  platform: ModelToolsPlatform;
+}
 
 /**
  * The app's MCP tools for every notation: list the models a user may read, get one as text, save
@@ -65,7 +63,7 @@ export class ModelTools {
       "```",
       details.stored.text.trimEnd(),
       "```",
-      ...outlineLines(notation.outline(details.stored.text)),
+      ...notation.outline(details.stored.text).markdownLines(),
     ].join("\n");
   }
 
@@ -77,12 +75,15 @@ export class ModelTools {
       merge: notation.merge,
       findings: (candidate) => notation.findings(candidate),
     }).save(text, ModelVersion.of(baseVersion));
-    if (result.kind === "saved") await this.#options.announce(modelId, result.version);
+    if (result.kind === "saved") await this.#options.platform.announce(modelId, result.version);
     return this.#describe(modelId, result, notation);
   }
 
   #models(notation: ConfluenceNotation): CustomContentModels {
-    return new CustomContentModels(this.#options.client, this.#options.contentType(notation));
+    return new CustomContentModels(
+      this.#options.client,
+      this.#options.platform.contentTypeOf(notation),
+    );
   }
 
   /** The model with its notation, told by the module key in its content type. */

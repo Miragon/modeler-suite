@@ -19,8 +19,8 @@ Every Miragon modeler in Confluence Cloud, without knowing any notation: the edi
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | [`src/core`](src/core/README.md)             | Value objects, ports, the use cases `ModelSync`, `AgentModelSave`, `PictureRefresh`, and the `ConfluenceNotation` port | `@miragon/modeler-api` (types)             |
 | [`src/confluence`](src/confluence/README.md) | Confluence's REST API: `ConfluenceClient`, `CustomContentModels`, `PictureAttachment`, `ConfluenceSpaces`              | core                                       |
-| [`src/browser`](src/browser/README.md)       | A modeler's editor in a Confluence frame: `ConfluenceEditorHost`, `mountModel`, the model chooser, the editor page     | core, confluence, `@miragon/modeler-shell` |
-| [`src/server`](src/server/README.md)         | What Forge functions run, without DOM: `ModelTools` (MCP), `PageExport` (ADF)                                          | core, confluence                           |
+| [`src/browser`](src/browser/README.md)       | A modeler's editor in a Confluence frame: `ConfluenceEditorHost`, `ModelFrame`, `ModelChooser`, the editor page        | core, confluence, `@miragon/modeler-shell` |
+| [`src/server`](src/server/README.md)         | What Forge functions run, without DOM: `ModelTools` (MCP), `PageExport` and `AdfDocument` (ADF)                        | core, confluence                           |
 | [`src/testing`](src/testing/README.md)       | The local harness: a fake Confluence page and API, and the ports for an editor frame in it                             | core, confluence, browser                  |
 | `src/build`                                  | `bundleModelEditor`: one notation's editor bundle with the editor page                                                 | esbuild                                    |
 

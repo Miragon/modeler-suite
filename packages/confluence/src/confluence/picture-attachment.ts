@@ -1,4 +1,5 @@
 import type { ModelId } from "../core/model-id.js";
+import { ModelPicture } from "../core/model-picture.js";
 import type { ModelPictures } from "../core/ports.js";
 import type { ConfluenceClient } from "./confluence-client.js";
 
@@ -31,16 +32,17 @@ export class PictureAttachment implements ModelPictures {
     reply.json("save the model's picture");
   }
 
-  async download(): Promise<Uint8Array | undefined> {
+  async download(): Promise<ModelPicture | undefined> {
     const { results } = await this.#client.getJson<{ results: { id: string }[] }>(
       `/wiki/api/v2/custom-content/${this.#id}/attachments?filename=${FILE_NAME}`,
       "find the model's picture",
     );
     const attachment = results[0];
     if (!attachment) return undefined;
-    return this.#client.getBytes(
+    const png = await this.#client.getBytes(
       `/wiki/rest/api/content/${this.#id}/child/attachment/${encodeURIComponent(attachment.id)}/download`,
       "download the model's picture",
     );
+    return ModelPicture.fromPng(png);
   }
 }

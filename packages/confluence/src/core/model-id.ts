@@ -1,4 +1,6 @@
-/** A model's id in Confluence: the id of its custom content. Checked once, where it is made. */
+/**
+ * A model's id in Confluence: the id of its custom content. Checked once, where it is made.
+ */
 export class ModelId {
   private constructor(readonly value: string) {}
 
