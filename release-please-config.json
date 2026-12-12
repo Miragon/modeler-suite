@@ -85,6 +85,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-api']"
         }
       ]
     },
@@ -391,6 +401,26 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/webapp'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/event-storming/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-shell']"
         }
       ]
     },
@@ -606,6 +636,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/packages/transforms'].dependencies['@miragon/event-storming-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/event-storming/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/event-storming-schema-model']"
         }
       ]
     },
@@ -631,6 +671,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/packages/renderer'].dependencies['@miragon/event-storming-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/event-storming/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/event-storming-dsl']"
         }
       ]
     },
@@ -676,6 +726,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/event-storming-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/event-storming/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/event-storming-renderer']"
         }
       ]
     },
@@ -696,6 +756,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/orca'].dependencies['event-storming-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['event-storming-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/event-storming/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['event-storming-ide-editor']"
         }
       ]
     },

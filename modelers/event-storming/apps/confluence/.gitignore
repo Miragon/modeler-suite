@@ -1,5 +1,2 @@
-harness/public/editor/
-harness/data/
-forge/static/
-forge/node_modules/
-forge/src/generated/
+harness-build/
+harness-data/

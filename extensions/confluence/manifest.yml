@@ -1,0 +1,135 @@
+# Miragon Modeler for Confluence. Per notation of notation-apps.mjs: a custom content type (key =
+# the notation's moduleKey, part of its content's type: never rename it), a macro that embeds it, a
+# space page, and three resources. Once for all: the MCP tools and their functions.
+# The app id comes from `forge register` (npm run forge -- register), which writes it here.
+app:
+  id: ari:cloud:ecosystem::app/1231f9bb-ce3b-4e6f-a5b7-4f52b22f9fcf
+  runtime:
+    name: nodejs24.x
+  rovo:
+    tag: modeler
+    description: Reads and saves Miragon models (Event Storming and more) in Confluence for agents.
+    keywords:
+      - event-storming
+      - modeling
+
+modules:
+  confluence:customContent:
+    - key: event-storming-board
+      title: Event Storming board
+      description: An Event Storming board as content of its own, saved as .storm text.
+      resource: event-storming/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
+  macro:
+    - key: event-storming-board-embed
+      title: Event Storming board
+      description: Embeds an Event Storming board of this space, or a new one, in the page.
+      resource: event-storming/editor
+      layout: block
+      config:
+        resource: event-storming/picker
+        title: Choose an Event Storming board
+        viewportSize: medium
+      adfExport:
+        function: model-export
+  confluence:spacePage:
+    - key: event-storming-boards
+      title: Event Storming boards
+      resource: event-storming/models
+      route: event-storming-boards
+
+  rovo:mcp:
+    - key: miragon-models-mcp
+      name: Miragon models
+      tools:
+        - list-models
+        - get-model
+        - save-model
+  action:
+    - key: list-models
+      name: List models
+      function: mcp-list-models
+      actionVerb: GET
+      description: >
+        Lists the Miragon models in Confluence that the user may read (Event Storming boards and
+        the other notations of the app), with id, notation and title; optionally of one space.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: The key of a Confluence space, for example ENG. Leave it out for every space.
+    - key: get-model
+      name: Get a model
+      function: mcp-get-model
+      actionVerb: GET
+      description: >
+        Returns one model as the text of its notation (such as .storm for Event Storming), with an
+        outline of what it says, to bring the model into a repository.
+      inputs:
+        modelId:
+          title: Model id
+          type: string
+          required: true
+          description: The model's id, as List models names it.
+    - key: save-model
+      name: Save a model
+      function: mcp-save-model
+      actionVerb: UPDATE
+      description: >
+        Saves an edited model as the text of its notation. Changes made since baseVersion are
+        merged in; parser findings or edits to the same elements save nothing and say why.
+      inputs:
+        modelId:
+          title: Model id
+          type: string
+          required: true
+          description: The model's id, as List models names it.
+        text:
+          title: Model text
+          type: string
+          required: true
+          description: The whole model as the text of its notation.
+        baseVersion:
+          title: Base version
+          type: number
+          required: true
+          description: The model version the text builds on, as Get a model returned it.
+  function:
+    - key: model-export
+      handler: generated/backend.adfExport
+    - key: mcp-list-models
+      handler: generated/backend.listModels
+    - key: mcp-get-model
+      handler: generated/backend.getModel
+    - key: mcp-save-model
+      handler: generated/backend.saveModel
+
+# Per notation of notation-apps.mjs: one resource <modeler> (the app's name without "-confluence")
+# with the entries editor, models and picker, as build.mjs lays them out in static/<modeler>/.
+resources:
+  - key: event-storming
+    path: static/event-storming
+    entry:
+      editor: editor.html
+      models: models.html
+      picker: picker.html
+
+permissions:
+  scopes:
+    - read:custom-content:confluence
+    - write:custom-content:confluence
+    - read:space:confluence
+    - read:page:confluence
+    - read:attachment:confluence
+    - write:attachment:confluence
+    - write:confluence-file
+    - readonly:content.attachment:confluence
+  content:
+    styles:
+      - unsafe-inline

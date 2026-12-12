@@ -1,4 +1,3 @@
-import globals from "globals";
 import { modelerEslintConfig } from "../../tooling/eslint.mjs";
 
 const grandfatheredDslCeilings = {
@@ -9,17 +8,4 @@ const grandfatheredDslCeilings = {
   },
 };
 
-const confluenceHarnessPage = {
-  files: ["apps/confluence/harness/public/**/*.js"],
-  languageOptions: { globals: globals.browser },
-};
-
-/** The Forge app's functions as one bundle, built from apps/confluence/forge/backend. */
-const confluenceGeneratedBundle = { ignores: ["apps/confluence/forge/src/generated/**"] };
-
-export default modelerEslintConfig(
-  import.meta.dirname,
-  confluenceGeneratedBundle,
-  grandfatheredDslCeilings,
-  confluenceHarnessPage,
-);
+export default modelerEslintConfig(import.meta.dirname, grandfatheredDslCeilings);

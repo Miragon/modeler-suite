@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fake Confluence page · modeler harness</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <header>Local harness: a stand-in for a Confluence page, not Confluence</header>
+    <main>
+      <h1>A Confluence page with a model</h1>
+      <p>
+        The frame below is the macro. It saves to the model's custom content, whose version is on
+        the right.
+      </p>
+      <iframe id="macro" title="The model's macro"></iframe>
+    </main>
+    <aside>
+      <h2>Model <code id="model-id"></code></h2>
+      <p id="version"></p>
+      <h2>Write as someone else</h2>
+      <p>
+        Uploads a new version of the model, as another user or an agent through the REST API would.
+      </p>
+      <textarea id="outside-text" rows="12" spellcheck="false"></textarea>
+      <button id="outside-write" type="button">Write as the next version</button>
+      <h2>Picture for exports</h2>
+      <p>The model renders it after its saves have settled and keeps it as an attachment.</p>
+      <img id="preview" alt="The model's picture for page exports" />
+      <h2>Flags</h2>
+      <ul id="flags"></ul>
+    </aside>
+    <script type="module" src="page.js"></script>
+  </body>
+</html>

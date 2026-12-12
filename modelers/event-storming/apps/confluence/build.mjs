@@ -1,11 +1,13 @@
-// Builds the local harness: the board macro with the fake bridge, served by harness/server.mjs.
+// Builds the board for the local harness of @miragon/modeler-confluence into harness-build/.
+import { bundleModelEditor } from "@miragon/modeler-confluence/build";
+import { confluenceEditorBundle } from "./esbuild.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundleEditor } from "./bundle.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-await bundleEditor({
-  entry: resolve(here, "src/harness/main.ts"),
-  outDir: resolve(here, "harness/public/editor"),
+await bundleModelEditor({
+  entry: resolve(here, "src/harness.ts"),
+  outDir: resolve(here, "harness-build"),
+  esbuildOptions: confluenceEditorBundle,
 });
-console.log("[event-storming-confluence] built harness/public/editor");
+console.log("[event-storming-confluence] built harness-build");
