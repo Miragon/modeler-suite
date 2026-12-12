@@ -2,7 +2,7 @@
 
 The one Atlassian Forge app that brings the Miragon modelers into Confluence Cloud, on [`@miragon/modeler-confluence`](../../packages/confluence/README.md). It carries six notations, each from its modeler's `apps/confluence`: Event Storming, Wardley Maps, Team Topologies, Context Maps, Value Chain and the Business Model Canvas. Every notation in [`notation-apps.mjs`](notation-apps.mjs) gets the same modules. C4 and the board are not in it yet: C4 has no IDE editor to mount, and the board's editor follows another contract. **A prototype** (#724): deployed to a developer site only.
 
-Its own npm project, outside the suite's workspaces: `@forge/bridge` brings Atlaskit and React 18, which would replace the modelers' React 19 at the root of the suite's lockfile. `package.json` pins Node 24.22.3 through Volta, which Forge CLI 16 needs.
+Its own npm project, outside the suite's workspaces: `@forge/bridge` brings Atlaskit and React 18, which would replace the modelers' React 19 at the root of the suite's lockfile. `package.json` pins Node 24.22.3 through Volta, which Forge CLI 16 needs. Its `overrides` lift `prosemirror-view`, which `@atlaskit/editor-prosemirror` (under `@forge/bridge`) pins exactly, to 1.42.3, past GHSA-c8x8-7fp4-3x9w; drop the entry once Atlaskit pins a fixed version (`npm explain prosemirror-view`).
 
 ## What it has
 

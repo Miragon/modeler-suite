@@ -33,7 +33,7 @@ module.exports = {
       comment: "core takes only types from @miragon/modeler-api.",
       severity: "error",
       from: { path: "^src/core/" },
-      to: { path: "@miragon/modeler-api", dependencyTypesNot: ["type-only"] },
+      to: { path: ["@miragon/modeler-api", "^\\.\\./api/"], dependencyTypesNot: ["type-only"] },
     },
     {
       name: "confluence-on-core",
@@ -102,5 +102,9 @@ module.exports = {
       to: { circular: true },
     },
   ],
-  options: cruiseOptions,
+  options: {
+    ...cruiseOptions,
+    doNotFollow: { path: ["node_modules", "^\\.\\./api/"] },
+    tsConfig: { fileName: "tsconfig.depcruise.json" },
+  },
 };
