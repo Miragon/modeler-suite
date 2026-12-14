@@ -35,7 +35,7 @@ Dependencies point inward: `browser`, `server` and `testing` → `confluence` �
 
 ## A notation in Confluence
 
-A modeler adds `apps/confluence`:
+A modeler adds `apps/confluence` (see `modelers/event-storming/apps/confluence`):
 
 - `src/notation.ts`, without DOM: `confluenceNotation: ConfluenceNotation`: its module key (the custom content type, never renamed), name and collection name (the space page's tab), file suffix, example, merge, parser findings and outline. The Forge functions bundle it for Node, so it and its reading class import no shell, no stylesheet and no editor (rule `confluence-notation-dom-free` of the suite's dependency-cruiser preset).
 - `src/editor.ts`: `createConfluenceEditor(platform): ConfluenceEditor`, the notation with its IDE editor (the one VS Code and Orca mount) and the editor's stylesheets; one per frame, as an editor may keep what it mounts.
@@ -46,6 +46,7 @@ Then one line in `extensions/confluence/notation-apps.mjs` and its modules in th
 ## Tests
 
 - `npm test -w @miragon/modeler-confluence`: the use cases against an in-memory repository and the value objects.
+- `npm run test:e2e -w @miragon/modeler-confluence`: one Playwright spec (`e2e/harness.spec.ts`) against every notation of `extensions/confluence/notation-apps.mjs`, a project and a harness server each (ports from 5310, `CONFLUENCE_E2E_PORT`): an edit saved as the next version, another open copy following it, the lock for a reader, full screen, the picture for page exports. Needs `npx playwright install chromium` once.
 - A notation's harness by hand: `npm run build` and `npm run harness` in its `apps/confluence` (http://localhost:5198, `?model=…&theme=dark`; an id starting with `readonly-` is read-only).
 
 ## What Confluence and Forge do (found on Confluence Cloud, December 2026)

@@ -405,6 +405,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-shell']"
         },
         {
@@ -626,6 +631,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/packages/transforms'].dependencies['@miragon/event-storming-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-schema-model']"
         }
       ]
     },
@@ -651,6 +661,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/packages/renderer'].dependencies['@miragon/event-storming-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-dsl']"
         }
       ]
     },
@@ -696,6 +711,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/event-storming-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/event-storming-renderer']"
         }
       ]
     },
@@ -716,6 +736,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/orca'].dependencies['event-storming-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['event-storming-ide-editor']"
         }
       ]
     },
@@ -1820,6 +1845,22 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['packages/confluence'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        }
+      ]
+    },
+    "modelers/event-storming/apps/confluence": {
+      "component": "event-storming-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].version"
         }
       ]
     }
