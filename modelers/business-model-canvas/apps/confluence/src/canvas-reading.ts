@@ -7,8 +7,8 @@ import {
 import { BLOCK_IDS, BLOCK_TITLES } from "@miragon/business-model-canvas-schema-model";
 
 /**
- * A canvas's `.bmc` text (YAML), read once: the errors that keep it from opening as a canvas, and
- * what a reader sees on it (the nine building blocks with their stickies, in reading order).
+ * A canvas's `.bmc` text (YAML), read once: what the parser finds in it, and what a reader sees on
+ * it (the nine building blocks with their stickies, in reading order).
  */
 export class CanvasReading {
   readonly #parsed: ParseResult;
@@ -17,11 +17,13 @@ export class CanvasReading {
     this.#parsed = parseText(text);
   }
 
-  /** The errors only: a warning is something the canvas keeps as it is. */
+  /**
+   * Errors and warnings alike: a warning marks what the canvas does not show (a block or field it
+   * does not know, such as a misspelt block, or a colour it cannot paint) or a comment the next save
+   * drops, so an agent's text with one would lose something without a word.
+   */
   findings(): string[] {
-    return this.#parsed.diagnostics
-      .filter((diagnostic) => diagnostic.severity === "error")
-      .map(describeDiagnostic);
+    return this.#parsed.diagnostics.map(describeDiagnostic);
   }
 
   outline(): ModelOutline {
