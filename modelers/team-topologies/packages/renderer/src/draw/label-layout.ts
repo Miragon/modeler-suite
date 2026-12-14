@@ -16,13 +16,12 @@ import {
 import { MIRAGON } from "../theme/index.js";
 import { contrastRatio, interactionPaint, parseHexColour } from "./colour.js";
 import { FONT, INK, INK_MUTED } from "./styles.js";
+import { textWidth } from "./text-metrics.js";
 
 /** Horizontal padding between a shape's outline and its centred label. */
 const LABEL_INSET = 10;
 const ANNOTATION_PADDING = { left: 10, right: 6, top: 6, bottom: 6 };
 export const LINE_HEIGHT = 1.2;
-/** The average glyph advance as a share of the font size, which the wrapping estimates with. */
-const CHARACTER_WIDTH = 0.58;
 
 export interface LabelBox {
   x: number;
@@ -38,7 +37,7 @@ export interface LabelLayout {
   align: "center" | "left-top";
   fontSize: number;
   fontWeight: string;
-  letterSpacing?: string;
+  letterSpacingEm?: number;
   fill: string;
 }
 
@@ -96,7 +95,7 @@ export function labelLayout(element: TtElement): LabelLayout {
       align: "center",
       fontSize: FONT.small,
       fontWeight: "600",
-      letterSpacing: "0.06em",
+      letterSpacingEm: 0.06,
       fill: INK_MUTED,
     };
   }
@@ -111,12 +110,14 @@ export function labelLayout(element: TtElement): LabelLayout {
 }
 
 /**
- * Greedy word-wrap into lines that roughly fit `maxWidth` at the font size.
- * Explicit line breaks are kept. Character-count based (not measured), so the
- * result is identical on every platform and exported SVGs stay stable.
+ * Greedy word-wrap like a text box: a line breaks only when its next word no longer fits
+ * `maxWidth` by `measure`. Explicit line breaks are kept; a word wider than a line stands alone.
  */
-export function wrapLabel(text: string, maxWidth: number, fontSize: number): string[] {
-  const maxChars = Math.max(4, Math.floor(maxWidth / (fontSize * CHARACTER_WIDTH)));
+export function wrapLabel(
+  text: string,
+  maxWidth: number,
+  measure: (line: string) => number,
+): string[] {
   const paragraphs = text.split(/\r?\n/);
   const lines: string[] = [];
   for (const paragraph of paragraphs) {
@@ -124,7 +125,7 @@ export function wrapLabel(text: string, maxWidth: number, fontSize: number): str
     let current = "";
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      if (candidate.length > maxChars && current) {
+      if (current && measure(candidate) > maxWidth) {
         lines.push(current);
         current = word;
       } else {
@@ -139,17 +140,28 @@ export function wrapLabel(text: string, maxWidth: number, fontSize: number): str
 }
 
 /**
+ * The lines of `text` in the layout's box, wrapped by the widths of the glyphs as the canvas draws
+ * them, so the label fills its box like the editor's text area does. The line breaks are therefore
+ * no longer the same everywhere: they depend on the font the browser has (an exported SVG opened
+ * without Geist draws a system font) and on how the platform renders it (Chromium on Linux hints
+ * Geist and rounds every advance to a whole pixel, so a line there comes out a little wider).
+ */
+export function labelLines(text: string, layout: LabelLayout): string[] {
+  return wrapLabel(text, layout.box.width, (line) => textWidth(line, layout));
+}
+
+/**
  * Where the element's wrapped label is drawn, relative to the element's top-left corner, or
  * `undefined` without text. A word longer than a line, or more lines than the shape holds, reach
- * past the shape, and the editor does not grow it. Estimated from the characters like the wrapping
- * rather than measured, so it is the same at every zoom.
+ * past the shape, and the editor does not grow it. Measured at zoom 1 like the wrapping, so it is the
+ * same at every zoom.
  */
 export function labelTextBox(element: TtElement): LabelBox | undefined {
   const layout = labelLayout(element);
   const { box, fontSize } = layout;
-  const lines = wrapLabel(element.ttLabel ?? "", box.width, fontSize);
+  const lines = labelLines(element.ttLabel ?? "", layout);
   if (lines.length === 0) return undefined;
-  const width = Math.max(...lines.map((line) => line.length)) * fontSize * CHARACTER_WIDTH;
+  const width = Math.max(...lines.map((line) => textWidth(line, layout)));
   const height = lines.length * fontSize * LINE_HEIGHT;
   if (layout.align === "left-top") return { x: box.x, y: box.y, width, height };
   return {

@@ -136,8 +136,10 @@ every array by `id`. That matters only for groupings:
 ## Labels and text
 
 Team, interaction and flow labels are centred and word-wrapped; annotation text flows from the top
-left. Capacity per line is about `textWidth / (0.58 × fontSize)` characters (font size 13.5 for
-teams, 11 for interactions and flows, 12 for annotations), with a line height of 1.2 × font size.
+left. The modeler wraps by the measured widths of the Geist glyphs, like a text box. Plan with
+about `textWidth / (0.58 × fontSize)` characters per line (font size 13.5 for teams, 11 for
+interactions and flows, 12 for annotations), with a line height of 1.2 × font size: mixed-case
+text fits about a fifth more, text in capitals less.
 `textWidth` is `width − 20` for teams and interactions, `width − 20 − min(0.16 × width, 1.1 ×
 height)` for flows (the arrowhead holds no text) and `width − 16` for annotations.
 
@@ -147,8 +149,8 @@ height)` for flows (the arrowhead holds no text) and `width − 16` for annotati
   one line, so use one short word (`CI/CD`, `scoring`). The checker measures the triangle, not its
   box.
 - An **annotation**'s text box is `(width − 16) × (height − 12)`: `(width − 16) / 6.96` characters
-  per line, 14.4 px per line, so `height = 14.4 × lines + 12`. Word wrap breaks early: plan one
-  line more than `characters / capacity`. A 200 × 64 note holds ~3 lines of ~26 characters.
+  per line, 14.4 px per line, so `height = 14.4 × lines + 12`. A 200 × 64 note holds ~3 lines of
+  ~26 characters.
 
 A real line break is written `\n` inside the JSON string. Keep interaction labels to one or two
 words; put explanations into annotations.

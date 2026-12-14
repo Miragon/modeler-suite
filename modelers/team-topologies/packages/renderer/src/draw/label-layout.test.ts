@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TtElement } from "../model/di-types.js";
-import { labelLayout, labelTextBox } from "./label-layout.js";
+import { labelLayout, labelTextBox, wrapLabel } from "./label-layout.js";
 
 function team(label: string, width = 240, height = 96): TtElement {
   return {
@@ -26,6 +26,31 @@ function annotation(text: string, width = 120, height = 40): TtElement {
     height,
   } as unknown as TtElement;
 }
+
+/** Ten units per character, so a width of 100 holds ten characters, spaces included. */
+const tenPerCharacter = (line: string) => line.length * 10;
+
+describe("wrapLabel", () => {
+  it("breaks a line only when its next word no longer fits", () => {
+    expect(wrapLabel("aaaa bbbb cc dd", 100, tenPerCharacter)).toEqual(["aaaa bbbb", "cc dd"]);
+  });
+
+  it("keeps a line that fills the width exactly", () => {
+    expect(wrapLabel("aaaa bbbbb", 100, tenPerCharacter)).toEqual(["aaaa bbbbb"]);
+  });
+
+  it("puts a word wider than a line on a line of its own", () => {
+    expect(wrapLabel("a reconciliation b", 50, tenPerCharacter)).toEqual([
+      "a",
+      "reconciliation",
+      "b",
+    ]);
+  });
+
+  it("keeps explicit line breaks and drops blank lines around the text", () => {
+    expect(wrapLabel("\nfirst\n\nsecond\n", 100, tenPerCharacter)).toEqual(["first", "", "second"]);
+  });
+});
 
 describe("labelTextBox", () => {
   it("is undefined without text", () => {
