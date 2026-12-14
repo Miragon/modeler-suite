@@ -9,9 +9,9 @@ export class ContentType {
     readonly moduleKey: string,
   ) {}
 
-  /** The module key of a type this app made, or nothing for any other type. */
-  static moduleKeyOf(type: string): string | undefined {
-    return /^forge:[^:]+:[^:]+:(.+)$/.exec(type)?.[1];
+  /** Whether a type Confluence names is this one: this app, this environment, this notation. */
+  matches(type: string): boolean {
+    return type === this.toString();
   }
 
   toString(): string {

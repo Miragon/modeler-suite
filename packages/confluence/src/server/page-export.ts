@@ -1,10 +1,11 @@
-import { ContentType, ModelId, type ConfluenceNotation } from "../core/index.js";
+import { ModelId, type ConfluenceNotation } from "../core/index.js";
 import {
   type ConfluenceClient,
   CustomContentModel,
   PictureAttachment,
 } from "../confluence/index.js";
 import { AdfDocument } from "./adf-document.js";
+import type { ModelToolsPlatform } from "./model-tools.js";
 
 /** Which model a macro embeds, and the page or blog post it sits on. */
 export interface EmbeddedModel {
@@ -17,15 +18,22 @@ export interface EmbeddedModel {
  * run the canvas: it shows the picture the model keeps of itself, then the notation's outline. It
  * reads as the app, since an export may run without a user. The app can read every space, so it
  * exports only a model of the page's own space: whoever exports the page can read that space,
- * while a macro pointed at another space's model would hand that model to them.
+ * while a macro pointed at another space's model would hand that model to them. It exports only
+ * custom content of this app, so a macro pointed at another app's content shows none of it.
  */
 export class PageExport {
   readonly #client: ConfluenceClient;
   readonly #notations: readonly ConfluenceNotation[];
+  readonly #platform: Pick<ModelToolsPlatform, "contentTypeOf">;
 
-  constructor(client: ConfluenceClient, notations: readonly ConfluenceNotation[]) {
+  constructor(
+    client: ConfluenceClient,
+    notations: readonly ConfluenceNotation[],
+    platform: Pick<ModelToolsPlatform, "contentTypeOf">,
+  ) {
     this.#client = client;
     this.#notations = notations;
+    this.#platform = platform;
   }
 
   async adf({ modelId, pageId }: EmbeddedModel): Promise<AdfDocument> {
@@ -35,10 +43,12 @@ export class PageExport {
       if (!pageId) {
         return new AdfDocument().paragraph("The export could not tell which page the model is on.");
       }
-      const [details, pageSpaceId] = await Promise.all([
-        new CustomContentModel(this.#client, id).details(),
-        this.#spaceOf(pageId),
-      ]);
+      const model = new CustomContentModel(this.#client, id);
+      const notation = this.#notationOf(await model.type());
+      if (!notation) {
+        return new AdfDocument().paragraph("This content is not one of this app's models.");
+      }
+      const [details, pageSpaceId] = await Promise.all([model.details(), this.#spaceOf(pageId)]);
       if (details.spaceId !== pageSpaceId) {
         return new AdfDocument().paragraph("This model belongs to another space.");
       }
@@ -48,14 +58,13 @@ export class PageExport {
           console.warn("modeler-confluence: no picture for the export", error);
           return undefined;
         });
-      const notation = this.#notationOf(details.type);
       const document = new AdfDocument().heading(
         3,
-        `${notation?.name ?? "Model"}: ${details.title}`,
+        `${notation.name}: ${details.title}`,
         details.url,
       );
       if (picture) document.picture(picture);
-      for (const section of notation?.outline(details.stored.text).sections ?? []) {
+      for (const section of notation.outline(details.stored.text).sections) {
         document.section(section);
       }
       return document;
@@ -75,7 +84,6 @@ export class PageExport {
   }
 
   #notationOf(type: string): ConfluenceNotation | undefined {
-    const moduleKey = ContentType.moduleKeyOf(type);
-    return this.#notations.find((notation) => notation.moduleKey === moduleKey);
+    return this.#notations.find((notation) => this.#platform.contentTypeOf(notation).matches(type));
   }
 }

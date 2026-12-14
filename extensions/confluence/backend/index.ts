@@ -30,5 +30,5 @@ export const saveModel = (payload: {
 export const adfExport = async (payload: unknown) => {
   const macro = new MacroExportPayload(payload);
   const embedded = { modelId: macro.modelId(), pageId: macro.pageId() };
-  return (await new PageExport(forge.appClient(), notations).adf(embedded)).toJSON();
+  return (await new PageExport(forge.appClient(), notations, forge).adf(embedded)).toJSON();
 };
