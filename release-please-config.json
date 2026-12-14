@@ -1977,6 +1977,10 @@
         }
       ]
     },
+    "extensions/confluence": {
+      "component": "confluence-app",
+      "initial-version": "0.1.0"
+    },
     "packages/confluence": {
       "component": "modeler-confluence",
       "initial-version": "0.1.0",

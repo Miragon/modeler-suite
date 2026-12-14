@@ -88,10 +88,14 @@ const describeLocation = ({ path, jsonpath }: JsonLocation): string => `${path} 
 
 /** Every place outside the node-workspace plugin's reach that carries a component's version. */
 function locationsOutsideTheWorkspacePlugin(): Map<string, JsonLocation[]> {
+  // A component outside the root's workspaces, such as the Confluence app with an npm project of
+  // its own, has no entry in the root lockfile: release-please bumps its own lockfile.
   const byComponent = new Map<string, JsonLocation[]>(
     componentPaths.map((path) => [
       path,
-      [{ path: LOCKFILE, jsonpath: `$.packages['${path}'].version` }],
+      path in lockfile.packages
+        ? [{ path: LOCKFILE, jsonpath: `$.packages['${path}'].version` }]
+        : [],
     ]),
   );
   const ownerByName = new Map(

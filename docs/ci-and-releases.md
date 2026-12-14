@@ -290,7 +290,7 @@ jobs builds again and then publishes.
   a re-run starts from the new main. No build output lands in this repository: Orca installs the
   files of the pinned commit in miragon/orca-plugins.
 
-- **Confluence (Forge)**: `build / forge` builds the app in `extensions/confluence` with every notation, loads its functions in Node and runs the harness spec, and uploads `static/` and `src/generated/` as the artifact `forge-app`; `publish / forge` deploys that build to Forge's production environment in the environment `atlassian`, only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`. See [The Confluence app on Atlassian Forge](#the-confluence-app-on-atlassian-forge).
+- **Confluence (Forge)**: `build / forge` builds the app in `extensions/confluence` with every notation, loads its functions in Node and runs the harness spec, and uploads `static/` and `src/generated/` as the artifact `forge-app`; `publish / forge` deploys that build to Forge's production environment in the environment `atlassian`. Both run only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`, the build also in the dry run. See [The Confluence app on Atlassian Forge](#the-confluence-app-on-atlassian-forge).
 
 A release runs from `main` only. Started by hand with `dry_run`, on any branch, the workflow runs
 every build job for every package, extension and plugin and publishes nothing.
@@ -370,9 +370,9 @@ extension that exists, so the first release of a new extension needs one manual 
 
 ### The Confluence app on Atlassian Forge
 
-The Confluence app Miragon Modelers ([`extensions/confluence`](../extensions/confluence/README.md)) is one Forge app that bundles `@miragon/modeler-confluence`, the shared packages and the `apps/confluence` of every notation in `notation-apps.mjs`, with their IDE editors and packages. Its components (`modeler-confluence` and `<modeler>-confluence`, Team Topologies' in lockstep with its modeler) are private and publish nothing to npm. The plan's output `forge` is `true` when a release holds a shared package or one of those components of a notation the app carries, and in the dry run; then `build / forge` runs.
+The Confluence app Miragon Modelers ([`extensions/confluence`](../extensions/confluence/README.md)) is one Forge app that bundles `@miragon/modeler-confluence`, the shared packages and the `apps/confluence` of every notation in `notation-apps.mjs`, with their IDE editors and packages. Its components (`confluence-app` for the app itself, `modeler-confluence` and `<modeler>-confluence`, Team Topologies' in lockstep with its modeler) are private and publish nothing to npm. The plan's output `forge` is `true` when a release holds the app, a shared package or one of those components of a notation the app carries, and in the dry run.
 
-`publish / forge` deploys only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`, as other Miragon repositories gate a publish behind a variable. Until then a release builds and checks the app and deploys nothing, as a dry run does.
+`build / forge` and `publish / forge` run only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`, as other Miragon repositories gate a publish behind a variable; `build / forge` also runs in the dry run and for `approve_major_version`. Until then a release neither builds nor deploys the app, so a red build of it holds up no other target's publish.
 
 The environment `atlassian` holds two secrets (it has required reviewers, like `npm` and `orca`): `FORGE_EMAIL` and `FORGE_API_TOKEN`, the address and a scoped API token of a Miragon service account that is a contributor to the app in Miragon's developer space. Rotate the token before it expires; Forge CLI reads both from the environment.
 

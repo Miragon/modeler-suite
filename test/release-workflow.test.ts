@@ -73,6 +73,14 @@ describe("the release workflow", () => {
     expect(jobs["publish-forge"]?.if).toContain("!inputs.dry_run");
   });
 
+  it("builds the Confluence app only when it may be deployed or for a dry run, so it holds up no other release", () => {
+    const condition = jobs["build-forge"]?.if ?? "";
+    expect(condition).toContain("needs.plan.outputs.forge == 'true'");
+    expect(condition).toContain("vars.PUBLISH_CONFLUENCE == 'true'");
+    expect(condition).toContain("inputs.dry_run");
+    expect(condition).toContain("inputs.approve_major_version");
+  });
+
   it("approves a Forge major version only for the input approve_major_version", () => {
     const deploy = jobs["publish-forge"]?.steps?.find((step) =>
       /forge deploy/.test(step.run ?? ""),
@@ -197,6 +205,7 @@ describe("the release plan", () => {
   });
 
   it.each([
+    ["the Confluence app alone", "extensions/confluence", true],
     ["the Confluence package", "packages/confluence", true],
     ["the shell", "packages/shell", true],
     ["a notation's Confluence app", "modelers/wardley-maps/apps/confluence", true],

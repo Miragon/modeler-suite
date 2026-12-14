@@ -11,8 +11,9 @@ name: Release
 # and one "Review deployments" approves them; a build that fails publishes nothing.
 #
 # The Confluence app (extensions/confluence) is deployed to Atlassian Forge's production
-# environment only while the repository variable PUBLISH_CONFLUENCE is 'true'; until then its build
-# runs and nothing is deployed, as in a dry run. A Forge major version (a new scope or permission)
+# environment only while the repository variable PUBLISH_CONFLUENCE is 'true'; until then it is
+# built in a dry run and a run for approve_major_version only, so its build holds up no other
+# target's release while nothing of it is deployed. A Forge major version (a new scope or permission)
 # reaches no site without each site admin's consent, so the release never approves one: its deploy
 # fails and asks for a run started by hand with approve_major_version.
 on:
@@ -247,7 +248,7 @@ jobs:
   build-forge:
     name: build / forge
     needs: plan
-    if: needs.plan.outputs.forge == 'true'
+    if: ${{ needs.plan.outputs.forge == 'true' && (vars.PUBLISH_CONFLUENCE == 'true' || inputs.dry_run || inputs.approve_major_version) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

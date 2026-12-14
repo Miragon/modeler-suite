@@ -3,9 +3,10 @@
 // path of a component that released, so team-topologies'
 // lockstep release publishes all of its packages and a new package is published without a new job.
 // Nothing of a modeler in HELD_BACK is listed for a release.
-// And whether the Confluence app (extensions/confluence, Atlassian Forge) is deployed: when a shared
-// package released, or a package, the IDE editor or the apps/confluence of a notation the app
-// carries (extensions/confluence/notation-apps.mjs), since the app bundles all of them.
+// And whether the Confluence app (extensions/confluence, Atlassian Forge) is deployed: when the app
+// itself released (its manifest, functions or frames), a shared package, or a package, the IDE
+// editor or the apps/confluence of a notation the app carries (extensions/confluence/
+// notation-apps.mjs), since the app bundles all of them.
 //   node .github/scripts/release-plan.mjs '<paths_released of release-please-action>'
 //   node .github/scripts/release-plan.mjs --all    (every component, for the dry run)
 // Writes `npm`, `vscode` and `orca`, JSON arrays for a job matrix, and `forge`, true or false, to
@@ -42,7 +43,7 @@ const notationModelers = new Set(notationApps.map((app) => app.replace(/-conflue
 
 /** Whether the Confluence app bundles what this released component holds. */
 function inConfluenceApp(component) {
-  if (component.startsWith("packages/")) return true;
+  if (component === "extensions/confluence" || component.startsWith("packages/")) return true;
   const [, modeler, ...rest] = component.split("/");
   if (!component.startsWith("modelers/") || !notationModelers.has(modeler)) return false;
   if (HELD_BACK.has(modeler) && !dryRun) return false;
