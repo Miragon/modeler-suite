@@ -49,6 +49,16 @@ modules:
       supportedChildTypes:
         - attachment
         - comment
+    - key: context-map
+      title: Context Map
+      description: A DDD context map as content of its own, saved as .cm text.
+      resource: context-maps/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
   macro:
     - key: event-storming-board-embed
       title: Event Storming board
@@ -92,6 +102,21 @@ modules:
         icon: resource:team-topologies;icon.svg
         openOnInsert: true
         title: Choose a Team Topologies diagram
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: context-map-embed
+      title: Context Map
+      description: Embeds a Context Map of this space, or a new one, in the page.
+      resource: context-maps/editor
+      icon: resource:context-maps;icon.svg
+      category: embed
+      layout: block
+      config:
+        resource: context-maps/picker
+        icon: resource:context-maps;icon.svg
+        openOnInsert: true
+        title: Choose a Context Map
         viewportSize: medium
       adfExport:
         function: model-export
@@ -185,6 +210,11 @@ resources:
       picker: picker.html
   - key: team-topologies
     path: static/team-topologies
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: context-maps
+    path: static/context-maps
     entry:
       editor: editor.html
       picker: picker.html
