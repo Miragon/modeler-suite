@@ -193,4 +193,20 @@ describe("ModelSync", () => {
     expect(canvas.current).toBe("fixed");
     expect(model.versions).toEqual(["a", "broken", "fixed"]);
   });
+
+  it("tries a failed save again on its own and tells the user once", async () => {
+    const model = memoryModel("a");
+    const saveFailed = vi.fn();
+    const { edit, settle } = await connect(model, vi.fn(), {
+      notices: { conflict: vi.fn(), saveFailed },
+    });
+    model.failNextWrites(2);
+    edit("a\nb");
+    await settle(100);
+    expect(model.versions).toEqual(["a"]);
+    await settle(200);
+    await settle(400);
+    expect(model.versions).toEqual(["a", "a\nb"]);
+    expect(saveFailed).toHaveBeenCalledTimes(1);
+  });
 });

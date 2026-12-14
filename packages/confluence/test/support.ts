@@ -13,6 +13,7 @@ import {
 export function memoryModel(...initial: string[]) {
   const versions = [...initial];
   let beforeNextWrite: (() => void) | undefined;
+  let failingWrites = 0;
   const stored = (index: number) =>
     new StoredModel(versions[index - 1] ?? "", ModelVersion.of(index));
   const repository: ModelRepository = {
@@ -25,6 +26,10 @@ export function memoryModel(...initial: string[]) {
       return stored(version.number);
     },
     write: async (text, base) => {
+      if (failingWrites > 0) {
+        failingWrites -= 1;
+        throw new Error("HTTP 429");
+      }
       beforeNextWrite?.();
       beforeNextWrite = undefined;
       if (base.number !== versions.length) throw new VersionConflictError(base);
@@ -35,6 +40,10 @@ export function memoryModel(...initial: string[]) {
     repository,
     versions,
     writeFromOutside: (text: string) => versions.push(text),
+    /** The next writes fail, as Confluence's rate limit or a dropped connection fails them. */
+    failNextWrites: (count: number) => {
+      failingWrites = count;
+    },
     /** A write that lands between a version check and the write. */
     writeFromOutsideDuringNextWrite: (text: string) => {
       beforeNextWrite = () => versions.push(text);

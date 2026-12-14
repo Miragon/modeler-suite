@@ -19,6 +19,7 @@ export interface SyncNotices {
    * `restoreMine` brings the user's edit back as the next version.
    */
   conflict(error: unknown, restoreMine: () => void): void;
+  /** A save failed for the first time in a row; the sync tries it again on its own. */
   saveFailed(error: unknown): void;
 }
 
@@ -64,6 +65,7 @@ export class ModelSync {
   #work: Promise<void> = Promise.resolve();
   #failedChecks = 0;
   #checksPausedUntil = 0;
+  #failedSaves = 0;
 
   /** Resolves once the model's current version is on the canvas. */
   readonly ready: Promise<void>;
@@ -198,12 +200,28 @@ export class ModelSync {
       const draft = this.#reconciledText;
       const version = await repository.write(draft, this.#saved.version);
       this.#saved = new StoredModel(draft, version);
+      this.#failedSaves = 0;
       channel?.announce(version);
       onSaved?.(version);
     } catch (error) {
       if (error instanceof VersionConflictError) await this.#absorb(await repository.read());
-      else notices.saveFailed(error);
+      else this.#retrySave(error, notices);
     }
+  }
+
+  /**
+   * A save refused for another reason than a newer version, such as Confluence's rate limit (HTTP
+   * 429) or a dropped connection, is tried again at growing intervals, so the edit is not left
+   * unsaved until the user's next one. The user hears of the first failure in a row only.
+   */
+  #retrySave(error: unknown, notices: SyncNotices): void {
+    this.#failedSaves += 1;
+    if (!this.#disconnected) {
+      clearTimeout(this.#saveTimer);
+      const pause = Math.min(this.#saveDelayMs * 2 ** this.#failedSaves, MAX_CHECK_PAUSE_MS);
+      this.#saveTimer = setTimeout(() => void this.#enqueue(() => this.#save()), pause);
+    }
+    if (this.#failedSaves === 1) notices.saveFailed(error);
   }
 
   async #checkForOutsideChanges(): Promise<void> {
