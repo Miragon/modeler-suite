@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MapReading } from "../src/map-reading.js";
+import { confluenceNotation } from "../src/notation.js";
 
 const MAP = [
   "title Tea Shop",
@@ -32,5 +33,20 @@ describe("MapReading", () => {
     expect(new MapReading(`${MAP}\ncomponent Broken [x, y]`).findings()).toEqual([
       expect.stringContaining("line 8:"),
     ]);
+  });
+
+  it("names the stages by the map's own evolution labels", () => {
+    const reading = new MapReading(`${MAP}\nevolution Novel->Emerging->Good->Best`);
+    expect(reading.stages()).toEqual(["Novel: Kettle", "Good: Cup of Tea", "Best: Power"]);
+  });
+
+  it("lists dependencies only, not the flows between components", () => {
+    const reading = new MapReading(`${MAP}\nKettle +> Power`);
+    expect(reading.dependencies()).toEqual(["Business → Cup of Tea", "Cup of Tea → Kettle"]);
+  });
+
+  it("starts a new map with the example under no title of its own", () => {
+    expect(confluenceNotation.exampleText).not.toMatch(/^title /m);
+    expect(new MapReading(confluenceNotation.exampleText).findings()).toEqual([]);
   });
 });
