@@ -36,6 +36,12 @@ interface CustomContent {
   _links?: { webui?: string; base?: string };
 }
 
+/** One page of a listing; `next` is the path of the following page, while there is one. */
+interface CustomContentPage {
+  results: CustomContent[];
+  _links?: { next?: string };
+}
+
 const summary = (content: CustomContent): ModelSummary => ({
   id: ModelId.of(content.id),
   title: content.title,
@@ -132,14 +138,18 @@ export class CustomContentModels {
     this.#client = client;
   }
 
+  /** Every model, page by page: Confluence answers at most 100 at a time. */
   async list(spaceId?: string): Promise<ModelSummary[]> {
     const query = new URLSearchParams({ type: String(this.type), limit: "100" });
     if (spaceId) query.set("space-id", spaceId);
-    const { results } = await this.#client.getJson<{ results: CustomContent[] }>(
-      `/wiki/api/v2/custom-content?${query}`,
-      "list the models",
-    );
-    return results.map(summary);
+    const models: ModelSummary[] = [];
+    let path: string | undefined = `/wiki/api/v2/custom-content?${query}`;
+    while (path) {
+      const page: CustomContentPage = await this.#client.getJson(path, "list the models");
+      models.push(...page.results.map(summary));
+      path = page._links?.next;
+    }
+    return models;
   }
 
   async create(spaceId: string, title: string, text: string): Promise<ModelSummary> {
