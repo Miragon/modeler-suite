@@ -1,0 +1,8 @@
+blocks/board/dist/
+dist/
+.dev-shell/
+.env
+.env.*
+workers.json
+workers.*.json
+.deploy/

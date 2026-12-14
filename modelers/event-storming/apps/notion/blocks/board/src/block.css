@@ -1,0 +1,12 @@
+/* An inline block takes its height from #root; a custom page or a resized block gives the frame its own. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+#root {
+  box-sizing: border-box;
+  height: 100dvh;
+  min-height: 520px;
+}

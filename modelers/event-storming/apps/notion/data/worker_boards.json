@@ -1,0 +1,21 @@
+{
+  "type": "worker",
+  "name": "Event Storming boards",
+  "schema": {
+    "name": {
+      "name": "Name",
+      "type": "title"
+    },
+    "source": {
+      "name": "Board (.storm)",
+      "type": "rich_text"
+    }
+  },
+  "rows": [
+    {
+      "id": "board-order-checkout",
+      "name": "Order checkout",
+      "source": "title Order Checkout\n\nactor Customer [80, 300]\ncommand Place Order [240, 300]\naggregate Order [420, 290] (id agg_order)\nevent Order Placed [620, 300]\npolicy When order placed, ship it [800, 300]\ncommand Ship Order [980, 300]\naggregate Order [1160, 290] (id agg_order_2)\nevent Order Shipped [1340, 300]\nreadmodel Order Status [620, 120]\nexternal Payment Provider [420, 520]\nhotspot Double payment on retry? [620, 520]\nnote Design-level session: checkout flow [80, 80]\n\nCustomer -> Place Order\nPlace Order -> #agg_order\nPlace Order -> Payment Provider\n#agg_order -> Order Placed\nOrder Placed -> Order Status\nOrder Placed -> When order placed, ship it\nWhen order placed, ship it -> Ship Order\nShip Order -> #agg_order_2\n#agg_order_2 -> Order Shipped\n"
+    }
+  ]
+}
