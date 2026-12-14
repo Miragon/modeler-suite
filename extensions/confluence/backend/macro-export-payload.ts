@@ -1,6 +1,8 @@
 /**
- * The payload Confluence hands a macro's `adfExport` function. Where it carries the macro's
- * settings is not documented for Custom UI macros, so the model id is looked for in any `config`.
+ * What makes an embedded model show up in a page's PDF and Word export: the export cannot render
+ * the macro's frame, so Confluence calls the macro's `adfExport` function with this payload, and
+ * `PageExport` answers with the model's picture and outline for the id read here. Where the
+ * payload keeps the macro's settings is undocumented for Custom UI macros, so any `config` counts.
  */
 export class MacroExportPayload {
   static readonly #MAX_DEPTH = 6;
