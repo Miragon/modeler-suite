@@ -13,6 +13,7 @@ import {
   CustomContentModels,
   type ModelDetails,
 } from "../confluence/index.js";
+import { MarkdownCodeBlock } from "./markdown-code-block.js";
 
 /** What the tools need of the platform they run on: Forge in the app. */
 export interface ModelToolsPlatform {
@@ -63,9 +64,7 @@ export class ModelTools {
       ...(details.url ? [`Open in Confluence: ${details.url}`] : []),
       "",
       `## The model as text (save it as <name>${notation.fileSuffix})`,
-      "```",
-      details.stored.text.trimEnd(),
-      "```",
+      ...new MarkdownCodeBlock(details.stored.text).lines(),
       ...notation.outline(details.stored.text).markdownLines(),
     ].join("\n");
   }
@@ -114,9 +113,7 @@ export class ModelTools {
         return [
           `Nothing was saved. ${result.reason}`,
           `Apply your change again to version ${current} below and save with baseVersion ${current}.`,
-          "```",
-          result.current.text.trimEnd(),
-          "```",
+          ...new MarkdownCodeBlock(result.current.text).lines(),
         ].join("\n");
       }
     }
