@@ -17,12 +17,9 @@ import {
   type InteractionSurface,
   type ModelerMeta,
 } from "@miragon/modeler-api";
-import {
-  parseDocument,
-  serializeDocument,
-  type TtDocument,
-} from "@miragon/team-topologies-schema-model";
+import { serializeDocument, type TtDocument } from "@miragon/team-topologies-schema-model";
 import type { Injector, ModuleDeclaration } from "didi";
+import { parseDocumentText } from "./document-text.js";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
@@ -98,18 +95,10 @@ export function createCollaborativeViewer(
   );
 }
 
+export { parseDocumentText };
+
 function diagramOptions(options: Pick<CollaborativeTeamTopologiesOptions, "additionalModules">) {
   return { width: "100%", height: "100%", additionalModules: options.additionalModules ?? [] };
-}
-
-/**
- * The document text as the contract reads it: blank text is a new, empty diagram (a file just
- * created in an editor), anything else must be a valid document.
- */
-export function parseDocumentText(text: string): TtDocument {
-  const result = parseDocument(text.trim() === "" ? {} : JSON.parse(text));
-  if (!result.ok) throw new Error(result.error);
-  return result.document;
 }
 
 function collaborative(

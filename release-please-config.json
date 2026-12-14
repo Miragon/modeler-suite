@@ -420,6 +420,16 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
         }
       ]
@@ -1073,6 +1083,46 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/team-topologies-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/team-topologies-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['team-topologies-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "apps/confluence/package.json",
+          "jsonpath": "$.dependencies['team-topologies-ide-editor']"
         }
       ]
     },
@@ -1875,6 +1925,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/team-topologies/apps/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-confluence']"
         },
         {
           "type": "json",

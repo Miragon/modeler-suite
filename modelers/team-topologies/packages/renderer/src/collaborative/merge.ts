@@ -1,6 +1,6 @@
 import { serializeDocument, type TtDocument } from "@miragon/team-topologies-schema-model";
 import { MergeConflictError, mergeRecord, type ModelTextMerge } from "@miragon/modeler-api";
-import { parseDocumentText } from "./CollaborativeTeamTopologies.js";
+import { parseDocumentText } from "./document-text.js";
 
 function documentOf(text: string): TtDocument {
   try {

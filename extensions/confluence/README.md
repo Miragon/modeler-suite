@@ -1,6 +1,6 @@
 # Miragon Modelers, the Confluence app
 
-The one Atlassian Forge app that brings the Miragon modelers into Confluence Cloud, on [`@miragon/modeler-confluence`](../../packages/confluence/README.md). It carries two notations, each from its modeler's `apps/confluence`: Event Storming and Wardley Maps. Every notation in [`notation-apps.mjs`](notation-apps.mjs) gets the same modules. C4 is not in it yet: it has no IDE editor to mount. The board is not part of it. **A prototype** (#724): deployed to a developer site only.
+The one Atlassian Forge app that brings the Miragon modelers into Confluence Cloud, on [`@miragon/modeler-confluence`](../../packages/confluence/README.md). It carries three notations, each from its modeler's `apps/confluence`: Event Storming, Wardley Maps and Team Topologies. Every notation in [`notation-apps.mjs`](notation-apps.mjs) gets the same modules. C4 is not in it yet: it has no IDE editor to mount. The board is not part of it. **A prototype** (#724): deployed to a developer site only.
 
 Its own npm project, outside the suite's workspaces: `@forge/bridge` brings Atlaskit and React 18, which would replace the modelers' React 19 at the root of the suite's lockfile. `package.json` pins Node 24.22.3 through Volta, which Forge CLI 16 needs. Its `overrides` lift runtime dependencies past security advisories that the packages requiring them pin below the fix: `prosemirror-view` (exact in `@atlaskit/editor-prosemirror`, under `@forge/bridge`), and `css-what`, `glob` and `minimatch` (under `@forge/api` → `@forge/manifest`). Drop an entry once its parent accepts the fix (`npm explain <package>`). Advisories inside `@forge/cli`, a dev dependency, stay as they are: it ships an `npm-shrinkwrap.json`, which no override reaches, and CI's dependency review gates runtime dependencies only.
 
@@ -8,10 +8,11 @@ Its own npm project, outside the suite's workspaces: `@forge/bridge` brings Atla
 
 Per notation, keyed by its module key:
 
-| Notation       | Module key             | Text     | Resource         |
-| -------------- | ---------------------- | -------- | ---------------- |
-| Event Storming | `event-storming-board` | `.storm` | `event-storming` |
-| Wardley Maps   | `wardley-map`          | `.wmap`  | `wardley-maps`   |
+| Notation        | Module key             | Text     | Resource          |
+| --------------- | ---------------------- | -------- | ----------------- |
+| Event Storming  | `event-storming-board` | `.storm` | `event-storming`  |
+| Wardley Maps    | `wardley-map`          | `.wmap`  | `wardley-maps`    |
+| Team Topologies | `team-topology`        | `.tt`    | `team-topologies` |
 
 | Module                     | Where                                      | What                                                                                                                                                                         |
 | -------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
