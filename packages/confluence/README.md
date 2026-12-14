@@ -35,7 +35,7 @@ Dependencies point inward: `browser`, `server` and `testing` â†’ `confluence` â†
 
 ## A notation in Confluence
 
-A modeler adds `apps/confluence` (see `modelers/event-storming/apps/confluence`; Wardley Maps, Team Topologies, Context Maps and Value Chain have one too):
+A modeler adds `apps/confluence` (see `modelers/event-storming/apps/confluence`; Wardley Maps, Team Topologies, Context Maps, Value Chain and the Business Model Canvas have one too):
 
 - `src/notation.ts`, without DOM: `confluenceNotation: ConfluenceNotation`: its module key (the custom content type, never renamed), name and collection name (the space page's tab), file suffix, example, merge, parser findings and outline. The Forge functions bundle it for Node, so it and its reading class import no shell, no stylesheet and no editor (rule `confluence-notation-dom-free` of the suite's dependency-cruiser preset).
 - `src/editor.ts`: `createConfluenceEditor(platform): ConfluenceEditor`, the notation with its IDE editor (the one VS Code and Orca mount) and the editor's stylesheets; one per frame, as an editor may keep what it mounts.

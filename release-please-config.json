@@ -420,6 +420,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
         },
         {
@@ -1630,6 +1635,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/business-model-canvas/apps/webapp'].dependencies['@miragon/business-model-canvas-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/business-model-canvas-schema-model']"
         }
       ]
     },
@@ -1666,6 +1676,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/business-model-canvas-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/business-model-canvas-dsl']"
         }
       ]
     },
@@ -1702,6 +1717,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/business-model-canvas-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/business-model-canvas-renderer']"
         }
       ]
     },
@@ -1723,6 +1743,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/business-model-canvas/apps/orca'].dependencies['business-model-canvas-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['business-model-canvas-ide-editor']"
         }
       ]
     },
@@ -1964,6 +1989,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/modeler-confluence']"
         },
         {
@@ -2034,6 +2064,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/business-model-canvas/apps/confluence": {
+      "component": "business-model-canvas-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/business-model-canvas/apps/confluence'].version"
         }
       ]
     }
