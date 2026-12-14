@@ -271,8 +271,8 @@ jobs:
         working-directory: extensions/confluence
       - run: npm run typecheck
         working-directory: extensions/confluence
-      - name: Load the functions in Node, as Forge's runtime does
-        run: node -e 'import("./src/generated/backend.js").then((m) => console.log(Object.keys(m)))'
+      - name: Load the functions in Node, as Forge's runtime does, and check every handler
+        run: npm run check:functions
         working-directory: extensions/confluence
       - run: npm run test:e2e -w @miragon/modeler-confluence
       - if: failure()

@@ -9,6 +9,7 @@
     "build": "node build.mjs && npm run depcruise",
     "typecheck": "tsc -p tsconfig.json",
     "depcruise": "depcruise backend src generated --config .dependency-cruiser.cjs",
+    "check:functions": "node check-functions.mjs",
     "forge": "forge"
   },
   "dependencies": {
