@@ -9,11 +9,12 @@ app:
     name: nodejs24.x
   rovo:
     tag: modeler
-    description: Reads and saves Miragon models in Confluence for agents, such as Event Storming boards.
+    description: Reads and saves Miragon models in Confluence for agents, Event Storming to Wardley Maps.
     # At most 50 characters together.
     keywords:
       - modeling
       - event-storming
+      - wardley-maps
       - ddd
 
 modules:
@@ -89,8 +90,8 @@ modules:
       function: mcp-list-models
       actionVerb: GET
       description: >
-        Lists the Miragon models in Confluence that the user may read (Event Storming boards), with
-        id, notation and title; optionally of one space.
+        Lists the Miragon models in Confluence that the user may read (Event Storming boards and
+        Wardley Maps), with id, notation and title; optionally of one space.
       inputs:
         spaceKey:
           title: Space key
@@ -102,8 +103,8 @@ modules:
       function: mcp-get-model
       actionVerb: GET
       description: >
-        Returns one model as the text of its notation (such as .storm for Event Storming), with an
-        outline of what it says, to bring the model into a repository.
+        Returns one model as the text of its notation (such as .storm for Event Storming or .wmap
+        for a Wardley Map), with an outline of what it says, to bring the model into a repository.
       inputs:
         modelId:
           title: Model id
