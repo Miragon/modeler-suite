@@ -114,3 +114,13 @@ describe("shareUrl", () => {
     expect(await decodeMapCompressed(payload)).toBe(ORDER_CHECKOUT);
   });
 });
+
+describe("a link that inflates past five mebibytes", () => {
+  it("is refused as a broken link before the whole text is read", async () => {
+    const encoded = await encodeMapCompressed("a".repeat(6 * 1024 * 1024));
+    await expect(decodeMapCompressed(encoded)).rejects.toThrow(RangeError);
+    stubLocation({ hash: `#mz=${encoded}` });
+    expect(await readHashMap()).toBeNull();
+    expect(hashHoldsBoard()).toBe(true);
+  });
+});
