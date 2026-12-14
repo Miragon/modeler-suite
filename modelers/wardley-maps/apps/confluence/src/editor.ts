@@ -1,0 +1,21 @@
+import "wardley-maps-ide-editor/zod-jitless";
+import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/geist/wght-italic.css";
+import "@fontsource-variable/geist-mono/wght.css";
+import "@miragon/modeler-shell/shell.css";
+import type { ConfluenceEditorFactory } from "@miragon/modeler-confluence";
+import type { CollaborativeWardleyModeler } from "@miragon/wardley-renderer";
+import { createMapEditor } from "wardley-maps-ide-editor";
+import { confluenceNotation } from "./notation.js";
+
+/** The map in a Confluence frame: its notation and the IDE editor VS Code and Orca mount too. */
+export const createConfluenceEditor: ConfluenceEditorFactory<CollaborativeWardleyModeler> = (
+  platform,
+) => ({
+  notation: confluenceNotation,
+  editor: createMapEditor({
+    openExternalLink: (address) => platform.openExternalLink(address),
+    openRelativeLink: (address) =>
+      console.warn(`Open ${address} from its own page: a map in Confluence links to no file.`),
+  }),
+});

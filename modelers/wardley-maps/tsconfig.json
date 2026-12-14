@@ -24,6 +24,7 @@
     "**/node_modules/**",
     "apps/vscode/**",
     "apps/ide-editor/**",
-    "apps/orca/**"
+    "apps/orca/**",
+    "apps/confluence/**"
   ]
 }
