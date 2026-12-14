@@ -27,9 +27,8 @@ export const saveModel = (payload: {
     ? tools().save(payload.modelId, payload.text, Number(payload.baseVersion))
     : "Give modelId, text and baseVersion: the version Get a model returned.";
 
-export const adfExport = async (payload: unknown) =>
-  (
-    await new PageExport(forge.appClient(), notations).adf(
-      new MacroExportPayload(payload).modelId(),
-    )
-  ).toJSON();
+export const adfExport = async (payload: unknown) => {
+  const macro = new MacroExportPayload(payload);
+  const embedded = { modelId: macro.modelId(), pageId: macro.pageId() };
+  return (await new PageExport(forge.appClient(), notations).adf(embedded)).toJSON();
+};
