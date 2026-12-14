@@ -6,4 +6,5 @@ export const notationApps = [
   "event-storming-confluence",
   "wardley-maps-confluence",
   "team-topologies-confluence",
+  "context-maps-confluence",
 ];

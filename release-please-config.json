@@ -420,6 +420,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/team-topologies/apps/confluence'].dependencies['@miragon/modeler-shell']"
         },
         {
@@ -1163,6 +1168,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/context-maps-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/context-maps-schema-model']"
         }
       ]
     },
@@ -1223,6 +1233,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/context-maps-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/context-maps-renderer']"
         }
       ]
     },
@@ -1243,6 +1258,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/apps/orca'].dependencies['context-maps-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['context-maps-ide-editor']"
         }
       ]
     },
@@ -1924,6 +1944,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-confluence']"
         },
         {
@@ -1962,6 +1987,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/context-maps/apps/confluence": {
+      "component": "context-maps-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].version"
         }
       ]
     }
