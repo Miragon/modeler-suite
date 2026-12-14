@@ -6,6 +6,7 @@ import {
   UPSTREAM_ROLE_SPECS,
   isSymmetricPattern,
   parseDocumentText,
+  validateDocument,
   type BoundedContext,
   type ParseResult,
   type Relationship,
@@ -22,8 +23,16 @@ export class ContextMapReading {
     this.#parsed = parseDocumentText(text);
   }
 
+  /**
+   * What the schema refuses, and a relationship to a context that is not on the map: the canvas
+   * cannot show or delete one, and every later merge of the map would refuse it.
+   */
   findings(): string[] {
-    if (this.#parsed.ok) return [];
+    if (this.#parsed.ok) {
+      return validateDocument(this.#parsed.document)
+        .errors.filter((finding) => finding.rule === "endpoints-on-map")
+        .map((finding) => `relationship ${finding.relationshipId ?? ""}: ${finding.message}`);
+    }
     const issues = this.#parsed.issues ?? [{ path: [], message: this.#parsed.error }];
     return issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`);
   }

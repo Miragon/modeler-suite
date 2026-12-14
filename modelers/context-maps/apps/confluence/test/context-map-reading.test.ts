@@ -23,4 +23,13 @@ describe("ContextMapReading", () => {
       expect.stringMatching(/^relationships\.\d+\.pattern: /),
     ]);
   });
+
+  it("reports a relationship to a context that is not on the map", () => {
+    const document = JSON.parse(SAMPLE) as { relationships: { id: string; to: string }[] };
+    const first = document.relationships[0];
+    if (first) first.to = "gone";
+    expect(new ContextMapReading(JSON.stringify(document)).findings()).toEqual([
+      `relationship ${first?.id}: References unknown context "gone".`,
+    ]);
+  });
 });
