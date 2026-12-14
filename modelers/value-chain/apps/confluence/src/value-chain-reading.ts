@@ -33,42 +33,64 @@ export class ValueChainReading {
     return this.#findings;
   }
 
-  /** The steps no other step is superior to, left to right, each with its sub-steps. */
+  /**
+   * The steps no other step is superior to, left to right, each with its sub-steps at every depth.
+   * A step reached only through a cycle of sub-steps is listed at the top as well, so none is lost.
+   */
   steps(): string[] {
     if (!this.#document) return [];
     const { elements, connections } = this.#document;
     const hierarchy = connections.filter((connection) => connection.connectionType === "hierarchy");
-    const nameOf = new Map(elements.map((element) => [element.id, element.name]));
-    return ValueChainReading.#leftToRight(elements)
-      .filter((element) => element.elementType === "step")
-      .filter((step) => !hierarchy.some((connection) => connection.target === step.id))
-      .map((step) => {
-        const subSteps = hierarchy
-          .filter((connection) => connection.source === step.id)
-          .map((connection) => nameOf.get(connection.target) ?? connection.target);
-        return subSteps.length > 0 ? `${step.name}: ${subSteps.join(", ")}` : step.name;
-      });
+    const byId = new Map(elements.map((element) => [element.id, element]));
+    const subStepsOf = (id: string) =>
+      ValueChainReading.#leftToRight(
+        hierarchy
+          .filter((connection) => connection.source === id)
+          .flatMap((connection) => byId.get(connection.target) ?? []),
+      );
+    const listed = new Set<string>();
+    const describe = (step: DiagramElement, topLevel: boolean): string => {
+      listed.add(step.id);
+      const subSteps = subStepsOf(step.id)
+        .filter((subStep) => !listed.has(subStep.id))
+        .map((subStep) => describe(subStep, false));
+      if (subSteps.length === 0) return step.name;
+      const joined = subSteps.join(", ");
+      return topLevel ? `${step.name}: ${joined}` : `${step.name} (${joined})`;
+    };
+    const steps = ValueChainReading.#leftToRight(elements).filter(
+      (element) => element.elementType === "step",
+    );
+    const topLevel = steps.filter(
+      (step) => !hierarchy.some((connection) => connection.target === step.id),
+    );
+    const lines = topLevel.map((step) => describe(step, true));
+    for (const step of steps) {
+      if (!listed.has(step.id)) lines.push(describe(step, true));
+    }
+    return lines;
   }
 
   organizationalUnits(): string[] {
     if (!this.#document) return [];
     const { elements, connections } = this.#document;
-    const nameOf = new Map(elements.map((element) => [element.id, element.name]));
-    return elements
-      .filter((element) => element.elementType === "orgUnit")
-      .map((unit) => {
-        const steps = connections
-          .filter((connection) => connection.connectionType === "assignment")
-          .flatMap((connection) =>
-            connection.source === unit.id
-              ? [connection.target]
-              : connection.target === unit.id
-                ? [connection.source]
-                : [],
-          )
-          .map((id) => nameOf.get(id) ?? id);
-        return steps.length > 0 ? `${unit.name}: ${steps.join(", ")}` : unit.name;
-      });
+    const byId = new Map(elements.map((element) => [element.id, element]));
+    return ValueChainReading.#leftToRight(
+      elements.filter((element) => element.elementType === "orgUnit"),
+    ).map((unit) => {
+      const assigned = connections
+        .filter((connection) => connection.connectionType === "assignment")
+        .flatMap((connection) =>
+          connection.source === unit.id
+            ? [connection.target]
+            : connection.target === unit.id
+              ? [connection.source]
+              : [],
+        )
+        .flatMap((id) => byId.get(id) ?? []);
+      const steps = ValueChainReading.#leftToRight(assigned).map((step) => step.name);
+      return steps.length > 0 ? `${unit.name}: ${steps.join(", ")}` : unit.name;
+    });
   }
 
   static #leftToRight(elements: readonly DiagramElement[]): DiagramElement[] {
