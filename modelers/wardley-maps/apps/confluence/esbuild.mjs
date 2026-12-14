@@ -7,3 +7,16 @@ export { editorBundle as confluenceEditorBundle } from "wardley-maps-ide-editor/
 export const confluenceIcon = fileURLToPath(
   new URL("../vscode/media/icons/wardley-map-light.svg", import.meta.url),
 );
+
+/**
+ * The functions (Node) take the renderer's merge alone: the renderer's index brings diagram-js and
+ * its stylesheets, which the functions never draw, and a module that touched the DOM on import
+ * would break every tool and the page export.
+ */
+export const confluenceFunctionsBundle = {
+  alias: {
+    "@miragon/wardley-renderer": fileURLToPath(
+      new URL("../../packages/renderer/src/collaborative/merge.ts", import.meta.url),
+    ),
+  },
+};
