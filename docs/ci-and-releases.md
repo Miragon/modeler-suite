@@ -38,6 +38,7 @@ commit and decides which jobs it can break:
 | `plugins/modeler-kit/**`, `modelers/event-storming/packages/renderer/src/theme/**`                                                                                                                | the template job (and, for the theme, Event Storming)                                                                                                   |
 | `docs/**`                                                                                                                                                                                         | the docs job                                                                                                                                            |
 | `docs/modelers/<m>/**`, the format page of modeler `<m>`                                                                                                                                          | also the jobs of modeler `<m>`, whose unit tests parse the page's examples                                                                              |
+| `extensions/confluence/**`, `modelers/<m>/apps/confluence/**`, and `modelers/<m>/packages/**` or `modelers/<m>/apps/ide-editor/**` of a modeler with an `apps/confluence`                         | the Confluence job (as do the paths that run everything)                                                                                                |
 | `modelers/<m>/docs/**`, Markdown at the root or at the top of a modeler, `LICENSE`, `plugins/**`, `test/**`, `extensions/**`, `.claude-plugin/**`, `.husky/**`, every other file under `.github/` | nothing but the always-on jobs                                                                                                                          |
 
 Markdown elsewhere is no documentation here: skills under `modelers/<m>/plugins/` feed drift tests,
@@ -83,6 +84,7 @@ that cannot be fetched run everything; so does any path no rule names.
   (`npm run build:shared`, then `node .github/scripts/template-instance.mjs <empty folder>`;
   `npx playwright install chromium` once). The drift test of `test:plugin` only type-checks the
   template against the sources.
+- **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
 - **Docs** (`docs`): the VitePress site in `docs/` as [`docs.yml`](../.github/workflows/docs.yml)
   deploys it from `main`: a build with the Miragon docs kit (`@miragon/docs-starter`), which fails
   on a dead link.

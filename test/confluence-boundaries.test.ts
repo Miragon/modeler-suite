@@ -198,3 +198,49 @@ describe("the Confluence rules of every modeler", () => {
     ]);
   });
 });
+
+describe("the Forge app's two sides", () => {
+  it("rejects each import its rules forbid", () => {
+    expectProbes("extensions/confluence", [
+      {
+        file: "backend/probe-browser-entry.ts",
+        code: 'import "@miragon/modeler-confluence";',
+        rule: "functions-on-server-entry",
+      },
+      {
+        file: "backend/probe-editor.ts",
+        code: 'import "event-storming-confluence/editor";',
+        rule: "functions-on-notations",
+      },
+      {
+        file: "src/probe-forge-api.ts",
+        code: 'import "@forge/api";',
+        rule: "forge-server-only-in-functions",
+      },
+      {
+        file: "backend/probe-bridge.ts",
+        code: 'import "@forge/bridge";',
+        rule: "forge-bridge-only-in-frames",
+      },
+      {
+        file: "src/probe-server-entry.ts",
+        code: 'import "@miragon/modeler-confluence/server";',
+        rule: "frames-on-browser-entry",
+      },
+      {
+        file: "src/probe-esbuild.ts",
+        code: 'import "event-storming-confluence/esbuild";',
+        rule: "frames-on-notation-entries",
+      },
+      {
+        file: "backend/probe-frames.ts",
+        code: 'import "../src/editor-place.js";',
+        rule: "functions-and-frames-apart",
+      },
+      {
+        file: "backend/probe-allowed.ts",
+        code: 'import "@miragon/modeler-confluence/server";\nimport "event-storming-confluence/notation";',
+      },
+    ]);
+  });
+});

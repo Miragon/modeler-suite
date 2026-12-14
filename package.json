@@ -11,7 +11,7 @@
     "modelers/*/packages/*",
     "modelers/*/apps/*",
     "modelers/*/e2e",
-    "extensions/*"
+    "extensions/modeler-collection"
   ],
   "scripts": {
     "build": "npm run build:shared && npm run build:modelers && npm run build:apps",
