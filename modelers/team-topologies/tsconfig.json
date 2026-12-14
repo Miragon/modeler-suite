@@ -21,6 +21,7 @@
     "apps/vscode/**",
     "apps/ide-editor/**",
     "apps/orca/**",
+    "apps/confluence/**",
     "e2e/**"
   ]
 }

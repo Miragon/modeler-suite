@@ -39,6 +39,16 @@ modules:
       supportedChildTypes:
         - attachment
         - comment
+    - key: team-topology
+      title: Team Topology
+      description: A Team Topologies diagram as content of its own, saved as .tt text.
+      resource: team-topologies/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
   macro:
     - key: event-storming-board-embed
       title: Event Storming board
@@ -67,6 +77,21 @@ modules:
         icon: resource:wardley-maps;icon.svg
         openOnInsert: true
         title: Choose a Wardley Map
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: team-topology-embed
+      title: Team Topology
+      description: Embeds a Team Topologies diagram of this space, or a new one, in the page.
+      resource: team-topologies/editor
+      icon: resource:team-topologies;icon.svg
+      category: embed
+      layout: block
+      config:
+        resource: team-topologies/picker
+        icon: resource:team-topologies;icon.svg
+        openOnInsert: true
+        title: Choose a Team Topologies diagram
         viewportSize: medium
       adfExport:
         function: model-export
@@ -155,6 +180,11 @@ resources:
       picker: picker.html
   - key: wardley-maps
     path: static/wardley-maps
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: team-topologies
+    path: static/team-topologies
     entry:
       editor: editor.html
       picker: picker.html
