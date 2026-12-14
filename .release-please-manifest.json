@@ -54,5 +54,6 @@
   "modelers/board/apps/webapp": "0.4.1",
   "extensions/modeler-collection": "1.6.0",
   "packages/confluence": "0.0.0",
-  "modelers/event-storming/apps/confluence": "0.0.0"
+  "modelers/event-storming/apps/confluence": "0.0.0",
+  "modelers/wardley-maps/apps/confluence": "0.0.0"
 }

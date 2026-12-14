@@ -416,6 +416,11 @@
           "type": "json",
           "path": "/packages/confluence/package.json",
           "jsonpath": "$.dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
         }
       ]
     },
@@ -461,6 +466,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/wardley-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/wardley-schema-model']"
         }
       ]
     },
@@ -496,6 +506,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/wardley-dsl']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/wardley-dsl']"
         }
       ]
     },
@@ -541,6 +556,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/wardley-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/wardley-renderer']"
         }
       ]
     },
@@ -561,6 +581,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/orca'].dependencies['wardley-maps-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['wardley-maps-ide-editor']"
         }
       ]
     },
@@ -1850,6 +1875,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-confluence']"
         }
       ]
     },
@@ -1861,6 +1891,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/event-storming/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/wardley-maps/apps/confluence": {
+      "component": "wardley-maps-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].version"
         }
       ]
     }

@@ -28,6 +28,16 @@ modules:
       supportedChildTypes:
         - attachment
         - comment
+    - key: wardley-map
+      title: Wardley Map
+      description: A Wardley Map as content of its own, saved as .wmap text.
+      resource: wardley-maps/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
   macro:
     - key: event-storming-board-embed
       title: Event Storming board
@@ -41,6 +51,21 @@ modules:
         icon: resource:event-storming;icon.svg
         openOnInsert: true
         title: Choose an Event Storming board
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: wardley-map-embed
+      title: Wardley Map
+      description: Embeds a Wardley Map of this space, or a new one, in the page.
+      resource: wardley-maps/editor
+      icon: resource:wardley-maps;icon.svg
+      category: embed
+      layout: block
+      config:
+        resource: wardley-maps/picker
+        icon: resource:wardley-maps;icon.svg
+        openOnInsert: true
+        title: Choose a Wardley Map
         viewportSize: medium
       adfExport:
         function: model-export
@@ -124,6 +149,11 @@ modules:
 resources:
   - key: event-storming
     path: static/event-storming
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: wardley-maps
+    path: static/wardley-maps
     entry:
       editor: editor.html
       picker: picker.html

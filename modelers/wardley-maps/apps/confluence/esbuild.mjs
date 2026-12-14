@@ -1,0 +1,8 @@
+// The map's esbuild options for a Confluence editor bundle: the IDE editor's (Geist as data URLs).
+import { fileURLToPath } from "node:url";
+export { editorBundle as confluenceEditorBundle } from "wardley-maps-ide-editor/esbuild";
+
+/** The notation's icon for Confluence (the macro, its settings, the space page): the modeler's own, from its VS Code extension. */
+export const confluenceIcon = fileURLToPath(
+  new URL("../vscode/media/icons/wardley-map-light.svg", import.meta.url),
+);
