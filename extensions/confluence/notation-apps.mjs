@@ -7,4 +7,5 @@ export const notationApps = [
   "wardley-maps-confluence",
   "team-topologies-confluence",
   "context-maps-confluence",
+  "value-chain-confluence",
 ];

@@ -28,12 +28,12 @@ import { createAppearance } from "../appearance/index.js";
 import type VcBounds from "../bounds/VcBounds.js";
 import { GESTURE_CHANGED_EVENT, type VcGestures } from "../gesture/index.js";
 import { isVcShape, type VcShape } from "../model/di-types.js";
+import { BLANK_DOCUMENT_NAME } from "./blank-document.js";
 
 /** Stable notation id in `meta.notation` of the collaborative-modeler contract. */
 export const VALUE_CHAIN_NOTATION = "value-chain";
 
-/** What a blank text (a file just created in the explorer) opens as. */
-export const BLANK_DOCUMENT_NAME = "New value chain";
+export { BLANK_DOCUMENT_NAME };
 
 /**
  * The contract's factory options (`freeArea`, `fitOnImport`, `undoRedoKeys`, see

@@ -5,7 +5,7 @@ import {
   type ValueChainDocument,
 } from "@miragon/value-chain-schema-model";
 import { MergeConflictError, mergeRecord, type ModelTextMerge } from "@miragon/modeler-api";
-import { BLANK_DOCUMENT_NAME } from "./CollaborativeValueChain.js";
+import { BLANK_DOCUMENT_NAME } from "./blank-document.js";
 
 function documentOf(text: string): ValueChainDocument {
   try {
