@@ -38,7 +38,7 @@ The value chain comes second in the suite: it answers _how_ the business deliver
 
 ![The Value Chain Modeler in VS Code: the order to delivery chain on the left, its .vc.json text on the right](/shots/value-chain/vscode-side-by-side.png)
 
-A `.vc` or `.vc.json` file is deterministic JSON: a list of elements with their bounds, and a list of connections between them. Edit the canvas or the text, and the other side follows. A pull request shows which step changed.
+A `.vc` or `.vc.json` file is deterministic JSON: a list of elements with their bounds, and a list of connections between them. Edit the canvas or the text, and the other side follows. A pull request shows which step changed. The [value chain JSON format](/modelers/value-chain/format) describes every field.
 
 ```json
 {
@@ -65,5 +65,6 @@ A `.vc` or `.vc.json` file is deterministic JSON: a list of elements with their 
 
 ## Next steps
 
+- [The value chain JSON format](/modelers/value-chain/format): every element, connection type and field of a `.vc` file, with examples.
 - The [README of the Value Chain modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/value-chain#readme): the notation, the file format and the npm packages.
 - [Build from source](/build-from-source): build and run every modeler from the repository.

@@ -30,7 +30,7 @@ function describeExample(filePath: string, location: string, text: string): stri
  * opening one) so an ```owm sample nested inside a longer ````markdown fence stays documentation
  * and is not mistaken for a real example.
  */
-function extractOwmFences(markdown: string): { startLine: number; text: string }[] {
+export function extractOwmFences(markdown: string): { startLine: number; text: string }[] {
   const blocks: { startLine: number; text: string }[] = [];
   const lines = markdown.split(/\r?\n/);
   let openFence: { marker: string; indent: number; isOwm: boolean; startLine: number } | null =

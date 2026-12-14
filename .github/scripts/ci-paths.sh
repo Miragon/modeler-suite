@@ -87,6 +87,12 @@ classify() {
         *) echo "modeler $modeler" ;;
       esac
       ;;
+    # A modeler's unit tests parse every example of its format page.
+    docs/modelers/*/*)
+      rest=${path#docs/modelers/}
+      modeler=${rest%%/*}
+      if [[ -f "modelers/$modeler/package.json" ]]; then echo "modeler $modeler"; else echo none; fi
+      ;;
     .github/workflows/ci.yml | .github/workflows/vscode-smoke.yml | .github/workflows/orca-smoke.yml) echo all ;;
     .github/actions/* | .github/scripts/*) echo all ;;
     .github/* | docs/* | plugins/* | test/* | extensions/* | .claude-plugin/* | .husky/*) echo none ;;

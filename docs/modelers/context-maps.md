@@ -38,7 +38,7 @@ The context map comes fifth in the suite: it answers _where_ one model ends and 
 
 ![The Context Maps Modeler in VS Code: the online shop map on the left, its .cm text on the right](/shots/context-maps/vscode-side-by-side.png)
 
-A `.cm` or `.cm.json` file is small, readable JSON: a list of contexts and the relationships between them. Edit the map or the text, and the other side follows. The modeler also imports Context Mapper `.cml` files.
+A `.cm` or `.cm.json` file is small, readable JSON: a list of contexts and the relationships between them. Edit the map or the text, and the other side follows. The modeler also imports Context Mapper `.cml` files. The [.cm format](/modelers/context-maps/format) describes every field and what the CML import and export keep.
 
 ```json
 "relationships": [
@@ -66,5 +66,6 @@ A `.cm` or `.cm.json` file is small, readable JSON: a list of contexts and the r
 
 ## Next steps
 
+- [The .cm format](/modelers/context-maps/format): every field of a `.cm` file, the rules the modeler checks and the Context Mapper CML import and export, with examples.
 - The [README of the Context Maps modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/context-maps#readme): the notation, the file format and the npm packages.
 - [Build from source](/build-from-source): build and run every modeler from the repository.

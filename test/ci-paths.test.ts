@@ -61,6 +61,9 @@ const withTheBoard = (name: string): Reach => ({
 const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["docs/guide.md", DOCS],
   ["docs/.miragon/brand.json", DOCS],
+  ["docs/modelers/wardley-maps.md", DOCS],
+  ["docs/modelers/wardley-maps/format.md", { ...modeler("wardley-maps"), docs: true }],
+  ["docs/modelers/capability-map/format.md", DOCS],
   [".github/workflows/docs.yml", NOTHING],
   ["README.md", NOTHING],
   ["LICENSE", NOTHING],

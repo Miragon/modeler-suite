@@ -37,7 +37,7 @@ The canvas comes first in the suite: it answers _why_ the business exists. The [
 
 ![The Business Model Canvas Modeler in VS Code: the bike subscription canvas on the left, its .bmc text on the right](/shots/business-model-canvas/vscode-side-by-side.png)
 
-A `.bmc` file is YAML: one field per building block, with its stickies as `items`. Edit the canvas or the text, and the other side follows. A pull request shows which sticky changed.
+A `.bmc` file is YAML: one field per building block, with its stickies as `items`. Edit the canvas or the text, and the other side follows. A pull request shows which sticky changed. The [.bmc format](/modelers/business-model-canvas/format) describes every field.
 
 ```yaml
 customer-segments:
@@ -65,5 +65,6 @@ The modeler publishes no npm package.
 
 ## Next steps
 
+- [The .bmc format](/modelers/business-model-canvas/format): every block, sticky field, colour and note of a `.bmc` file, with examples.
 - The [README of the Business Model Canvas modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/business-model-canvas#readme): the canvas, its marks, the `.bmc` format and the attribution.
 - [Build from source](/build-from-source): build and run every modeler from the repository.

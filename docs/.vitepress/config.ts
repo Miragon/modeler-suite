@@ -59,6 +59,12 @@ const modelers = [
   { text: "C4 model", link: "/modelers/c4" },
 ];
 
+const modelersWithFormat = modelers.map((modeler) => ({
+  ...modeler,
+  collapsed: true,
+  items: [{ text: "File format", link: `${modeler.link}/format` }],
+}));
+
 const kit = miragonDocs({
   repo: "Miragon/modeler-suite",
   siteUrl: "https://miragon.github.io",
@@ -67,7 +73,19 @@ const kit = miragonDocs({
     "Seven modelers for strategy and architecture notations: draw on a canvas in your browser, VS Code, Orca or your own app, and commit plain text.",
   footerMessage: "Released under the MIT License.",
   srcExclude: ["assets/**"],
-  markdown: { config: linkRepositoryFilesOutsideDocsToGitHub },
+  markdown: {
+    config: linkRepositoryFilesOutsideDocsToGitHub,
+    // A format page tags its examples with the format, and the modelers' tests parse every block
+    // with that tag. Shiki knows none of these formats: the text formats show as plain text, the
+    // others borrow the language they are written in.
+    languages: ["owm", "storm", "cml", "structurizr"].map((name) => ({
+      name,
+      scopeName: `text.${name}`,
+      patterns: [],
+      repository: {},
+    })),
+    languageAlias: { tt: "json", cm: "json", vc: "json", bmc: "yaml" },
+  },
   // Mermaid 12 wraps flowchart labels at 120px, and the page's paragraph line height cuts off the
   // last line of a wrapped label. 200px keeps them on the lines they had under Mermaid 11. It can
   // go once the kit's theme keeps Mermaid's line height for the label paragraphs.
@@ -87,7 +105,7 @@ const kit = miragonDocs({
         { text: "Examples", link: "/examples" },
       ],
     },
-    { text: "Modelers", items: modelers },
+    { text: "Modelers", items: modelersWithFormat },
     {
       text: "Platform",
       items: [
