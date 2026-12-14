@@ -8,4 +8,5 @@ export const notationApps = [
   "team-topologies-confluence",
   "context-maps-confluence",
   "value-chain-confluence",
+  "business-model-canvas-confluence",
 ];

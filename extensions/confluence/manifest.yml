@@ -69,6 +69,16 @@ modules:
       supportedChildTypes:
         - attachment
         - comment
+    - key: business-model-canvas
+      title: Business Model Canvas
+      description: A Business Model Canvas as content of its own, saved as .bmc text.
+      resource: business-model-canvas/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
   macro:
     - key: event-storming-board-embed
       title: Event Storming board
@@ -142,6 +152,21 @@ modules:
         icon: resource:value-chain;icon.svg
         openOnInsert: true
         title: Choose a Value Chain
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: business-model-canvas-embed
+      title: Business Model Canvas
+      description: Embeds a Business Model Canvas of this space, or a new one, in the page.
+      resource: business-model-canvas/editor
+      icon: resource:business-model-canvas;icon.svg
+      category: embed
+      layout: block
+      config:
+        resource: business-model-canvas/picker
+        icon: resource:business-model-canvas;icon.svg
+        openOnInsert: true
+        title: Choose a Business Model Canvas
         viewportSize: medium
       adfExport:
         function: model-export
@@ -246,6 +271,11 @@ resources:
       picker: picker.html
   - key: value-chain
     path: static/value-chain
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: business-model-canvas
+    path: static/business-model-canvas
     entry:
       editor: editor.html
       picker: picker.html

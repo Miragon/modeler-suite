@@ -57,5 +57,6 @@
   "modelers/event-storming/apps/confluence": "0.0.0",
   "modelers/wardley-maps/apps/confluence": "0.0.0",
   "modelers/context-maps/apps/confluence": "0.0.0",
-  "modelers/value-chain/apps/confluence": "0.0.0"
+  "modelers/value-chain/apps/confluence": "0.0.0",
+  "modelers/business-model-canvas/apps/confluence": "0.0.0"
 }
