@@ -85,6 +85,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-api']"
         }
       ]
     },
@@ -391,6 +401,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/webapp'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/confluence/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-shell']"
         }
       ]
     },
@@ -1789,6 +1809,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/webapp'].version"
+        }
+      ]
+    },
+    "packages/confluence": {
+      "component": "modeler-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/confluence'].version"
         }
       ]
     }

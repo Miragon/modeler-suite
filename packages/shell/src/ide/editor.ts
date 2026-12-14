@@ -90,7 +90,7 @@ export interface IdeEditorState {
  * `./orca/webview`.
  */
 export interface IdeEditorHost {
-  readonly kind: "vscode" | "orca";
+  readonly kind: "vscode" | "orca" | "confluence";
   /** Whether the canvas binds Cmd/Ctrl+Z: VS Code's document keeps the history, Orca keeps none. */
   readonly canvasOwnsHistory: boolean;
   readonly state: IdeEditorState;
