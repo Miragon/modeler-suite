@@ -16,6 +16,9 @@ on:
       - modelers/*/apps/confluence/**
       - modelers/*/apps/ide-editor/**
       - modelers/*/packages/**
+      # A dependency update reaches the app through the root lockfile.
+      - package.json
+      - package-lock.json
   workflow_dispatch:
 
 permissions:
@@ -46,6 +49,8 @@ jobs:
       - run: npm ci
         working-directory: extensions/confluence
       - run: npm run build
+        working-directory: extensions/confluence
+      - run: npm run check:functions
         working-directory: extensions/confluence
       - name: Deploy to Forge's staging environment and upgrade the test site
         working-directory: extensions/confluence

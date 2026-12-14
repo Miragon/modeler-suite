@@ -265,7 +265,8 @@ jobs:
         working-directory: extensions/confluence
       - run: npm run build
         working-directory: extensions/confluence
-      - run: node -e 'import("./src/generated/backend.js")'
+      - name: Load the functions in Node, as Forge's runtime does, and check every handler
+        run: npm run check:functions
         working-directory: extensions/confluence
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -w @miragon/modeler-confluence
