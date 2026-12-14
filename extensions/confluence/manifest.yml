@@ -59,6 +59,16 @@ modules:
       supportedChildTypes:
         - attachment
         - comment
+    - key: value-chain
+      title: Value Chain
+      description: A value chain diagram as content of its own, saved as .vc text.
+      resource: value-chain/editor
+      bodyType: raw
+      supportedContainerTypes:
+        - space
+      supportedChildTypes:
+        - attachment
+        - comment
   macro:
     - key: event-storming-board-embed
       title: Event Storming board
@@ -117,6 +127,21 @@ modules:
         icon: resource:context-maps;icon.svg
         openOnInsert: true
         title: Choose a Context Map
+        viewportSize: medium
+      adfExport:
+        function: model-export
+    - key: value-chain-embed
+      title: Value Chain
+      description: Embeds a Value Chain of this space, or a new one, in the page.
+      resource: value-chain/editor
+      icon: resource:value-chain;icon.svg
+      category: embed
+      layout: block
+      config:
+        resource: value-chain/picker
+        icon: resource:value-chain;icon.svg
+        openOnInsert: true
+        title: Choose a Value Chain
         viewportSize: medium
       adfExport:
         function: model-export
@@ -216,6 +241,11 @@ resources:
       picker: picker.html
   - key: context-maps
     path: static/context-maps
+    entry:
+      editor: editor.html
+      picker: picker.html
+  - key: value-chain
+    path: static/value-chain
     entry:
       editor: editor.html
       picker: picker.html

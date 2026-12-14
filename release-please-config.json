@@ -435,6 +435,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
         }
       ]
@@ -1318,6 +1323,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/value-chain-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/value-chain-schema-model']"
         }
       ]
     },
@@ -1353,6 +1363,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/editors'].dependencies['@miragon/value-chain-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/value-chain-renderer']"
         }
       ]
     },
@@ -1373,6 +1388,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/value-chain/apps/orca'].dependencies['value-chain-ide-editor']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['value-chain-ide-editor']"
         }
       ]
     },
@@ -1964,6 +1984,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].dependencies['@miragon/modeler-confluence']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-confluence']"
         }
       ]
@@ -1998,6 +2023,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/apps/confluence'].version"
+        }
+      ]
+    },
+    "modelers/value-chain/apps/confluence": {
+      "component": "value-chain-confluence",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/apps/confluence'].version"
         }
       ]
     }
