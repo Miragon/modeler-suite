@@ -146,7 +146,7 @@ describe("shareUrlForPayload", () => {
 });
 
 describe("a link that inflates past five mebibytes", () => {
-  it("is refused as a corrupt link before the whole text is read", async () => {
+  it("stops reading at the cap and reads as a corrupt link", async () => {
     const encoded = await encodeMapCompressed("a".repeat(6 * 1024 * 1024));
     await expect(decodeMapCompressed(encoded)).rejects.toThrow(RangeError);
     expect(await readHashMap(`#mz=${encoded}`)).toEqual({ kind: "corrupt" });

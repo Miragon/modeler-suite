@@ -558,7 +558,7 @@ React, no `packages/ui`.
   edit and view switch writes `#mz=<deflate-raw, base64url>&v=<view>` with `replaceState` (no
   history step, no `hashchange`), the writes of a burst (a held arrow key) at most every
   `LINK_WRITE_INTERVAL_MS` (250 ms; WebKit throws on the 101st history write within 10 s) and a
-  refused one again a second later. An empty workspace drops the hash. A pasted link
+  refused one again a second later. An empty workspace drops the hash, and a link that inflates past 5 MiB reads as broken. A pasted link
   (`hashchange`) replaces the workspace, or only opens the view it names when the text is the
   same; a broken one toasts and stays in the address bar until the next change. A start takes the
   link before the autosave, and a link whose text the autosave holds is a restore, without a

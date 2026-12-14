@@ -304,7 +304,7 @@ describe("createLinkWriter", () => {
 });
 
 describe("a link that inflates past five mebibytes", () => {
-  it("is refused as a broken link before the whole text is read", async () => {
+  it("stops reading at the cap and reads as a broken link", async () => {
     const encoded = await encodeDocument("a".repeat(6 * 1024 * 1024));
     await expect(decodeDocument(encoded)).rejects.toThrow(RangeError);
     const hash = `#mz=${encoded}`;

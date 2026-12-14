@@ -19,7 +19,7 @@ function fromBase64Url(b64: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-/** The longest text a link inflates to: a link of a few kilobytes must not freeze the tab. */
+/** The most bytes a link inflates to: a link of a few kilobytes must not freeze the tab. */
 const LONGEST_SHARED_TEXT = 5 * 1024 * 1024;
 
 async function pipe(
