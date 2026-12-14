@@ -18,9 +18,10 @@ describe("ModelSync", () => {
   async function connect(
     model: ReturnType<typeof memoryModel>,
     onConflict: SyncNotices["conflict"] = vi.fn(),
-    more: Partial<ModelSyncOptions> = {},
+    more: Partial<ModelSyncOptions> & { readable?: (text: string) => boolean } = {},
   ) {
-    const view = fakeCanvas();
+    const { readable, ...options } = more;
+    const view = fakeCanvas(readable);
     sync = new ModelSync({
       repository: model.repository,
       canvas: view.canvas,
@@ -33,7 +34,7 @@ describe("ModelSync", () => {
       },
       saveDelayMs: 100,
       pollMs: 1000,
-      ...more,
+      ...options,
     });
     await sync.ready;
     const edit = (text: string) => {
@@ -168,5 +169,28 @@ describe("ModelSync", () => {
     edit("a\nb");
     await settle(150);
     expect(onSaved).toHaveBeenCalledWith(ModelVersion.of(2));
+  });
+
+  it("never saves over a version the canvas could not read, not even when the page closes", async () => {
+    const model = memoryModel("broken");
+    const { canvas } = await connect(model, vi.fn(), { readable: (text) => text !== "broken" });
+    await sync?.flush();
+    expect(canvas.shown).toEqual([]);
+    expect(model.versions).toEqual(["broken"]);
+  });
+
+  it("keeps a version written elsewhere that the canvas cannot read, and shows the next readable one", async () => {
+    const model = memoryModel("a");
+    const { canvas, settle } = await connect(model, vi.fn(), {
+      readable: (text) => text !== "broken",
+    });
+    model.writeFromOutside("broken");
+    await settle(1000);
+    await settle(1000);
+    expect(model.versions).toEqual(["a", "broken"]);
+    model.writeFromOutside("fixed");
+    await settle(1000);
+    expect(canvas.current).toBe("fixed");
+    expect(model.versions).toEqual(["a", "broken", "fixed"]);
   });
 });

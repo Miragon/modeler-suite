@@ -54,6 +54,8 @@ export class ModelSync {
   readonly #pollMs: number;
   #saved = StoredModel.empty;
   #reconciledText = "";
+  /** The canvas refused the last text it was given and still shows an older one. */
+  #importRejected = false;
   #initialized = false;
   #disconnected = false;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -138,7 +140,9 @@ export class ModelSync {
     const first = !this.#initialized;
     try {
       const context = { first, reconciledText: this.#reconciledText };
-      if (await this.#options.canvas.importText(text, context)) this.#reconciledText = text;
+      const accepted = await this.#options.canvas.importText(text, context);
+      if (accepted) this.#reconciledText = text;
+      this.#importRejected = !accepted;
     } finally {
       this.#initialized = true;
     }
@@ -150,8 +154,12 @@ export class ModelSync {
     this.#saveTimer = setTimeout(() => void this.#enqueue(() => this.#save()), this.#saveDelayMs);
   }
 
+  /**
+   * A text the canvas refused is no edit: what the canvas still shows must never overwrite the
+   * saved version it could not read.
+   */
   #hasUnsavedEdit(): boolean {
-    return this.#reconciledText !== this.#saved.text;
+    return !this.#importRejected && this.#reconciledText !== this.#saved.text;
   }
 
   /**
@@ -171,14 +179,16 @@ export class ModelSync {
 
   /** A newer version written elsewhere becomes the base, with the user's edits merged in. */
   async #absorb(outside: StoredModel): Promise<void> {
-    const next = this.#mergedWithUserText(this.#saved.text, outside.text);
+    const next = this.#importRejected
+      ? outside.text
+      : this.#mergedWithUserText(this.#saved.text, outside.text);
     this.#saved = outside;
     if (next !== this.#reconciledText) await this.#show(next);
     if (this.#hasUnsavedEdit()) this.#scheduleSave();
   }
 
   async #save(): Promise<void> {
-    if (!this.#hasUnsavedEdit()) return;
+    if (!this.#hasUnsavedEdit() || !this.#options.canvas.canWrite()) return;
     const { repository, channel, onSaved, notices } = this.#options;
     try {
       if (!(await repository.currentVersion()).equals(this.#saved.version)) {

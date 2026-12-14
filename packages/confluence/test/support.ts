@@ -52,17 +52,22 @@ export function lineMerge(base: string, outside: string, draft: string): string 
   return [...outside.split("\n").filter((line) => !removed.has(line)), ...added].join("\n");
 }
 
-/** The canvas: what it shows, and an edit the way the shell reports one. */
-export function fakeCanvas() {
-  const state = { shown: [] as string[], current: "" };
+/**
+ * The canvas: what it shows, and an edit the way the shell reports one. Like the shell, it keeps
+ * what it showed and locks itself when it cannot read a text (`readable`).
+ */
+export function fakeCanvas(readable: (text: string) => boolean = () => true) {
+  const state = { shown: [] as string[], current: "", locked: false };
   const canvas: ModelCanvas = {
     importText: async (text) => {
+      state.locked = !readable(text);
+      if (state.locked) return false;
       state.shown.push(text);
       state.current = text;
       return true;
     },
     exportText: () => state.current,
-    canWrite: () => true,
+    canWrite: () => !state.locked,
   };
   return { state, canvas };
 }
