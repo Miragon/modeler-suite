@@ -166,8 +166,8 @@ modules:
       actionVerb: GET
       description: >
         Lists the Miragon models in Confluence that the user may read (Event Storming boards,
-        Wardley Maps, Team Topologies and Context Maps), with id, notation and title; optionally of
-        one space.
+        Wardley Maps, Team Topologies, Context Maps and Value Chains), with id, notation and title;
+        optionally of one space.
       inputs:
         spaceKey:
           title: Space key

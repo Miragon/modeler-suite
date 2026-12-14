@@ -1,4 +1,5 @@
-// The diagram's esbuild options for a Confluence editor bundle: the IDE editor's (Geist as data URLs).
+// The diagram's esbuild options for a Confluence editor bundle: the IDE editor's, as the VS Code
+// webview and the Orca plugin build it.
 import { fileURLToPath } from "node:url";
 export { editorBundle as confluenceEditorBundle } from "value-chain-ide-editor/esbuild";
 
