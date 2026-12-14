@@ -3,10 +3,15 @@
 // path of a component that released, so team-topologies'
 // lockstep release publishes all of its packages and a new package is published without a new job.
 // Nothing of a modeler in HELD_BACK is listed for a release.
+// And whether the Confluence app (extensions/confluence, Atlassian Forge) is deployed: when a shared
+// package released, or a package, the IDE editor or the apps/confluence of a notation the app
+// carries (extensions/confluence/notation-apps.mjs), since the app bundles all of them.
 //   node .github/scripts/release-plan.mjs '<paths_released of release-please-action>'
 //   node .github/scripts/release-plan.mjs --all    (every component, for the dry run)
-// Writes `npm`, `vscode` and `orca`, JSON arrays for a job matrix, to $GITHUB_OUTPUT.
+// Writes `npm`, `vscode` and `orca`, JSON arrays for a job matrix, and `forge`, true or false, to
+// $GITHUB_OUTPUT.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { notationApps } from "../../extensions/confluence/notation-apps.mjs";
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
@@ -32,6 +37,25 @@ const HELD_BACK = new Set([]);
 const eventPath = process.env.GITHUB_EVENT_PATH;
 const dryRun =
   argument === "--all" && (!eventPath || String(readJson(eventPath).inputs?.dry_run) === "true");
+
+const notationModelers = new Set(notationApps.map((app) => app.replace(/-confluence$/, "")));
+
+/** Whether the Confluence app bundles what this released component holds. */
+function inConfluenceApp(component) {
+  if (component.startsWith("packages/")) return true;
+  const [, modeler, ...rest] = component.split("/");
+  if (!component.startsWith("modelers/") || !notationModelers.has(modeler)) return false;
+  if (HELD_BACK.has(modeler) && !dryRun) return false;
+  const inside = rest.join("/");
+  return (
+    inside === "" ||
+    inside.startsWith("packages/") ||
+    inside === "apps/ide-editor" ||
+    inside === "apps/confluence"
+  );
+}
+
+const forge = released.some(inConfluenceApp);
 
 const npm = [];
 const vscode = [];
@@ -68,8 +92,11 @@ console.log(`Released components: ${released.join(", ") || "none"}`);
 console.log(`npm: ${npm.map(({ name }) => name).join(", ") || "none"}`);
 console.log(`VS Code: ${vscode.map(({ name }) => name).join(", ") || "none"}`);
 console.log(`Orca: ${orca.map(({ id }) => id).join(", ") || "none"}`);
+console.log(`Confluence (Forge): ${forge ? "deploy" : "none"}`);
 if (held.size) console.log(`Held back, released without a publish: ${[...held].join(", ")}`);
 const output = process.env.GITHUB_OUTPUT;
-const lines = `npm=${JSON.stringify(npm)}\nvscode=${JSON.stringify(vscode)}\norca=${JSON.stringify(orca)}\n`;
+const lines =
+  `npm=${JSON.stringify(npm)}\nvscode=${JSON.stringify(vscode)}\norca=${JSON.stringify(orca)}\n` +
+  `forge=${forge}\n`;
 if (output) appendFileSync(output, lines);
 else process.stdout.write(lines);
