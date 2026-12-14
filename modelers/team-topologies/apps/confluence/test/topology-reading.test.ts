@@ -28,4 +28,18 @@ describe("TopologyReading", () => {
     ]);
     expect(new TopologyReading("{ not json").findings()).toHaveLength(1);
   });
+
+  it("reads an empty text as an empty diagram, without findings", () => {
+    const reading = new TopologyReading("");
+    expect(reading.findings()).toEqual([]);
+    expect(reading.outline().sections).toEqual([]);
+  });
+
+  it("names a team without a label as unnamed, instead of leaving a gap", () => {
+    const document = JSON.parse(SAMPLE) as { nodes: { type: string; label: string }[] };
+    const first = document.nodes.find((node) => node.type === "stream-aligned");
+    if (first) first.label = "";
+    const teams = new TopologyReading(JSON.stringify(document)).teams();
+    expect(teams).toContain("Stream-aligned: (unnamed team), Product Discovery, Order Fulfilment");
+  });
 });

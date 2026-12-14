@@ -44,7 +44,7 @@ export class TopologyReading {
     if (!this.#parsed.ok) return [];
     const { nodes } = this.#parsed.document;
     return TEAM_TYPES.flatMap((type) => {
-      const names = nodes.filter((node) => node.type === type).map((node) => node.label);
+      const names = nodes.filter((node) => node.type === type).map(TopologyReading.#name);
       return names.length > 0 ? [`${TEAM_TYPE_SPECS[type].label}: ${names.join(", ")}`] : [];
     });
   }
@@ -57,10 +57,15 @@ export class TopologyReading {
       const mode = INTERACTION_MODE_SPECS[interaction.mode].label;
       const parties = nodes.filter((node) => TopologyReading.#overlap(node, interaction));
       const between =
-        parties.length > 0 ? ` between ${parties.map((node) => node.label).join(" and ")}` : "";
+        parties.length > 0 ? ` between ${parties.map(TopologyReading.#name).join(" and ")}` : "";
       const label = interaction.label ? ` (${interaction.label})` : "";
       return `${mode}${between}${label}`;
     });
+  }
+
+  /** A team without a label still shows up, so the outline leaves no gap in a list of names. */
+  static #name(node: { label: string }): string {
+    return node.label.trim() || "(unnamed team)";
   }
 
   static #overlap(a: Placed, b: Placed): boolean {
