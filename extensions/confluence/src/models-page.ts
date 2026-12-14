@@ -6,6 +6,7 @@ import {
   ModelChooser,
   ModelLibrary,
   PictureAttachment,
+  PictureLoader,
   type ConfluenceNotation,
   type ModelSummary,
 } from "@miragon/modeler-confluence";
@@ -79,7 +80,9 @@ export class MacroPicker {
       models: new CustomContentModels(forge.client, forge.contentTypeOf(this.#notation)),
       spaceId: await MacroPicker.#spaceId(context, forge),
       iconUrl: "icon.svg",
-      picturesOf: (model) => new PictureAttachment(forge.client, model.id),
+      pictures: new PictureLoader({
+        picturesOf: (model) => new PictureAttachment(forge.client, model),
+      }),
       onChoose: (model) =>
         view.submit({ config: { contentId: model.id.value, title: model.title } }),
     }).render();
