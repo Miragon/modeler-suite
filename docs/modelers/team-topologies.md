@@ -38,7 +38,7 @@ Team Topologies comes sixth in the suite: it answers _who_ owns each bounded con
 
 ![The Team Topologies Modeler in VS Code: the streaming platform topology on the left, its .tt text on the right](/shots/team-topologies/vscode-side-by-side.png)
 
-A `.tt` or `.ttm.json` file is small, stable JSON that diffs cleanly. Teams are nodes, and each interaction is a shape placed over the boundary between the teams it relates. An editable `*.tt.png` drops into a wiki or a README and still opens as a diagram.
+A `.tt` or `.ttm.json` file is small, stable JSON that diffs cleanly. Teams are nodes, and each interaction is a shape placed over the boundary between the teams it relates. An editable `*.tt.png` drops into a wiki or a README and still opens as a diagram. The [.tt format](/modelers/team-topologies/format) describes every field.
 
 ```json
 "interactions": [
@@ -67,5 +67,6 @@ A `.tt` or `.ttm.json` file is small, stable JSON that diffs cleanly. Teams are 
 
 ## Next steps
 
+- [The .tt format](/modelers/team-topologies/format): every team type, interaction mode and field of a `.tt` file, with examples.
 - The [README of the Team Topologies modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies#readme): the notation, the file format and the npm packages.
 - [Build from source](/build-from-source): build and run every modeler from the repository.

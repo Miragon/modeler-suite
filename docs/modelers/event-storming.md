@@ -37,7 +37,7 @@ Event Storming comes fourth in the suite: it answers _what happens_ in the domai
 
 ![The Event Storming Modeler in VS Code: the checkout and shipping board on the left, its .storm text on the right](/shots/event-storming/vscode-side-by-side.png)
 
-A `.storm` file has one line per sticky, `<kind> <Name> [x, y]`, and one per arrow, `A -> B`. Edit the board or the text, and the other side follows. Lines the board can't use stay in the file as written.
+A `.storm` file has one line per sticky, `<kind> <Name> [x, y]`, and one per arrow, `A -> B`. Edit the board or the text, and the other side follows. Lines the board can't use stay in the file as written. The [.storm format](/modelers/event-storming/format) describes every line and suffix.
 
 ```text
 title Checkout and Shipping
@@ -62,5 +62,6 @@ Place Order -> #agg_order_place
 
 ## Next steps
 
+- [The .storm format](/modelers/event-storming/format): every sticky, suffix and setting of a `.storm` file, with examples.
 - The [README of the Event Storming modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming#readme): the notation, the file format and the npm packages.
 - [Build from source](/build-from-source): build and run every modeler from the repository.

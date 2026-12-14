@@ -38,7 +38,7 @@ The map comes third in the suite: it answers _where_ to invest. The [Value Chain
 
 ![The Wardley Mapping Modeler in VS Code: the online grocery map on the left, its .wmap text on the right](/shots/wardley-maps/vscode-side-by-side.png)
 
-A `.wmap` or `.owm` file is the [OWM DSL](https://docs.onlinewardleymaps.com/) of onlinewardleymaps.com, read and written losslessly. Maps from there open unchanged. Edit the map on the canvas, and only the lines you touched change: comments, blank lines and order stay as you wrote them.
+A `.wmap` or `.owm` file is the [OWM DSL](https://docs.onlinewardleymaps.com/) of onlinewardleymaps.com, read and written losslessly. Maps from there open unchanged. Edit the map on the canvas, and only the lines you touched change: comments, blank lines and order stay as you wrote them. The [OWM format](/modelers/wardley-maps/format) describes every statement.
 
 ```text
 title Online Grocery
@@ -67,5 +67,6 @@ In your own app: `npm install @miragon/wardley-renderer`
 
 ## Next steps
 
+- [The OWM format](/modelers/wardley-maps/format): every statement, suffix and setting of a `.wmap` file, with examples.
 - The [README of the Wardley Maps modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps#readme): the notation, the file format and the npm packages.
 - [Build from source](/build-from-source): build and run every modeler from the repository.
