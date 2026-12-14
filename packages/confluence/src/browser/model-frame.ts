@@ -34,6 +34,7 @@ export interface ModelFrameOptions<M extends IdeCollaborativeModeler> {
 export class ModelFrame<M extends IdeCollaborativeModeler> {
   readonly editor: IdeEditorHandle<M>;
   readonly #definition: IdeEditorDefinition<M>;
+  readonly #host: ConfluenceEditorHost;
 
   private constructor(options: ModelFrameOptions<M>) {
     const { notation, pictures } = options;
@@ -41,7 +42,7 @@ export class ModelFrame<M extends IdeCollaborativeModeler> {
     const pictureRefresh = pictures
       ? new PictureRefresh({ pictures, render: () => this.#renderPicture() })
       : undefined;
-    const host: ConfluenceEditorHost = new ConfluenceEditorHost({
+    this.#host = new ConfluenceEditorHost({
       repository: options.repository,
       merge: notation.merge,
       flags: options.flags,
@@ -51,13 +52,18 @@ export class ModelFrame<M extends IdeCollaborativeModeler> {
       onOpenedForEditing: pictureRefresh
         ? (version) => void pictureRefresh.opened(version)
         : undefined,
-      fullScreen: options.fullScreen?.(() => host.flush()),
+      fullScreen: options.fullScreen?.(() => this.flush()),
     });
-    this.editor = mountIdeEditor(host, options.editor);
+    this.editor = mountIdeEditor(this.#host, options.editor);
   }
 
   static mount<M extends IdeCollaborativeModeler>(options: ModelFrameOptions<M>): ModelFrame<M> {
     return new ModelFrame(options);
+  }
+
+  /** Uploads a pending edit now, before the frame leaves its model. */
+  flush(): Promise<void> {
+    return this.#host.flush();
   }
 
   /** The PNG of the editor's own export, the picture page exports show. */
