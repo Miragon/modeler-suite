@@ -13,4 +13,4 @@ export {
 } from "../confluence/index.js";
 export { AdfDocument } from "./adf-document.js";
 export { ModelTools, type ModelToolsOptions, type ModelToolsPlatform } from "./model-tools.js";
-export { PageExport } from "./page-export.js";
+export { PageExport, type EmbeddedModel } from "./page-export.js";

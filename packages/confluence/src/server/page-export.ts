@@ -6,10 +6,18 @@ import {
 } from "../confluence/index.js";
 import { AdfDocument } from "./adf-document.js";
 
+/** Which model a macro embeds, and the page or blog post it sits on. */
+export interface EmbeddedModel {
+  readonly modelId: string | undefined;
+  readonly pageId: string | undefined;
+}
+
 /**
  * An embedded model in a page's PDF and Word export and in the page history. The export cannot
  * run the canvas: it shows the picture the model keeps of itself, then the notation's outline. It
- * reads as the app, since an export may run without a user.
+ * reads as the app, since an export may run without a user. The app can read every space, so it
+ * exports only a model of the page's own space: whoever exports the page can read that space,
+ * while a macro pointed at another space's model would hand that model to them.
  */
 export class PageExport {
   readonly #client: ConfluenceClient;
@@ -20,17 +28,26 @@ export class PageExport {
     this.#notations = notations;
   }
 
-  async adf(modelId: string | undefined): Promise<AdfDocument> {
+  async adf({ modelId, pageId }: EmbeddedModel): Promise<AdfDocument> {
     if (!modelId) return new AdfDocument().paragraph("No model chosen yet.");
     const id = ModelId.of(modelId);
     try {
-      const [details, picture] = await Promise.all([
+      if (!pageId) {
+        return new AdfDocument().paragraph("The export could not tell which page the model is on.");
+      }
+      const [details, pageSpaceId] = await Promise.all([
         new CustomContentModel(this.#client, id).details(),
-        new PictureAttachment(this.#client, id).download().catch((error: unknown) => {
+        this.#spaceOf(pageId),
+      ]);
+      if (details.spaceId !== pageSpaceId) {
+        return new AdfDocument().paragraph("This model belongs to another space.");
+      }
+      const picture = await new PictureAttachment(this.#client, id)
+        .download()
+        .catch((error: unknown) => {
           console.warn("modeler-confluence: no picture for the export", error);
           return undefined;
-        }),
-      ]);
+        });
       const notation = this.#notationOf(details.type);
       const document = new AdfDocument().heading(
         3,
@@ -46,6 +63,15 @@ export class PageExport {
       console.error("modeler-confluence: export failed", error);
       return new AdfDocument().paragraph("The model could not be read for the export.");
     }
+  }
+
+  /** The space of a page, or of a blog post: a macro sits on either. */
+  async #spaceOf(pageId: string): Promise<string> {
+    const id = encodeURIComponent(pageId);
+    const page = await this.#client.call(`/wiki/api/v2/pages/${id}`);
+    const reply =
+      page.status === 404 ? await this.#client.call(`/wiki/api/v2/blogposts/${id}`) : page;
+    return reply.json<{ spaceId: string }>("read the exported page").spaceId;
   }
 
   #notationOf(type: string): ConfluenceNotation | undefined {
