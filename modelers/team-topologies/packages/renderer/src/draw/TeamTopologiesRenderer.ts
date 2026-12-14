@@ -39,7 +39,7 @@ import {
   LINE_HEIGHT,
   flowHeadWidth,
   labelLayout,
-  wrapLabel,
+  labelLines,
   type LabelLayout,
 } from "./label-layout.js";
 import {
@@ -256,7 +256,7 @@ export default class TeamTopologiesRenderer extends BaseRenderer {
 
   private appendLabel(visuals: SVGElement, text: string, layout: LabelLayout): void {
     const { box, fontSize } = layout;
-    const lines = wrapLabel(text, box.width, fontSize);
+    const lines = labelLines(text, layout);
     const lineHeight = fontSize * LINE_HEIGHT;
     const centred = layout.align === "center";
     const x = centred ? box.x + box.width / 2 : box.x;
@@ -274,7 +274,7 @@ export default class TeamTopologiesRenderer extends BaseRenderer {
         "text-anchor": centred ? "middle" : "start",
         "dominant-baseline": "central",
         "font-weight": layout.fontWeight,
-        ...(layout.letterSpacing ? { "letter-spacing": layout.letterSpacing } : {}),
+        ...(layout.letterSpacingEm ? { "letter-spacing": `${layout.letterSpacingEm}em` } : {}),
       });
       t.textContent = ln;
       svgAppend(visuals, t);

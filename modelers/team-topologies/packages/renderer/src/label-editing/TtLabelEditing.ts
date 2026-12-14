@@ -160,7 +160,7 @@ export default class TtLabelEditing {
     Object.assign(editor.style, {
       fontFamily: FONT.family,
       fontWeight: layout.fontWeight,
-      letterSpacing: layout.letterSpacing ?? "normal",
+      letterSpacing: layout.letterSpacingEm ? `${layout.letterSpacingEm}em` : "normal",
       lineHeight: String(LINE_HEIGHT),
       color: layout.fill,
       textAlign: centred ? "center" : "left",

@@ -80,8 +80,10 @@ const TEAM_STACKING_TIER = {
   enabling: 3,
 };
 
-// Mirrors the renderer's label layout (draw/label-layout.ts). The wrap is character-count based
-// there too, so this estimate predicts the same line breaks the canvas shows.
+// Mirrors the renderer's label layout (draw/label-layout.ts). The canvas wraps by the measured
+// widths of Geist's glyphs; Node has no canvas, so this estimates every character at 0.58 em. That
+// errs wide for mixed-case text, which then warns a little before the canvas runs out of room, and
+// narrow for text in capitals (about 0.74 em), whose overflow it may miss.
 const LABEL_INSET = 10;
 const ANNOTATION_PADDING = { left: 10, right: 6, top: 6, bottom: 6 };
 const LINE_HEIGHT = 1.2;
