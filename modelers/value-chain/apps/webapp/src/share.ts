@@ -19,9 +19,32 @@ function fromBase64Url(base64: string): Uint8Array {
   return Uint8Array.from(atob(normalized), (character) => character.charCodeAt(0));
 }
 
-async function pipe(bytes: Uint8Array, stream: ReadableWritablePair): Promise<Uint8Array> {
-  const piped = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
-  return new Uint8Array(await new Response(piped).arrayBuffer());
+/** The most bytes a link inflates to: a link of a few kilobytes must not freeze the tab. */
+const LONGEST_SHARED_TEXT = 5 * 1024 * 1024;
+
+async function pipe(
+  bytes: Uint8Array,
+  stream: ReadableWritablePair,
+  longest = Number.POSITIVE_INFINITY,
+): Promise<Uint8Array> {
+  const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(stream).getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    length += read.value.length;
+    if (length > longest) {
+      await reader.cancel();
+      throw new RangeError(`the shared diagram is longer than ${longest} bytes`);
+    }
+    chunks.push(read.value);
+  }
+  const joined = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return joined;
 }
 
 /** UTF-8 -> deflate-raw -> URL-safe Base64. A diagram's JSON shrinks by about 5 to 10 times. */
@@ -32,7 +55,11 @@ export async function encodeDocument(text: string): Promise<string> {
 
 /** URL-safe Base64 -> inflate -> UTF-8. */
 export async function decodeDocument(encoded: string): Promise<string> {
-  const inflated = await pipe(fromBase64Url(encoded), new DecompressionStream("deflate-raw"));
+  const inflated = await pipe(
+    fromBase64Url(encoded),
+    new DecompressionStream("deflate-raw"),
+    LONGEST_SHARED_TEXT,
+  );
   return new TextDecoder().decode(inflated);
 }
 

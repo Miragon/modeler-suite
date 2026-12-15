@@ -72,3 +72,13 @@ describe("shareUrl", () => {
     expect(await decodeDocument(url.slice(url.indexOf("#mz=") + 4))).toBe(EXAMPLE_DOCUMENT);
   });
 });
+
+describe("a link that inflates past five mebibytes", () => {
+  it("stops reading at the cap and reads as a broken link", async () => {
+    const encoded = await encodeDocument("a".repeat(6 * 1024 * 1024));
+    await expect(decodeDocument(encoded)).rejects.toThrow(RangeError);
+    stubLocation({ hash: `#mz=${encoded}` });
+    expect(await readHashDocument()).toBeNull();
+    expect(hashHoldsDocument()).toBe(true);
+  });
+});

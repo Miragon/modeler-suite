@@ -305,7 +305,7 @@ passed on the VSIX it uploads) is in the suite's
   warnings. `index.html` is static `data-cd-theme="light"`; the Vite plugin puts `webHeadMarkup`
   in place of `<!-- miragon-mode -->`. It runs `createCollaborativeModeler` (canvas undo keys on), autosaves
   the canonical JSON in `localStorage` and writes a share link (`#mz=`, deflate-raw) only on Share;
-  the address bar keeps it only while it holds the diagram on the canvas. Replacing a diagram
+  the address bar keeps it only while it holds the diagram on the canvas. A link that inflates past 5 MiB reads as broken. Replacing a diagram
   offers Undo instead of `confirm()`. `window.__valueChainApp` (shell, modeler, connection,
   `destroy()`) is the e2e handle.
 - Write comments only for constraints the code cannot express itself.
