@@ -1,4 +1,4 @@
-import type { ConfluenceNotation, ModelPictures } from "../core/index.js";
+import type { ConfluenceNotation, PictureLoader } from "../core/index.js";
 import type { CustomContentModels, ModelSummary } from "../confluence/index.js";
 import { updatedLabel } from "./updated-label.js";
 
@@ -10,8 +10,8 @@ export interface ModelChooserOptions {
   spaceId: string;
   /** The icon the app shows for the notation, beside a model without a picture. */
   iconUrl: string;
-  /** Where a model keeps its picture: the list shows it small, once it has loaded. */
-  picturesOf?: ((model: ModelSummary) => ModelPictures) | undefined;
+  /** Loads the models' pictures: the list shows each small once it has come into view and loaded. */
+  pictures?: PictureLoader | undefined;
   /** What choosing a model does: embed it (macro settings). */
   onChoose(model: ModelSummary): void | Promise<void>;
 }
@@ -24,6 +24,8 @@ export class ModelChooser {
   readonly #options: ModelChooserOptions;
   readonly #list = Object.assign(document.createElement("ul"), { className: "choices" });
   readonly #status = Object.assign(document.createElement("p"), { className: "status" });
+  readonly #thumbsInView = new IntersectionObserver((entries) => this.#loadPictures(entries));
+  readonly #modelOfThumb = new WeakMap<Element, ModelSummary>();
   #models: ModelSummary[] = [];
   #query = "";
 
@@ -33,7 +35,7 @@ export class ModelChooser {
     options.root.replaceChildren(this.#search(), this.#status, this.#list, this.#newForm());
   }
 
-  /** Lists the space's models, newest first, and loads their pictures one by one. */
+  /** Lists the space's models, newest first; their pictures load as they come into view. */
   async render(): Promise<void> {
     const { models, spaceId } = this.#options;
     this.#models = (await models.list(spaceId)).sort(
@@ -57,6 +59,7 @@ export class ModelChooser {
 
   #show(): void {
     const shown = this.#models.filter((model) => model.title.toLowerCase().includes(this.#query));
+    this.#thumbsInView.disconnect();
     this.#list.replaceChildren(...shown.map((model) => this.#item(model)));
     this.#status.textContent =
       this.#models.length === 0
@@ -92,15 +95,26 @@ export class ModelChooser {
     choose.append(thumb, text);
     choose.addEventListener("click", () => void this.#options.onChoose(model));
     item.append(choose);
-    void this.#loadPicture(model, thumb);
+    if (this.#options.pictures) {
+      this.#modelOfThumb.set(thumb, model);
+      this.#thumbsInView.observe(thumb);
+    }
     return item;
   }
 
+  #loadPictures(entries: readonly IntersectionObserverEntry[]): void {
+    for (const { isIntersecting, target } of entries) {
+      const model = this.#modelOfThumb.get(target);
+      if (!isIntersecting || !model) continue;
+      this.#thumbsInView.unobserve(target);
+      void this.#loadPicture(model, target);
+    }
+  }
+
   /** A picture that does not load leaves the notation's icon in place. */
-  async #loadPicture(model: ModelSummary, thumb: HTMLElement): Promise<void> {
-    const picture = await this.#options
-      .picturesOf?.(model)
-      .download()
+  async #loadPicture(model: ModelSummary, thumb: Element): Promise<void> {
+    const picture = await this.#options.pictures
+      ?.load(model.id, model.version)
       .catch(() => undefined);
     if (!picture) return;
     thumb.replaceChildren(

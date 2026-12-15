@@ -15,14 +15,14 @@ Every Miragon modeler in Confluence Cloud, without knowing any notation: the edi
 
 ## Structure
 
-| Folder                                       | What                                                                                                                   | Depends on                                 |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| [`src/core`](src/core/README.md)             | Value objects, ports, the use cases `ModelSync`, `AgentModelSave`, `PictureRefresh`, and the `ConfluenceNotation` port | `@miragon/modeler-api` (types)             |
-| [`src/confluence`](src/confluence/README.md) | Confluence's REST API: `ConfluenceClient`, `CustomContentModels`, `PictureAttachment`, `ConfluenceSpaces`              | core                                       |
-| [`src/browser`](src/browser/README.md)       | A modeler's editor in a Confluence frame: `ConfluenceEditorHost`, `ModelFrame`, `ModelChooser`, the editor page        | core, confluence, `@miragon/modeler-shell` |
-| [`src/server`](src/server/README.md)         | What Forge functions run, without DOM: `ModelTools` (MCP), `PageExport` and `AdfDocument` (ADF)                        | core, confluence                           |
-| [`src/testing`](src/testing/README.md)       | The local harness: a fake Confluence page and API, and the ports for an editor frame in it                             | core, confluence, browser                  |
-| `src/build`                                  | `bundleModelEditor`: one notation's editor bundle with the editor page                                                 | esbuild                                    |
+| Folder                                       | What                                                                                                                                    | Depends on                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| [`src/core`](src/core/README.md)             | Value objects, ports, the use cases `ModelSync`, `AgentModelSave`, `PictureRefresh`, `PictureLoader`, and the `ConfluenceNotation` port | `@miragon/modeler-api` (types)             |
+| [`src/confluence`](src/confluence/README.md) | Confluence's REST API: `ConfluenceClient`, `CustomContentModels`, `PictureAttachment`, `ConfluenceSpaces`                               | core                                       |
+| [`src/browser`](src/browser/README.md)       | A modeler's editor in a Confluence frame: `ConfluenceEditorHost`, `ModelFrame`, `ModelChooser`, the editor page                         | core, confluence, `@miragon/modeler-shell` |
+| [`src/server`](src/server/README.md)         | What Forge functions run, without DOM: `ModelTools` (MCP), `PageExport` and `AdfDocument` (ADF)                                         | core, confluence                           |
+| [`src/testing`](src/testing/README.md)       | The local harness: a fake Confluence page and API, and the ports for an editor frame in it                                              | core, confluence, browser                  |
+| `src/build`                                  | `bundleModelEditor`: one notation's editor bundle with the editor page                                                                  | esbuild                                    |
 
 Dependencies point inward: `browser`, `server` and `testing` → `confluence` → `core`, and another folder is used through its `index.ts` only. Nothing here imports `@forge/*` or a notation: the Forge app hands in its access to Confluence (`ConfluenceFetch`), its realtime (`ModelChannel`), its flags (`ConfluenceFlags`) and what an editor may ask of the frame (`EditorPlatform`: opening a link outside Confluence). `.dependency-cruiser.cjs` holds these rules (`npm run depcruise`, part of `lint`), and `test/confluence-boundaries.test.ts` at the root checks that each rule still rejects an import it forbids.
 
