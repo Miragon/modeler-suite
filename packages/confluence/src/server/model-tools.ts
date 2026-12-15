@@ -1,7 +1,7 @@
 import {
   AgentModelSave,
   type AgentSaveResult,
-  ContentType,
+  type ContentType,
   ModelId,
   ModelVersion,
   type ConfluenceNotation,
@@ -11,7 +11,6 @@ import {
   ConfluenceSpaces,
   CustomContentModel,
   CustomContentModels,
-  type ModelDetails,
 } from "../confluence/index.js";
 import { MarkdownCodeBlock } from "./markdown-code-block.js";
 
@@ -29,6 +28,9 @@ export interface ModelToolsOptions {
   notations: readonly ConfluenceNotation[];
   platform: ModelToolsPlatform;
 }
+
+const notOneOfThisAppsModels = (id: ModelId) =>
+  `${id.value} is not one of this app's models. List models names the models it can read and save.`;
 
 /**
  * The app's MCP tools for every notation: list the models a user may read, get one as text, save
@@ -56,7 +58,11 @@ export class ModelTools {
   }
 
   async get(id: string): Promise<string> {
-    const { details, notation } = await this.#find(ModelId.of(id));
+    const modelId = ModelId.of(id);
+    const model = new CustomContentModel(this.#options.client, modelId);
+    const notation = this.#notationOf(await model.type());
+    if (!notation) return notOneOfThisAppsModels(modelId);
+    const details = await model.details();
     const version = details.stored.version.number;
     return [
       `# ${details.title} (${notation.name} ${details.id.value}, version ${version})`,
@@ -71,9 +77,11 @@ export class ModelTools {
 
   async save(id: string, text: string, baseVersion: number): Promise<string> {
     const modelId = ModelId.of(id);
-    const { notation } = await this.#find(modelId);
+    const model = new CustomContentModel(this.#options.client, modelId);
+    const notation = this.#notationOf(await model.type());
+    if (!notation) return notOneOfThisAppsModels(modelId);
     const result = await new AgentModelSave({
-      repository: this.#models(notation).model(modelId),
+      repository: model,
       merge: notation.merge,
       findings: (candidate) => notation.findings(candidate),
     }).save(text, ModelVersion.of(baseVersion));
@@ -88,13 +96,11 @@ export class ModelTools {
     );
   }
 
-  /** The model with its notation, told by the module key in its content type. */
-  async #find(id: ModelId): Promise<{ details: ModelDetails; notation: ConfluenceNotation }> {
-    const details = await new CustomContentModel(this.#options.client, id).details();
-    const moduleKey = ContentType.moduleKeyOf(details.type);
-    const notation = this.#options.notations.find((each) => each.moduleKey === moduleKey);
-    if (!notation) throw new Error(`${id.value} is no model of this app (${details.type})`);
-    return { details, notation };
+  /** The notation whose content type, in this installation, is the given one. */
+  #notationOf(type: string): ConfluenceNotation | undefined {
+    return this.#options.notations.find((notation) =>
+      this.#options.platform.contentTypeOf(notation).matches(type),
+    );
   }
 
   #describe(id: ModelId, result: AgentSaveResult, notation: ConfluenceNotation): string {

@@ -19,7 +19,6 @@ export interface ModelSummary {
 
 /** A model with what Confluence knows about it besides its text. */
 export interface ModelDetails extends ModelSummary {
-  readonly type: string;
   readonly stored: StoredModel;
   /** The model's address in Confluence, when Confluence names it. */
   readonly url: string | undefined;
@@ -86,12 +85,16 @@ export class CustomContentModel implements ModelRepository {
     return this.#stored(await this.#get(`body-format=raw&version=${version.number}`));
   }
 
+  /** The custom content's type, read without its text. */
+  async type(): Promise<string> {
+    return (await this.#client.getJson<CustomContent>(this.#path, "read the model")).type;
+  }
+
   async details(): Promise<ModelDetails> {
     const content = await this.#get("body-format=raw");
     const { webui, base } = content._links ?? {};
     return {
       ...summary(content),
-      type: content.type,
       stored: this.#stored(content),
       url: webui ? `${base ?? ""}${webui}` : undefined,
     };
