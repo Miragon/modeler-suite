@@ -9,7 +9,8 @@ import { HarnessFlags } from "./harness-flags.js";
  * Forge's stand-ins for an editor frame in the local harness, from the frame's URL: REST calls to
  * the harness server (which answers like Confluence), realtime as a `BroadcastChannel`, flags and
  * the full screen modal on the fake page. Its fields are what `ModelFrame.mount` takes, and the
- * platform a notation's `createConfluenceEditor` takes.
+ * platform a notation's `createConfluenceEditor` takes. The fake page holds one model, so no other
+ * model opens by its title.
  */
 export class HarnessPorts {
   readonly repository: CustomContentModel;
@@ -18,6 +19,8 @@ export class HarnessPorts {
   readonly flags = new HarnessFlags();
   readonly platform: EditorPlatform = {
     openExternalLink: (url) => void window.open(url, "_blank", "noopener"),
+    openModelTitled: async () => false,
+    flags: this.flags,
   };
   readonly fullScreen: (flush: () => Promise<void>) => FullScreenOptions;
 

@@ -40,4 +40,24 @@ describe("CustomContentModels", () => {
     expect(listed.at(-1)?.title).toBe("Model 101");
     expect(asked[1]).toBe("/wiki/api/v2/custom-content?type=t&cursor=abc");
   });
+
+  it("finds the model of a space by its title, case ignored, and none for a title it lacks", async () => {
+    const asked: string[] = [];
+    const client = new ConfluenceClient(async (path) => {
+      asked.push(path);
+      const text = JSON.stringify({
+        results: [content(1), { ...content(2), title: "Tea Shop" }],
+      });
+      return {
+        ok: true,
+        status: 200,
+        text: async () => text,
+        arrayBuffer: async () => new ArrayBuffer(0),
+      };
+    });
+    const models = new CustomContentModels(client, new ContentType("app", "env", "wardley-map"));
+    expect((await models.titled("7", "tea shop"))?.id.value).toBe("2");
+    expect(await models.titled("7", "Kettle")).toBeUndefined();
+    expect(asked[0]).toContain("space-id=7");
+  });
 });

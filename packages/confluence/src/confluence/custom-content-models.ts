@@ -155,6 +155,12 @@ export class CustomContentModels {
     return models;
   }
 
+  /** The model of the space whose title is `title`, case ignored. */
+  async titled(spaceId: string, title: string): Promise<ModelSummary | undefined> {
+    const wanted = title.trim().toLowerCase();
+    return (await this.list(spaceId)).find((model) => model.title.trim().toLowerCase() === wanted);
+  }
+
   async create(spaceId: string, title: string, text: string): Promise<ModelSummary> {
     const created = await this.#client.sendJson<CustomContent>(
       "/wiki/api/v2/custom-content",
