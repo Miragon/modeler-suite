@@ -214,11 +214,13 @@ write or check the file:
   form, with the `baseVersion` that `get_model_content` returned. The rules of this skill still
   hold, and so does changing only what was asked.
 - **Check** it with `validate` (or `validate_model` before a save) instead of the checker, and fix
-  every error it reports.
+  every error and warning it reports. Where the server outlines the model (`get_outline`), compare
+  the teams each interaction relates there with the list from step 1, as you would the checker's
+  readings.
 - **Show** it with the server's open tool (`open_team_topology_modeler`).
 
 Never write the file or run the checker on it yourself there: the server keeps the file and checks
-every save, and some servers deny your own tools on model files. Without such a server, write the
+every save, and some hosts deny your own tools on model files. Without such a server, write the
 file and run the checker as this skill says.
 
 ## The checker
