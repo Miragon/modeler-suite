@@ -35,7 +35,7 @@ by their code, never by their words.
 import { parseDSLWithDiagnostics } from "@miragon/wardley-dsl";
 
 const { diagnostics } = parseDSLWithDiagnostics(fileText);
-const missing = diagnostics.filter((finding) => finding.code === "link-target-not-found");
+const missing = diagnostics.filter((finding) => finding.code === "link-element-not-found");
 ```
 
 `PARSE_DIAGNOSTIC_CODES` lists every code, and `ParseDiagnosticCode` is their union. Diagnostics stop
@@ -48,7 +48,7 @@ nothing: the map holds what could be read, and the table says what became of the
 | `link-missing-name`                | a link (`->`, `+>`, …) lacks a name on one side; kept as written                                                                                       |
 | `flow-without-direction`           | a flow value `+'…'` has no `>`, `<` or `<>`; kept as written                                                                                           |
 | `unreadable-number`                | a number in a coordinate, range, height or label offset cannot be read; ignored                                                                        |
-| `link-target-not-found`            | a link names an element that no line declares; kept as written                                                                                         |
+| `link-element-not-found`           | a link names, on either side, an element that no line declares; kept as written                                                                        |
 | `link-read-as-statement`           | a link-shaped line that starts with a keyword (`Title Search +> X`) names an undeclared element on its right, so it is read as the keyword's statement |
 | `evolve-component-not-found`       | an `evolve` names no component; kept as written, and the message says where a `(build)` or `inertia` in the name belongs                               |
 | `method-component-not-found`       | a standalone `build`, `buy` or `outsource` names no component; kept as written                                                                         |

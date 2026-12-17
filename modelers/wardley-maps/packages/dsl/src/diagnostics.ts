@@ -18,7 +18,7 @@ export const PARSE_DIAGNOSTIC_CODES = [
   "link-missing-name",
   "flow-without-direction",
   "unreadable-number",
-  "link-target-not-found",
+  "link-element-not-found",
   "link-read-as-statement",
   "evolve-component-not-found",
   "method-component-not-found",

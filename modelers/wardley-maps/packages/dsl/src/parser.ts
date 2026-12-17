@@ -1202,7 +1202,7 @@ class MapReader {
       (name) => this.idOfName(name),
       (link, missing) => {
         this.keepLine(link.raw, link.lineNo, link.text);
-        this.diag("link-target-not-found", `Link: "${missing}" not found`, link.lineNo, link.text);
+        this.diag("link-element-not-found", `Link: "${missing}" not found`, link.lineNo, link.text);
       },
       (link) => link.label && this.readText(link.label, link.lineNo, link.text),
       (edge, link) => edgeLineById.set(edge.id, link.lineNo),

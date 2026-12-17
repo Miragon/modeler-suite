@@ -25,7 +25,7 @@ describe.each([
         line: 3,
         message: 'Link: "Ghost" not found',
         text: "Kettle -> Ghost",
-        code: "link-target-not-found",
+        code: "link-element-not-found",
       },
     ]);
     expect(sourceMap.primaryLineOf.get("element:cmp_kettle")).toBe(2);

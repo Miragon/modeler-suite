@@ -89,7 +89,12 @@ const SITES: readonly Site[] = [
   [
     "a link to a name nothing declares",
     map("component A [0.5, 0.5]", "A -> Ghost"),
-    [[3, "link-target-not-found", 'Link: "Ghost" not found']],
+    [[3, "link-element-not-found", 'Link: "Ghost" not found']],
+  ],
+  [
+    "a link from a name nothing declares",
+    map("component B [0.5, 0.5]", "Ghost -> B"),
+    [[3, "link-element-not-found", 'Link: "Ghost" not found']],
   ],
   [
     "a link read as its keyword's statement",
@@ -532,7 +537,7 @@ const MESSAGE_PATTERNS: Record<ParseDiagnosticCode, RegExp> = {
   "link-missing-name": /^Link needs a name on both sides$/,
   "flow-without-direction": /^Flow \+'[^']*' has no direction: add ">", "<" or "<>"$/,
   "unreadable-number": /^Unreadable number in "[\s\S]*": ignored$/,
-  "link-target-not-found": /^Link: "[\s\S]*" not found$/,
+  "link-element-not-found": /^Link: "[\s\S]*" not found$/,
   "link-read-as-statement": /^Link: "[\s\S]*" not found; read as a "[a-z-]+" statement$/,
   "evolve-component-not-found":
     /^evolve: component "[\s\S]*" not found(; for component "[\s\S]*", write "[\s\S]*" (after the target|on its component line))?$/,
