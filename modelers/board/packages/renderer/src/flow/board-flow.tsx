@@ -6,7 +6,7 @@
 import {
   absoluteBox,
   type BoardView,
-  type Box,
+  facingSides,
   type Point,
   type Side,
   SIDES,
@@ -313,24 +313,6 @@ export function useBoard(store: BoardStore, armedId: string | null): BoardFlow {
     onConnect,
     onDelete,
   };
-}
-
-const centre = (box: Box): { x: number; y: number } => ({
-  x: box.x + box.width / 2,
-  y: box.y + box.height / 2,
-});
-
-/** the two sides that face each other, for an arrow nobody drew */
-function facingSides(from: Box, to: Box): { sourceHandle: Side; targetHandle: Side } {
-  const [a, b] = [centre(from), centre(to)];
-  if (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)) {
-    return b.x >= a.x
-      ? { sourceHandle: "right", targetHandle: "left" }
-      : { sourceHandle: "left", targetHandle: "right" };
-  }
-  return b.y >= a.y
-    ? { sourceHandle: "bottom", targetHandle: "top" }
-    : { sourceHandle: "top", targetHandle: "bottom" };
 }
 
 /**

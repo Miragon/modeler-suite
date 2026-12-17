@@ -82,13 +82,16 @@ New Empty Board, New Board from Example and Open Source to the Side with a walkt
 setting `miragon.board.saveModelsWithBoard` (off by default), which makes a person's save of a board
 also save the models that board made dirty; and in the root the hold that keeps a release from
 publishing anything of the board. No increment changed a file of `packages/renderer/src` or
-`packages/schema-model/src` until the npm packages, which added the end signal
-`board.unmounted`. After the four increments BPMN came in as an eighth editor of model
+`packages/schema-model/src` until the npm packages, which added the end signal `board.unmounted`;
+the canvas's placement (the size of a new node, the room of a new group, the sides of an arrow
+nobody drew) moved later from the renderer into `packages/schema-model/src/placement.ts`, for a host
+that places without a canvas, its values and behaviour as they were. After the four increments BPMN
+came in as an eighth editor of model
 nodes: `@miragon/bpmn-modeler` from npm, the modeler of Miragon's BPMN extension for VS Code,
 under an adapter to the contract in `apps/editors/src/bpmn` that the contract's kit holds, its
 sheet held to its editors by `@scope` at build time
 ([`docs/editors.md`](docs/editors.md#the-suites-editors-appseditors)); the example shows no BPMN
-file yet. 81 unit files with 1662 tests, 28 browser files with 1002 tests, 37
+file yet. 83 unit files with 1677 tests, 28 browser files with 1002 tests, 37
 Playwright tests, and the smoke of the extension in a real VS Code, with steps for daily use. **The
 fourth increment was walked through in a real VS Code, in the suite's Docker runner on 1.146.0 and
 1.96.0 on Linux, and by no person yet**: of the sixteen things it takes for granted about VS Code
@@ -162,7 +165,7 @@ that does not type-check fails the build.
 
 | Package                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | DOM |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| `@miragon/board-schema-model` | The file format and its strict reader (`format.ts`), the elements of a board (`types.ts`), their paint order as fractional indices (`order.ts`), what a canvas draws of a snapshot (`view.ts`)                                                                                                                                                                                                                                                                                                                                                                                                             | no  |
+| `@miragon/board-schema-model` | The file format and its strict reader (`format.ts`), the elements of a board (`types.ts`), their paint order as fractional indices (`order.ts`), what a canvas draws of a snapshot (`view.ts`), where the canvas puts what it adds (`placement.ts`: a new node's size, a new group's room, the sides of an arrow nobody drew), which the renderer imports                                                                                                                                                                                                                                                  | no  |
 | `@miragon/board-renderer`     | The board as a live document on Yjs, its store and actions, the arm rules, the React Flow canvas, the contract factory `createCollaborativeModeler`, the stylesheet (`@miragon/board-renderer/assets/board.css`)                                                                                                                                                                                                                                                                                                                                                                                           | yes |
 | `@miragon/board-files`        | The files of a repository as a board's page reads and writes them: the port `BoardFiles`, the protocol between a page and the host that keeps the files, its client (`createFilesClient`) and its server (`serveFiles`, which keeps every path a page sends inside the repository's root, out of its dot folders and on the files the host's rule lets a board reach), a memory backend, and `connectBackend` for a host whose files are in the page. The protocol is `PROTOCOL` 3: a page may ask the host to show a file it cannot read, is told why an edit was dropped, and is bounded in what it asks | no  |
 | `@miragon/board-host`         | What every host of a board shares: a modeler of `@miragon/modeler-api` as the editor of a model node (`embedModeler`), its binding to a text session (`bindTextSession`), the facade a host's `open()` returns at once (`openEditor`), a board host from the files of a repository and a registry of editors (`createFilesHost`, `modelsFrom`, `imagesFrom`), the registry's types, a card for a file no editor covers (`openCard`), `followMoves` for the image nodes of a board whose files move, and the sheet `@miragon/board-host/assets/embed.css`                                                   | yes |
@@ -522,14 +525,15 @@ browser test of the board has to know (synthetic input, the lazy parts, the modu
 the window). Read it before you write a test. Here are the two projects and the rules.
 
 - `npm run board test` (project `unit`, Node) runs `packages/*/test/**/*.test.ts` and
-  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 81 files, 1662 tests. The module
+  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 83 files, 1677 tests. The module
   `vscode`, which exists only inside the editor, resolves there to
   `apps/vscode/test/__mocks__/vscode.ts`: the module a test imports by its path for the control
   surface `vscodeMock`, so a registration of the host and a test's question share one state. The
   sources stay typed against `@types/vscode`.
-  - The schema model and the renderer (19 files, 307 tests): the format, the order keys and the
-    view (`packages/schema-model/test/`); the store, the actions, the arm rules, the board file
-    at rest, under a Git merge and under two peers on one live document; and of the canvas side
+  - The schema model and the renderer (21 files, 322 tests): the format, the order keys, the view
+    and the placement (`packages/schema-model/test/`); the store, the actions and the placement
+    they take from the schema model (`placement`), the arm rules, the board file at rest, under
+    a Git merge and under two peers on one live document; and of the canvas side
     what needs no browser: how the board reads a host (`host-defaults`), the parts of the
     contract factory (`collaborative-parts`), the end of a board without a canvas
     (`collaborative-end`), the two sheets (`theme.sync`, `styles.scope`), the reach of the
