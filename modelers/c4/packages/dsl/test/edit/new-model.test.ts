@@ -76,4 +76,13 @@ describe("newModelText", () => {
     expect(expectOpensAsWritten("${A} $${B.c} ${d e}")).toBe("\uFF04{A} $\uFF04{B.c} ${d e}");
     expect(expectOpensAsWritten(`a\\tb`)).toBe(`a\\tb`);
   });
+
+  it("writes a name the workspace statement would read as syntax with a look-alike", () => {
+    expect(expectOpensAsWritten("=")).toBe("\uFF1D");
+    expect(expectOpensAsWritten(" =\n")).toBe("\uFF1D");
+    expect(expectOpensAsWritten("extends")).toBe("\uFF45xtends");
+    expect(expectOpensAsWritten("Extends")).toBe("Extends");
+    expect(expectOpensAsWritten("extends other.dsl")).toBe("extends other.dsl");
+    expect(expectOpensAsWritten("a = b")).toBe("a = b");
+  });
 });

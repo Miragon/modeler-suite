@@ -51,12 +51,26 @@ function oneLineTitle(title: string): string {
 }
 
 /**
+ * Names the `workspace` statement reads as syntax, not as a name, although they are quoted: `=`
+ * makes it an assignment, `extends` makes it `workspace extends <file|url>`. Each gets its first
+ * character in full width.
+ */
+const SYNTAX_NAMES: ReadonlyMap<string, string> = new Map([
+  ["=", "\uFF1D"],
+  ["extends", "\uFF45xtends"],
+]);
+
+/**
  * The name as a quoted token can hold it (`unrepresentable` in `write.ts`): a backslash before
  * `n`, before a quote or at the end becomes U+FF3C, and the `$` of a `${…}` becomes U+FF04, so
- * Structurizr reads neither as an escape or a constant.
+ * Structurizr reads neither as an escape or a constant. A name the statement would read as syntax
+ * (`SYNTAX_NAMES`) gets a look-alike as well.
  */
 function representableName(name: string): string {
-  return name.replace(/\\(?=n|"|$)/g, "\uFF3C").replace(/\$(?=\{[a-zA-Z0-9\-_.]+?\})/g, "\uFF04");
+  const held = name
+    .replace(/\\(?=n|"|$)/g, "\uFF3C")
+    .replace(/\$(?=\{[a-zA-Z0-9\-_.]+?\})/g, "\uFF04");
+  return SYNTAX_NAMES.get(held) ?? held;
 }
 
 /**

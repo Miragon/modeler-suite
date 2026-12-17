@@ -98,6 +98,9 @@ Other exports:
   Workspace settings writes it (`workspace "<title>" {`), and without a name for a blank title.
   The title becomes one line, and what a quoted token can't hold gets a look-alike: a backslash
   before `n`, before a quote or at the end becomes `＼` (U+FF3C), the `$` of a `${…}` `＄` (U+FF04).
+  So does a name the `workspace` statement reads as syntax, though quoted: `=` alone (an
+  assignment) becomes `＝` (U+FF1D), `extends` alone (`workspace extends <file|url>`) `ｅxtends`
+  (U+FF45).
 - `parseCst` and `printCst` give the lossless syntax tree on its own.
 
 ## Layout in the file
