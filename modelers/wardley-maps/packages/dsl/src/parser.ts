@@ -1,9 +1,6 @@
 import {
   CURRENT_SCHEMA_VERSION,
   DEFAULT_MAP_TITLE,
-  PLOT_MAX,
-  PLOT_MIN,
-  drawnPlotLength,
   validateMap,
   type AcceleratorElement,
   type AnchorElement,
@@ -27,10 +24,23 @@ import {
   type WardleyMap,
 } from "@miragon/wardley-schema-model";
 import {
+  duplicateName,
+  misplacedEvolveSuffixHint,
+  quotedSpans,
+  renameDiagnostic,
+  sizeOutsideLimits,
+  unknownStatement,
+  unreadableNumberMessage,
+  type Finding,
+  type ParseDiagnostic,
+  type ParseDiagnosticCode,
+} from "./diagnostics.js";
+import {
   CommentStripper,
   METHODS,
   isRoundTrippableNumber,
   keywordOf,
+  linkCore,
   parseCoords,
   parseLabelOffset,
   parseMultiCoords,
@@ -57,6 +67,7 @@ import {
   lineBreaksAsWritten,
   readLineBreaks,
   roundAsWritten,
+  withoutOuterLineBreaks,
   writtenName,
 } from "./names.js";
 import type { UrlReferenceHint } from "./serializer.js";
@@ -157,7 +168,7 @@ interface PendingEvolve {
   readonly method?: Movement["method"];
   readonly labelOffset?: LabelOffsetToken;
   /** Findings that only matter once the evolve is applied; the whole line is kept otherwise. */
-  readonly notes: readonly string[];
+  readonly notes: readonly Finding[];
   readonly raw: string;
   readonly lineNo: number;
   readonly text: string;
@@ -182,7 +193,7 @@ interface PendingPipeline {
   readonly visibility?: number;
   readonly color?: string;
   /** Findings that only matter once the pipeline is drawn; the whole line is kept otherwise. */
-  readonly notes: readonly string[];
+  readonly notes: readonly Finding[];
   readonly raw: string;
   readonly children: PipelineChild[];
 }
@@ -203,6 +214,7 @@ interface UrlDefinition {
 /** An `evolution`/`y-axis` line that cannot be used; `index` is its place in the passthrough. */
 interface UnusedConfigLine {
   readonly keyword: "evolution" | "y-axis";
+  readonly code: ParseDiagnosticCode;
   readonly reason: string;
   readonly index: number;
   readonly line: number;
@@ -221,17 +233,13 @@ interface PassthroughEntry {
   readonly lineNo: number;
   readonly source: string;
 }
-type Report = (message: string, line: number, text: string) => void;
+type Report = (code: ParseDiagnosticCode, message: string) => void;
+type ReportAt = (code: ParseDiagnosticCode, message: string, line: number, text: string) => void;
 
 function compact<T extends Record<string, unknown>>(obj: T): T {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
   return out as T;
-}
-
-function linkCore(line: string): string {
-  const semi = line.indexOf(";");
-  return semi >= 0 ? line.slice(0, semi) : line;
 }
 
 /** Reads `A -> B`, `A +> B`, `A +'value'<> B`, … with an optional `; annotation` — or null. */
@@ -288,14 +296,6 @@ function leftNameIsDeclared(link: PendingLink, names: ReadonlySet<string>): bool
   return names.has(link.left) || names.has(namesAsWritten(link).left);
 }
 
-function unknownStatementMessage(line: string): string {
-  const core = linkCore(line);
-  if (/->|\+('[^']*')?(<>|>|<)/.test(core)) return "Link needs a name on both sides";
-  const flowValue = /\+'[^']*'/.exec(core);
-  if (flowValue) return `Flow ${flowValue[0]} has no direction: add ">", "<" or "<>"`;
-  return `Unknown statement "${line.split(/\s/)[0]}"`;
-}
-
 function buildEdges(
   links: readonly PendingLink[],
   idOfName: (name: string) => string | undefined,
@@ -342,13 +342,6 @@ function buildEdges(
   return edges;
 }
 
-/** Finding produced while parsing — line is 1-based; `text` is that source line, trimmed. */
-export interface ParseDiagnostic {
-  readonly line: number;
-  readonly message: string;
-  readonly text: string;
-}
-
 export interface ParseResult {
   readonly map: WardleyMap;
   readonly diagnostics: readonly ParseDiagnostic[];
@@ -368,9 +361,11 @@ export interface UrlAddress {
 }
 
 /**
- * Where a parse read its statements: 1-based source lines per statement key (the keys
- * `serializeKeyedLines` writes). A secondary line also feeds the statement: a legacy `buy X`
- * line, or a repeated config or evolve line that the primary one replaces.
+ * Where a parse read its statements: 1-based source lines per statement key, the keys the
+ * serializer writes the statements under (`config:<keyword>`, `url:<definition name>`,
+ * `element:<id>`, `child:<id>` for a pipeline block's child, `evolve:<id>`, `edge:<id>`). A
+ * secondary line also feeds the statement: a legacy `buy X` line, or a repeated config or evolve
+ * line that the primary one replaces.
  */
 export interface SourceMap {
   readonly primaryLineOf: ReadonlyMap<string, number>;
@@ -491,25 +486,31 @@ class MapReader {
     this.blockLines.set(pipeline, lines);
   }
 
-  private readonly report = (message: string) => this.diag(message);
-  private readonly reportAt: Report = (message, line, text) => this.diag(message, line, text);
+  private readonly report: Report = (code, message) => this.diag(code, message);
+  private readonly reportAt: ReportAt = (code, message, line, text) =>
+    this.diag(code, message, line, text);
 
-  private diag(message: string, atLine = this.lineNo, text = this.currentLine): void {
-    this.diagnostics.push({ line: atLine, message, text });
+  private diag(
+    code: ParseDiagnosticCode,
+    message: string,
+    atLine = this.lineNo,
+    text = this.currentLine,
+  ): void {
+    this.diagnostics.push({ line: atLine, message, text, code });
   }
 
   private keepLine(statement: string, lineNo = this.lineNo, source = this.currentLine): void {
     this.passthrough.push({ text: statement, isComment: false, lineNo, source });
   }
 
-  private keep(statement: string, message: string): void {
+  private keep(statement: string, code: ParseDiagnosticCode, message: string): void {
     this.keepLine(statement);
-    this.diag(message);
+    this.diag(code, message);
   }
 
   /** For a line that looks like a known construct but cannot be parsed. */
   private failed(line: string): void {
-    this.keep(line, "Line not understood: kept as written");
+    this.keep(line, "line-not-understood", "Line not understood: kept as written");
   }
 
   // A reference binds to the name as written first, so `X 2` stays bound to an explicit "X 2" even
@@ -527,7 +528,7 @@ class MapReader {
   private setConfig(keyword: string, update: MapConfig): void {
     const earlier = this.lineThatSetConfig.get(keyword);
     if (earlier !== undefined) {
-      this.diag(`Repeated "${keyword}": replaces the one on line ${earlier}`);
+      this.diag("repeated-config", `Repeated "${keyword}": replaces the one on line ${earlier}`);
     }
     this.lineThatSetConfig.set(keyword, this.lineNo);
     const configLines = this.configLinesByKeyword.get(keyword) ?? [];
@@ -539,10 +540,12 @@ class MapReader {
   private keepUnusedConfigLine(
     keyword: "evolution" | "y-axis",
     statement: string,
+    code: ParseDiagnosticCode,
     reason: string,
   ): void {
     this.unusedConfigLines.push({
       keyword,
+      code,
       reason,
       index: this.passthrough.length,
       line: this.lineNo,
@@ -571,13 +574,18 @@ class MapReader {
       return true;
     }
     this.keywordLinks.push(link);
-    if (leftDeclared) this.diag(`Link: "${link.right}" not found; read as a "${kw}" statement`);
+    if (leftDeclared) {
+      const message = `Link: "${link.right}" not found; read as a "${kw}" statement`;
+      this.diag("link-read-as-statement", message);
+    }
     return false;
   }
 
   /** Clamps a normalized value to [0,1] — with a diagnostic instead of a later validation crash. */
   private clamp(n: number, report = this.report): number {
-    if (n < 0 || n > 1) report(`Coordinate ${n} is outside [0,1] and was clamped`);
+    if (n < 0 || n > 1) {
+      report("coordinate-clamped", `Coordinate ${n} is outside [0,1] and was clamped`);
+    }
     return n < 0 ? 0 : n > 1 ? 1 : n;
   }
 
@@ -585,13 +593,18 @@ class MapReader {
     return { visibility: this.clamp(visibility), evolution: this.clamp(evolution) };
   }
 
+  private reportUnreadableNumbers(texts: readonly string[]): void {
+    for (const text of texts) this.diag("unreadable-number", unreadableNumberMessage(text));
+  }
+
   private reportTextBefore(before: string): void {
-    if (before) this.diag(`Ignored text before the coordinates: "${before}"`);
+    if (!before) return;
+    this.diag("ignored-text-before", `Ignored text before the coordinates: "${before}"`);
   }
 
   /** A suffix written in front of the coordinates is part of the name or text (OWM). */
   private reportMisplacedSuffix(groups: readonly string[], where: string, fix: string): void {
-    if (groups.length) this.diag(`"${groups.join(" ")}" ${where}: ${fix}`);
+    if (groups.length) this.diag("misplaced-suffix", `"${groups.join(" ")}" ${where}: ${fix}`);
   }
 
   /**
@@ -603,6 +616,7 @@ class MapReader {
     const written = escapeCommentMarkers(text);
     if (written !== text) {
       this.diag(
+        "comment-marker-escaped",
         `"${text}" read as "${written}", because "//" or "/*" there would start a comment once saved`,
         line,
         source,
@@ -624,11 +638,11 @@ class MapReader {
   ): string {
     const base = writtenName(readLineBreaks(sourceName), elementType);
     const name = this.namesInUse.claim(base);
-    const message =
+    const finding =
       name !== base && withoutOuterLineBreaks(sourceName)
-        ? `Duplicate name "${sourceName}": renamed to "${name}"; links bind to the first "${sourceName}"`
+        ? duplicateName(sourceName, name)
         : renameDiagnostic(sourceName, name);
-    if (message) this.diag(message, atLine, atText);
+    if (finding) this.diag(finding.code, finding.message, atLine, atText);
     return readLineBreaks(name);
   }
 
@@ -637,21 +651,26 @@ class MapReader {
       this.blockPipeline = this.lastPipeline;
       this.recordBlockLine(this.blockPipeline, "open");
       this.blockOpening = { line: this.lineNo, text: this.currentLine };
-    } else this.diag('Ignored "{": a block must directly follow a pipeline line');
+    } else this.reportStrayBlockOpening();
     this.lastPipeline = null;
+  }
+
+  private reportStrayBlockOpening(): void {
+    this.diag("ignored-block-open", 'Ignored "{": a block must directly follow a pipeline line');
   }
 
   private closeBlock(): void {
     if (this.blockPipeline) {
       this.recordBlockLine(this.blockPipeline, "close");
       this.blockPipeline = null;
-    } else this.diag('Ignored "}": no pipeline block is open');
+    } else this.diag("ignored-block-close", 'Ignored "}": no pipeline block is open');
     this.lastPipeline = null;
   }
 
   private endUnclosedBlock(): void {
     if (!this.blockPipeline) return;
     this.diag(
+      "unclosed-pipeline-block",
       `Pipeline block of "${this.blockPipeline.name}" is never closed: add "}"`,
       this.blockOpening.line,
       this.blockOpening.text,
@@ -700,6 +719,7 @@ class MapReader {
     if (blockCommentStart) {
       const { line, text: startText } = blockCommentStart;
       this.diag(
+        "unclosed-block-comment",
         'Block comment "/*" is never closed: the rest of the file is a comment',
         line,
         startText,
@@ -787,7 +807,10 @@ class MapReader {
         // A link whose name holds a tuple (`A [x] -> B`) still reads as one.
         const link = readLink(line, this.lineNo, this.currentLine);
         if (link) this.pendingLinks.push(link);
-        else this.keep(line, unknownStatementMessage(line));
+        else {
+          const unknown = unknownStatement(line);
+          this.keep(line, unknown.code, unknown.message);
+        }
       }
     }
   }
@@ -806,6 +829,7 @@ class MapReader {
     }
     if (splitAtCoords(after)?.name) {
       this.diag(
+        "block-component-not-child",
         `Component with [visibility, maturity] inside the block of pipeline "${blockPipeline.name}" is not a child: use [maturity]`,
       );
     }
@@ -878,20 +902,20 @@ class MapReader {
     let body = after;
     let opensBlock = false;
     while (body.endsWith("{")) {
-      if (opensBlock) this.diag('Ignored "{": a block must directly follow a pipeline line');
+      if (opensBlock) this.reportStrayBlockOpening();
       opensBlock = true;
       body = body.slice(0, -1).trim();
     }
     const { name, range, suffixText, misplaced } = splitPipelineLine(body);
     if (!name) return this.failed(line);
-    if (range && !range.coords) this.diag(unreadableNumberMessage(range.tuple));
+    if (range && !range.coords) this.reportUnreadableNumbers([range.tuple]);
     this.reportMisplacedSuffix(
       misplaced,
       "before the coordinates is read as part of the name",
       "write it after them",
     );
-    const notes: string[] = [];
-    const note = (message: string) => notes.push(message);
+    const notes: Finding[] = [];
+    const note: Report = (code, message) => notes.push({ code, message });
     // Project extension `(y 0.x)`: the OWM pipeline line has no slot for the height —
     // without it a standalone pipeline snaps back to visibility 0.5 on every round trip.
     const suffix = readSuffix(suffixText, PIPELINE_SUFFIXES, note);
@@ -918,8 +942,8 @@ class MapReader {
   }
 
   private readEvolve(line: string, after: string): void {
-    const notes: string[] = [];
-    const note = (message: string) => notes.push(message);
+    const notes: Finding[] = [];
+    const note: Report = (code, message) => notes.push({ code, message });
     const evolve = parseEvolve(after, note);
     if (!evolve) return this.failed(line);
     this.pendingEvolve.push({
@@ -950,9 +974,10 @@ class MapReader {
     this.setConfig("size", { ...this.config, size: { width: coords.a, height: coords.b } });
     // The written size is kept as is (lossless round-trip); the findings only explain how it is drawn.
     const problem = sizeOutsideLimits(coords.a, coords.b);
-    if (problem) this.diag(problem);
+    if (problem) this.diag("size-outside-limits", problem);
     if (!Number.isInteger(coords.a) || !Number.isInteger(coords.b)) {
       this.diag(
+        "size-not-whole-pixels",
         `Map size ${coords.a}×${coords.b} is not in whole pixels: OWM only reads whole-pixel sizes`,
       );
     }
@@ -969,7 +994,7 @@ class MapReader {
       this.setConfig("evolution", { ...this.config, evolutionLabels });
     } else {
       const reason = `Evolution needs exactly four stages, found ${parts.length}`;
-      this.keepUnusedConfigLine("evolution", line, reason);
+      this.keepUnusedConfigLine("evolution", line, "evolution-stage-count", reason);
     }
   }
 
@@ -977,7 +1002,10 @@ class MapReader {
   private readYAxis(line: string, after: string): void {
     const written = after.split("->").map((s) => s.trim());
     const [label, bottom, top] = written.filter(Boolean).map((part) => this.readText(part));
-    if (!label) return this.keepUnusedConfigLine("y-axis", line, "y-axis has no label");
+    if (!label) {
+      const reason = "y-axis has no label";
+      return this.keepUnusedConfigLine("y-axis", line, "y-axis-without-label", reason);
+    }
     const { yAxisEndLabels: _replaced, ...otherConfig } = this.config;
     const ends = bottom && top ? ([bottom, top] as const) : undefined;
     this.setConfig("y-axis", {
@@ -987,7 +1015,7 @@ class MapReader {
     });
     if (written.length !== 1 && !(written.length === 3 && written.every(Boolean))) {
       const read = [label, ...(ends ?? [])].join("->");
-      this.diag(`y-axis takes "Label" or "Label->Bottom->Top": read as "${read}"`);
+      this.diag("y-axis-shape", `y-axis takes "Label" or "Label->Bottom->Top": read as "${read}"`);
     }
   }
 
@@ -996,6 +1024,7 @@ class MapReader {
     if (!split) {
       return this.keep(
         line,
+        "annotations-box-without-position",
         "Annotations box has no position: not used; add [visibility, maturity]",
       );
     }
@@ -1012,10 +1041,11 @@ class MapReader {
     if (!Number.isSafeInteger(number)) return this.failed(line);
     const found = parsePositions(after.replace(/^\s*\d+\s*/, ""));
     if (!found) {
-      return this.keep(line, "Annotation has no position: not drawn; add [visibility, maturity]");
+      const message = "Annotation has no position: not drawn; add [visibility, maturity]";
+      return this.keep(line, "annotation-without-position", message);
     }
     if (!found.tuples.length) return this.failed(line);
-    for (const unreadable of found.unreadable) this.diag(unreadableNumberMessage(unreadable));
+    this.reportUnreadableNumbers(found.unreadable);
     this.reportTextBefore(found.before);
     const { color, rest } = splitLeadingColor(found.after);
     this.reportMisplacedSuffix(
@@ -1042,7 +1072,7 @@ class MapReader {
   private readDrawing(line: string, after: string): void {
     const list = parseMultiCoords(after);
     if (!list || list.tuples.length < 2) return this.failed(line);
-    for (const unreadable of list.unreadable) this.diag(unreadableNumberMessage(unreadable));
+    this.reportUnreadableNumbers(list.unreadable);
     this.reportTextBefore(list.before);
     const suffix = readSuffix(list.after, DRAWING_SUFFIXES, this.report);
     const points = list.tuples.map((t) => this.position(t.a, t.b));
@@ -1085,7 +1115,9 @@ class MapReader {
    */
   private readMethod(line: string, after: string, kw: string): void {
     if (this.pushComponent(after, kw)) return;
-    if (!after) return this.keep(line, `${kw}: needs a component name; not used`);
+    if (!after) {
+      return this.keep(line, "method-without-name", `${kw}: needs a component name; not used`);
+    }
     this.pendingMethod.push({
       name: after,
       method: kw as Method,
@@ -1170,7 +1202,7 @@ class MapReader {
       (name) => this.idOfName(name),
       (link, missing) => {
         this.keepLine(link.raw, link.lineNo, link.text);
-        this.diag(`Link: "${missing}" not found`, link.lineNo, link.text);
+        this.diag("link-target-not-found", `Link: "${missing}" not found`, link.lineNo, link.text);
       },
       (link) => link.label && this.readText(link.label, link.lineNo, link.text),
       (edge, link) => edgeLineById.set(edge.id, link.lineNo),
@@ -1274,6 +1306,7 @@ class MapReader {
         // OWM reads `pipeline X` next to `component X` as a pipeline that is not drawn.
         if (!component) {
           this.diag(
+            "pipeline-without-range",
             `Pipeline "${p.name}" has no range: not drawn; add [start, end] or child components`,
             p.lineNo,
             p.text,
@@ -1281,13 +1314,14 @@ class MapReader {
         }
         continue;
       }
-      for (const message of p.notes) this.diag(message, p.lineNo, p.text);
+      for (const { code, message } of p.notes) this.diag(code, message, p.lineNo, p.text);
       const renamed = renameDiagnostic(p.name, label);
-      if (renamed) this.diag(renamed, p.lineNo, p.text);
+      if (renamed) this.diag(renamed.code, renamed.message, p.lineNo, p.text);
       const range = widenEmptyRange(writtenRange);
       const widened = range.start !== writtenRange.start || range.end !== writtenRange.end;
       if (widened && !writtenRange.fromChildren) {
         this.diag(
+          "pipeline-range-empty",
           `Pipeline "${p.name}" range is empty or reversed: changed to [${range.start}, ${range.end}]`,
           p.lineNo,
           p.text,
@@ -1338,15 +1372,16 @@ class MapReader {
           misplaced && this.componentIndex(misplaced.name, indexById) >= 0
             ? misplacedEvolveSuffixHint(misplaced)
             : "";
-        this.diag(`evolve: component "${ev.name}" not found${hint}`, ev.lineNo, ev.text);
+        const message = `evolve: component "${ev.name}" not found${hint}`;
+        this.diag("evolve-component-not-found", message, ev.lineNo, ev.text);
         continue;
       }
-      for (const message of ev.notes) this.diag(message, ev.lineNo, ev.text);
+      for (const { code, message } of ev.notes) this.diag(code, message, ev.lineNo, ev.text);
       const component = this.elements[index] as ComponentElement;
       const earlier = evolveLineOf.get(component.id);
       if (earlier !== undefined) {
         const message = `Repeated evolve for "${ev.name}": replaces the one on line ${earlier}`;
-        this.diag(message, ev.lineNo, ev.text);
+        this.diag("repeated-evolve", message, ev.lineNo, ev.text);
       }
       evolveLineOf.set(component.id, ev.lineNo);
       const evolveLines = this.evolveLinesById.get(component.id) ?? [];
@@ -1368,14 +1403,15 @@ class MapReader {
       const index = this.componentIndex(pm.name, indexById);
       if (index < 0) {
         this.keepLine(pm.raw, pm.lineNo, pm.text);
-        this.diag(`${pm.method}: component "${pm.name}" not found`, pm.lineNo, pm.text);
+        const message = `${pm.method}: component "${pm.name}" not found`;
+        this.diag("method-component-not-found", message, pm.lineNo, pm.text);
         continue;
       }
       const el = this.elements[index] as ComponentElement;
       const replaced = el.decorators?.method;
       if (replaced && replaced !== pm.method) {
         const message = `${pm.method}: replaces the method "${replaced}" of "${pm.name}"`;
-        this.diag(message, pm.lineNo, pm.text);
+        this.diag("method-replaced", message, pm.lineNo, pm.text);
       }
       this.elements[index] = { ...el, decorators: { ...el.decorators, method: pm.method } };
       const methodLines = this.methodLinesById.get(el.id) ?? [];
@@ -1383,22 +1419,6 @@ class MapReader {
       this.methodLinesById.set(el.id, methodLines);
     }
   }
-}
-
-/** A name as written, without the line breaks and spaces around it. */
-function withoutOuterLineBreaks(sourceName: string): string {
-  return lineBreaksAsWritten(readLineBreaks(sourceName).trim());
-}
-
-/**
- * Why the parser changed a name, or nothing when it only dropped the line breaks around it: those
- * go without a diagnostic, like the spaces around a name.
- */
-function renameDiagnostic(sourceName: string, name: string): string | undefined {
-  const trimmed = withoutOuterLineBreaks(sourceName);
-  if (!trimmed) return `Name "${sourceName}" has only line breaks: renamed to "${name}"`;
-  if (name === trimmed) return undefined;
-  return `Name "${sourceName}" renamed to "${name}", because a name cannot hold link operators ("->", "+>", "+<", "+'"), comment markers or a leading "{"`;
 }
 
 /**
@@ -1431,7 +1451,7 @@ function withoutTrailingCarriageReturns(line: string): string {
  */
 function withoutClosersOfKeptComments(
   entries: readonly PassthroughEntry[],
-  report: Report,
+  report: ReportAt,
 ): string[] {
   const nextParse = new CommentStripper();
   return entries.map((entry) => {
@@ -1439,6 +1459,7 @@ function withoutClosersOfKeptComments(
     if (!entry.isComment && nextParse.insideBlockComment && text.includes("*/")) {
       text = text.replaceAll("*/", " ");
       report(
+        "ignored-comment-close",
         'Ignored "*/": this line is kept after an unclosed "/*" and would end that comment',
         entry.lineNo,
         entry.source,
@@ -1456,7 +1477,7 @@ function withoutClosersOfKeptComments(
 function replacedConfigLines(
   unusedLines: readonly UnusedConfigLine[],
   config: MapConfig,
-  report: Report,
+  report: ReportAt,
 ): Set<number> {
   const configIsSet = {
     evolution: config.evolutionLabels !== undefined,
@@ -1467,7 +1488,7 @@ function replacedConfigLines(
     const replaced = configIsSet[unused.keyword];
     if (replaced) replacedIndexes.add(unused.index);
     const outcome = replaced ? `removed; another "${unused.keyword}" line sets it` : "not used";
-    report(`${unused.reason}: ${outcome}`, unused.line, unused.text);
+    report(unused.code, `${unused.reason}: ${outcome}`, unused.line, unused.text);
   }
   return replacedIndexes;
 }
@@ -1481,7 +1502,7 @@ function resolveUrlReferences(
   elements: MapElement[],
   refs: readonly PendingUrlRef[],
   definitions: readonly UrlDefinition[],
-  report: Report,
+  report: ReportAt,
   resolved: (element: MapElement, definition: UrlDefinition | undefined) => void,
 ): UrlDefinition[] {
   const definitionByName = new Map<string, UrlDefinition>();
@@ -1491,6 +1512,7 @@ function resolveUrlReferences(
     if (earlier) {
       replaced.add(earlier);
       report(
+        "repeated-url-definition",
         `Repeated url definition "${definition.name}": replaces the one on line ${earlier.lineNo}, which is kept unused`,
         definition.lineNo,
         definition.text,
@@ -1505,7 +1527,8 @@ function resolveUrlReferences(
     // Also accept a directly embedded address (`url(https://…)`).
     const address = definition?.address ?? (/^[a-z][\w+.-]*:\/\//i.test(ref) ? ref : undefined);
     if (!address) {
-      report(`url(${ref}) has no matching "url ${ref} [address]" line: ignored`, line, text);
+      const message = `url(${ref}) has no matching "url ${ref} [address]" line: ignored`;
+      report("url-reference-not-found", message, line, text);
       continue;
     }
     const el = elements[index]!;
@@ -1534,7 +1557,7 @@ interface ParsedNode {
 function parseNode(
   after: string,
   suffixes: SuffixSlots,
-  report: (message: string) => void,
+  report: Report,
   keywordMethod?: Method,
 ): ParsedNode | null {
   const split = splitAtCoords(after);
@@ -1584,7 +1607,7 @@ interface SuffixReading {
 function readSuffix(
   text: string,
   slots: SuffixSlots,
-  report: (message: string) => void,
+  report: Report,
   place = "after the coordinates",
   keywordMethod?: Method,
 ): SuffixReading {
@@ -1637,7 +1660,7 @@ function readSuffix(
       case "height":
         if (firstOf(token, "height")) {
           const height = readUnclampedNumber(token.value);
-          if (height === null) report(unreadableNumberMessage(token.text));
+          if (height === null) report("unreadable-number", unreadableNumberMessage(token.text));
           else reading.height = height;
         } else ignored.push(token);
         break;
@@ -1645,8 +1668,9 @@ function readSuffix(
         if (firstOf(token, "label")) {
           const dx = readUnclampedNumber(token.dx);
           const dy = readUnclampedNumber(token.dy);
-          if (dx === null || dy === null) report(unreadableNumberMessage(token.text));
-          else reading.labelOffset = { dx, dy };
+          if (dx === null || dy === null) {
+            report("unreadable-number", unreadableNumberMessage(token.text));
+          } else reading.labelOffset = { dx, dy };
         } else ignored.push(token);
         break;
       case "url":
@@ -1667,25 +1691,10 @@ function readSuffix(
         ignored.push(token);
     }
   }
-  if (ignored.length) report(`Ignored text ${place}: ${quotedSpans(text, ignored)}`);
-  return compact({ ...reading, decorators });
-}
-
-/** The spans as they stand in the text, neighbours separated only by spaces joined into one. */
-function quotedSpans(text: string, spans: readonly TextSpan[]): string {
-  const pieces: string[] = [];
-  let start = spans[0]!.at;
-  let end = start + spans[0]!.text.length;
-  for (let i = 1; i < spans.length; i++) {
-    const span = spans[i]!;
-    if (text.slice(end, span.at).trim() !== "") {
-      pieces.push(text.slice(start, end));
-      start = span.at;
-    }
-    end = span.at + span.text.length;
+  if (ignored.length) {
+    report("ignored-text-after", `Ignored text ${place}: ${quotedSpans(text, ignored)}`);
   }
-  pieces.push(text.slice(start, end));
-  return pieces.map((piece) => `"${piece}"`).join(", ");
+  return compact({ ...reading, decorators });
 }
 
 /**
@@ -1710,10 +1719,6 @@ function splitPipelineLine(body: string): {
   }
   const { rest, groups } = splitTrailingGroups(body, kinds);
   return { name: rest, range: null, suffixText: groups.join(" "), misplaced: [] };
-}
-
-function unreadableNumberMessage(text: string): string {
-  return `Unreadable number in "${text}": ignored`;
 }
 
 interface PipelineRange {
@@ -1785,7 +1790,7 @@ function pipelineElements(
  */
 function parseBlockChild(
   after: string,
-  report: (message: string) => void,
+  report: Report,
 ): Omit<PipelineChild, "lineNo" | "text"> | null {
   const split = splitAtFirstChildTuple(after);
   if (!split?.before || split.values.length !== 1) return null;
@@ -1844,12 +1849,6 @@ function splitMisplacedEvolveSuffix(name: string): { name: string; suffix: strin
   return rest ? { name: rest, suffix: m[0] } : null;
 }
 
-function misplacedEvolveSuffixHint({ name, suffix }: { name: string; suffix: string }): string {
-  return suffix.startsWith("(")
-    ? `; for component "${name}", write "${suffix}" after the target`
-    : `; for component "${name}", write "${suffix}" on its component line`;
-}
-
 const NUMBER_TOKEN_RE = /(^|\s)([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(?=\s|\(|$)/gi;
 
 /**
@@ -1858,7 +1857,7 @@ const NUMBER_TOKEN_RE = /(^|\s)([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(?=\s
  */
 function parseEvolve(
   after: string,
-  report: (message: string) => void,
+  report: Report,
 ): Omit<PendingEvolve, "raw" | "lineNo" | "text" | "notes"> | null {
   const lo = parseLabelOffset(after);
   let targetMatch: RegExpExecArray | undefined;
@@ -1868,7 +1867,7 @@ function parseEvolve(
   const namePart = lo.rest.slice(0, targetAt).trim();
   const target = Number(targetMatch[2]);
   if (!namePart || !Number.isFinite(target)) return null;
-  if (lo.unreadable) report(unreadableNumberMessage(lo.unreadable));
+  if (lo.unreadable) report("unreadable-number", unreadableNumberMessage(lo.unreadable));
   const tail = readSuffix(
     lo.rest.slice(targetAt + targetMatch[2]!.length),
     EVOLVE_SUFFIXES,
@@ -1885,21 +1884,4 @@ function parseEvolve(
     method: tail.decorators.method,
     labelOffset: lo.labelOffset ?? undefined,
   }) as Omit<PendingEvolve, "raw" | "lineNo" | "text" | "notes">;
-}
-
-function sizeOutsideLimits(width: number, height: number): string | null {
-  const below = width < PLOT_MIN.width || height < PLOT_MIN.height;
-  const above = width > PLOT_MAX.width || height > PLOT_MAX.height;
-  if (!below && !above) return null;
-  const drawnWidth = drawnPlotLength(width, "width");
-  const drawnHeight = drawnPlotLength(height, "height");
-  const minimum = `${PLOT_MIN.width}×${PLOT_MIN.height}`;
-  const maximum = `${PLOT_MAX.width}×${PLOT_MAX.height}`;
-  const limit =
-    below && above
-      ? `outside ${minimum} to ${maximum}`
-      : below
-        ? `below the minimum ${minimum}`
-        : `above the maximum ${maximum}`;
-  return `Map size ${width}×${height} is ${limit}: drawn at ${drawnWidth}×${drawnHeight}`;
 }

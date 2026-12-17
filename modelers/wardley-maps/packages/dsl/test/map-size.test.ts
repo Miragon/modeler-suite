@@ -32,6 +32,7 @@ describe("size diagnostics", () => {
         line: 2,
         message: "Map size 100×50 is below the minimum 480×320: drawn at 480×320",
         text: "size [100, 50]",
+        code: "size-outside-limits",
       },
     ]);
   });

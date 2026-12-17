@@ -183,6 +183,12 @@ function indexOfLineComment(line: string): number {
   return -1;
 }
 
+/** A link line without its `; annotation`. */
+export function linkCore(line: string): string {
+  const semi = line.indexOf(";");
+  return semi >= 0 ? line.slice(0, semi) : line;
+}
+
 /** Reads `<Name> [<address>]`, the text after the `url` keyword — or null. indexOf keeps it linear. */
 export function readUrlDefinition(after: string): { name: string; address: string } | null {
   const open = after.indexOf("[");

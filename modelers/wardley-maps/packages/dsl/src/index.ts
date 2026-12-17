@@ -1,5 +1,8 @@
-export { parseDSL, parseDSLWithDiagnostics } from "./parser.js";
-export type { ParseDiagnostic, ParseResult, UrlAddress } from "./parser.js";
+export { parseDSL, parseDSLWithDiagnostics, parseDSLWithSourceMap } from "./parser.js";
+export type { ParseResult, SourceMap, UrlAddress } from "./parser.js";
+export { PARSE_DIAGNOSTIC_CODES } from "./diagnostics.js";
+export type { ParseDiagnostic, ParseDiagnosticCode } from "./diagnostics.js";
+export type { UrlReferenceHint } from "./serializer.js";
 export { locateUrlAddresses } from "./url-addresses.js";
 export { serializeDSL } from "./serializer.js";
 export { patchDSL } from "./patch.js";
