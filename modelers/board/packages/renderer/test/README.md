@@ -12,9 +12,10 @@ in a text, a label, a group's name, a file, the title and an arrow's end round-t
 refused at every depth, and so is an element of that id), the order keys, the view and the placement
 (the sizes of a new node, the room of a new group, the sides an arrow nobody drew faces). This
 folder covers the store, the actions (with `takenIn`, the question whether a path is in use, and in
-`placement.test.ts` that they add and group with the schema model's placement, whose `NEW_NODE` the
-renderer exports as it is), the arm rules, and the board file at rest, under a Git merge and under
-two peers on one live document. Of the canvas side it covers the parts that need no browser:
+`placement.test.ts` that a new group keeps the schema model's room and that the renderer exports
+the schema model's `NEW_NODE` as it is), the arm rules, and the board file at rest, under a Git
+merge and under two peers on one live document. Of the canvas side it covers the parts that need no
+browser:
 
 - `derived-arrows.test.ts` and `single-copy.test.ts`.
 - `host-defaults.test.ts`: the answers of a host that offers nothing; the lists kept steady for

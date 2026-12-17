@@ -86,12 +86,11 @@ publishing anything of the board. No increment changed a file of `packages/rende
 the canvas's placement (the size of a new node, the room of a new group, the sides of an arrow
 nobody drew) moved later from the renderer into `packages/schema-model/src/placement.ts`, for a host
 that places without a canvas, its values and behaviour as they were. After the four increments BPMN
-came in as an eighth editor of model
-nodes: `@miragon/bpmn-modeler` from npm, the modeler of Miragon's BPMN extension for VS Code,
-under an adapter to the contract in `apps/editors/src/bpmn` that the contract's kit holds, its
-sheet held to its editors by `@scope` at build time
+came in as an eighth editor of model nodes: `@miragon/bpmn-modeler` from npm, the modeler of
+Miragon's BPMN extension for VS Code, under an adapter to the contract in `apps/editors/src/bpmn`
+that the contract's kit holds, its sheet held to its editors by `@scope` at build time
 ([`docs/editors.md`](docs/editors.md#the-suites-editors-appseditors)); the example shows no BPMN
-file yet. 83 unit files with 1677 tests, 28 browser files with 1002 tests, 37
+file yet. 83 unit files with 1676 tests, 28 browser files with 1002 tests, 37
 Playwright tests, and the smoke of the extension in a real VS Code, with steps for daily use. **The
 fourth increment was walked through in a real VS Code, in the suite's Docker runner on 1.146.0 and
 1.96.0 on Linux, and by no person yet**: of the sixteen things it takes for granted about VS Code
@@ -525,22 +524,22 @@ browser test of the board has to know (synthetic input, the lazy parts, the modu
 the window). Read it before you write a test. Here are the two projects and the rules.
 
 - `npm run board test` (project `unit`, Node) runs `packages/*/test/**/*.test.ts` and
-  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 83 files, 1677 tests. The module
+  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 83 files, 1676 tests. The module
   `vscode`, which exists only inside the editor, resolves there to
   `apps/vscode/test/__mocks__/vscode.ts`: the module a test imports by its path for the control
   surface `vscodeMock`, so a registration of the host and a test's question share one state. The
   sources stay typed against `@types/vscode`.
-  - The schema model and the renderer (21 files, 322 tests): the format, the order keys, the view
+  - The schema model and the renderer (21 files, 321 tests): the format, the order keys, the view
     and the placement (`packages/schema-model/test/`); the store, the actions and the placement
-    they take from the schema model (`placement`), the arm rules, the board file at rest, under
-    a Git merge and under two peers on one live document; and of the canvas side
-    what needs no browser: how the board reads a host (`host-defaults`), the parts of the
-    contract factory (`collaborative-parts`), the end of a board without a canvas
-    (`collaborative-end`), the two sheets (`theme.sync`, `styles.scope`), the reach of the
-    dependency rule (`layers`), the one copy of each shared library (`single-copy`), the peer
-    ranges of the published renderer against every pin of the board (`peer-dependencies.sync`),
-    the third-party notices of the built sheet (`notices`), the arming fixture as a file
-    (`arming-fixture`).
+    they take from the schema model (`placement`: a new group's room, the renderer's `NEW_NODE`),
+    the arm rules, the board file at rest, under a Git merge and under two peers on one live
+    document; and of the canvas side what needs no browser: how the board reads a host
+    (`host-defaults`), the parts of the contract factory (`collaborative-parts`), the end of a
+    board without a canvas (`collaborative-end`), the two sheets (`theme.sync`, `styles.scope`),
+    the reach of the dependency rule (`layers`), the one copy of each shared library
+    (`single-copy`), the peer ranges of the published renderer against every pin of the board
+    (`peer-dependencies.sync`), the third-party notices of the built sheet (`notices`), the arming
+    fixture as a file (`arming-fixture`).
   - The files of `packages/files`, `packages/host`, `apps/editors`, `apps/webapp`,
     `apps/ide-editor` and `apps/vscode` are listed in the documents of those parts, each under
     "Tests of this part" ([The parts and their documents](#the-parts-and-their-documents)).

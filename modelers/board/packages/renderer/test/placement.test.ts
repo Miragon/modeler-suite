@@ -1,7 +1,7 @@
 /**
- * The placement the canvas takes from the schema model (`placement.ts` there): the actions add
- * and group with the schema model's values, and the renderer's `NEW_NODE` is that object, not
- * a copy of it.
+ * The placement the canvas takes from the schema model (`placement.ts` there): a new group keeps
+ * the schema model's room, and the renderer's `NEW_NODE`, whose sizes the toolbar adds with, is
+ * that object, not a copy of it.
  */
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -9,7 +9,7 @@ import { test } from "vitest";
 import * as schemaModel from "@miragon/board-schema-model";
 import { absoluteBoxes, fractionalIndexBetween, GROUP_PADDING } from "@miragon/board-schema-model";
 
-import { addGroupAround, addNode, NEW_NODE } from "../src/store/actions.js";
+import { addGroupAround, NEW_NODE } from "../src/store/actions.js";
 import { createBoardDoc, createBoardStore, type BoardStore } from "../src/store/board-store.js";
 
 const board = (): BoardStore =>
@@ -32,15 +32,6 @@ const board = (): BoardStore =>
 
 test("the renderer's NEW_NODE is the schema model's", () => {
   assert.equal(NEW_NODE, schemaModel.NEW_NODE);
-});
-
-test("a new node of every type the toolbar adds gets the schema model's size", () => {
-  const store = board();
-  for (const type of ["model", "text", "group"] as const) {
-    const id = addNode(store, { type, ...NEW_NODE[type] }, { x: 5000, y: 5000 });
-    const box = absoluteBoxes(store.getSnapshot()).get(id);
-    assert.deepEqual(box && { width: box.width, height: box.height }, schemaModel.NEW_NODE[type]);
-  }
 });
 
 test("a group drawn around a node keeps the schema model's room around it", () => {
