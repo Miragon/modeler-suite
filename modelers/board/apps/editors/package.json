@@ -38,7 +38,7 @@
     "@miragon/wardley-schema-model": "0.6.1",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
-    "moddle-xml": "12.3.2",
+    "moddle-xml": "13.0.0",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"
   },
