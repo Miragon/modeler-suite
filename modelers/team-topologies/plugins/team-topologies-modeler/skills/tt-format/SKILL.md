@@ -189,8 +189,8 @@ and diffs anchor on it, use stable, descriptive ids rather than random ones:
    the list from step 1. Then `--write` to save the canonical form.
 6. **Show it**: the VS Code extension opens `.tt` / `.ttm.json` as a diagram; the web app
    (<https://team-topologies.modeler.miragon.io>, Menu → Open…, or drop the file onto the page)
-   opens `.tt`, `.ttm.json` and `.json` files; with designIQ use `create_model` /
-   `save_model_content`, then `open_team_topology_modeler`.
+   opens `.tt`, `.ttm.json` and `.json` files; an MCP server that holds the file shows it with its
+   own tool (`open_team_topology_modeler`, see below).
 
 ## Editing an existing file
 
@@ -198,6 +198,28 @@ Change only what was asked. Keep ids, positions and sizes the user set by hand; 
 instead of re-laying out the whole diagram. Renaming a team changes only its `label`; nothing
 references labels. Deleting a team means also deleting (or re-placing) the interactions that
 overlapped it and the annotations `attachedTo` it. Moving a team means moving its interactions too.
+
+## When an MCP server holds the file
+
+Some hosts keep the models behind an MCP server whose tools read, change and check them: tools such
+as `get_outline`, `edit_model` and `validate`, or `get_model_content`, `save_model_content` and
+`validate_model`. When such a server holds the file you work on, its tools take the place of your
+own file tools and of the checker, wherever this skill or the `team-topologies` skill says to read,
+write or check the file:
+
+- **Read** it with the server's tools (`get_outline`, `get_model_content`), not from disk.
+- **Create** it with `create_model`.
+- **Change** it with the server's edit tool: `edit_model` takes operations on element ids
+  (`describe_operations` lists them); `save_model_content` takes the whole document, in canonical
+  form, with the `baseVersion` that `get_model_content` returned. The rules of this skill still
+  hold, and so does changing only what was asked.
+- **Check** it with `validate` (or `validate_model` before a save) instead of the checker, and fix
+  every error it reports.
+- **Show** it with the server's open tool (`open_team_topology_modeler`).
+
+Never write the file or run the checker on it yourself there: the server keeps the file and checks
+every save, and some servers deny your own tools on model files. Without such a server, write the
+file and run the checker as this skill says.
 
 ## The checker
 
