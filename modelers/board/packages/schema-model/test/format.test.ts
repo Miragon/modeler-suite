@@ -65,7 +65,7 @@ describe("encodeBoard", () => {
 });
 
 describe("newModelText", () => {
-  test("is newBoardText, under the name every schema model of the suite gives it", () => {
+  test("is newBoardText, under the name every modeler of the suite gives it", () => {
     expect(newModelText).toBe(newBoardText);
   });
 
