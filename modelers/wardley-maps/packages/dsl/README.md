@@ -106,6 +106,14 @@ config or evolve line the last one replaces), `passthrough` the line of each `ra
 children span their range, `urlReferences` how an element's line referred to its address, and
 `urlAddresses` every url definition as `locateUrlAddresses` lists it.
 
+### A new map
+
+`newModelText(title)` is the text of a new, empty map with that title, exactly as `serializeDSL`
+writes it, so the first save of a map created from it changes nothing: `newModelText("Tea Shop")`
+is `"title Tea Shop\n"`. The title becomes one line (each run of white space and control
+characters one space, the ends trimmed), and its comment markers are written as `serializeDSL`
+writes them (`//` as `∕∕`).
+
 ### Line breaks in names
 
 A line break in a name, a note, an annotation or an `evolve` rename is written as a literal `\n`:

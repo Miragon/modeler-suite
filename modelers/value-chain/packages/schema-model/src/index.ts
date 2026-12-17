@@ -38,3 +38,4 @@ export {
   connectionExtensions,
   type DocumentIssue,
 } from "./serialize.js";
+export { newModelText } from "./new-model.js";

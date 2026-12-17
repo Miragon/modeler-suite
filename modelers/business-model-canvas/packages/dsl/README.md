@@ -5,12 +5,22 @@ losslessly. Private to the suite: bundled into the modeler's apps from source, n
 npm.
 
 ```ts
-import { parseText, readText, serializeText } from "@miragon/business-model-canvas-dsl";
+import {
+  newModelText,
+  parseText,
+  readText,
+  serializeText,
+} from "@miragon/business-model-canvas-dsl";
 
 const { document, diagnostics } = parseText(text); // never throws; errors are diagnostics
 const canvas = readText(text).document; // throws when the text has an error
 const canonical = serializeText(canvas); // a fixpoint of parseText
+const fresh = newModelText("Miragon"); // a new, empty canvas, as serializeText writes it
 ```
+
+`newModelText(title)` puts the title on one line (each run of white space and control characters
+one space, the ends trimmed); a blank title is no title, and a canvas without one is an empty
+text.
 
 A `.bmc` file is YAML: `version: 1`, a `canvas` with the title and the notes on the canvas as a
 whole, and one field per building block with its `items` (the stickies) and `notes`. Every field,

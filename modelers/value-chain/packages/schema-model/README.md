@@ -45,6 +45,7 @@ const empty = createEmptyDocument("My value chain");
 | `connectionAllowed(type, source, target)`     | The relation matrix: `sequence`/`hierarchy` link steps, `assignment` links an org unit with a step.           |
 | `serializeDocument(doc)`                      | Deterministic JSON: elements and connections sorted by id, keys deep-sorted, numbers rounded to 3 decimals.   |
 | `createEmptyDocument(name?)`                  | A valid, empty document.                                                                                      |
+| `newModelText(title)`                         | The text of a new, empty document with that title as its name, as `serializeDocument` writes it; one line.    |
 | `documentExtensions(doc)` and its siblings    | The fields a document, its meta, an element or a connection carries beyond the schema (kept, see below).      |
 | `valueChainDocumentSchema` & element schemas  | The raw Zod schemas.                                                                                          |
 | `ValueChainDocument`, `DiagramElement`, …     | TypeScript types of the persisted format.                                                                     |

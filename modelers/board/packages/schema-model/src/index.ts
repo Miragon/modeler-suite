@@ -4,6 +4,7 @@ export {
   decodeBoard,
   encodeBoard,
   newBoardText,
+  newBoardText as newModelText,
   parseBoardText,
   type ParsedBoard,
 } from "./format.js";

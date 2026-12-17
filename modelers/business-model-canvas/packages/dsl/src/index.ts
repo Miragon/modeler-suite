@@ -9,3 +9,4 @@ export {
   type TextRange,
 } from "./parse.js";
 export { serializeText } from "./serialize.js";
+export { newModelText } from "./new-model.js";

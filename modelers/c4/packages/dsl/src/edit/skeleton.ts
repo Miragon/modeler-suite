@@ -26,14 +26,48 @@ function c4ColourStyles(): Written {
   );
 }
 
+/** The skeleton below `head`, the `workspace` statement with its name, if it has one. */
+function workspaceText(head: string): string {
+  const workspace = block(head, [block("model", []), block("views", [c4ColourStyles()])]);
+  return `${render(workspace, "", "    ", "\n")}\n`;
+}
+
 /**
  * The empty workspace of New diagram and of the first edit of a blank file: no element, so its
  * implicit landscape view shows the empty-file hint, and the C4 colours, which every element
  * drawn into it takes, as every modeler of the suite shows its notation's colours from the start.
  */
 export function newWorkspaceText(): string {
-  const workspace = block("workspace", [block("model", []), block("views", [c4ColourStyles()])]);
-  return `${render(workspace, "", "    ", "\n")}\n`;
+  return workspaceText("workspace");
+}
+
+/**
+ * A title is one line of text: each run of white space, control characters (line breaks, U+2028
+ * and U+2029 among them) and halves of a broken surrogate pair becomes one space, and the ends
+ * go. A file on disk could not hold half a surrogate pair.
+ */
+function oneLineTitle(title: string): string {
+  return title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
+}
+
+/**
+ * The name as a quoted token can hold it (`unrepresentable` in `write.ts`): a backslash before
+ * `n`, before a quote or at the end becomes U+FF3C, and the `$` of a `${…}` becomes U+FF04, so
+ * Structurizr reads neither as an escape or a constant.
+ */
+function representableName(name: string): string {
+  return name.replace(/\\(?=n|"|$)/g, "\uFF3C").replace(/\$(?=\{[a-zA-Z0-9\-_.]+?\})/g, "\uFF04");
+}
+
+/**
+ * The text of a new, empty workspace with this title as its name: `newWorkspaceText()` with the
+ * name written as Workspace settings writes it (`workspace "<name>" {`), and without one for a blank
+ * title. The text is the document, so a save keeps it as it is. The title becomes one line that a
+ * quoted token holds.
+ */
+export function newModelText(title: string): string {
+  const name = representableName(oneLineTitle(title));
+  return workspaceText(name === "" ? "workspace" : `workspace ${quote(name)}`);
 }
 
 /** `<keyword> [<scope>] "<key>" { include * autoLayout tb 300 160 [title] }` */

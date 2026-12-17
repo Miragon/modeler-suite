@@ -3,6 +3,7 @@ import {
   decodeBoard,
   encodeBoard,
   newBoardText,
+  newModelText,
   parseBoardText,
   type BoardSnapshot,
 } from "../src/index.js";
@@ -60,6 +61,32 @@ describe("encodeBoard", () => {
       `{"format":"structured-model","meta":{"title":"Order to cash","version":1},"version":1}\n`,
     );
     expect(accepted(newBoardText("T"))).toEqual({ elements: {}, meta: { title: "T", version: 1 } });
+  });
+});
+
+describe("newModelText", () => {
+  test("is newBoardText, under the name every schema model of the suite gives it", () => {
+    expect(newModelText).toBe(newBoardText);
+  });
+
+  test.each(
+    [
+      "Order to cash",
+      "",
+      "Teeladen 🍵 Straße · 東京 · مقهى",
+      "line\nbreak\r\nand\u2028separators\u2029",
+      "tab\tand\u0000control\u0007\u001b\u007fcharacters\u0085\u009f",
+      `"double" and 'single' quotes, back\\slash \\n \\" ends in \\`,
+      "lone \ud800 surrogate \udc00 halves",
+      "x".repeat(100_000),
+    ].map((title) => [JSON.stringify(title).slice(0, 60), title]),
+  )("writes %s as one line that a save writes back unchanged", (_name, title) => {
+    const text = newModelText(title);
+    expect(text.split("\n")).toHaveLength(2);
+    const snapshot = accepted(text);
+    expect(snapshot.elements).toEqual({});
+    expect(snapshot.meta.title).toBe(title.replace(/\s+/g, " ").trim());
+    expect(encodeBoard(snapshot)).toBe(text);
   });
 });
 

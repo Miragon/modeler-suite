@@ -94,6 +94,10 @@ Other exports:
 - `newWorkspaceText()` is an empty workspace with the C4 colours as tag styles (what
   `applyC4Colours` writes, so it changes nothing there); `NEW_VIEW_AUTO_LAYOUT` (`"tb 300 160"`) is
   the `autoLayout` new views get.
+- `newModelText(title)` is `newWorkspaceText()` with that title as the workspace's name, written as
+  Workspace settings writes it (`workspace "<title>" {`), and without a name for a blank title.
+  The title becomes one line, and what a quoted token can't hold gets a look-alike: a backslash
+  before `n`, before a quote or at the end becomes `＼` (U+FF3C), the `$` of a `${…}` `＄` (U+FF04).
 - `parseCst` and `printCst` give the lossless syntax tree on its own.
 
 ## Layout in the file
