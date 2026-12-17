@@ -32,6 +32,7 @@ import {
   decodeName,
 } from "./lexer.js";
 import { IdAllocator, STICKY_ID_PREFIXES, isEngineId } from "./ids.js";
+import type { ParseDiagnosticCode } from "./diagnostic-codes.js";
 
 /** Splits `A -> B` at the FIRST arrow — plain indexOf, immune to regex backtracking. */
 function splitArrow(core: string): { left: string; right: string } | null {
@@ -96,6 +97,8 @@ function modelAlign(
 /** Finding produced while parsing — line is 1-based; `text` is the (comment-stripped) line. */
 export interface ParseDiagnostic {
   readonly line: number;
+  /** The kind of finding, one of `PARSE_DIAGNOSTIC_CODES`: what a program switches on. */
+  readonly code: ParseDiagnosticCode;
   readonly message: string;
   readonly text: string;
 }
@@ -154,12 +157,12 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
     });
     return true;
   };
-  const diag = (message: string, atLine = lineNo, text_ = currentLine) =>
-    diagnostics.push({ line: atLine, message, text: text_ });
+  const diag = (code: ParseDiagnosticCode, message: string, atLine = lineNo, text_ = currentLine) =>
+    diagnostics.push({ line: atLine, code, message, text: text_ });
   /** Passthrough for a line that looks like a known construct but cannot be parsed. */
-  const failed = (l: string) => {
+  const failed = (l: string, code: ParseDiagnosticCode) => {
     rawPassthrough.push(l);
-    diag("Couldn't read this line. It stays in the file unchanged.");
+    diag(code, "Couldn't read this line. It stays in the file unchanged.");
   };
   /** Board pixels, unbounded — no clamping on the free canvas. */
   const pos = (x: number, y: number): Coordinate => ({ x, y });
@@ -175,16 +178,20 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
     const unreadable = suffix.idInvalid ?? suffix.invalid;
     if (unreadable) {
       diag(
+        "id-unreadable",
         `Couldn't read the id “${unreadable.trim()}”. An id has letters, digits, “_” or “-”, as in (id order_1).`,
       );
     }
     if (suffix.id === undefined) return undefined;
     if (ids.claim(suffix.id)) return suffix.id;
-    diag(
-      isEngineId(suffix.id)
-        ? `The id “${suffix.id}” belongs to the board itself, so this ${kind} got a new id.`
-        : `The id “${suffix.id}” is already taken, so this ${kind} got a new id.`,
-    );
+    if (isEngineId(suffix.id)) {
+      diag(
+        "id-reserved",
+        `The id “${suffix.id}” belongs to the board itself, so this ${kind} got a new id.`,
+      );
+    } else {
+      diag("id-taken", `The id “${suffix.id}” is already taken, so this ${kind} got a new id.`);
+    }
     return undefined;
   };
 
@@ -259,14 +266,14 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
       case "style": {
         const s = after.toLowerCase();
         if (KNOWN_STYLES.has(s)) config = { ...config, style: s as "classic" | "dark" };
-        else failed(line);
+        else failed(line, "style-unknown");
         break;
       }
 
       case "level": {
         const l = after.toLowerCase();
         if (KNOWN_LEVELS.has(l)) config = { ...config, level: l as BoardLevel };
-        else failed(line);
+        else failed(line, "level-unknown");
         break;
       }
 
@@ -280,7 +287,7 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
       case "hotspot": {
         const node = parseSticky(after);
         if (!node) {
-          failed(line);
+          failed(line, "sticky-unreadable");
           break;
         }
         const id =
@@ -304,14 +311,17 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
               lineNo,
             });
           } else {
-            diag(`A ${kw} can't be pinned. Only an actor, a hotspot or a note takes (on …).`);
+            diag(
+              "pin-not-allowed",
+              `A ${kw} can't be pinned. Only an actor, a hotspot or a note takes (on …).`,
+            );
           }
         }
         if (node.sizeSuffix) {
-          diag(`A ${kw} can't be resized. Only a note takes (size …).`);
+          diag("size-not-allowed", `A ${kw} can't be resized. Only a note takes (size …).`);
         }
         if (node.alignSuffix) {
-          diag(`A ${kw} can't be aligned. Only a note takes (align …).`);
+          diag("align-not-allowed", `A ${kw} can't be aligned. Only a note takes (align …).`);
         }
         break;
       }
@@ -319,7 +329,7 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
       case "note": {
         const split = splitAtCoords(after);
         if (!split && after.includes("[")) {
-          failed(line);
+          failed(line, "note-unreadable");
           break;
         }
         // Suffixes ONLY after the coordinates (mirrors parseSticky) — notes are free text, so
@@ -333,11 +343,13 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
         const col = parseColor(idp.rest);
         if (al.invalid) {
           diag(
+            "align-unreadable",
             `Couldn't read the alignment “${al.invalid.trim()}”. Write (align left|center|right top|middle|bottom).`,
           );
         }
         if (sz.invalid) {
           diag(
+            "size-unreadable",
             `Couldn't read the size “${sz.invalid.trim()}”. Write (size <w>x<h>) with positive numbers.`,
           );
         }
@@ -365,20 +377,23 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
         const col = parseColor(after);
         const multi = parseMultiCoords(col.rest);
         if (!multi || multi.tuples.length < 2) {
-          failed(line);
+          failed(line, "drawing-unreadable");
           break;
         }
         const onDrawing = parseOn(multi.rest);
         if (onDrawing.host !== undefined) {
-          diag("A drawing can't be pinned. Only an actor, a hotspot or a note takes (on …).");
+          diag(
+            "pin-not-allowed",
+            "A drawing can't be pinned. Only an actor, a hotspot or a note takes (on …).",
+          );
         }
         const szDrawing = parseSize(onDrawing.rest);
         if (szDrawing.size || szDrawing.invalid) {
-          diag("A drawing can't be resized. Only a note takes (size …).");
+          diag("size-not-allowed", "A drawing can't be resized. Only a note takes (size …).");
         }
         const alDrawing = parseAlign(onDrawing.rest);
         if (alDrawing.align || alDrawing.invalid) {
-          diag("A drawing can't be aligned. Only a note takes (align …).");
+          diag("align-not-allowed", "A drawing can't be aligned. Only a note takes (align …).");
         }
         const idDrawing = parseId(onDrawing.rest);
         const flags = onDrawing.rest.toLowerCase();
@@ -427,11 +442,17 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
   for (const att of pendingAttachments) {
     const host = resolve(att.host);
     if (!host) {
-      diag(`There's no “${att.host}” on the board to pin this to.`, att.lineNo, att.raw);
+      diag(
+        "pin-host-not-found",
+        `There's no “${att.host}” on the board to pin this to.`,
+        att.lineNo,
+        att.raw,
+      );
       continue;
     }
     if (!HOST_KINDS.has(host.elementType)) {
       diag(
+        "pin-host-wrong-kind",
         `“${att.host}” is a ${host.elementType}. An actor, a hotspot or a note is pinned to an event, a command, an aggregate, a policy, a read model or an external system.`,
         att.lineNo,
         att.raw,
@@ -456,13 +477,21 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
     const to = resolve(arrow.right);
     if (!from || !to) {
       rawPassthrough.push(arrow.raw);
-      diag(
-        !from
-          ? `This arrow starts at “${arrow.left}”, which isn't on the board.`
-          : `This arrow points to “${arrow.right}”, which isn't on the board.`,
-        arrow.lineNo,
-        arrow.raw,
-      );
+      if (!from) {
+        diag(
+          "arrow-source-not-found",
+          `This arrow starts at “${arrow.left}”, which isn't on the board.`,
+          arrow.lineNo,
+          arrow.raw,
+        );
+      } else {
+        diag(
+          "arrow-target-not-found",
+          `This arrow points to “${arrow.right}”, which isn't on the board.`,
+          arrow.lineNo,
+          arrow.raw,
+        );
+      }
       continue;
     }
     // Only reachable via `#id` refs (labels are registered for sticky kinds only) — an edge to
@@ -475,6 +504,7 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
     if (nonSticky) {
       rawPassthrough.push(arrow.raw);
       diag(
+        "arrow-end-not-sticky",
         `“${nonSticky[0]}” is a ${nonSticky[1].elementType}, and an arrow only connects stickies.`,
         arrow.lineNo,
         arrow.raw,

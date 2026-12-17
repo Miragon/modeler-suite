@@ -35,14 +35,16 @@ for (const d of diagnostics) {
 ```ts
 interface ParseDiagnostic {
   readonly line: number; // 1-based
+  readonly code: ParseDiagnosticCode; // the kind of finding, e.g. "arrow-target-not-found"
   readonly message: string;
-  readonly text: string; // the comment-stripped source line
+  readonly text: string; // the source line
 }
 ```
 
 An empty `diagnostics` array means every line was understood. A non-empty one does **not** mean the
-parse failed. The board is still usable, some lines just did not become elements or arrows. See the
-catalogue in `grammar.md`.
+parse failed. The board is still usable, some lines just did not become elements or arrows. Switch
+on `code`, never on `message`: `PARSE_DIAGNOSTIC_CODES` lists every code, and the catalogue in
+`grammar.md` says what each one means.
 
 Round-trip check, useful as a self-test after generating a board:
 
