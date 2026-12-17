@@ -57,8 +57,9 @@ throwing.
 
 `parseDSLWithDiagnostics(text)` returns the board and its findings, each
 `{ line, code, message, text }`: the 1-based line, the kind of finding, a sentence for people and
-the source line. A program switches on `code`, which stays as it is while a message's words may
-change. `PARSE_DIAGNOSTIC_CODES` lists every code, `ParseDiagnosticCode` is their union.
+the trimmed source line (for the `pin-host-*` and `arrow-*` codes without its comments). A program
+switches on `code`, which stays as it is while a message's words may change.
+`PARSE_DIAGNOSTIC_CODES` lists every code, `ParseDiagnosticCode` is their union.
 
 ```ts
 import { parseDSLWithDiagnostics } from "@miragon/event-storming-dsl";
@@ -96,10 +97,12 @@ file unchanged."; the code tells them apart.
 
 Every element has an id, which the text carries as `(id …)` only where the parser would not derive
 the same one. `IdAllocator` is the parser's own allocation, `STICKY_ID_PREFIXES` the prefix of each
-sticky kind (notes take `note`, drawings `draw`). Going through a board's lines in order, `claim`
-an element's explicit id (false when an earlier element has it or the board keeps it for itself)
-and `alloc` one otherwise: each element gets the id the modeler gives it. `peek` tells the next id
-without taking it.
+sticky kind. Going through a board's lines in order, skipping the lines that stay in
+`rawPassthrough`, `claim` an element's explicit id (false when an earlier element has it or the
+board keeps it for itself) and `alloc` one otherwise: a sticky as
+`alloc(STICKY_ID_PREFIXES[kind], label)`, a note as `alloc("note", text || "note")`, a drawing as
+`alloc("draw", "line")`. Each element then gets the id the modeler gives it. `peek` tells the next
+id without taking it.
 
 ```ts
 import { IdAllocator, STICKY_ID_PREFIXES } from "@miragon/event-storming-dsl";

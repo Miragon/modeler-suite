@@ -245,7 +245,8 @@ Everything else (labels, colours, sizes, pins, unknown lines, comment text) surv
 ## Diagnostics catalogue
 
 `parseDSLWithDiagnostics(text)` returns `{ board, diagnostics }`, each diagnostic
-`{ line, code, message, text }` with a 1-based line number, a code and the source line. The code
+`{ line, code, message, text }` with a 1-based line number, a code and the trimmed source line
+(without its comments for the `pin-host-*` and `arrow-*` codes). The code
 names the kind of finding and stays as it is while a message's words may change: a program
 switches on `code` (`PARSE_DIAGNOSTIC_CODES` lists them), never on `message`.
 Diagnostics from the line scan come first, then attachment diagnostics, then arrow diagnostics.

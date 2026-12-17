@@ -94,7 +94,10 @@ function modelAlign(
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Finding produced while parsing — line is 1-based; `text` is the (comment-stripped) line. */
+/**
+ * Finding produced while parsing: `line` is 1-based, `text` the trimmed source line, without its
+ * comments only for the `pin-host-*` and `arrow-*` codes (those come after the line scan).
+ */
 export interface ParseDiagnostic {
   readonly line: number;
   /** The kind of finding, one of `PARSE_DIAGNOSTIC_CODES`: what a program switches on. */

@@ -387,16 +387,24 @@ describe("the id allocator", () => {
       "title T",
       ...lines.map(([kind, label]) => `${kind} ${label} [0, 0]`),
       "note Kickoff [0, 0]",
+      "note [0, 0]",
       "line [[1, 2], [3, 4]]",
+      "event Kept [0, 0] (id kept)",
+      "event broken [oops]",
+      "event Kept [0, 0] (id kept)",
     ].join("\n");
     const ids = new IdAllocator();
     const allocated = [
       ...lines.map(([kind, label]) => ids.alloc(STICKY_ID_PREFIXES[kind]!, label)),
       ids.alloc("note", "Kickoff"),
+      ids.alloc("note", "note"),
       ids.alloc("draw", "line"),
+      ids.claim("kept") ? "kept" : ids.alloc(STICKY_ID_PREFIXES.event!, "Kept"),
+      ids.claim("kept") ? "kept" : ids.alloc(STICKY_ID_PREFIXES.event!, "Kept"),
     ];
     expect(allocated).toEqual(parseDSL(source).elements.map((element) => element.id));
     expect(allocated.slice(0, 2)).toEqual(["event_order_placed", "event_order_placed_2"]);
+    expect(allocated.slice(-4)).toEqual(["note_note", "draw_line", "kept", "event_kept"]);
   });
 
   it("refuses an id taken or kept by the board, and peeks without taking", () => {

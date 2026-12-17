@@ -37,7 +37,7 @@ interface ParseDiagnostic {
   readonly line: number; // 1-based
   readonly code: ParseDiagnosticCode; // the kind of finding, e.g. "arrow-target-not-found"
   readonly message: string;
-  readonly text: string; // the source line
+  readonly text: string; // the trimmed source line, for pin-host-* and arrow-* without comments
 }
 ```
 
