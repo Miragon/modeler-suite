@@ -5,6 +5,7 @@
  * import, while the editor may write, and when the text differs from the one shown last.
  */
 import { mountShell, type ShellHandle } from "@miragon/modeler-shell";
+import type { PresenceSurface } from "@miragon/modeler-shell/core";
 import type { IdeDocumentOptions, IdeEditorHost } from "@miragon/modeler-shell/ide";
 import type { BoardEditorHost } from "../../../src/board-editor.js";
 
@@ -43,6 +44,8 @@ export interface TestHostOptions {
   connectFails?: string | undefined;
   /** what the host kept of the page before this one, by key */
   kept?: Readonly<Record<string, unknown>> | undefined;
+  /** the room of the document, as designIQ's extension hands it to an editor in VS Code */
+  presence?: PresenceSurface | undefined;
 }
 
 export function testHost(options: TestHostOptions = {}): TestHost {
@@ -116,6 +119,7 @@ export function testHost(options: TestHostOptions = {}): TestHost {
     },
     saveExport: async () => undefined,
     notify: () => undefined,
+    ...(options.presence ? { presence: options.presence } : {}),
   };
   return {
     host,

@@ -13,6 +13,12 @@ import type {
   WebviewLike,
   WorkspaceEditLike,
 } from "../vscode/extension/index.js";
+import { DESIGN_IQ_EXTENSION_ID } from "../vscode/extension/index.js";
+import {
+  createDesignIqStub,
+  type DesignIqStub,
+  type DesignIqStubOptions,
+} from "./design-iq-stub.js";
 
 /*
  * A stand-in for the extension host's `vscode` namespace as `registerModelerEditor` uses it: text
@@ -129,11 +135,16 @@ export interface VsCodeHostStub {
   readonly vscode: VsCodeEditorLike;
   /** `context.extensionUri` */
   readonly extensionUri: UriLike;
-  /** A text document; its line break is the one `text` uses first, unless `eol` says otherwise. */
+  /** designIQ's extension, unless the options left it out. */
+  readonly designIq: DesignIqStub | undefined;
+  /**
+   * A text document; its line break is the one `text` uses first, unless `eol` says otherwise.
+   * `scheme` is the uri's, default `file` (designIQ's live documents are `designiq:`).
+   */
   openTextDocument(
     path: string,
     text: string,
-    options?: { eol?: EndOfLine | undefined },
+    options?: { eol?: EndOfLine | undefined; scheme?: string | undefined },
   ): StubTextDocument;
   /** VS Code opening `document` in the custom editor of `viewType` registered last. */
   openCustomEditor(
@@ -177,8 +188,77 @@ function withLineBreak(text: string, eol: EndOfLine): string {
   return text.replace(/\r\n|\n/g, eol);
 }
 
+function createPanel(
+  active: boolean,
+  deliver: ((message: unknown) => void) | undefined,
+  reportListenerError: (error: unknown) => void,
+): StubWebviewPanel {
+  const posted: unknown[] = [];
+  const received = new Emitter<unknown>(reportListenerError);
+  const viewStateChanged = new Emitter<{
+    readonly webviewPanel: { readonly visible: boolean; readonly active: boolean };
+  }>(reportListenerError);
+  const disposed = new Emitter<void>(reportListenerError);
+  let isDisposed = false;
+  const webview: WebviewLike = {
+    options: {},
+    html: "",
+    cspSource: "vscode-webview://stub",
+    asWebviewUri: (uri) => new StubUri("vscode-webview", uri.path),
+    postMessage(message) {
+      if (isDisposed) return Promise.resolve(false);
+      posted.push(message);
+      deliver?.(message);
+      return Promise.resolve(true);
+    },
+    onDidReceiveMessage: received.event,
+  };
+  const revealed: { viewColumn: number | undefined; preserveFocus: boolean }[] = [];
+  const panel: StubWebviewPanel = {
+    webview,
+    active,
+    visible: true,
+    posted,
+    revealed,
+    onDidChangeViewState: viewStateChanged.event,
+    onDidDispose: disposed.event,
+    async receive(message) {
+      await Promise.all(received.fire(message));
+    },
+    setActive(next) {
+      (panel as { active: boolean }).active = next;
+      viewStateChanged.fire({ webviewPanel: panel });
+    },
+    setVisible(next) {
+      (panel as { visible: boolean }).visible = next;
+      viewStateChanged.fire({ webviewPanel: panel });
+    },
+    reveal(viewColumn, preserveFocus = false) {
+      if (isDisposed) return;
+      revealed.push({ viewColumn, preserveFocus });
+      const active = panel.active || !preserveFocus;
+      if (panel.visible && panel.active === active) return;
+      (panel as { visible: boolean }).visible = true;
+      (panel as { active: boolean }).active = active;
+      viewStateChanged.fire({ webviewPanel: panel });
+    },
+    dispose() {
+      if (isDisposed) return;
+      isDisposed = true;
+      disposed.fire();
+    },
+  };
+  return panel;
+}
+
+export interface VsCodeHostStubOptions {
+  /** designIQ's extension as `vscode.extensions` finds it; `false`: not installed. Default: installed, not active. */
+  designIq?: DesignIqStubOptions | false | undefined;
+}
+
 /** A fake `vscode` for the document plumbing, in Node or in a test page. */
-export function createVsCodeHostStub(): VsCodeHostStub {
+export function createVsCodeHostStub(options: VsCodeHostStubOptions = {}): VsCodeHostStub {
+  const designIq = options.designIq === false ? undefined : createDesignIqStub(options.designIq);
   const listenerErrors: unknown[] = [];
   const reportListenerError = (error: unknown): void => {
     listenerErrors.push(error);
@@ -279,73 +359,19 @@ export function createVsCodeHostStub(): VsCodeHostStub {
     },
     Range: StubRange,
     WorkspaceEdit: StubWorkspaceEdit,
+    extensions: {
+      getExtension: (id: string) =>
+        id === DESIGN_IQ_EXTENSION_ID ? designIq?.extension : undefined,
+    },
   };
-
-  function createPanel(active: boolean, deliver: ((message: unknown) => void) | undefined) {
-    const posted: unknown[] = [];
-    const received = new Emitter<unknown>(reportListenerError);
-    const viewStateChanged = new Emitter<{
-      readonly webviewPanel: { readonly visible: boolean; readonly active: boolean };
-    }>(reportListenerError);
-    const disposed = new Emitter<void>(reportListenerError);
-    let isDisposed = false;
-    const webview: WebviewLike = {
-      options: {},
-      html: "",
-      cspSource: "vscode-webview://stub",
-      asWebviewUri: (uri) => new StubUri("vscode-webview", uri.path),
-      postMessage(message) {
-        if (isDisposed) return Promise.resolve(false);
-        posted.push(message);
-        deliver?.(message);
-        return Promise.resolve(true);
-      },
-      onDidReceiveMessage: received.event,
-    };
-    const revealed: { viewColumn: number | undefined; preserveFocus: boolean }[] = [];
-    const panel: StubWebviewPanel = {
-      webview,
-      active,
-      visible: true,
-      posted,
-      revealed,
-      onDidChangeViewState: viewStateChanged.event,
-      onDidDispose: disposed.event,
-      async receive(message) {
-        await Promise.all(received.fire(message));
-      },
-      setActive(next) {
-        (panel as { active: boolean }).active = next;
-        viewStateChanged.fire({ webviewPanel: panel });
-      },
-      setVisible(next) {
-        (panel as { visible: boolean }).visible = next;
-        viewStateChanged.fire({ webviewPanel: panel });
-      },
-      reveal(viewColumn, preserveFocus = false) {
-        if (isDisposed) return;
-        revealed.push({ viewColumn, preserveFocus });
-        const active = panel.active || !preserveFocus;
-        if (panel.visible && panel.active === active) return;
-        (panel as { visible: boolean }).visible = true;
-        (panel as { active: boolean }).active = active;
-        viewStateChanged.fire({ webviewPanel: panel });
-      },
-      dispose() {
-        if (isDisposed) return;
-        isDisposed = true;
-        disposed.fire();
-      },
-    };
-    return panel;
-  }
 
   return {
     vscode,
+    designIq,
     extensionUri: new StubUri("file", "/extension"),
-    openTextDocument(path, text, options = {}) {
-      const eol: EndOfLine = options.eol ?? (/\r\n/.exec(text) ? "\r\n" : "\n");
-      const uri = new StubUri("file", path);
+    openTextDocument(path, text, documentOptions = {}) {
+      const eol: EndOfLine = documentOptions.eol ?? (/\r\n/.exec(text) ? "\r\n" : "\n");
+      const uri = new StubUri(documentOptions.scheme ?? "file", path);
       const lines = (): string[] => state.text.split(/\r\n|\n/);
       const document: StubTextDocument = {
         uri,
@@ -373,7 +399,7 @@ export function createVsCodeHostStub(): VsCodeHostStub {
     async openCustomEditor(viewType, document, options = {}) {
       const provider = providers.get(viewType);
       if (!provider) throw new Error(`No custom editor is registered for ${viewType}.`);
-      const panel = createPanel(options.active ?? true, options.deliver);
+      const panel = createPanel(options.active ?? true, options.deliver, reportListenerError);
       await provider.resolveCustomTextEditor(document, panel, {});
       return panel;
     },

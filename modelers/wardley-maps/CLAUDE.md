@@ -122,8 +122,8 @@ refresh the menu on that event. Pinned by `explore-graph.test.ts`, `explore.brow
 The extension's document plumbing is the shell's too: [`mapEditor.ts`](apps/vscode/src/mapEditor.ts)
 registers the custom editor with `registerModelerEditor` of `@miragon/modeler-shell/vscode/extension`
 (sync, echo suppression, minimal line edits, undo through the document, "Insert example", the
-problems pill), handing it `withExampleInserted`, the parser's warnings of `WardleyDiagnostics` and
-the export; the webview's half is `connectDocumentSync`, whose `exportText` patches the OWM text with
+problems pill), handing it `withExampleInserted`, the parser's warnings of `WardleyDiagnostics`,
+the export and `presence: {}` (designIQ's live presence, the shell's API.md); the webview's half is `connectDocumentSync`, whose `exportText` patches the OWM text with
 `patchDSL`, so comments and statement order survive a canvas edit. The options that need no
 `vscode` live in [`mapEditorOptions.ts`](apps/vscode/src/mapEditorOptions.ts), which the e2e page
 also registers against the shell's host stub (`?host`, `e2e/tests/vscode/document-sync.spec.ts`).

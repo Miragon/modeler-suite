@@ -16,6 +16,8 @@ export type {
   DocumentSyncOptions,
 } from "./document-sync.js";
 export { connectDocumentSync } from "./document-sync.js";
+export type { PresenceApi, VsCodePresence } from "./presence.js";
+export { connectVsCodePresence } from "./presence.js";
 export type { VsCodeEditorApi, VsCodeEditorHostOptions } from "./editor-host.js";
 export { vsCodeEditorHost } from "./editor-host.js";
 export type {
@@ -27,6 +29,8 @@ export type {
 } from "../protocol.js";
 export {
   APPEARANCE_MESSAGE_TYPE,
+  PRESENCE_PEERS_MESSAGE_TYPE,
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
   appearanceMessage,
   isAppearanceMessage,
   isTypedMessage,

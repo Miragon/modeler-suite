@@ -58,6 +58,20 @@ structural type, against the fake (`test/host-rules.test.ts`).
   pushed before that page's hello. The editor's close disposes the server first and the backend
   after; a `post` into a panel that is gone is swallowed, whether it throws or rejects. A host that
   hands a board no backend still answers every request ("this board has no files").
+- **Presence** (#761). The options carry `presence: { cursors: true }`, so the shell's
+  `registerModelerEditor` connects its presence bridge to every board editor: one handle per editor
+  on designIQ's room of the board file (`exports.v1.presence(uri)` of designIQ's extension,
+  `onPeers` with `cursors`), which publishes while the panel is visible, withdraws while it is
+  hidden and goes with the panel, and the page's `vsCodeEditorHost().presence`, which
+  `mountBoardEditor` hands the renderer
+  ([The board inside the shell](ide-editor.md#the-board-inside-the-shell-appside-editor)). The
+  board room is the `.board` file's own elements; presence inside an armed model's own room is a
+  later step. A `file:` board is the repository's file and editable in VS Code; a `designiq:`
+  board is a document on designIQ's file system, read-only there, and the page does not lock it
+  yet (a follow-up). The bridge asks designIQ about both: it activates designIQ only for a
+  `designiq:` board, asks an active designIQ about a `file:` board too, and a board designIQ
+  holds no room for shows nobody: a `file:` board gets no handle, a `designiq:` board without a
+  connected session a handle that delivers no peers and keeps its publish until the room connects.
 - **The root** (`src/files/root.ts`) is the nearest folder above the board file that holds `.git`
   (a folder in a clone, a file in a worktree or a submodule), else the workspace folder the board
   is in, the innermost one, else none. It is asked with `workspace.fs.stat` for `.git` alone, the
@@ -1559,7 +1573,7 @@ setting across a reloaded window; and everything on macOS and Windows.
 The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
-  - `apps/vscode/test` (24 files, 460 tests). The host half: the fake VS Code held to what it
+  - `apps/vscode/test` (24 files, 463 tests). The host half: the fake VS Code held to what it
     claims (`memory-vscode`, with its saves, commands and diagnostics, the one line break of a
     document, what the watchers hear of a move and of a drag, and how a document says that it
     turned unsaved or clean, also when its file is renamed), the root rule and the
@@ -1573,7 +1587,10 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     shown and the documents a board made dirty, among them one that was clean in between by a
     revert, by typing or by a save, and one that was renamed) and behind the page's own client
     (`port`), the editor options on the shell's host stub with a memory backend
-    (`boardEditorOptions`), the registered extension against the `vscode` mock (`boardEditor`,
+    (`boardEditorOptions`, with the board room of a `designiq:` board on the shell's designIQ
+    stub: one handle with the peers' pointers, the peers posted to the page, the page's canvas
+    published, the handle disposed with the panel, and no designIQ woken for a board of the
+    repository), the registered extension against the `vscode` mock (`boardEditor`,
     with the Problems entry and its pill, the moves and the setting through the registration,
     a board that is closed and opened again or renamed, a model file that went, two editors of
     one board, and an edit that crosses a rename, on the page's real files client and the host

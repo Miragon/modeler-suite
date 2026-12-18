@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   APPEARANCE_MESSAGE_TYPE,
+  PRESENCE_PEERS_MESSAGE_TYPE,
   connectDocumentSync,
   type DocumentImportContext,
   type DocumentSync,
@@ -223,6 +224,15 @@ describe("connectDocumentSync: the extension's other messages", () => {
     fromExtension("flush");
     fromExtension({ kind: "flush" });
     expect(onMessage.mock.calls).toEqual([[{ type: "flush", id: 1 }]]);
+  });
+
+  it("leaves the room's peers to the editor host's presence, never to the modeler", () => {
+    const onMessage = vi.fn();
+    const { posted } = connect({ onMessage });
+    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [] });
+    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: "not peers" });
+    expect(onMessage).not.toHaveBeenCalled();
+    expect(posted).toEqual([{ type: "ready" }]);
   });
 
   it("posts the pill's and the empty-file hint's actions and the modeler's own messages", () => {

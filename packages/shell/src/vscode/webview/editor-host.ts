@@ -2,6 +2,7 @@ import type { IdeEditorHost, IdeExportFile } from "../../ide/index.js";
 import type { DocumentWebviewMessage, TypedMessage } from "../protocol.js";
 import { connectDocumentSync, type DocumentSyncApi } from "./document-sync.js";
 import { mountVsCodeShell } from "./mount.js";
+import { connectVsCodePresence } from "./presence.js";
 import { persistView, readShellState, writeShellState, type WebviewStateApi } from "./state.js";
 
 /** `acquireVsCodeApi()` as far as the editor host uses it. */
@@ -34,8 +35,9 @@ async function base64Of(blob: Blob): Promise<string> {
 /**
  * The VS Code webview as an `IdeEditorHost`: `mountVsCodeShell` with the problems pill,
  * `connectDocumentSync` with the Command Palette commands, the view and the legend in the webview
- * state, and the extension's save dialog for exports (`{ type: "export", format, data }`, a
- * picture in Base64). Acquires the VS Code API, so call it once.
+ * state, the extension's save dialog for exports (`{ type: "export", format, data }`, a
+ * picture in Base64), and the room's peers of `registerModelerEditor`'s `presence` as `presence`.
+ * Acquires the VS Code API, so call it once.
  */
 export function vsCodeEditorHost(
   options: VsCodeEditorHostOptions = {},
@@ -43,9 +45,11 @@ export function vsCodeEditorHost(
 ): IdeEditorHost & { readonly api: VsCodeEditorApi } {
   const stored = readShellState(api);
   const post = (message: DocumentWebviewMessage | TypedMessage): void => api.postMessage(message);
+  const presence = connectVsCodePresence(api);
   return {
     kind: "vscode",
     api,
+    presence,
     canvasOwnsHistory: false,
     state: {
       view: stored.view,
@@ -61,6 +65,8 @@ export function vsCodeEditorHost(
         problems: { onActivate: () => post({ type: "showProblems" }) },
       }),
     async connectDocument(shell, documentOptions) {
+      // before the sync posts `ready`, after which the extension posts the peers
+      presence.listen();
       const sync = connectDocumentSync({
         api,
         importText: documentOptions.importText,
@@ -76,7 +82,10 @@ export function vsCodeEditorHost(
         imported: sync.imported,
         readOnly: false,
         insertExample: sync.insertExample,
-        disconnect: sync.disconnect,
+        disconnect() {
+          sync.disconnect();
+          presence.disconnect();
+        },
       };
     },
     async saveExport(file: IdeExportFile) {

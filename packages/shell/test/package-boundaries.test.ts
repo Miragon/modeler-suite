@@ -233,6 +233,8 @@ describe("stylesheets", () => {
   // Guide §8: the primary button's fill is fixed in both modes; only the button stylesheet reads it.
   const fixedButtonTokens = new Set(["--cd-blau", "--cd-blau-link", "--cd-weiss"]);
   const buttonStylesheet = join(sourceDir, "dom", "buttons.css");
+  // A peer's name is white on the peer's colour, which designIQ tunes for white text, in every mode.
+  const presenceStylesheet = join(sourceDir, "ide", "presence.css");
 
   it("contain no colour literals", () => {
     const offending = stylesheets.flatMap((path) => {
@@ -251,6 +253,7 @@ describe("stylesheets", () => {
       return tokens
         .filter((token) => !allowedTokens.test(token))
         .filter((token) => !(path === buttonStylesheet && fixedButtonTokens.has(token)))
+        .filter((token) => !(path === presenceStylesheet && token === "--cd-weiss"))
         .map((token) => `${relative(packageDir, path)}: ${token}`);
     });
     expect(offending).toEqual([]);

@@ -27,7 +27,7 @@ import { boardZoomTarget } from "./zoom-target.js";
  */
 export type BoardEditorHost = Pick<
   IdeEditorHost,
-  "canvasOwnsHistory" | "mountShell" | "connectDocument"
+  "canvasOwnsHistory" | "mountShell" | "connectDocument" | "presence"
 > & {
   /**
    * Where the host keeps the board's view between two lives of the page, under the key
@@ -138,8 +138,9 @@ export async function mountBoardEditor(
         invalidText: options.invalidText,
       })
     : undefined;
+  const { presence } = host;
   const modeler = createCollaborativeModeler({
-    host: filesHost,
+    host: presence ? { ...filesHost, presence } : filesHost,
     undoRedoKeys: host.canvasOwnsHistory,
     // The first view is the app's (first-fit.ts), and every later one the person's.
     fitOnImport: false,

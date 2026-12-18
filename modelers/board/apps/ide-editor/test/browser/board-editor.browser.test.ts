@@ -11,6 +11,7 @@ import "@miragon/board-renderer/assets/board.css";
 import "board-suite-editors/base";
 import "../../src/app.css";
 import type { MemoryFile } from "@miragon/board-files";
+import type { PresenceCanvas, PresencePeer, PresenceSurface } from "@miragon/modeler-shell/core";
 import { INVALID_TEXT, type EditorEntry, type EmbeddableModeler } from "@miragon/board-host";
 import { addNode, createCollaborativeModeler } from "@miragon/board-renderer";
 import { encodeBoard } from "@miragon/board-schema-model";
@@ -940,6 +941,58 @@ describe("the document", () => {
 
     await host.document.change("");
     await expect.poll(() => hint.hidden, WAIT).toBe(false);
+  });
+});
+
+describe("the room of the document", () => {
+  /** The host's presence as designIQ's extension delivers it, recording what the page publishes. */
+  function fakeRoom() {
+    const published: Array<PresenceCanvas | null> = [];
+    const listeners = new Set<(peers: PresencePeer[]) => void>();
+    let peers: PresencePeer[] = [];
+    const surface: PresenceSurface = {
+      setLocal: (canvas) => void published.push(canvas),
+      onRemote(listener) {
+        listeners.add(listener);
+        listener(peers);
+        return () => void listeners.delete(listener);
+      },
+    };
+    return {
+      surface,
+      published,
+      listening: () => listeners.size,
+      setPeers(next: PresencePeer[]): void {
+        peers = next;
+        for (const listener of listeners) listener(next);
+      },
+    };
+  }
+
+  it("reaches the board: a peer is drawn, and the person's selection goes out until the board goes", async () => {
+    const room = fakeRoom();
+    const { root } = await mount({ text: NOTES, presence: room.surface });
+    await expect.poll(() => room.listening(), WAIT).toBe(1);
+
+    // a person in designIQ's web app, which shares the selection without a pointer
+    room.setPeers([
+      {
+        clientId: 3,
+        user: { name: "Ada", color: "#335DE5" },
+        canvas: { cursor: null, selection: ["n_far"] },
+      },
+    ]);
+    await expect
+      .poll(() => root.querySelectorAll('[data-peer="3"] .board-presence__outline').length, WAIT)
+      .toBe(1);
+    expect(one(root, '[data-peer="3"] .board-presence__label').textContent).toBe("Ada");
+
+    await realClick(centreOf(one(root, '.react-flow__node[data-id="n_near"]')));
+    await expect.poll(() => room.published.at(-1)?.selection, WAIT).toEqual(["n_near"]);
+
+    await unmount();
+    expect(room.published.at(-1)).toBeNull();
+    expect(room.listening()).toBe(0);
   });
 });
 

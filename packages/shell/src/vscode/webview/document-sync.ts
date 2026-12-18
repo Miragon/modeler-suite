@@ -1,4 +1,5 @@
 import {
+  PRESENCE_PEERS_MESSAGE_TYPE,
   isAppearanceMessage,
   isTypedMessage,
   type DocumentWebviewMessage,
@@ -35,7 +36,7 @@ export interface DocumentSyncOptions {
   onProblems?: ((counts: ProblemCounts) => void) | undefined;
   /** Command Palette and editor title commands for this editor, by name. */
   commands?: Readonly<Record<string, () => unknown>> | undefined;
-  /** The extension's messages the sync does not handle itself (the shell's appearance excluded). */
+  /** The extension's messages the sync does not handle itself (the shell's appearance and presence excluded). */
   onMessage?: ((message: TypedMessage) => void) | undefined;
 }
 
@@ -121,6 +122,9 @@ export function connectDocumentSync(options: DocumentSyncOptions): DocumentSync 
         }
         return;
       }
+      // the editor host's presence listens to the peers itself
+      case PRESENCE_PEERS_MESSAGE_TYPE:
+        return;
       default:
         options.onMessage?.(message);
     }
