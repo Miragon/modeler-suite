@@ -102,6 +102,15 @@ release, are in [docs/ci-and-releases.md](../../docs/ci-and-releases.md). A rele
 - Keep core packages (`schema-model`, `dsl`, `transforms`) strictly DOM-free (P1, above).
 - The `.storm` DSL round-trip must stay lossless (unknown lines survive via `rawPassthrough`);
   board JSON serialization must be deterministic. Board transforms are pure functions.
+- Every diagnostic of the parser carries a `code` of `PARSE_DIAGNOSTIC_CODES`
+  ([`packages/dsl/src/diagnostic-codes.ts`](packages/dsl/src/diagnostic-codes.ts)), which consumers
+  switch on instead of the message. A new kind of finding gets a code of its own, named as the
+  suite's grammar says (`<subject>-<problem>`,
+  [CONTRIBUTING.md](../../CONTRIBUTING.md#finding-codes)), a row in the
+  [DSL README](packages/dsl/README.md#diagnostics)'s table and in the `storm-dsl` skill's
+  diagnostics catalogue, and a case in
+  [`diagnostic-codes.test.ts`](packages/dsl/test/diagnostic-codes.test.ts) for each place that
+  reports it; a message may be reworded, but renaming or removing a code is a breaking change.
 - Pins follow the suite's rule. **Exception:** consumer-shared third-party runtime libs (`zod`;
   `diagram-js`/`didi`/`tiny-svg`) are `peerDependencies` with **caret ranges** so consumers can
   dedupe against a single copy, mirrored by an exact `devDependency`, with the bundling apps

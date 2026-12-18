@@ -1799,6 +1799,7 @@ describe("diagnostic wording (guide §2)", () => {
     expect(diagnostics).toEqual([
       {
         line: 2,
+        code: "sticky-unreadable",
         message: "Couldn't read this line. It stays in the file unchanged.",
         text: "event A [abc, 20]",
       },

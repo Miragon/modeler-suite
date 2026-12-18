@@ -53,6 +53,71 @@ Unknown lines and comments are kept losslessly in `rawPassthrough`;
 `parseDSLWithDiagnostics` reports uninterpretable lines with 1-based line numbers instead of
 throwing.
 
+## Diagnostics
+
+`parseDSLWithDiagnostics(text)` returns the board and its findings, each
+`{ line, code, message, text }`: the 1-based line, the kind of finding, a sentence for people and
+the trimmed source line (for the `pin-host-*` and `arrow-*` codes without its comments). A program
+switches on `code`, which stays as it is while a message's words may change.
+`PARSE_DIAGNOSTIC_CODES` lists every code, `ParseDiagnosticCode` is their union. Each code names
+its subject first and its problem last (`id-duplicate`, `arrow-target-not-found`), in the grammar
+every modeler of the suite shares
+([Finding codes](https://github.com/Miragon/modeler-suite/blob/main/CONTRIBUTING.md#finding-codes)).
+
+```ts
+import { parseDSLWithDiagnostics } from "@miragon/event-storming-dsl";
+
+for (const { line, code } of parseDSLWithDiagnostics(text).diagnostics) {
+  if (code === "arrow-target-not-found") console.warn(`line ${line}: the arrow points nowhere`);
+}
+```
+
+| Code                     | Finding                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `style-unknown`          | a `style` other than `classic` or `dark`: the line stays in `rawPassthrough`             |
+| `level-unknown`          | a `level` other than `big-picture`, `process` or `design`: the line stays                |
+| `sticky-unreadable`      | a sticky without a label or with malformed coordinates: the line stays                   |
+| `note-unreadable`        | a note with malformed coordinates: the line stays                                        |
+| `drawing-unreadable`     | a `line` without two readable points: the line stays                                     |
+| `id-unreadable`          | an `(id …)` outside `A-Za-z0-9_-`                                                        |
+| `id-reserved`            | an `(id …)` the board keeps for itself: the element gets a new id                        |
+| `id-duplicate`           | an `(id …)` an earlier element has: the element gets a new id                            |
+| `pin-not-allowed`        | `(on …)` on an element other than an actor, a hotspot or a note                          |
+| `size-not-allowed`       | `(size …)` on an element other than a note                                               |
+| `align-not-allowed`      | `(align …)` on an element other than a note                                              |
+| `size-unreadable`        | a note's `(size …)` that is malformed, not positive or beyond 1e38                       |
+| `align-unreadable`       | a note's `(align …)` with unknown words                                                  |
+| `pin-host-not-found`     | `(on …)` names no element of the board: the element stays unpinned                       |
+| `pin-host-not-allowed`   | `(on …)` names an element that takes no pins: the element stays unpinned                 |
+| `arrow-source-not-found` | an arrow from a name or `#id` that is not on the board: the line stays, without an arrow |
+| `arrow-target-not-found` | an arrow to a name or `#id` that is not on the board: the line stays, without an arrow   |
+| `arrow-end-not-allowed`  | an arrow from or to a note or a drawing (by `#id`): the line stays, without an arrow     |
+
+The five codes of a line that stays share the message "Couldn't read this line. It stays in the
+file unchanged."; the code tells them apart.
+
+## Ids
+
+Every element has an id, which the text carries as `(id …)` only where the parser would not derive
+the same one. `IdAllocator` is the parser's own allocation, `STICKY_ID_PREFIXES` the prefix of each
+sticky kind. Going through a board's lines in order, skipping the lines that stay in
+`rawPassthrough`, `claim` an element's explicit id (false when an earlier element has it or the
+board keeps it for itself) and `alloc` one otherwise: a sticky as
+`alloc(STICKY_ID_PREFIXES[kind], label)`, a note as `alloc("note", text || "note")`, a drawing as
+`alloc("draw", "line")`. Each element then gets the id the modeler gives it. `peek` tells the next
+id without taking it.
+
+```ts
+import { IdAllocator, STICKY_ID_PREFIXES } from "@miragon/event-storming-dsl";
+
+const ids = new IdAllocator();
+ids.alloc(STICKY_ID_PREFIXES.event!, "Order Placed"); // "event_order_placed"
+ids.alloc(STICKY_ID_PREFIXES.event!, "Order Placed"); // "event_order_placed_2"
+ids.claim("event-storming-root"); // false: the board's own
+```
+
+Arrows are numbered after the elements, `arrow_1`, `arrow_2`, …, skipping an id an element has.
+
 Part of the [Event Storming Modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming) in the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
 
 ## Sponsor

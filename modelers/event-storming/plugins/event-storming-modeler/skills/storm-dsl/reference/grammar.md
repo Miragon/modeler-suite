@@ -245,25 +245,32 @@ Everything else (labels, colours, sizes, pins, unknown lines, comment text) surv
 ## Diagnostics catalogue
 
 `parseDSLWithDiagnostics(text)` returns `{ board, diagnostics }`, each diagnostic
-`{ line, message, text }` with a 1-based line number and the comment-stripped source line.
+`{ line, code, message, text }` with a 1-based line number, a code and the trimmed source line
+(without its comments for the `pin-host-*` and `arrow-*` codes). The code
+names the kind of finding and stays as it is while a message's words may change: a program
+switches on `code` (`PARSE_DIAGNOSTIC_CODES` lists them), never on `message`.
 Diagnostics from the line scan come first, then attachment diagnostics, then arrow diagnostics.
 
-| Message                                                                               | Cause                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Couldn't read this line. It stays in the file unchanged.`                            | unknown `style`/`level` value, malformed coordinates (also a number beyond ±1e38, too large for the canvas), a `line` with < 2 points, an empty label; the line goes to `rawPassthrough` |
-| `Couldn't read the id “…”. …`                                                         | `(id …)` outside `A-Za-z0-9_-`                                                                                                                                                           |
-| `The id “…” is already taken, so this sticky got a new id.`                           | duplicate explicit id                                                                                                                                                                    |
-| `The id “…” belongs to the board itself, so this sticky got a new id.`                | `(id event-storming-root)` or an id starting with `__implicitroot`                                                                                                                       |
-| `A note can't have an id. …` / `A drawing can't have an id. …`                        | `(id …)` on a note or drawing                                                                                                                                                            |
-| `A <kind> can't be resized. …`                                                        | `(size …)` on a non-note                                                                                                                                                                 |
-| `Couldn't read the size “…”. …`                                                       | malformed, non-positive or beyond 1e38 `(size …)`                                                                                                                                        |
-| `A <kind> can't be aligned. …`                                                        | `(align …)` on a non-note                                                                                                                                                                |
-| `Couldn't read the alignment “…”. …`                                                  | unknown axis words in `(align …)`                                                                                                                                                        |
-| `A <kind> can't be pinned. …`                                                         | `(on …)` on something other than actor/hotspot/note                                                                                                                                      |
-| `There's no “…” on the board to pin this to.`                                         | unresolved host                                                                                                                                                                          |
-| `“…” is a <kind>. An actor, a hotspot or a note is pinned to …`                       | host is not a host kind                                                                                                                                                                  |
-| `This arrow starts at “…”, …` / `This arrow points to “…”, which isn't on the board.` | unresolved endpoint (left or right): the arrow does not exist, its line goes to `rawPassthrough`                                                                                         |
-| `“…” is a <kind>, and an arrow only connects stickies.`                               | endpoint resolves to a note or drawing                                                                                                                                                   |
+| Code                     | Message                                                                | Cause                                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `style-unknown`          | `Couldn't read this line. It stays in the file unchanged.`             | unknown `style` value; the line goes to `rawPassthrough`                                                |
+| `level-unknown`          | `Couldn't read this line. …`                                           | unknown `level` value; the line goes to `rawPassthrough`                                                |
+| `sticky-unreadable`      | `Couldn't read this line. …`                                           | a sticky with malformed coordinates (also a number beyond ±1e38) or an empty label; to `rawPassthrough` |
+| `note-unreadable`        | `Couldn't read this line. …`                                           | a note with malformed coordinates; the line goes to `rawPassthrough`                                    |
+| `drawing-unreadable`     | `Couldn't read this line. …`                                           | a `line` with < 2 readable points; the line goes to `rawPassthrough`                                    |
+| `id-unreadable`          | `Couldn't read the id “…”. …`                                          | `(id …)` outside `A-Za-z0-9_-`                                                                          |
+| `id-reserved`            | `The id “…” belongs to the board itself, so this sticky got a new id.` | `(id event-storming-root)` or an id starting with `__implicitroot`; also on a note or drawing           |
+| `id-duplicate`           | `The id “…” is already taken, so this sticky got a new id.`            | duplicate explicit id; also on a note or drawing                                                        |
+| `pin-not-allowed`        | `A <kind> can't be pinned. …`                                          | `(on …)` on something other than actor/hotspot/note                                                     |
+| `size-not-allowed`       | `A <kind> can't be resized. …`                                         | `(size …)` on a non-note                                                                                |
+| `align-not-allowed`      | `A <kind> can't be aligned. …`                                         | `(align …)` on a non-note                                                                               |
+| `size-unreadable`        | `Couldn't read the size “…”. …`                                        | malformed, non-positive or beyond 1e38 `(size …)`                                                       |
+| `align-unreadable`       | `Couldn't read the alignment “…”. …`                                   | unknown axis words in `(align …)`                                                                       |
+| `pin-host-not-found`     | `There's no “…” on the board to pin this to.`                          | unresolved host                                                                                         |
+| `pin-host-not-allowed`   | `“…” is a <kind>. An actor, a hotspot or a note is pinned to …`        | host is not a host kind                                                                                 |
+| `arrow-source-not-found` | `This arrow starts at “…”, which isn't on the board.`                  | unresolved left endpoint: the arrow does not exist, its line goes to `rawPassthrough`                   |
+| `arrow-target-not-found` | `This arrow points to “…”, which isn't on the board.`                  | unresolved right endpoint: the arrow does not exist, its line goes to `rawPassthrough`                  |
+| `arrow-end-not-allowed`  | `“…” is a <kind>, and an arrow only connects stickies.`                | endpoint resolves to a note or drawing                                                                  |
 
 The messages are written for the person who reads them (the web app's problems list, the VS Code
 Problems view): typographic quotes, whole sentences, the DSL syntax to write where it helps.
