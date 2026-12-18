@@ -59,7 +59,10 @@ throwing.
 `{ line, code, message, text }`: the 1-based line, the kind of finding, a sentence for people and
 the trimmed source line (for the `pin-host-*` and `arrow-*` codes without its comments). A program
 switches on `code`, which stays as it is while a message's words may change.
-`PARSE_DIAGNOSTIC_CODES` lists every code, `ParseDiagnosticCode` is their union.
+`PARSE_DIAGNOSTIC_CODES` lists every code, `ParseDiagnosticCode` is their union. Each code names
+its subject first and its problem last (`id-duplicate`, `arrow-target-not-found`), in the grammar
+every modeler of the suite shares
+([Finding codes](https://github.com/Miragon/modeler-suite/blob/main/CONTRIBUTING.md#finding-codes)).
 
 ```ts
 import { parseDSLWithDiagnostics } from "@miragon/event-storming-dsl";
@@ -78,17 +81,17 @@ for (const { line, code } of parseDSLWithDiagnostics(text).diagnostics) {
 | `drawing-unreadable`     | a `line` without two readable points: the line stays                                     |
 | `id-unreadable`          | an `(id …)` outside `A-Za-z0-9_-`                                                        |
 | `id-reserved`            | an `(id …)` the board keeps for itself: the element gets a new id                        |
-| `id-taken`               | an `(id …)` an earlier element has: the element gets a new id                            |
+| `id-duplicate`           | an `(id …)` an earlier element has: the element gets a new id                            |
 | `pin-not-allowed`        | `(on …)` on an element other than an actor, a hotspot or a note                          |
 | `size-not-allowed`       | `(size …)` on an element other than a note                                               |
 | `align-not-allowed`      | `(align …)` on an element other than a note                                              |
 | `size-unreadable`        | a note's `(size …)` that is malformed, not positive or beyond 1e38                       |
 | `align-unreadable`       | a note's `(align …)` with unknown words                                                  |
 | `pin-host-not-found`     | `(on …)` names no element of the board: the element stays unpinned                       |
-| `pin-host-wrong-kind`    | `(on …)` names an element that takes no pins: the element stays unpinned                 |
+| `pin-host-not-allowed`   | `(on …)` names an element that takes no pins: the element stays unpinned                 |
 | `arrow-source-not-found` | an arrow from a name or `#id` that is not on the board: the line stays, without an arrow |
 | `arrow-target-not-found` | an arrow to a name or `#id` that is not on the board: the line stays, without an arrow   |
-| `arrow-end-not-sticky`   | an arrow from or to a note or a drawing (by `#id`): the line stays, without an arrow     |
+| `arrow-end-not-allowed`  | an arrow from or to a note or a drawing (by `#id`): the line stays, without an arrow     |
 
 The five codes of a line that stays share the message "Couldn't read this line. It stays in the
 file unchanged."; the code tells them apart.

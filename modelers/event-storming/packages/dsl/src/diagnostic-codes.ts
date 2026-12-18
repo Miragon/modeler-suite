@@ -12,17 +12,17 @@ export const PARSE_DIAGNOSTIC_CODES = [
   "drawing-unreadable",
   "id-unreadable",
   "id-reserved",
-  "id-taken",
+  "id-duplicate",
   "pin-not-allowed",
   "size-not-allowed",
   "align-not-allowed",
   "size-unreadable",
   "align-unreadable",
   "pin-host-not-found",
-  "pin-host-wrong-kind",
+  "pin-host-not-allowed",
   "arrow-source-not-found",
   "arrow-target-not-found",
-  "arrow-end-not-sticky",
+  "arrow-end-not-allowed",
 ] as const;
 
 export type ParseDiagnosticCode = (typeof PARSE_DIAGNOSTIC_CODES)[number];

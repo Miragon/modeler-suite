@@ -193,7 +193,7 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
         `The id “${suffix.id}” belongs to the board itself, so this ${kind} got a new id.`,
       );
     } else {
-      diag("id-taken", `The id “${suffix.id}” is already taken, so this ${kind} got a new id.`);
+      diag("id-duplicate", `The id “${suffix.id}” is already taken, so this ${kind} got a new id.`);
     }
     return undefined;
   };
@@ -455,7 +455,7 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
     }
     if (!HOST_KINDS.has(host.elementType)) {
       diag(
-        "pin-host-wrong-kind",
+        "pin-host-not-allowed",
         `“${att.host}” is a ${host.elementType}. An actor, a hotspot or a note is pinned to an event, a command, an aggregate, a policy, a read model or an external system.`,
         att.lineNo,
         att.raw,
@@ -507,7 +507,7 @@ export function parseDSLWithDiagnostics(text: string): ParseResult {
     if (nonSticky) {
       rawPassthrough.push(arrow.raw);
       diag(
-        "arrow-end-not-sticky",
+        "arrow-end-not-allowed",
         `“${nonSticky[0]}” is a ${nonSticky[1].elementType}, and an arrow only connects stickies.`,
         arrow.lineNo,
         arrow.raw,

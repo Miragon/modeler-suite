@@ -110,7 +110,7 @@ const CASES: readonly Case[] = [
     source: "title T\nevent A [0, 0] (id x)\nnote N [10, 10] (id x)",
     expected: {
       line: 3,
-      code: "id-taken",
+      code: "id-duplicate",
       message: "The id “x” is already taken, so this note got a new id.",
       text: "note N [10, 10] (id x)",
     },
@@ -211,7 +211,7 @@ const CASES: readonly Case[] = [
     source: "title T\nactor A [0, 0]\nhotspot H [0, 0] (on A)",
     expected: {
       line: 3,
-      code: "pin-host-wrong-kind",
+      code: "pin-host-not-allowed",
       message:
         "“A” is a actor. An actor, a hotspot or a note is pinned to an event, a command, an aggregate, a policy, a read model or an external system.",
       text: "hotspot H [0, 0] (on A)",
@@ -242,12 +242,37 @@ const CASES: readonly Case[] = [
     source: "title T\nevent A [0, 0]\nnote N [0, 0]\nA -> #note_n",
     expected: {
       line: 4,
-      code: "arrow-end-not-sticky",
+      code: "arrow-end-not-allowed",
       message: "“#note_n” is a note, and an arrow only connects stickies.",
       text: "A -> #note_n",
     },
   },
 ];
+
+/**
+ * The problems a code may end in: the vocabulary of the suite's grammar for finding codes,
+ * `<subject>-<problem>` (CONTRIBUTING.md, "Finding codes"). A code with a problem that is not here
+ * changes this list, and the grammar, on purpose.
+ */
+const PROBLEMS = [
+  "unknown",
+  "unreadable",
+  "missing",
+  "not-found",
+  "duplicate",
+  "repeated",
+  "not-allowed",
+  "misplaced",
+  "ignored",
+  "unclosed",
+  "clamped",
+  "replaced",
+  "escaped",
+  "reserved",
+  "empty",
+  "outside-limits",
+  "not-whole-pixels",
+] as const;
 
 const BASE = "title T\nevent Y [0, 0]\nnote N [0, 0]\nactor P [0, 0]\nevent Taken [0, 0] (id x)";
 
@@ -325,9 +350,17 @@ describe("diagnostic codes", () => {
     expect(parseDSLWithDiagnostics(source).diagnostics).toEqual([expected]);
   });
 
-  it("names each code once, in kebab case", () => {
+  it("names each code once", () => {
     expect(new Set(PARSE_DIAGNOSTIC_CODES).size).toBe(PARSE_DIAGNOSTIC_CODES.length);
-    for (const code of PARSE_DIAGNOSTIC_CODES) expect(code).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
+  });
+
+  it("names the subject first and ends in a problem of the suite's vocabulary", () => {
+    const outsideTheGrammar = PARSE_DIAGNOSTIC_CODES.filter(
+      (code) =>
+        !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(code) ||
+        !PROBLEMS.some((problem) => code.endsWith(`-${problem}`)),
+    );
+    expect(outsideTheGrammar).toEqual([]);
   });
 
   it("has a case for every code", () => {

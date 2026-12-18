@@ -260,17 +260,17 @@ Diagnostics from the line scan come first, then attachment diagnostics, then arr
 | `drawing-unreadable`     | `Couldn't read this line. …`                                           | a `line` with < 2 readable points; the line goes to `rawPassthrough`                                    |
 | `id-unreadable`          | `Couldn't read the id “…”. …`                                          | `(id …)` outside `A-Za-z0-9_-`                                                                          |
 | `id-reserved`            | `The id “…” belongs to the board itself, so this sticky got a new id.` | `(id event-storming-root)` or an id starting with `__implicitroot`; also on a note or drawing           |
-| `id-taken`               | `The id “…” is already taken, so this sticky got a new id.`            | duplicate explicit id; also on a note or drawing                                                        |
+| `id-duplicate`           | `The id “…” is already taken, so this sticky got a new id.`            | duplicate explicit id; also on a note or drawing                                                        |
 | `pin-not-allowed`        | `A <kind> can't be pinned. …`                                          | `(on …)` on something other than actor/hotspot/note                                                     |
 | `size-not-allowed`       | `A <kind> can't be resized. …`                                         | `(size …)` on a non-note                                                                                |
 | `align-not-allowed`      | `A <kind> can't be aligned. …`                                         | `(align …)` on a non-note                                                                               |
 | `size-unreadable`        | `Couldn't read the size “…”. …`                                        | malformed, non-positive or beyond 1e38 `(size …)`                                                       |
 | `align-unreadable`       | `Couldn't read the alignment “…”. …`                                   | unknown axis words in `(align …)`                                                                       |
 | `pin-host-not-found`     | `There's no “…” on the board to pin this to.`                          | unresolved host                                                                                         |
-| `pin-host-wrong-kind`    | `“…” is a <kind>. An actor, a hotspot or a note is pinned to …`        | host is not a host kind                                                                                 |
+| `pin-host-not-allowed`   | `“…” is a <kind>. An actor, a hotspot or a note is pinned to …`        | host is not a host kind                                                                                 |
 | `arrow-source-not-found` | `This arrow starts at “…”, which isn't on the board.`                  | unresolved left endpoint: the arrow does not exist, its line goes to `rawPassthrough`                   |
 | `arrow-target-not-found` | `This arrow points to “…”, which isn't on the board.`                  | unresolved right endpoint: the arrow does not exist, its line goes to `rawPassthrough`                  |
-| `arrow-end-not-sticky`   | `“…” is a <kind>, and an arrow only connects stickies.`                | endpoint resolves to a note or drawing                                                                  |
+| `arrow-end-not-allowed`  | `“…” is a <kind>, and an arrow only connects stickies.`                | endpoint resolves to a note or drawing                                                                  |
 
 The messages are written for the person who reads them (the web app's problems list, the VS Code
 Problems view): typographic quotes, whole sentences, the DSL syntax to write where it helps.
