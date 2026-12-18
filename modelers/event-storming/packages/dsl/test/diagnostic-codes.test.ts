@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import {
@@ -345,6 +346,13 @@ function shape(message: string): string {
     );
 }
 
+/** The first column of a Markdown file's table headed "Code", in its order. */
+function documentedCodes(path: string): string[] {
+  const text = readFileSync(new URL(path, import.meta.url), "utf8");
+  const rows = /^\| Code +\|.*\n\|[-| ]+\|\n((?:\|.*\n)*)/m.exec(text)?.[1] ?? "";
+  return [...rows.matchAll(/^\| `([^`]+)` +\|/gm)].map((match) => match[1]!);
+}
+
 describe("diagnostic codes", () => {
   it.each(CASES)("$name: $expected.code", ({ source, expected }) => {
     expect(parseDSLWithDiagnostics(source).diagnostics).toEqual([expected]);
@@ -361,6 +369,15 @@ describe("diagnostic codes", () => {
         !PROBLEMS.some((problem) => code.endsWith(`-${problem}`)),
     );
     expect(outsideTheGrammar).toEqual([]);
+  });
+
+  it("documents every code in the README and the storm-dsl skill, in the order of the list", () => {
+    expect(documentedCodes("../README.md")).toEqual([...PARSE_DIAGNOSTIC_CODES]);
+    expect(
+      documentedCodes(
+        "../../../plugins/event-storming-modeler/skills/storm-dsl/reference/grammar.md",
+      ),
+    ).toEqual([...PARSE_DIAGNOSTIC_CODES]);
   });
 
   it("has a case for every code", () => {
