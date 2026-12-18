@@ -11,5 +11,5 @@ const grandfatheredDslCeilings = {
 export default modelerEslintConfig(
   import.meta.dirname,
   grandfatheredDslCeilings,
-  grandfatheredCeilings("packages/dsl/src/parser.ts", { fileLines: 1623 }),
+  grandfatheredCeilings("packages/dsl/src/parser.ts", { fileLines: 1617 }),
 );

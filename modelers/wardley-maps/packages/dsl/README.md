@@ -24,6 +24,88 @@ evolve Kettle 0.62`);
 const text = serializeDSL(map); // back to OWM text, losslessly
 ```
 
+### Diagnostics
+
+`parseDSLWithDiagnostics(text)` returns the map and what the parser found on the way. Each
+diagnostic has the 1-based `line`, that source line trimmed as `text`, a `message` for people and a
+`code` for programs. A message may be reworded in any release, a code stays as it is: sort findings
+by their code, never by their words.
+
+```ts
+import { parseDSLWithDiagnostics } from "@miragon/wardley-dsl";
+
+const { diagnostics } = parseDSLWithDiagnostics(fileText);
+const missing = diagnostics.filter((finding) => finding.code === "link-element-not-found");
+```
+
+`PARSE_DIAGNOSTIC_CODES` lists every code, and `ParseDiagnosticCode` is their union. Each code
+names its subject first and its problem last (`link-name-missing`, `config-repeated`), in the
+grammar every modeler of the suite shares
+([Finding codes](https://github.com/Miragon/modeler-suite/blob/main/CONTRIBUTING.md#finding-codes)).
+Diagnostics stop nothing: the map holds what could be read, and the table says what became of the
+rest.
+
+| Code                               | Reported when                                                                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `statement-unknown`                | a line starts with a word that is no keyword; the line is kept as written                                                                              |
+| `line-unreadable`                  | a line starts with a keyword but cannot be read as its statement; kept as written                                                                      |
+| `link-name-missing`                | a link (`->`, `+>`, …) lacks a name on one side; kept as written                                                                                       |
+| `flow-direction-missing`           | a flow value `+'…'` has no `>`, `<` or `<>`; kept as written                                                                                           |
+| `number-unreadable`                | a number in a coordinate, range, height or label offset cannot be read; ignored                                                                        |
+| `link-element-not-found`           | a link names, on either side, an element that no line declares; kept as written                                                                        |
+| `keyword-link-element-not-found`   | a link-shaped line that starts with a keyword (`Title Search +> X`) names an undeclared element on its right, so it is read as the keyword's statement |
+| `evolve-component-not-found`       | an `evolve` names no component; kept as written, and the message says where a `(build)` or `inertia` in the name belongs                               |
+| `method-component-not-found`       | a standalone `build`, `buy` or `outsource` names no component; kept as written                                                                         |
+| `url-reference-not-found`          | a `url(Name)` has no `url Name [address]` line; ignored                                                                                                |
+| `name-duplicate`                   | a name is declared again; the later element is renamed (`X 2`) and links bind to the first                                                             |
+| `name-empty`                       | a name is only line breaks; it gets the type's default name                                                                                            |
+| `name-reserved-text-escaped`       | a name holds a link operator, a comment marker or a leading `{`; they are written with look-alike characters                                           |
+| `comment-marker-escaped`           | a text holds a `//` or `/*` that would start a comment once saved; written with look-alike characters                                                  |
+| `text-before-ignored`              | text stands before the coordinates of a statement that takes none there; ignored                                                                       |
+| `text-after-ignored`               | text after the coordinates or an evolve target that the statement cannot hold; ignored                                                                 |
+| `suffix-misplaced`                 | a suffix such as `(color red)` stands before the coordinates or after an annotation's text; read as part of the name or text                           |
+| `coordinate-clamped`               | a coordinate lies outside [0, 1]; clamped                                                                                                              |
+| `method-name-missing`              | `build`, `buy` or `outsource` stands alone; kept, not used                                                                                             |
+| `annotation-position-missing`      | an `annotation` has no position; kept, not drawn                                                                                                       |
+| `annotations-box-position-missing` | `annotations` has no position; kept, not used                                                                                                          |
+| `pipeline-range-missing`           | a `pipeline` has neither a range nor children, and no component has its name; kept, not drawn                                                          |
+| `evolution-stages-unreadable`      | an `evolution` line has not four stages; kept unused, or removed when another `evolution` line sets them                                               |
+| `y-axis-label-missing`             | a `y-axis` line has no label; kept unused, or removed when another `y-axis` line sets it                                                               |
+| `config-repeated`                  | `title`, `style`, `size`, `evolution`, `y-axis` or `annotations` comes again; the later line wins                                                      |
+| `evolve-repeated`                  | a component is evolved again; the later line wins                                                                                                      |
+| `url-definition-repeated`          | `url Name [address]` comes again; the later one wins, the earlier is kept unused                                                                       |
+| `method-replaced`                  | a standalone `build`, `buy` or `outsource` replaces the method the component had                                                                       |
+| `y-axis-labels-unreadable`         | a `y-axis` has neither one label nor three; read as the message says                                                                                   |
+| `pipeline-range-empty`             | a pipeline's range is empty or reversed; changed to one 0.05 wide                                                                                      |
+| `size-outside-limits`              | `size` is below the smallest or above the largest plot; kept as written, drawn within the limits                                                       |
+| `size-not-whole-pixels`            | `size` holds fractions of a pixel, which OWM does not read; kept as written                                                                            |
+| `block-open-ignored`               | a `{` does not directly follow a pipeline line; ignored                                                                                                |
+| `block-close-ignored`              | a `}` closes no pipeline block; ignored                                                                                                                |
+| `pipeline-block-unclosed`          | a pipeline block is never closed; it ends at the next pipeline or at the end of the file                                                               |
+| `block-component-misplaced`        | a component with `[visibility, maturity]` stands inside a pipeline block; read as a component of its own, not a child                                  |
+| `block-comment-unclosed`           | a `/*` is never closed; the rest of the file is a comment                                                                                              |
+| `comment-close-ignored`            | a kept line holds a `*/` that would end an unclosed `/*` on the next parse; removed from that line                                                     |
+
+### Where each statement was read
+
+`parseDSLWithSourceMap(text)` returns what `parseDSLWithDiagnostics` does and a `sourceMap`: the
+line each statement was read from, keyed as the serializer writes it (`config:<keyword>`,
+`url:<definition name>`, `element:<id>`, `child:<id>` for a pipeline block's child, `evolve:<id>`,
+`edge:<id>`).
+
+```ts
+import { parseDSLWithSourceMap } from "@miragon/wardley-dsl";
+
+const { sourceMap } = parseDSLWithSourceMap("title Shop\ncomponent Kettle [0.5, 0.5]\n");
+sourceMap.primaryLineOf.get("element:cmp_kettle"); // 2
+```
+
+`secondaryLinesOf` names the other lines that feed a statement (a legacy `buy X`, or a repeated
+config or evolve line the last one replaces), `passthrough` the line of each `rawPassthrough` entry,
+`blocks` the `{` and `}` lines of each pipeline block, `rangeFromChildren` the pipelines whose
+children span their range, `urlReferences` how an element's line referred to its address, and
+`urlAddresses` every url definition as `locateUrlAddresses` lists it.
+
 ### Line breaks in names
 
 A line break in a name, a note, an annotation or an `evolve` rename is written as a literal `\n`:

@@ -702,6 +702,7 @@ describe("pipelines without a range", () => {
         line: 3,
         message: 'Pipeline "Kettle" has no range: not drawn; add [start, end] or child components',
         text: "pipeline Kettle",
+        code: "pipeline-range-missing",
       },
     ]);
   });
@@ -794,6 +795,7 @@ describe("unreadable numbers", () => {
         line: 2,
         message: 'Unreadable number in "(y 0.4.1)": ignored',
         text: "pipeline Options [0.2, 0.6] (y 0.4.1)",
+        code: "number-unreadable",
       },
     ]);
   });
@@ -908,7 +910,12 @@ describe("pipeline block braces", () => {
       pipelineId: "pipeline_kettle",
     });
     expect(diagnostics).toEqual([
-      { line: 3, message: 'Pipeline block of "Kettle" is never closed: add "}"', text: "{" },
+      {
+        line: 3,
+        message: 'Pipeline block of "Kettle" is never closed: add "}"',
+        text: "{",
+        code: "pipeline-block-unclosed",
+      },
     ]);
     expectFixedPoint(src);
   });
@@ -959,6 +966,7 @@ pipeline Kettle [0.1, 0.9]
         message:
           'Component with [visibility, maturity] inside the block of pipeline "Kettle" is not a child: use [maturity]',
         text: "component Gas [0.6, 0.7]",
+        code: "block-component-misplaced",
       },
     ]);
   });
@@ -1007,6 +1015,7 @@ describe("text after the coordinates", () => {
         line: 2,
         message: 'Ignored text after the coordinates: "label [5, 5]"',
         text: "note Foo [0.5, 0.5] label [5, 5]",
+        code: "text-after-ignored",
       },
     ]);
     expectFixedPoint(src);
@@ -1102,6 +1111,7 @@ describe("text after the coordinates", () => {
         line: 4,
         message: 'Ignored text after the coordinates: "url(Docs) cheap"',
         text: "component Solar [0.4] url(Docs) cheap",
+        code: "text-after-ignored",
       },
     ]);
     expectFixedPoint(src);
@@ -1275,6 +1285,7 @@ describe("duplicate names", () => {
         line: 3,
         message: 'Duplicate name "X": renamed to "X 2"; links bind to the first "X"',
         text: "component X [0.5, 0.6]",
+        code: "name-duplicate",
       },
     ]);
     expectFixedPoint(src);
@@ -1320,6 +1331,7 @@ describe("duplicate names", () => {
         line: 5,
         message: 'Duplicate name "Solar": renamed to "Solar 2"; links bind to the first "Solar"',
         text: "component Solar [0.4]",
+        code: "name-duplicate",
       },
     ]);
     expectFixedPoint(src);
@@ -1506,6 +1518,7 @@ describe("links whose left name starts with a statement keyword", () => {
         line: 2,
         message: 'Link: "Ghost" not found; read as a "title" statement',
         text: "Title Search +> Ghost",
+        code: "keyword-link-element-not-found",
       },
     ]);
     expectFixedPoint(src);
@@ -1637,24 +1650,37 @@ describe("statements that cannot be used are reported", () => {
     const { map, diagnostics } = parseDSLWithDiagnostics(src);
     expect(map.rawPassthrough).toEqual(["compnent X [0.5, 0.5]"]);
     expect(diagnostics).toEqual([
-      { line: 2, message: 'Unknown statement "compnent"', text: "compnent X [0.5, 0.5]" },
+      {
+        line: 2,
+        message: 'Unknown statement "compnent"',
+        text: "compnent X [0.5, 0.5]",
+        code: "statement-unknown",
+      },
     ]);
     expectFixedPoint(src);
   });
 
   it.each([
-    ["A +'5' B", 'Flow +\'5\' has no direction: add ">", "<" or "<>"'],
-    ["A ->", "Link needs a name on both sides"],
-    ["+'5'> B", "Link needs a name on both sides"],
-    ["A; see +'5'> B", 'Unknown statement "A;"'],
-    ["buy", "buy: needs a component name; not used"],
-    ["annotation 1 Risk", "Annotation has no position: not drawn; add [visibility, maturity]"],
-    ["annotations", "Annotations box has no position: not used; add [visibility, maturity]"],
-  ])('reports "%s" and keeps it', (statement, message) => {
+    ["A +'5' B", "flow-direction-missing", 'Flow +\'5\' has no direction: add ">", "<" or "<>"'],
+    ["A ->", "link-name-missing", "Link needs a name on both sides"],
+    ["+'5'> B", "link-name-missing", "Link needs a name on both sides"],
+    ["A; see +'5'> B", "statement-unknown", 'Unknown statement "A;"'],
+    ["buy", "method-name-missing", "buy: needs a component name; not used"],
+    [
+      "annotation 1 Risk",
+      "annotation-position-missing",
+      "Annotation has no position: not drawn; add [visibility, maturity]",
+    ],
+    [
+      "annotations",
+      "annotations-box-position-missing",
+      "Annotations box has no position: not used; add [visibility, maturity]",
+    ],
+  ])('reports "%s" and keeps it', (statement, code, message) => {
     const src = `title T\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.4]\n${statement}`;
     const { map, diagnostics } = parseDSLWithDiagnostics(src);
     expect(map.rawPassthrough).toEqual([statement]);
-    expect(diagnostics).toEqual([{ line: 4, message, text: statement }]);
+    expect(diagnostics).toEqual([{ line: 4, message, text: statement, code }]);
     expectFixedPoint(src);
   });
 
@@ -1754,6 +1780,7 @@ describe("statements that cannot be used are reported", () => {
         line: 2,
         message: 'Block comment "/*" is never closed: the rest of the file is a comment',
         text: "component A [0.5, 0.5] /* parked",
+        code: "block-comment-unclosed",
       },
     ]);
     expectFixedPoint(src);

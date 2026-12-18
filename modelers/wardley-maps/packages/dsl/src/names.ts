@@ -103,3 +103,8 @@ export class UniqueNames {
     this.used.add(name);
   }
 }
+
+/** A name as written, without the line breaks and spaces around it. */
+export function withoutOuterLineBreaks(sourceName: string): string {
+  return lineBreaksAsWritten(readLineBreaks(sourceName).trim());
+}
