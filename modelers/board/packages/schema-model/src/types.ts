@@ -18,6 +18,12 @@ export interface Box {
   height: number;
 }
 
+/** a node's width and height in board coordinates */
+export interface Size {
+  width: number;
+  height: number;
+}
+
 export const NODE_TYPES = ["model", "text", "image", "group"] as const;
 export type NodeType = (typeof NODE_TYPES)[number];
 

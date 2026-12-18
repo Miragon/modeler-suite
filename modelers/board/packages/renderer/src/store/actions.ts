@@ -11,6 +11,8 @@
 import {
   absoluteBoxes,
   fractionalIndexBetween,
+  GROUP_PADDING,
+  NEW_NODE,
   SIDES,
   type BoardView,
   type Box,
@@ -19,6 +21,7 @@ import {
   type NodeType,
   type Point,
   type Side,
+  type Size,
 } from "@miragon/board-schema-model";
 import { newId, type BoardStore } from "./board-store.js";
 
@@ -43,10 +46,8 @@ export const imageType = (path: string): string | undefined => {
   return Object.hasOwn(IMAGE_TYPES, extension) ? IMAGE_TYPES[extension] : undefined;
 };
 
-export interface Size {
-  width: number;
-  height: number;
-}
+// the placement moved into the schema model; the renderer still exports what it exported before
+export { NEW_NODE, type Size };
 
 // ── geometry ─────────────────────────────────────────────────────────────────
 
@@ -218,14 +219,6 @@ export interface NewNode extends Size {
   text?: string;
 }
 
-/** the sizes the toolbar's add actions give a new node */
-export const NEW_NODE: Readonly<Record<Exclude<NodeType, "image">, Size>> = {
-  // wider than 760: below that four renderers switch to their narrow chrome
-  model: { width: 800, height: 540 },
-  text: { width: 280, height: 160 },
-  group: { width: 640, height: 420 },
-};
-
 /**
  * A new node with its centre at `centre` (board coordinates), as one gesture. It joins the group
  * it lands in; a new group goes behind everything. Returns the new element's id.
@@ -251,9 +244,6 @@ export function addNode(store: BoardStore, node: NewNode, centre: Point): string
   store.gesture((tx) => tx.create(id, attrs));
   return id;
 }
-
-/** room between a new group's frame and the nodes it is drawn around; more at the top, for the label */
-const GROUP_PADDING = { side: 32, top: 64 };
 
 /**
  * A new group around the nodes `ids` (groups among them are left out), which become its members,
