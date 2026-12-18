@@ -12,12 +12,13 @@
   },
   "devDependencies": {
     "@miragon/modeler-shell": "0.17.0",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "lz-string": "1.5.0",
     "typescript": "6.0.3",
-    "vite": "8.4.1"
+    "vite": "8.4.3"
   },
   "dependencies": {
+    "@types/react": "19.3.4",
     "playwright-core": "1.65.2"
   }
 }
