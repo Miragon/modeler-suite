@@ -287,6 +287,52 @@ in the jsdom suites `packages/api/test/{keys,appearance,user-action}.conformance
 merge case needs a broken merge that fails it in `packages/api/test/merge-cases.test.ts`; the merge
 helpers' tests are in `packages/api/test/merge.test.ts`.
 
+## Finding codes
+
+A modeler's parser reports what it could not read as it was written, and each finding carries a
+`code` for the programs that read it. A host switches on the code; the message is for people and
+may be reworded in any release. Every modeler names its codes in one grammar, so a host that reads
+several notations (a validator, the Confluence app) sorts their findings alike:
+
+- A code is `<subject>-<problem>`, in kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`).
+- The **subject** comes first and says what the finding is about, in the notation's words and in
+  one word or more: a statement, a keyword, a name, a link, a value, a block (`link-name`,
+  `pipeline-block`, `arrow-target`).
+- The **problem** comes last, from the one vocabulary below:
+
+| Problem            | The finding                                                                        | For example                                         |
+| ------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `unknown`          | a keyword, statement, style or level the format does not know                      | `statement-unknown`, `style-unknown`                |
+| `unreadable`       | something that is there but does not read: a number, a line, an id, a size         | `number-unreadable`, `line-unreadable`              |
+| `missing`          | a part the statement needs is absent                                               | `link-name-missing`, `pipeline-range-missing`       |
+| `not-found`        | a reference whose target is not in the model                                       | `link-element-not-found`, `url-reference-not-found` |
+| `duplicate`        | a name or an id used twice where it must be unique                                 | `name-duplicate`, `id-duplicate`                    |
+| `repeated`         | a statement given again where only one counts                                      | `config-repeated`, `evolve-repeated`                |
+| `not-allowed`      | allowed elsewhere, not here, so the parser leaves it out                           | `pin-not-allowed`                                   |
+| `misplaced`        | allowed elsewhere, not here, so the parser reads it as something else              | `suffix-misplaced`, `block-component-misplaced`     |
+| `ignored`          | text the parser reads past                                                         | `text-before-ignored`, `block-open-ignored`         |
+| `unclosed`         | a block or a comment without its end                                               | `pipeline-block-unclosed`                           |
+| `clamped`          | a value outside its range, read as the nearest value inside it                     | `coordinate-clamped`                                |
+| `replaced`         | a statement that replaces what an earlier one set                                  | `method-replaced`                                   |
+| `escaped`          | text written with look-alike characters, so that it reads back the same            | `comment-marker-escaped`                            |
+| `reserved`         | a name or an id the format keeps for itself                                        | `id-reserved`                                       |
+| `empty`            | a value with nothing in it: a name of only line breaks, an empty or reversed range | `name-empty`, `pipeline-range-empty`                |
+| `outside-limits`   | a value beyond the limits the canvas draws                                         | `size-outside-limits`                               |
+| `not-whole-pixels` | a size in fractions of a pixel                                                     | `size-not-whole-pixels`                             |
+
+A code names one kind of finding and stays as it is. Renaming or removing a released code breaks
+every host that switches on it, so it is a breaking change of the package that exports it; before
+its first release, a code may still be renamed. Two findings whose outcomes differ (a line kept as
+written, a line read as another statement) get two codes.
+
+A modeler whose parser has codes exports them as a list and as their union
+(`PARSE_DIAGNOSTIC_CODES`, `ParseDiagnosticCode`), documents each code in its DSL's README, and
+tests in its DSL's `test/diagnostic-codes.test.ts` that every code fits this grammar. That test
+holds the vocabulary as its own list, `PROBLEMS`: a finding that no problem above fits adds one to
+this table, with its meaning, and to that list, in the pull request that needs it. The C4 model's
+codes (`DiagnosticCode` of `@miragon/c4-schema-model`) were released before this grammar and keep
+their names until a release that may break them.
+
 ## Claude Code plugins
 
 [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) (`modeler-suite`) lists

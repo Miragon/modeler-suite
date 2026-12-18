@@ -13,44 +13,44 @@ import { withoutOuterLineBreaks } from "./names.js";
  * sorts findings switches on the code. The README lists what each one means.
  */
 export const PARSE_DIAGNOSTIC_CODES = [
-  "unknown-statement",
-  "line-not-understood",
-  "link-missing-name",
-  "flow-without-direction",
-  "unreadable-number",
+  "statement-unknown",
+  "line-unreadable",
+  "link-name-missing",
+  "flow-direction-missing",
+  "number-unreadable",
   "link-element-not-found",
-  "link-read-as-statement",
+  "keyword-link-element-not-found",
   "evolve-component-not-found",
   "method-component-not-found",
   "url-reference-not-found",
-  "duplicate-name",
-  "name-only-line-breaks",
-  "reserved-text-in-name",
+  "name-duplicate",
+  "name-empty",
+  "name-reserved-text-escaped",
   "comment-marker-escaped",
-  "ignored-text-before",
-  "ignored-text-after",
-  "misplaced-suffix",
+  "text-before-ignored",
+  "text-after-ignored",
+  "suffix-misplaced",
   "coordinate-clamped",
-  "method-without-name",
-  "annotation-without-position",
-  "annotations-box-without-position",
-  "pipeline-without-range",
-  "evolution-stage-count",
-  "y-axis-without-label",
-  "repeated-config",
-  "repeated-evolve",
-  "repeated-url-definition",
+  "method-name-missing",
+  "annotation-position-missing",
+  "annotations-box-position-missing",
+  "pipeline-range-missing",
+  "evolution-stages-unreadable",
+  "y-axis-label-missing",
+  "config-repeated",
+  "evolve-repeated",
+  "url-definition-repeated",
   "method-replaced",
-  "y-axis-shape",
+  "y-axis-labels-unreadable",
   "pipeline-range-empty",
   "size-outside-limits",
   "size-not-whole-pixels",
-  "ignored-block-open",
-  "ignored-block-close",
-  "unclosed-pipeline-block",
-  "block-component-not-child",
-  "unclosed-block-comment",
-  "ignored-comment-close",
+  "block-open-ignored",
+  "block-close-ignored",
+  "pipeline-block-unclosed",
+  "block-component-misplaced",
+  "block-comment-unclosed",
+  "comment-close-ignored",
 ] as const;
 
 export type ParseDiagnosticCode = (typeof PARSE_DIAGNOSTIC_CODES)[number];
@@ -73,19 +73,19 @@ export interface Finding {
 export function unknownStatement(line: string): Finding {
   const core = linkCore(line);
   if (/->|\+('[^']*')?(<>|>|<)/.test(core)) {
-    return { code: "link-missing-name", message: "Link needs a name on both sides" };
+    return { code: "link-name-missing", message: "Link needs a name on both sides" };
   }
   const flowValue = /\+'[^']*'/.exec(core);
   if (flowValue) {
     const message = `Flow ${flowValue[0]} has no direction: add ">", "<" or "<>"`;
-    return { code: "flow-without-direction", message };
+    return { code: "flow-direction-missing", message };
   }
-  return { code: "unknown-statement", message: `Unknown statement "${line.split(/\s/)[0]}"` };
+  return { code: "statement-unknown", message: `Unknown statement "${line.split(/\s/)[0]}"` };
 }
 
 export function duplicateName(sourceName: string, name: string): Finding {
   return {
-    code: "duplicate-name",
+    code: "name-duplicate",
     message: `Duplicate name "${sourceName}": renamed to "${name}"; links bind to the first "${sourceName}"`,
   };
 }
@@ -98,17 +98,21 @@ export function renameDiagnostic(sourceName: string, name: string): Finding | un
   const trimmed = withoutOuterLineBreaks(sourceName);
   if (!trimmed) {
     const message = `Name "${sourceName}" has only line breaks: renamed to "${name}"`;
-    return { code: "name-only-line-breaks", message };
+    return { code: "name-empty", message };
   }
   if (name === trimmed) return undefined;
   return {
-    code: "reserved-text-in-name",
+    code: "name-reserved-text-escaped",
     message: `Name "${sourceName}" renamed to "${name}", because a name cannot hold link operators ("->", "+>", "+<", "+'"), comment markers or a leading "{"`,
   };
 }
 
 export function unreadableNumberMessage(text: string): string {
   return `Unreadable number in "${text}": ignored`;
+}
+
+export function yAxisLabelsMessage(read: readonly string[]): string {
+  return `y-axis takes "Label" or "Label->Bottom->Top": read as "${read.join("->")}"`;
 }
 
 /** The spans as they stand in the text, neighbours separated only by spaces joined into one. */

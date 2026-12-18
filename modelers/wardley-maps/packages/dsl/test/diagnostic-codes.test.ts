@@ -17,7 +17,7 @@ const NOT_UNDERSTOOD = "Line not understood: kept as written";
 const notUnderstood = (line: string): Site => [
   `a "${line.split(" ")[0]}" line it cannot read`,
   map(line),
-  [[2, "line-not-understood", NOT_UNDERSTOOD]],
+  [[2, "line-unreadable", NOT_UNDERSTOOD]],
 ];
 
 /** One map per place in the parser that reports a finding, with everything the map reports. */
@@ -25,7 +25,7 @@ const SITES: readonly Site[] = [
   [
     "an unknown keyword",
     map("compnent X [0.5, 0.5]"),
-    [[2, "unknown-statement", 'Unknown statement "compnent"']],
+    [[2, "statement-unknown", 'Unknown statement "compnent"']],
   ],
   notUnderstood("anchor User"),
   notUnderstood("component Kettle"),
@@ -39,7 +39,7 @@ const SITES: readonly Site[] = [
   [
     "an annotation with an empty position",
     map("annotation 1 [[]] Risk"),
-    [[2, "line-not-understood", NOT_UNDERSTOOD]],
+    [[2, "line-unreadable", NOT_UNDERSTOOD]],
   ],
   notUnderstood("line [0.1, 0.2]"),
   notUnderstood("pioneers [0.1, 0.2]"),
@@ -49,42 +49,42 @@ const SITES: readonly Site[] = [
   [
     "a link without a name",
     map("A ->"),
-    [[2, "link-missing-name", "Link needs a name on both sides"]],
+    [[2, "link-name-missing", "Link needs a name on both sides"]],
   ],
   [
     "a flow without a direction",
     map("A +'5' B"),
-    [[2, "flow-without-direction", `Flow +'5' has no direction: add ">", "<" or "<>"`]],
+    [[2, "flow-direction-missing", `Flow +'5' has no direction: add ">", "<" or "<>"`]],
   ],
   [
     "an unreadable pipeline range",
     map("component Kettle [0.5, 0.5]", "pipeline Kettle [0.2.1, 0.5]"),
-    [[3, "unreadable-number", 'Unreadable number in "[0.2.1, 0.5]": ignored']],
+    [[3, "number-unreadable", 'Unreadable number in "[0.2.1, 0.5]": ignored']],
   ],
   [
     "an unreadable annotation position",
     map("annotation 1 [[0.5, 0.5], [0.4.1, 0.2]] Risk"),
-    [[2, "unreadable-number", 'Unreadable number in "[0.4.1, 0.2]": ignored']],
+    [[2, "number-unreadable", 'Unreadable number in "[0.4.1, 0.2]": ignored']],
   ],
   [
     "an unreadable drawing point",
     map("line [[0.1, 0.2], [0.3, 0.4], [0.5.5, 0.6]]"),
-    [[2, "unreadable-number", 'Unreadable number in "[0.5.5, 0.6]": ignored']],
+    [[2, "number-unreadable", 'Unreadable number in "[0.5.5, 0.6]": ignored']],
   ],
   [
     "an unreadable pipeline height",
     map("pipeline Options [0.2, 0.6] (y 0.4.1)"),
-    [[2, "unreadable-number", 'Unreadable number in "(y 0.4.1)": ignored']],
+    [[2, "number-unreadable", 'Unreadable number in "(y 0.4.1)": ignored']],
   ],
   [
     "an unreadable label offset",
     map("component Kettle [0.5, 0.5] label [1.2.3, 4]"),
-    [[2, "unreadable-number", 'Unreadable number in "label [1.2.3, 4]": ignored']],
+    [[2, "number-unreadable", 'Unreadable number in "label [1.2.3, 4]": ignored']],
   ],
   [
     "an unreadable evolve label offset",
     map("component Kettle [0.5, 0.5]", "evolve Kettle 0.8 label [1.2.3, 4]"),
-    [[3, "unreadable-number", 'Unreadable number in "label [1.2.3, 4]": ignored']],
+    [[3, "number-unreadable", 'Unreadable number in "label [1.2.3, 4]": ignored']],
   ],
   [
     "a link to a name nothing declares",
@@ -99,7 +99,7 @@ const SITES: readonly Site[] = [
   [
     "a link read as its keyword's statement",
     "component Title Search [0.6, 0.4]\nTitle Search +> Ghost",
-    [[2, "link-read-as-statement", 'Link: "Ghost" not found; read as a "title" statement']],
+    [[2, "keyword-link-element-not-found", 'Link: "Ghost" not found; read as a "title" statement']],
   ],
   [
     "an evolve of a component nothing declares",
@@ -136,7 +136,7 @@ const SITES: readonly Site[] = [
   [
     "a repeated name",
     map("component X [0.5, 0.5]", "component X [0.5, 0.6]"),
-    [[3, "duplicate-name", 'Duplicate name "X": renamed to "X 2"; links bind to the first "X"']],
+    [[3, "name-duplicate", 'Duplicate name "X": renamed to "X 2"; links bind to the first "X"']],
   ],
   [
     "a pipeline child that repeats a name",
@@ -144,7 +144,7 @@ const SITES: readonly Site[] = [
     [
       [
         4,
-        "duplicate-name",
+        "name-duplicate",
         'Duplicate name "Solar": renamed to "Solar 2"; links bind to the first "Solar"',
       ],
     ],
@@ -152,12 +152,12 @@ const SITES: readonly Site[] = [
   [
     "a name of only line breaks",
     map("component \\n [0.5, 0.5]"),
-    [[2, "name-only-line-breaks", 'Name "\\n" has only line breaks: renamed to "Component"']],
+    [[2, "name-empty", 'Name "\\n" has only line breaks: renamed to "Component"']],
   ],
   [
     "a pipeline name of only line breaks",
     map("pipeline \\n [0.2, 0.6]"),
-    [[2, "name-only-line-breaks", 'Name "\\n" has only line breaks: renamed to "Pipeline"']],
+    [[2, "name-empty", 'Name "\\n" has only line breaks: renamed to "Pipeline"']],
   ],
   [
     "a name with a leading brace",
@@ -165,7 +165,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "reserved-text-in-name",
+        "name-reserved-text-escaped",
         'Name "{Kettle" renamed to "｛Kettle", because a name cannot hold link operators ("->", "+>", "+<", "+\'"), comment markers or a leading "{"',
       ],
     ],
@@ -176,7 +176,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "reserved-text-in-name",
+        "name-reserved-text-escaped",
         'Name "{Kettle" renamed to "｛Kettle", because a name cannot hold link operators ("->", "+>", "+<", "+\'"), comment markers or a leading "{"',
       ],
     ],
@@ -195,87 +195,87 @@ const SITES: readonly Site[] = [
   [
     "text before the size",
     map("size foo [800, 600]"),
-    [[2, "ignored-text-before", 'Ignored text before the coordinates: "foo"']],
+    [[2, "text-before-ignored", 'Ignored text before the coordinates: "foo"']],
   ],
   [
     "text before the annotations box",
     map("annotations foo [0.5, 0.5]"),
-    [[2, "ignored-text-before", 'Ignored text before the coordinates: "foo"']],
+    [[2, "text-before-ignored", 'Ignored text before the coordinates: "foo"']],
   ],
   [
     "text before an annotation's position",
     map("annotation 1 foo [0.5, 0.5] Risk"),
-    [[2, "ignored-text-before", 'Ignored text before the coordinates: "foo"']],
+    [[2, "text-before-ignored", 'Ignored text before the coordinates: "foo"']],
   ],
   [
     "text before a drawing's points",
     map("line foo [[0.1, 0.2], [0.3, 0.4]]"),
-    [[2, "ignored-text-before", 'Ignored text before the coordinates: "foo"']],
+    [[2, "text-before-ignored", 'Ignored text before the coordinates: "foo"']],
   ],
   [
     "text before an attitude's corners",
     map("pioneers foo [0.1, 0.2, 0.3, 0.4]"),
-    [[2, "ignored-text-before", 'Ignored text before the coordinates: "foo"']],
+    [[2, "text-before-ignored", 'Ignored text before the coordinates: "foo"']],
   ],
   [
     "text after a component",
     map("component Kettle [0.5, 0.5] cheap"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "cheap"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "cheap"']],
   ],
   [
     "text after an anchor",
     map("anchor User [0.9, 0.5] inertia"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "inertia"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "inertia"']],
   ],
   [
     "text after a note",
     map("note Foo [0.5, 0.5] label [5, 5]"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "label [5, 5]"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "label [5, 5]"']],
   ],
   [
     "text after the size",
     map("size [800, 600] big"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "big"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "big"']],
   ],
   [
     "text after the annotations box",
     map("annotations [0.5, 0.5] here"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "here"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "here"']],
   ],
   [
     "text after a drawing",
     map("line [[0.1, 0.2], [0.3, 0.4]] wobbly"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "wobbly"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "wobbly"']],
   ],
   [
     "text after an attitude",
     map("pioneers [0.1, 0.2, 0.3, 0.4] bold"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "bold"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "bold"']],
   ],
   [
     "text after an accelerator",
     map("accelerator Speed [0.5, 0.5] fast"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "fast"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "fast"']],
   ],
   [
     "text after a submap",
     map("submap Billing [0.5, 0.5] inertia"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "inertia"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "inertia"']],
   ],
   [
     "text after a pipeline",
     map("pipeline Kettle [0.2, 0.6] wide"),
-    [[2, "ignored-text-after", 'Ignored text after the coordinates: "wide"']],
+    [[2, "text-after-ignored", 'Ignored text after the coordinates: "wide"']],
   ],
   [
     "text after a pipeline child",
     map("pipeline Kettle {", "component Gas [0.4] url(Docs)", "}"),
-    [[3, "ignored-text-after", 'Ignored text after the coordinates: "url(Docs)"']],
+    [[3, "text-after-ignored", 'Ignored text after the coordinates: "url(Docs)"']],
   ],
   [
     "text after an evolve target",
     map("component Kettle [0.5, 0.5]", "evolve Kettle 0.8 fast"),
-    [[3, "ignored-text-after", 'Ignored text after the evolve target: "fast"']],
+    [[3, "text-after-ignored", 'Ignored text after the evolve target: "fast"']],
   ],
   [
     "a colour before a note's coordinates",
@@ -283,7 +283,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "misplaced-suffix",
+        "suffix-misplaced",
         '"(color red)" before the coordinates is read as part of the text: write it after them',
       ],
     ],
@@ -294,7 +294,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "misplaced-suffix",
+        "suffix-misplaced",
         '"(color red)" before the coordinates is read as part of the name: write it after them',
       ],
     ],
@@ -305,7 +305,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "misplaced-suffix",
+        "suffix-misplaced",
         '"(color red)" after the annotation text is read as part of the text: write it directly after the position',
       ],
     ],
@@ -343,7 +343,7 @@ const SITES: readonly Site[] = [
   [
     "a method without a name",
     map("buy"),
-    [[2, "method-without-name", "buy: needs a component name; not used"]],
+    [[2, "method-name-missing", "buy: needs a component name; not used"]],
   ],
   [
     "an annotation without a position",
@@ -351,7 +351,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "annotation-without-position",
+        "annotation-position-missing",
         "Annotation has no position: not drawn; add [visibility, maturity]",
       ],
     ],
@@ -362,7 +362,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "annotations-box-without-position",
+        "annotations-box-position-missing",
         "Annotations box has no position: not used; add [visibility, maturity]",
       ],
     ],
@@ -373,7 +373,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "pipeline-without-range",
+        "pipeline-range-missing",
         'Pipeline "Kettle" has no range: not drawn; add [start, end] or child components',
       ],
     ],
@@ -381,7 +381,7 @@ const SITES: readonly Site[] = [
   [
     "an evolution line without four stages",
     map("evolution A->B->C"),
-    [[2, "evolution-stage-count", "Evolution needs exactly four stages, found 3: not used"]],
+    [[2, "evolution-stages-unreadable", "Evolution needs exactly four stages, found 3: not used"]],
   ],
   [
     "an evolution line another one replaces",
@@ -389,7 +389,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "evolution-stage-count",
+        "evolution-stages-unreadable",
         'Evolution needs exactly four stages, found 3: removed; another "evolution" line sets it',
       ],
     ],
@@ -397,22 +397,22 @@ const SITES: readonly Site[] = [
   [
     "a y-axis line without a label",
     map("y-axis"),
-    [[2, "y-axis-without-label", "y-axis has no label: not used"]],
+    [[2, "y-axis-label-missing", "y-axis has no label: not used"]],
   ],
   [
     "a y-axis line another one replaces",
     map("y-axis", "y-axis Value"),
-    [[2, "y-axis-without-label", 'y-axis has no label: removed; another "y-axis" line sets it']],
+    [[2, "y-axis-label-missing", 'y-axis has no label: removed; another "y-axis" line sets it']],
   ],
   [
     "a repeated title",
     map("title B"),
-    [[2, "repeated-config", 'Repeated "title": replaces the one on line 1']],
+    [[2, "config-repeated", 'Repeated "title": replaces the one on line 1']],
   ],
   [
     "a repeated evolve",
     map("component K [0.5, 0.5]", "evolve K 0.8", "evolve K 0.9"),
-    [[4, "repeated-evolve", 'Repeated evolve for "K": replaces the one on line 3']],
+    [[4, "evolve-repeated", 'Repeated evolve for "K": replaces the one on line 3']],
   ],
   [
     "a repeated url definition",
@@ -420,7 +420,7 @@ const SITES: readonly Site[] = [
     [
       [
         3,
-        "repeated-url-definition",
+        "url-definition-repeated",
         'Repeated url definition "Docs": replaces the one on line 2, which is kept unused',
       ],
     ],
@@ -433,7 +433,7 @@ const SITES: readonly Site[] = [
   [
     "a y-axis line of two labels",
     map("y-axis A->B"),
-    [[2, "y-axis-shape", 'y-axis takes "Label" or "Label->Bottom->Top": read as "A"']],
+    [[2, "y-axis-labels-unreadable", 'y-axis takes "Label" or "Label->Bottom->Top": read as "A"']],
   ],
   [
     "a reversed pipeline range",
@@ -465,27 +465,27 @@ const SITES: readonly Site[] = [
   [
     "a brace after a component",
     map("component K [0.5, 0.5]", "{"),
-    [[3, "ignored-block-open", 'Ignored "{": a block must directly follow a pipeline line']],
+    [[3, "block-open-ignored", 'Ignored "{": a block must directly follow a pipeline line']],
   ],
   [
     "two braces after a pipeline",
     map("pipeline K [0.2, 0.6] { {", "}"),
-    [[2, "ignored-block-open", 'Ignored "{": a block must directly follow a pipeline line']],
+    [[2, "block-open-ignored", 'Ignored "{": a block must directly follow a pipeline line']],
   ],
   [
     "a closing brace without a block",
     map("}"),
-    [[2, "ignored-block-close", 'Ignored "}": no pipeline block is open']],
+    [[2, "block-close-ignored", 'Ignored "}": no pipeline block is open']],
   ],
   [
     "a block the file never closes",
     map("pipeline K {", "component C [0.4]"),
-    [[2, "unclosed-pipeline-block", 'Pipeline block of "K" is never closed: add "}"']],
+    [[2, "pipeline-block-unclosed", 'Pipeline block of "K" is never closed: add "}"']],
   ],
   [
     "a block the next pipeline leaves open",
     map("pipeline K {", "component C [0.4]", "pipeline L [0.2, 0.6]"),
-    [[2, "unclosed-pipeline-block", 'Pipeline block of "K" is never closed: add "}"']],
+    [[2, "pipeline-block-unclosed", 'Pipeline block of "K" is never closed: add "}"']],
   ],
   [
     "a component with two coordinates in a block",
@@ -493,7 +493,7 @@ const SITES: readonly Site[] = [
     [
       [
         3,
-        "block-component-not-child",
+        "block-component-misplaced",
         'Component with [visibility, maturity] inside the block of pipeline "K" is not a child: use [maturity]',
       ],
     ],
@@ -504,7 +504,7 @@ const SITES: readonly Site[] = [
     [
       [
         2,
-        "unclosed-block-comment",
+        "block-comment-unclosed",
         'Block comment "/*" is never closed: the rest of the file is a comment',
       ],
     ],
@@ -515,12 +515,12 @@ const SITES: readonly Site[] = [
     [
       [
         3,
-        "unclosed-block-comment",
+        "block-comment-unclosed",
         'Block comment "/*" is never closed: the rest of the file is a comment',
       ],
       [
         2,
-        "ignored-comment-close",
+        "comment-close-ignored",
         'Ignored "*/": this line is kept after an unclosed "/*" and would end that comment',
       ],
     ],
@@ -532,64 +532,89 @@ const SITES: readonly Site[] = [
  * each message must match the pattern of its own code and of no other.
  */
 const MESSAGE_PATTERNS: Record<ParseDiagnosticCode, RegExp> = {
-  "unknown-statement": /^Unknown statement "[\s\S]*"$/,
-  "line-not-understood": /^Line not understood: kept as written$/,
-  "link-missing-name": /^Link needs a name on both sides$/,
-  "flow-without-direction": /^Flow \+'[^']*' has no direction: add ">", "<" or "<>"$/,
-  "unreadable-number": /^Unreadable number in "[\s\S]*": ignored$/,
+  "statement-unknown": /^Unknown statement "[\s\S]*"$/,
+  "line-unreadable": /^Line not understood: kept as written$/,
+  "link-name-missing": /^Link needs a name on both sides$/,
+  "flow-direction-missing": /^Flow \+'[^']*' has no direction: add ">", "<" or "<>"$/,
+  "number-unreadable": /^Unreadable number in "[\s\S]*": ignored$/,
   "link-element-not-found": /^Link: "[\s\S]*" not found$/,
-  "link-read-as-statement": /^Link: "[\s\S]*" not found; read as a "[a-z-]+" statement$/,
+  "keyword-link-element-not-found": /^Link: "[\s\S]*" not found; read as a "[a-z-]+" statement$/,
   "evolve-component-not-found":
     /^evolve: component "[\s\S]*" not found(; for component "[\s\S]*", write "[\s\S]*" (after the target|on its component line))?$/,
   "method-component-not-found": /^(build|buy|outsource): component "[\s\S]*" not found$/,
   "url-reference-not-found":
     /^url\([\s\S]*\) has no matching "url [\s\S]* \[address\]" line: ignored$/,
-  "duplicate-name":
+  "name-duplicate":
     /^Duplicate name "[\s\S]*": renamed to "[\s\S]*"; links bind to the first "[\s\S]*"$/,
-  "name-only-line-breaks": /^Name "[\s\S]*" has only line breaks: renamed to "[\s\S]*"$/,
-  "reserved-text-in-name":
+  "name-empty": /^Name "[\s\S]*" has only line breaks: renamed to "[\s\S]*"$/,
+  "name-reserved-text-escaped":
     /^Name "[\s\S]*" renamed to "[\s\S]*", because a name cannot hold link operators \("->", "\+>", "\+<", "\+'"\), comment markers or a leading "\{"$/,
   "comment-marker-escaped":
     /^"[\s\S]*" read as "[\s\S]*", because "\/\/" or "\/\*" there would start a comment once saved$/,
-  "ignored-text-before": /^Ignored text before the coordinates: "[\s\S]*"$/,
-  "ignored-text-after": /^Ignored text after the (coordinates|evolve target): "[\s\S]*"$/,
-  "misplaced-suffix":
+  "text-before-ignored": /^Ignored text before the coordinates: "[\s\S]*"$/,
+  "text-after-ignored": /^Ignored text after the (coordinates|evolve target): "[\s\S]*"$/,
+  "suffix-misplaced":
     /^"[\s\S]*" (before the coordinates is read as part of the (text|name): write it after them|after the annotation text is read as part of the text: write it directly after the position)$/,
   "coordinate-clamped": /^Coordinate \S+ is outside \[0,1\] and was clamped$/,
-  "method-without-name": /^(build|buy|outsource): needs a component name; not used$/,
-  "annotation-without-position":
+  "method-name-missing": /^(build|buy|outsource): needs a component name; not used$/,
+  "annotation-position-missing":
     /^Annotation has no position: not drawn; add \[visibility, maturity\]$/,
-  "annotations-box-without-position":
+  "annotations-box-position-missing":
     /^Annotations box has no position: not used; add \[visibility, maturity\]$/,
-  "pipeline-without-range":
+  "pipeline-range-missing":
     /^Pipeline "[\s\S]*" has no range: not drawn; add \[start, end\] or child components$/,
-  "evolution-stage-count":
+  "evolution-stages-unreadable":
     /^Evolution needs exactly four stages, found \d+: (not used|removed; another "evolution" line sets it)$/,
-  "y-axis-without-label":
+  "y-axis-label-missing":
     /^y-axis has no label: (not used|removed; another "y-axis" line sets it)$/,
-  "repeated-config": /^Repeated "[a-z-]+": replaces the one on line \d+$/,
-  "repeated-evolve": /^Repeated evolve for "[\s\S]*": replaces the one on line \d+$/,
-  "repeated-url-definition":
+  "config-repeated": /^Repeated "[a-z-]+": replaces the one on line \d+$/,
+  "evolve-repeated": /^Repeated evolve for "[\s\S]*": replaces the one on line \d+$/,
+  "url-definition-repeated":
     /^Repeated url definition "[\s\S]*": replaces the one on line \d+, which is kept unused$/,
   "method-replaced":
     /^(build|buy|outsource): replaces the method "(build|buy|outsource)" of "[\s\S]*"$/,
-  "y-axis-shape": /^y-axis takes "Label" or "Label->Bottom->Top": read as "[\s\S]*"$/,
+  "y-axis-labels-unreadable": /^y-axis takes "Label" or "Label->Bottom->Top": read as "[\s\S]*"$/,
   "pipeline-range-empty":
     /^Pipeline "[\s\S]*" range is empty or reversed: changed to \[\S+, \S+\]$/,
   "size-outside-limits":
     /^Map size \S+×\S+ is (below the minimum|above the maximum|outside) [\s\S]*: drawn at \S+×\S+$/,
   "size-not-whole-pixels":
     /^Map size \S+×\S+ is not in whole pixels: OWM only reads whole-pixel sizes$/,
-  "ignored-block-open": /^Ignored "\{": a block must directly follow a pipeline line$/,
-  "ignored-block-close": /^Ignored "\}": no pipeline block is open$/,
-  "unclosed-pipeline-block": /^Pipeline block of "[\s\S]*" is never closed: add "\}"$/,
-  "block-component-not-child":
+  "block-open-ignored": /^Ignored "\{": a block must directly follow a pipeline line$/,
+  "block-close-ignored": /^Ignored "\}": no pipeline block is open$/,
+  "pipeline-block-unclosed": /^Pipeline block of "[\s\S]*" is never closed: add "\}"$/,
+  "block-component-misplaced":
     /^Component with \[visibility, maturity\] inside the block of pipeline "[\s\S]*" is not a child: use \[maturity\]$/,
-  "unclosed-block-comment":
+  "block-comment-unclosed":
     /^Block comment "\/\*" is never closed: the rest of the file is a comment$/,
-  "ignored-comment-close":
+  "comment-close-ignored":
     /^Ignored "\*\/": this line is kept after an unclosed "\/\*" and would end that comment$/,
 };
+
+/**
+ * The problems a code may end in: the vocabulary of the suite's grammar for finding codes,
+ * `<subject>-<problem>` (CONTRIBUTING.md, "Finding codes"). A code with a problem that is not here
+ * changes this list, and the grammar, on purpose.
+ */
+const PROBLEMS = [
+  "unknown",
+  "unreadable",
+  "missing",
+  "not-found",
+  "duplicate",
+  "repeated",
+  "not-allowed",
+  "misplaced",
+  "ignored",
+  "unclosed",
+  "clamped",
+  "replaced",
+  "escaped",
+  "reserved",
+  "empty",
+  "outside-limits",
+  "not-whole-pixels",
+] as const;
 
 /** Keywords of the DSL that are written like a code; they are no code. */
 const KEBAB_KEYWORDS: ReadonlySet<string> = new Set(["y-axis"]);
@@ -611,9 +636,17 @@ function codesInSources(): Set<string> {
 }
 
 describe("diagnostic codes", () => {
-  it("lists each code once, in kebab-case", () => {
+  it("lists each code once", () => {
     expect(new Set(PARSE_DIAGNOSTIC_CODES).size).toBe(PARSE_DIAGNOSTIC_CODES.length);
-    for (const code of PARSE_DIAGNOSTIC_CODES) expect(code).toMatch(/^[a-z]+(-[a-z]+)*$/);
+  });
+
+  it("names the subject first and ends in a problem of the suite's vocabulary", () => {
+    const outsideTheGrammar = PARSE_DIAGNOSTIC_CODES.filter(
+      (code) =>
+        !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(code) ||
+        !PROBLEMS.some((problem) => code.endsWith(`-${problem}`)),
+    );
+    expect(outsideTheGrammar).toEqual([]);
   });
 
   it.each(SITES)("reports %s with its code", (_site, text, findings) => {

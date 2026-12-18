@@ -226,8 +226,9 @@ to `v0.5.0`) and is no longer written.
 - The OWM-DSL round-trip must stay lossless; JSON serialization must be deterministic.
 - Every diagnostic of the parser carries a `code` of `PARSE_DIAGNOSTIC_CODES`
   ([`packages/dsl/src/diagnostics.ts`](packages/dsl/src/diagnostics.ts)), which consumers switch on
-  instead of the message. A new kind of finding gets a code of its own, a row in the
-  [DSL README](packages/dsl/README.md#diagnostics)'s table and a map in
+  instead of the message. A new kind of finding gets a code of its own, named as the suite's
+  grammar says (`<subject>-<problem>`, [CONTRIBUTING.md](../../CONTRIBUTING.md#finding-codes)), a
+  row in the [DSL README](packages/dsl/README.md#diagnostics)'s table and a map in
   [`diagnostic-codes.test.ts`](packages/dsl/test/diagnostic-codes.test.ts) for each place that
   reports it; a message may be reworded, but renaming or removing a code is a breaking change.
 - Texts users read (diagnostics, warnings, toasts, tooltips, labels) join without an em dash or a

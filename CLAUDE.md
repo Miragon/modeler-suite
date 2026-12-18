@@ -297,4 +297,7 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
   it came keeps a ceiling of its own in its `eslint.config.js` (`grandfatheredCeilings`), at the
   size it had: lower it when a change shrinks the file, never raise it, and split a function or a
   file instead of adding a ceiling.
+- A parser's findings carry a `code` that hosts switch on, named `<subject>-<problem>` with a
+  problem from one vocabulary for every modeler ([CONTRIBUTING.md](CONTRIBUTING.md#finding-codes)).
+  Renaming a released code is a breaking change.
 - Docs are English; German stays only where a file already is German.
