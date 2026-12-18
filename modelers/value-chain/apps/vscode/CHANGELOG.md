@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.9](https://github.com/Miragon/modeler-suite/compare/value-chain-vscode-v0.11.8...value-chain-vscode-v0.11.9) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * @miragon/value-chain-renderer bumped from 0.11.1 to 0.12.0
+    * @miragon/value-chain-schema-model bumped from 0.7.3 to 0.8.0
+    * value-chain-ide-editor bumped from 0.1.8 to 0.1.9
+
 ## [0.11.8](https://github.com/Miragon/modeler-suite/compare/value-chain-vscode-v0.11.7...value-chain-vscode-v0.11.8) (2026-12-11)
 
 

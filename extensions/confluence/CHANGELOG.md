@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0 (2026-12-18)
+
+
+### Features
+
+* **business-model-canvas:** bring the Business Model Canvas to Confluence ([#734](https://github.com/Miragon/modeler-suite/issues/734)) ([c2b771c](https://github.com/Miragon/modeler-suite/commit/c2b771cc4896af23ab3c7b097072e89454a946e2)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* **context-maps:** bring Context Maps to Confluence ([#732](https://github.com/Miragon/modeler-suite/issues/732)) ([18dfeb6](https://github.com/Miragon/modeler-suite/commit/18dfeb6484d19edf193b1e8c72a5d01655a9cb71)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* **event-storming:** bring Event Storming to Confluence, with the Forge app Miragon Modelers ([#729](https://github.com/Miragon/modeler-suite/issues/729)) ([18dae97](https://github.com/Miragon/modeler-suite/commit/18dae97e5234928629ac45882c51e43aee9ee94a)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* **team-topologies:** bring Team Topologies to Confluence ([#731](https://github.com/Miragon/modeler-suite/issues/731)) ([28e8da1](https://github.com/Miragon/modeler-suite/commit/28e8da18d14e9a18d551a661287c3b33d440b76e)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* **value-chain:** bring Value Chain to Confluence ([#733](https://github.com/Miragon/modeler-suite/issues/733)) ([bfa564d](https://github.com/Miragon/modeler-suite/commit/bfa564d6d0ddd77aa0b798e7d10477ad1b45e646)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* **wardley-maps:** bring Wardley Maps to Confluence ([#730](https://github.com/Miragon/modeler-suite/issues/730)) ([5b95f9a](https://github.com/Miragon/modeler-suite/commit/5b95f9ac73715393267e766a4ba39a806897344e)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+
+
+### Bug Fixes
+
+* load the model picker's pictures as they come into view ([#746](https://github.com/Miragon/modeler-suite/issues/746)) ([bd55a27](https://github.com/Miragon/modeler-suite/commit/bd55a279f67a9771ecaf60fb5aceca8010a1a1cf)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* refuse other apps' custom content in the model tools and the page export ([#745](https://github.com/Miragon/modeler-suite/issues/745)) ([034b2eb](https://github.com/Miragon/modeler-suite/commit/034b2ebc196c2cf61217984f98b1f10e6add984e)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+* **wardley-maps:** open a relative link in Confluence as the space's map of that name ([#747](https://github.com/Miragon/modeler-suite/issues/747)) ([2673f29](https://github.com/Miragon/modeler-suite/commit/2673f2933cdbdf6d9e32d1880ac28986bb2ba8a7)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
