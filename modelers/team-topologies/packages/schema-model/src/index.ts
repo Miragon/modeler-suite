@@ -12,3 +12,4 @@ export * from "./foreign";
 export * from "./ids";
 export * from "./factory";
 export * from "./sample";
+export * from "./new-model";

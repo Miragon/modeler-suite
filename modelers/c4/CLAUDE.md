@@ -511,6 +511,8 @@ React, no `packages/ui`.
   Empty C4 Diagram, and the skeleton the first edit of a blank file writes) is the text "Apply C4
   colours" makes of an empty workspace (a blank one as well), so that entry changes nothing on it,
   and both "Insert example" paths take it for empty. The example ships with the block too.
+  `newModelText(title)` is that text with the title as the workspace's name, as Workspace
+  settings writes it, for a host that creates a named workspace.
   `packages/schema-model/test/notation-contrast.test.ts` pins the values and the derived-stroke
   rule, `notation-contrast.browser.test.ts` measures every text and line the canvas draws.
 - Shapes (`draw/shapes.ts`): Box, RoundedBox, Person, Cylinder, Pipe, WebBrowser, Window, the

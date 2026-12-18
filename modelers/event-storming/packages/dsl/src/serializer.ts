@@ -23,7 +23,7 @@ function r(n: number): string {
  * — otherwise the parser would split the line or strip the rest as a comment. `//` directly
  * after `:` stays untouched (URL scheme separator, the comment splitter is URL-aware).
  */
-function escapeText(label: string): string {
+export function escapeText(label: string): string {
   return label
     .trim()
     .replace(/\n/g, "\\n")

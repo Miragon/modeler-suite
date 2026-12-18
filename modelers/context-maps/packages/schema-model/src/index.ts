@@ -11,3 +11,4 @@ export * from "./serialize";
 export * from "./factory";
 export * from "./foreign";
 export * from "./sample";
+export * from "./new-model";

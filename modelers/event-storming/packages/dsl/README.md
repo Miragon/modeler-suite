@@ -26,6 +26,14 @@ Customer -> Place Order`);
 const text = serializeDSL(board); // back to .storm text, losslessly
 ```
 
+### A new board
+
+`newModelText(title)` is the text of a new, empty board with that title, exactly as
+`serializeDSL` writes it, so the first save of a board created from it changes nothing:
+`newModelText("Order Checkout")` is `"title Order Checkout\n"`. The title becomes one line (each
+run of white space and control characters one space, the ends trimmed), and its comment markers
+are written as in a sticky's name (`//` as `∕∕`), since the parser would cut the title there.
+
 ## The `.storm` format
 
 One statement per line. Coordinates are `[x, y]` in board pixels (x first), optional

@@ -139,6 +139,7 @@ console.log(SAMPLE_DOCUMENT.title);
 | `documentSchema`, `boundedContextSchema`, `relationshipSchema`                                | Zod schemas for each shape.                                          |
 | `parseDocument()`, `ParseResult`, `validateDocument()`, `ValidationReport`                    | Structural parse + the thirteen strategic-DDD semantic rules.        |
 | `parseDocumentText()`, `serializeDocumentText()`                                              | The text of a `.cm`/`.cm.json` file: parse it, write it canonically. |
+| `newModelText(title)`                                                                         | The canonical text of a new, empty map with this title (one line).   |
 | `serializeDocument()`, `canonicalize()`                                                       | Deterministic JSON serialization (sorted, rounded, fixed key order). |
 | `DOCUMENT_KEYS`, `CONTEXT_KEYS`, `RELATIONSHIP_KEYS`, `foreignFields()`                       | The keys this version knows; every other key is kept as it is.       |
 | `MAX_COORDINATE`                                                                              | The largest coordinate or size a document may hold (1,000,000 px).   |
