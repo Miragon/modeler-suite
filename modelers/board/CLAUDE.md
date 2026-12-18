@@ -435,7 +435,7 @@ run again only when designIQ consumes this package. Until then a change of behav
 change nobody measures, so the canvas is a **move**, not a rewrite, and the rule holds for every
 change until the batteries have run against this package.
 
-A line of a moved file may change only for one of five reasons:
+A line of a moved file may change only for one of six reasons:
 
 1. An import that cannot exist in the suite (designIQ's packages, the new layout, the `.js`
    specifier).
@@ -449,6 +449,11 @@ A line of a moved file may change only for one of five reasons:
 4. The host interface: what designIQ's hub gave, the board now asks of `host`.
 5. A fix the owner decided on, with a test that fails without it. The fixes of the review are
    these.
+6. Placement policy that moves, verbatim, into `@miragon/board-schema-model`, so a host that adds
+   nodes or arrows without a canvas places them as the canvas does: the moved file imports it from
+   there, and nothing else of the file changes. The owner decided on it for `NEW_NODE`,
+   `GROUP_PADDING` and `facingSides` (#759, part of S0 of #755); anything further needs the
+   owner's word again.
 
 What may not change in passing: the logic, the order of statements, of hooks and of effects, the
 timing (`flushSync`, the microtask in `destroy()`, the import queue), the DOM (class names, data
