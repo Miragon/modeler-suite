@@ -1,6 +1,6 @@
 {
   "name": "team-topologies-confluence",
-  "version": "0.24.1",
+  "version": "0.25.0",
   "private": true,
   "description": "Team Topologies in Confluence: the notation for Miragon Modelers, the Confluence app (extensions/confluence) and its editor entry, on @miragon/modeler-confluence.",
   "license": "MIT",
@@ -20,15 +20,15 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/modeler-confluence": "0.0.0",
-    "@miragon/modeler-shell": "0.17.0",
-    "@miragon/team-topologies-renderer": "0.24.1",
-    "@miragon/team-topologies-schema-model": "0.24.1",
+    "@miragon/modeler-confluence": "0.1.0",
+    "@miragon/modeler-shell": "0.18.0",
+    "@miragon/team-topologies-renderer": "0.25.0",
+    "@miragon/team-topologies-schema-model": "0.25.0",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "team-topologies-ide-editor": "0.24.1",
+    "team-topologies-ide-editor": "0.25.0",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"
   },

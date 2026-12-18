@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/Miragon/modeler-suite/compare/board-renderer-v0.2.2...board-renderer-v0.3.0) (2026-12-18)
+
+
+### Features
+
+* **board:** the placement constants in the schema model ([#759](https://github.com/Miragon/modeler-suite/issues/759)) ([8569322](https://github.com/Miragon/modeler-suite/commit/8569322beb87bc3e46b0d2348723eb975adca273))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/board-schema-model bumped from 0.2.0 to 0.3.0
+
 ## [0.2.2](https://github.com/Miragon/modeler-suite/compare/board-renderer-v0.2.1...board-renderer-v0.2.2) (2026-12-11)
 
 

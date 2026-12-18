@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/Miragon/modeler-suite/compare/wardley-dsl-v0.10.0...wardley-dsl-v0.11.0) (2026-12-18)
+
+
+### Features
+
+* newModelText for every modeler ([#758](https://github.com/Miragon/modeler-suite/issues/758)) ([a4adc98](https://github.com/Miragon/modeler-suite/commit/a4adc98bb2387022ad45f632b72e5f6ce3b2c12f))
+* **wardley-maps:** codes on parse diagnostics and the source map exported ([#756](https://github.com/Miragon/modeler-suite/issues/756)) ([ce515db](https://github.com/Miragon/modeler-suite/commit/ce515db582cb371a0e12f164ea933baeb0d893e9))
+
 ## [0.10.0](https://github.com/Miragon/modeler-suite/compare/wardley-dsl-v0.9.0...wardley-dsl-v0.10.0) (2026-11-05)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@miragon/context-maps-cml",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Convert between the Context Mapper CML text format and the Context Maps model (import/export of the strategic-DDD context-mapping subset).",
   "keywords": [
     "context map",
@@ -51,6 +51,6 @@
     "test": "npm --prefix ../.. run test"
   },
   "dependencies": {
-    "@miragon/context-maps-schema-model": "0.5.1"
+    "@miragon/context-maps-schema-model": "0.6.0"
   }
 }

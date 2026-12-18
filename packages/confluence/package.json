@@ -1,6 +1,6 @@
 {
   "name": "@miragon/modeler-confluence",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Every Miragon modeler in Confluence Cloud: the host, storage, sync, agent tools and page export of the Forge app, without any notation.",
   "license": "MIT",
@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@miragon/modeler-api": "2.0.0",
-    "@miragon/modeler-shell": "0.17.0"
+    "@miragon/modeler-shell": "0.18.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

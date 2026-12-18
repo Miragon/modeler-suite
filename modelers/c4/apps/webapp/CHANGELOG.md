@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.2](https://github.com/Miragon/modeler-suite/compare/c4-webapp-v0.2.1...c4-webapp-v0.2.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* refuse share links that inflate past five mebibytes ([#743](https://github.com/Miragon/modeler-suite/issues/743)) ([80321bc](https://github.com/Miragon/modeler-suite/commit/80321bcc730c8da41df55da1d65288b395a1aa0d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/c4-dsl bumped from 0.1.0 to 0.2.0
+    * @miragon/c4-layout bumped from 0.1.0 to 0.1.1
+    * @miragon/c4-renderer bumped from 0.2.2 to 0.2.3
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+
 ## [0.2.1](https://github.com/Miragon/modeler-suite/compare/c4-webapp-v0.2.0...c4-webapp-v0.2.1) (2026-12-11)
 
 

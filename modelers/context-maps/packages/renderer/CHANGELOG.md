@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.2](https://github.com/Miragon/modeler-suite/compare/context-maps-renderer-v0.10.1...context-maps-renderer-v0.10.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 5 updates ([#685](https://github.com/Miragon/modeler-suite/issues/685)) ([9581962](https://github.com/Miragon/modeler-suite/commit/9581962ae5cccbf1a2f496583d1388b5c0e652a5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/context-maps-schema-model bumped from 0.5.1 to 0.6.0
+
 ## [0.10.1](https://github.com/Miragon/modeler-suite/compare/context-maps-renderer-v0.10.0...context-maps-renderer-v0.10.1) (2026-11-20)
 
 

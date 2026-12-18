@@ -1,6 +1,6 @@
 {
   "name": "@miragon/c4-layout",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lay out C4 views automatically and place new elements next to their neighbours, without the DOM.",
   "keywords": [
     "c4 model",

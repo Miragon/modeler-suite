@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.12.0](https://github.com/Miragon/modeler-suite/compare/value-chain-renderer-v0.11.1...value-chain-renderer-v0.12.0) (2026-12-18)
+
+
+### Features
+
+* **value-chain:** bring Value Chain to Confluence ([#733](https://github.com/Miragon/modeler-suite/issues/733)) ([bfa564d](https://github.com/Miragon/modeler-suite/commit/bfa564d6d0ddd77aa0b798e7d10477ad1b45e646)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 5 updates ([#685](https://github.com/Miragon/modeler-suite/issues/685)) ([9581962](https://github.com/Miragon/modeler-suite/commit/9581962ae5cccbf1a2f496583d1388b5c0e652a5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/value-chain-schema-model bumped from 0.7.3 to 0.8.0
+
 ## [0.11.1](https://github.com/Miragon/modeler-suite/compare/value-chain-renderer-v0.11.0...value-chain-renderer-v0.11.1) (2026-11-20)
 
 

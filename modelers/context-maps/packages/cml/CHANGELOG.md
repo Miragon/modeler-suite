@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.9](https://github.com/Miragon/modeler-suite/compare/context-maps-cml-v0.1.8...context-maps-cml-v0.1.9) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/context-maps-schema-model bumped from 0.5.1 to 0.6.0
+
 ## [0.1.8](https://github.com/Miragon/modeler-suite/compare/context-maps-cml-v0.1.7...context-maps-cml-v0.1.8) (2026-10-30)
 
 

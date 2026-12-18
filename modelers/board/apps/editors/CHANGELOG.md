@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.3](https://github.com/Miragon/modeler-suite/compare/board-editors-v0.3.2...board-editors-v0.3.3) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/board-host bumped from 0.3.2 to 0.3.3
+    * @miragon/business-model-canvas-dsl bumped from 0.3.0 to 0.4.0
+    * @miragon/business-model-canvas-renderer bumped from 0.3.0 to 0.3.1
+    * @miragon/c4-renderer bumped from 0.2.2 to 0.2.3
+    * @miragon/context-maps-renderer bumped from 0.10.1 to 0.10.2
+    * @miragon/context-maps-schema-model bumped from 0.5.1 to 0.6.0
+    * @miragon/event-storming-renderer bumped from 0.11.0 to 0.11.1
+    * @miragon/value-chain-renderer bumped from 0.11.1 to 0.12.0
+    * @miragon/value-chain-schema-model bumped from 0.7.3 to 0.8.0
+    * @miragon/wardley-dsl bumped from 0.10.0 to 0.11.0
+    * @miragon/wardley-renderer bumped from 0.19.0 to 0.19.1
+
 ## [0.3.2](https://github.com/Miragon/modeler-suite/compare/board-editors-v0.3.1...board-editors-v0.3.2) (2026-12-11)
 
 
