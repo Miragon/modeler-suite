@@ -9,6 +9,7 @@ import type {
   WebListing,
 } from "../core/index.js";
 import { createCases } from "./cases.js";
+import { watermarkCase } from "./watermark-case.js";
 import type { IdeHostKind } from "./csp-checks.js";
 import type { EmptyHintExpectation, FirstElementPlacement } from "./empty-file-checks.js";
 import type { PageLike } from "./page.js";
@@ -315,7 +316,7 @@ export interface ShellConformanceCase {
  * other hosts that nothing of them shows.
  */
 export function shellConformanceCases(): ShellConformanceCase[] {
-  return createCases();
+  return [...createCases(), watermarkCase];
 }
 
 /** Playwright's `test` (or any runner whose body receives `{ page }`). */

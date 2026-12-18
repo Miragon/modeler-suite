@@ -27,6 +27,10 @@ html.cd-shell-document {
   color: var(--cd-ui-text);
   font: 400 13px/1.5 var(--modeler-shell-font);
   -webkit-font-smoothing: antialiased;
+  --modeler-shell-watermark-width: 160px;
+  --modeler-shell-watermark-height: 24px;
+  --modeler-shell-watermark-bottom: var(--cd-shell-rand);
+  --modeler-shell-watermark-center: 50%;
 }
 
 /* An own document sizes the root from the page; a foreign page sizes it explicitly. */
@@ -395,6 +399,58 @@ html.cd-shell-document kbd {
   border: 1px solid var(--cd-ui-linie);
   border-radius: var(--cd-radius-sm);
   box-shadow: none;
+}
+
+/* ---- Watermark, bottom centre: the Miragon comet and wordmark, a link to miragon.io ----------- */
+
+/* Bottom centre; `mount.ts` moves it beside or above the stack where that comes close. */
+.cd-shell-watermark {
+  position: absolute;
+  left: var(--modeler-shell-watermark-center);
+  translate: -50% 0;
+  bottom: var(--modeler-shell-watermark-bottom);
+  z-index: var(--cd-shell-ebene-inseln);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: var(--modeler-shell-watermark-width);
+  height: var(--modeler-shell-watermark-height);
+  margin: 0;
+  padding: 0 8px;
+  color: var(--cd-ui-text);
+  text-decoration: none;
+  background: color-mix(
+    in srgb,
+    var(--cd-ui-flaeche-hoch) var(--cd-ui-chrome-deckkraft),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-radius: var(--cd-radius-sm);
+  pointer-events: auto;
+}
+
+.cd-shell-watermark:focus {
+  outline: none;
+}
+
+.cd-shell-watermark:focus-visible {
+  outline: 2px solid var(--cd-ui-fokus);
+  outline-offset: 2px;
+}
+
+.cd-shell-watermark-komet {
+  flex: none;
+  width: 40px;
+  height: auto;
+}
+
+.cd-shell-watermark-wordmark {
+  flex: none;
+  width: 96px;
+  height: auto;
+  fill: var(--cd-ui-wortmarke);
 }
 
 /* ---- Zoom panel (guide §5.8) ---------------------------------------------------------------- */
@@ -787,9 +843,16 @@ html.cd-shell-document kbd {
   .cd-shell-inspector {
     top: auto;
     left: var(--cd-shell-rand);
-    bottom: var(--cd-shell-rand);
+    bottom: calc(
+      var(--modeler-shell-watermark-bottom) + var(--modeler-shell-watermark-height) +
+        var(--cd-shell-luecke)
+    );
     width: auto;
-    max-height: 45cqh;
+    /* Its top edge stays where it was at bottom 12: the watermark's lift comes off its height. */
+    max-height: calc(
+      45cqh + var(--cd-shell-rand) - var(--modeler-shell-watermark-bottom) -
+        var(--modeler-shell-watermark-height) - var(--cd-shell-luecke)
+    );
     animation: cd-shell-rise-in var(--cd-motion-base) var(--cd-ease-out);
   }
 

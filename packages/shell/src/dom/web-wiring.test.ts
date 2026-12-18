@@ -44,7 +44,7 @@ function chromeNames(root: HTMLElement): string[] {
 describe("web-column wiring (0.2)", () => {
   it("renders none of the web column in the IDE host, whatever is passed", () => {
     const { shell, root } = mount({ host: "ide", ...webOptions() });
-    expect(chromeNames(root)).toEqual(["menu", "status", "problems", "zoom"]);
+    expect(chromeNames(root)).toEqual(["menu", "status", "problems", "zoom", "watermark"]);
     expect(shell.primary).toBeUndefined();
     expect(shell.appearance).toBeUndefined();
     expect(shell.isEmptyStateShown()).toBe(false);
@@ -61,6 +61,7 @@ describe("web-column wiring (0.2)", () => {
       "status",
       "problems",
       "zoom",
+      "watermark",
       "problems-popover",
     ]);
     const withOwnView = mount({ host: "embedded", problems: { onActivate() {} } });
@@ -85,6 +86,7 @@ describe("web-column wiring (0.2)", () => {
       "problems",
       "legal",
       "zoom",
+      "watermark",
       "problems-popover",
       "drop-zone",
       "toasts",

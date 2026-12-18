@@ -98,8 +98,13 @@ function borderProblems(
   ];
 }
 
-/** Parts without a border of their own: the legal line is text, the toast stack and the drop zone have their own rules. */
-const BORDERLESS_PARTS: ReadonlySet<string> = new Set(["legal", "toasts", "drop-zone"]);
+/** Parts without a border of their own: the legal line is text, the watermark is a link like it, the toast stack and the drop zone have their own rules. */
+const BORDERLESS_PARTS: ReadonlySet<string> = new Set([
+  "legal",
+  "watermark",
+  "toasts",
+  "drop-zone",
+]);
 
 /** Chrome parts that are buttons (the web app's primary action), whose border is ButtonText (guide §8). */
 const BUTTON_PARTS: ReadonlySet<string> = new Set(["primary"]);

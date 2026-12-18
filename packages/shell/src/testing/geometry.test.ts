@@ -76,6 +76,7 @@ function measurement({
       menu: { left: 12, top: 12, width: 40, height: 40 },
       palette: anchored(container, { width: 160, height: 40 }, { top: row === "top" ? 12 : 64 }),
       zoom: anchored(container, { width: 173, height: 40 }, { right: 12, bottom: 12 }),
+      watermark: anchored(container, { width: 160, height: 24 }, { bottom: 12 }),
       ...islands,
     },
   };
@@ -87,6 +88,7 @@ describe("expectedChromeBoxes", () => {
       menu: { left: 12, top: 12, width: 40, height: 40 },
       palette: { top: 12, height: 40, centerX: 640 },
       zoom: { right: 12, bottom: 12, width: ZOOM_PANEL_WIDTH, height: 40 },
+      watermark: { height: 24 },
     });
   });
 
@@ -177,16 +179,16 @@ describe("expectedChromeBoxes", () => {
   });
 
   it("turns the inspector into a bottom sheet up to 760px and hides zoom, pill and legend", () => {
-    const inspector = anchored(NARROW, { width: 696, height: 200 }, { left: 12, bottom: 12 });
+    const inspector = anchored(NARROW, { width: 696, height: 200 }, { left: 12, bottom: 44 });
     const state = measurement({
       container: NARROW,
       islands: { inspector },
       open: { inspector: true, legend: true, problems: true },
     });
     const expectations = chromeExpectations(state, "ide");
-    expect(expectations.boxes.inspector).toEqual({ left: 12, right: 12, bottom: 12 });
+    expect(expectations.boxes.inspector).toEqual({ left: 12, right: 12, bottom: 44 });
     expect(expectations.boxes.zoom).toBeUndefined();
-    expect(expectations.required).toEqual(["menu", "palette"]);
+    expect(expectations.required).toEqual(["menu", "palette", "watermark"]);
     expect(Object.keys(expectations.hidden)).toEqual(
       expect.arrayContaining(["zoom", "problems", "legend"]),
     );
@@ -314,7 +316,7 @@ describe("geometryProblems", () => {
   });
 
   it("reports zoom, pill and legend left visible under an open bottom sheet", () => {
-    const inspector = anchored(NARROW, { width: 696, height: 200 }, { left: 12, bottom: 12 });
+    const inspector = anchored(NARROW, { width: 696, height: 200 }, { left: 12, bottom: 44 });
     const state = measurement({
       container: NARROW,
       islands: { inspector },
@@ -326,7 +328,7 @@ describe("geometryProblems", () => {
   });
 
   it("limits the bottom sheet to 45% of the container height", () => {
-    const inspector = anchored(NARROW, { width: 696, height: 400 }, { left: 12, bottom: 12 });
+    const inspector = anchored(NARROW, { width: 696, height: 400 }, { left: 12, bottom: 44 });
     const state = measurement({
       container: NARROW,
       islands: { inspector },
@@ -692,6 +694,7 @@ describe("the web column (0.2)", () => {
     const obstacles = [
       bottomObstacle(state.islands.zoom!, WIDE),
       bottomObstacle(state.islands.legal!, WIDE),
+      bottomObstacle(state.islands.watermark!, WIDE),
     ];
     const bottom = toastStackBottom({ containerWidth: WIDE.width, obstacles });
     const toasts = anchored(WIDE, { width: toastStackWidth(WIDE.width), height: 42 }, { bottom });
@@ -747,12 +750,13 @@ describe("the web column (0.2)", () => {
     const narrowCard = { ...state, toastCardWidth: 146 };
     narrowCard.islands = {
       ...state.islands,
-      toasts: anchored(WIDE, { width: 480, height: 42 }, { bottom: 12 }),
+      toasts: anchored(WIDE, { width: 480, height: 42 }, { bottom: 44 }),
     };
-    expect(expectedChromeBoxes(narrowCard, "web").toasts?.bottom).toBe(12);
+    // The watermark stands in the middle of the bottom row, so every card clears it.
+    expect(expectedChromeBoxes(narrowCard, "web").toasts?.bottom).toBe(44);
     expect(geometryProblems(narrowCard, "web")).toEqual([]);
     const wideCard = { ...narrowCard, toastCardWidth: 480 };
-    expect(expectedChromeBoxes(wideCard, "web").toasts?.bottom).toBe(40);
+    expect(expectedChromeBoxes(wideCard, "web").toasts?.bottom).toBe(44);
   });
 
   it("reads an obstacle's top from the container's bottom", () => {
@@ -770,7 +774,11 @@ describe("the web column (0.2)", () => {
       islands: { legal: legal(WIDE), "empty-state": card },
     });
     for (const name of ["menu", "palette", "zoom"] as const) delete state.islands[name];
-    expect(chromeExpectations(state, "web").required).toEqual(["empty-state", "legal"]);
+    expect(chromeExpectations(state, "web").required).toEqual([
+      "empty-state",
+      "legal",
+      "watermark",
+    ]);
     expect(expectedChromeBoxes(state, "web")["empty-state"]).toEqual({
       centerX: 640,
       centerY: 450,

@@ -73,6 +73,9 @@ export const DEFAULT_ROOT = ".cd-shell";
 /** `[−] [NN%] [+] | [Fit]` with a 56px readout (guide §5.1, §5.8): 1+3+32+2+56+2+32+2+5+2+32+3+1. */
 export const ZOOM_PANEL_WIDTH = 173;
 
+/** The Miragon watermark's height (`shell-dom.css`): its box is 160 × 24px, centred at the bottom. */
+const WATERMARK_HEIGHT = 24;
+
 /** Height of one line of the web app's legal line under the bottom-left stack (guide §5.10). */
 export const LEGAL_LINE = LEGAL_LINE_HEIGHT;
 
@@ -240,6 +243,11 @@ export function chromeExpectations(
   // Behind the start screen the work chrome is hidden; where it shows anyway, it still stands at its anchor.
   const required: ChromeIsland[] = startScreen ? ["empty-state"] : ["menu", "palette"];
   if (web) required.push("legal");
+  required.push("watermark");
+  const watermark = islands.watermark;
+  const watermarkTop = watermark ? container.height - watermark.top : edge;
+  boxes.watermark = { height: WATERMARK_HEIGHT };
+  limits.watermark = { minBottom: edge, minLeft: edge, minRight: edge };
 
   boxes.menu = { left: edge, top: edge, width: row, height: row };
 
@@ -282,7 +290,7 @@ export function chromeExpectations(
 
   if (islands.inspector) {
     if (sheet) {
-      boxes.inspector = { left: edge, right: edge, bottom: edge };
+      boxes.inspector = { left: edge, right: edge, bottom: watermarkTop + gap };
       limits.inspector = { maxHeight: container.height * SHEET_MAX_HEIGHT_SHARE };
     } else {
       boxes.inspector = { top: free, right: edge, width: inspectorWidth };
@@ -316,7 +324,7 @@ export function chromeExpectations(
     if (islands["drop-zone"])
       boxes["drop-zone"] = { left: edge, top: edge, right: edge, bottom: edge };
     if (islands.toasts) {
-      const obstacles = (["zoom", "legal", "problems"] as const).flatMap((name) => {
+      const obstacles = (["zoom", "legal", "problems", "watermark"] as const).flatMap((name) => {
         const box = islands[name];
         return box ? [bottomObstacle(box, container)] : [];
       });
