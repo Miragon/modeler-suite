@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.7](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-ide-editor-v0.1.6...business-model-canvas-ide-editor-v0.1.7) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/business-model-canvas-dsl bumped from 0.3.0 to 0.4.0
+    * @miragon/business-model-canvas-renderer bumped from 0.3.0 to 0.3.1
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+
 ## [0.1.6](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-ide-editor-v0.1.5...business-model-canvas-ide-editor-v0.1.6) (2026-12-11)
 
 

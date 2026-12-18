@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Miragon/modeler-suite/compare/context-maps-schema-model-v0.5.1...context-maps-schema-model-v0.6.0) (2026-12-18)
+
+
+### Features
+
+* newModelText for every modeler ([#758](https://github.com/Miragon/modeler-suite/issues/758)) ([a4adc98](https://github.com/Miragon/modeler-suite/commit/a4adc98bb2387022ad45f632b72e5f6ce3b2c12f))
+
 ## [0.5.1](https://github.com/Miragon/modeler-suite/compare/context-maps-schema-model-v0.5.0...context-maps-schema-model-v0.5.1) (2026-10-30)
 
 

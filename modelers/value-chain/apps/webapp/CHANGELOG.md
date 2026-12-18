@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.11.2](https://github.com/Miragon/modeler-suite/compare/value-chain-webapp-v0.11.1...value-chain-webapp-v0.11.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* refuse share links that inflate past five mebibytes ([#743](https://github.com/Miragon/modeler-suite/issues/743)) ([80321bc](https://github.com/Miragon/modeler-suite/commit/80321bcc730c8da41df55da1d65288b395a1aa0d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * @miragon/value-chain-renderer bumped from 0.11.1 to 0.12.0
+    * @miragon/value-chain-schema-model bumped from 0.7.3 to 0.8.0
+
 ## [0.11.1](https://github.com/Miragon/modeler-suite/compare/value-chain-webapp-v0.11.0...value-chain-webapp-v0.11.1) (2026-12-11)
 
 

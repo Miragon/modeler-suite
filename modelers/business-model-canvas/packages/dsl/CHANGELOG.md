@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-dsl-v0.3.0...business-model-canvas-dsl-v0.4.0) (2026-12-18)
+
+
+### Features
+
+* newModelText for every modeler ([#758](https://github.com/Miragon/modeler-suite/issues/758)) ([a4adc98](https://github.com/Miragon/modeler-suite/commit/a4adc98bb2387022ad45f632b72e5f6ce3b2c12f))
+
 ## [0.3.0](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-dsl-v0.2.0...business-model-canvas-dsl-v0.3.0) (2026-11-20)
 
 

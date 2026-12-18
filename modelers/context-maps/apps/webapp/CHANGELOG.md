@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.2](https://github.com/Miragon/modeler-suite/compare/context-maps-webapp-v0.10.1...context-maps-webapp-v0.10.2) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/context-maps-cml bumped from 0.1.8 to 0.1.9
+    * @miragon/context-maps-renderer bumped from 0.10.1 to 0.10.2
+    * @miragon/context-maps-schema-model bumped from 0.5.1 to 0.6.0
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+
 ## [0.10.1](https://github.com/Miragon/modeler-suite/compare/context-maps-webapp-v0.10.0...context-maps-webapp-v0.10.1) (2026-12-11)
 
 
