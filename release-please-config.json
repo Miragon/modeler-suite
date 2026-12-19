@@ -2027,6 +2027,17 @@
         }
       ]
     },
+    "packages/operations": {
+      "component": "modeler-operations",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/operations'].version"
+        }
+      ]
+    },
     "modelers/event-storming/apps/confluence": {
       "component": "event-storming-confluence",
       "initial-version": "0.1.0",

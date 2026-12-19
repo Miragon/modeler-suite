@@ -1,0 +1,69 @@
+{
+  "name": "@miragon/modeler-operations",
+  "version": "0.0.0",
+  "description": "The kit every Miragon modeler's operations package builds on: the engine contract (ModelEngine, EngineRefusal and its brand), op parsing, addresses, geometry, ids and report words, the shapes a reading returns, and the engine conformance kit with its toy engine.",
+  "keywords": [
+    "modeler",
+    "diagram",
+    "operations",
+    "engine",
+    "conformance tests",
+    "mcp",
+    "miragon"
+  ],
+  "license": "MIT",
+  "funding": "https://github.com/sponsors/Miragon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Miragon/modeler-suite.git",
+    "directory": "packages/operations"
+  },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
+  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/packages/operations#readme",
+  "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./conformance": {
+      "types": "./dist/conformance.d.ts",
+      "default": "./dist/conformance.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsup",
+    "lint": "eslint .",
+    "publint": "publint",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.kit.json",
+    "test": "vitest run --project=source",
+    "test:dist": "vitest run --project=dist"
+  },
+  "dependencies": {
+    "path-intersection": "4.2.1"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "zod": "4.6.7"
+  }
+}

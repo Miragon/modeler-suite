@@ -41,3 +41,7 @@ plugins/modeler-kit/skills/new-modeler/assets/template/**/*.md
 extensions/confluence/src/generated/
 extensions/confluence/generated/
 extensions/confluence/static/
+
+# the kit's toy fixture, a byte copy of designIQ's: without a final newline it is the toy's
+# non-canonical text (packages/operations/test/kit-conformance.test.ts)
+packages/operations/test/fixtures/
