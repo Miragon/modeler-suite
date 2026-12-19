@@ -26,6 +26,7 @@ interface Reach {
   template: boolean;
   docs: boolean;
   confluence: boolean;
+  operations: boolean;
   modelers: string[];
   orcaModelers: string[];
 }
@@ -35,6 +36,7 @@ const NOTHING: Reach = {
   template: false,
   docs: false,
   confluence: false,
+  operations: false,
   modelers: [],
   orcaModelers: [],
 };
@@ -45,6 +47,7 @@ const EVERYTHING: Reach = {
   template: true,
   docs: true,
   confluence: true,
+  operations: true,
   modelers: MODELERS,
   orcaModelers: MODELERS_WITH_ORCA_PLUGIN,
 };
@@ -63,6 +66,8 @@ const withTheBoard = (name: string): Reach => ({
 });
 /** The Confluence app bundles a notation's apps/confluence, its IDE editor and its packages. */
 const inConfluence = (reach: Reach): Reach => ({ ...reach, confluence: true });
+/** The operations packages' tests run on Windows too: the kit's and each modeler's. */
+const withOperations = (reach: Reach): Reach => ({ ...reach, operations: true });
 
 /** Edits only: the base commit holds each of these files. */
 const REACH_OF_AN_EDIT: [string, Reach][] = [
@@ -127,6 +132,13 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["modelers/board/example/example.board", modeler("board")],
   ["modelers/board/apps/vscode/package.json", modeler("board")],
   ["packages/api/src/index.ts", EVERYTHING],
+  ["packages/operations/src/index.ts", EVERYTHING],
+  [
+    "modelers/wardley-maps/packages/operations/src/index.ts",
+    withOperations(withTheBoard("wardley-maps")),
+  ],
+  ["modelers/wardley-maps/docs/packages/operations/notes.md", NOTHING],
+  ["modelers/wardley-maps/apps/operations/src/index.ts", modeler("wardley-maps")],
   ["packages/shell/README.md", EVERYTHING],
   [".github/workflows/ci.yml", EVERYTHING],
   [".github/workflows/vscode-smoke.yml", EVERYTHING],
@@ -229,6 +241,7 @@ describe("the paths a change reaches in CI", () => {
       template: flag("template"),
       docs: flag("docs"),
       confluence: flag("confluence"),
+      operations: flag("operations"),
       modelers: list("modelers"),
       orcaModelers: list("orca-modelers"),
     };

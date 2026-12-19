@@ -1,79 +1,17 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { expectProbes } from "./support/depcruise-probes";
 
 /**
  * Guards the dependency-cruiser rules of the Confluence app: each rule gets a probe file with an
- * import it forbids, cruised with the real config, so a rule that stops matching (a renamed folder,
- * a resolved path of another shape) fails here instead of letting everything through.
+ * import it forbids, cruised with the real config (test/support/depcruise-probes.ts).
  */
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DEPCRUISE = join(ROOT, "node_modules/.bin/depcruise");
 const require = createRequire(import.meta.url);
-
-interface Probe {
-  /** The probe's path from the config's folder; it must not exist yet. */
-  file: string;
-  code: string;
-  /**
-   * The rule the probe breaks. Without one, the probe breaks nothing itself (a cycle is reported
-   * once, from its first file).
-   */
-  rule?: string;
-}
-
-interface Violation {
-  from: string;
-  to: string;
-  rule: { name: string };
-}
-
-/** Writes the probes, cruises them with the folder's config and removes them again. */
-function violationsOf(folder: string, probes: readonly Probe[]): Violation[] {
-  const root = join(ROOT, folder);
-  try {
-    for (const probe of probes) {
-      mkdirSync(dirname(join(root, probe.file)), { recursive: true });
-      writeFileSync(join(root, probe.file), probe.code, { flag: "wx" });
-    }
-    const cruise = spawnSync(
-      DEPCRUISE,
-      [
-        ...probes.map((probe) => probe.file),
-        "--config",
-        ".dependency-cruiser.cjs",
-        "--output-type",
-        "json",
-      ],
-      { cwd: root, encoding: "utf8" },
-    );
-    if (!cruise.stdout) throw new Error(`depcruise in ${folder} failed: ${cruise.stderr}`);
-    const result = JSON.parse(cruise.stdout) as { summary: { violations: Violation[] } };
-    return result.summary.violations;
-  } finally {
-    for (const probe of probes) rmSync(join(root, probe.file), { force: true });
-  }
-}
-
-/** Every probe with a rule breaks it; a probe without one breaks nothing. */
-function expectProbes(folder: string, probes: readonly Probe[]) {
-  const violations = violationsOf(folder, probes);
-  for (const probe of probes) {
-    const found = violations.filter((violation) => violation.from === probe.file);
-    if (probe.rule) {
-      expect(
-        found.map((violation) => violation.rule.name),
-        probe.file,
-      ).toContain(probe.rule);
-    } else {
-      expect(found, probe.file).toEqual([]);
-    }
-  }
-}
 
 describe("@miragon/modeler-confluence's layers", () => {
   it("rejects each import its rules forbid, and lets the index of core and confluence through", () => {

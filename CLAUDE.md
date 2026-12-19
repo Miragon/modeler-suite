@@ -1,9 +1,10 @@
 # CLAUDE.md
 
 The Miragon modeler suite: the collaborative-modeler contract `@miragon/modeler-api`, the shared
-chrome `@miragon/modeler-shell`, and the modelers built on them: seven notations (Wardley Maps,
-Event Storming, Team Topologies, Context Maps, Value Chain, C4 model, Business Model Canvas) and
-the board. Each of the seven is one notation on
+chrome `@miragon/modeler-shell`, the kit of every operations package `@miragon/modeler-operations`,
+and the modelers built on them: seven notations (Wardley Maps, Event Storming, Team Topologies,
+Context Maps, Value Chain, C4 model, Business Model Canvas) and the board. Each of the seven is one
+notation on
 [diagram-js](https://github.com/bpmn-io/diagram-js) (MIT): DOM-free model packages, a renderer, a
 web app and a VS Code extension. The board is a canvas of a repository's own files on
 [React Flow](https://github.com/xyflow/xyflow) (MIT) that shows the models of the seven in place,
@@ -20,6 +21,7 @@ special to its notation (packages, DSL or file format, renderer architecture, te
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/api`                    | `@miragon/modeler-api`: the contract and its conformance kit, 0 runtime dependencies                                                                                             | [README](packages/api/README.md)                                                                                                |
 | `packages/shell`                  | `@miragon/modeler-shell`: chrome, shell conformance kit, VS Code smoke driver                                                                                                    | [README](packages/shell/README.md), [API](packages/shell/API.md)                                                                |
+| `packages/operations`             | `@miragon/modeler-operations`: the engine kit, the reading kit and the engine conformance kit every operations package builds on, moved as measured from designIQ                | [README](packages/operations/README.md)                                                                                         |
 | `modelers/wardley-maps`           | Wardley Maps, `.wmap` / `.owm`                                                                                                                                                   | [CLAUDE.md](modelers/wardley-maps/CLAUDE.md)                                                                                    |
 | `modelers/event-storming`         | Event Storming, `.storm`                                                                                                                                                         | [CLAUDE.md](modelers/event-storming/CLAUDE.md)                                                                                  |
 | `modelers/team-topologies`        | Team Topologies, `.tt` / `.ttm.json`                                                                                                                                             | [CLAUDE.md](modelers/team-topologies/CLAUDE.md)                                                                                 |
@@ -49,9 +51,10 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 
 - Setup: `npm ci`, then `npm run build:shared`. The modelers link `@miragon/modeler-api` and
   `@miragon/modeler-shell` from this workspace and read their `dist`, so build them again after
-  changing them. Wardley Maps, Event Storming, Value Chain and C4 also resolve their own packages
-  from `dist` in their unit tests: `npm run <modeler> build` first. Team Topologies, Context Maps,
-  Business Model Canvas and the board consume their packages from source.
+  changing them. `build:shared` builds `@miragon/modeler-operations` too, whose `test:dist` (part of
+  `npm test`) runs on its `dist`. Wardley Maps, Event Storming, Value Chain and C4 also resolve
+  their own packages from `dist` in their unit tests: `npm run <modeler> build` first. Team
+  Topologies, Context Maps, Business Model Canvas and the board consume their packages from source.
 - One modeler: `npm run <modeler> <script>` with the aliases `wardley-maps`, `event-storming`,
   `team-topologies`, `context-maps`, `value-chain`, `c4`, `business-model-canvas`, `board` (e.g.
   `npm run wardley-maps test`). All eight: `npm run modelers <script>`. One workspace:
@@ -70,10 +73,10 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   in the board its own specs instead), `test:vscode` and `test:vscode:docker` (the packed extension
   in a real VS Code), `depcruise`, `format`, `format:check`, `dev:webapp`, `dev:webapp:plain` (not
   in value-chain, business-model-canvas and board, whose `dev:webapp` is plain Vite), `dev:vscode`.
-- Root: `npm run build` (shared, modelers, apps), `npm test` (shared packages, plugin drift test,
-  every modeler's unit tests), `npm run lint` (`lint:shared`: ESLint and the type check of the
-  shared packages, then every modeler's `lint`), `npm run typecheck`, `npm run format` /
-  `format:check`, `npm run depcruise`, `npm run publint`, `npm run test:plugin`,
+- Root: `npm run build` (shared, modelers, apps), `npm test` (shared packages, the kit also on its
+  build, plugin drift test, every modeler's unit tests), `npm run lint` (`lint:shared`: ESLint and
+  the type check of the shared packages, then every modeler's `lint`), `npm run typecheck`,
+  `npm run format` / `format:check`, `npm run depcruise`, `npm run publint`, `npm run test:plugin`,
   `npm run test:browser`, `npm run test:e2e`, `npm run package:vscode`.
 - **Never run `test:vscode` on the user's Mac**: it opens a VS Code window that takes the focus.
   Run `npm run <modeler> test:vscode:docker` (needs Docker, no window) or leave it to CI, and ask
@@ -135,6 +138,18 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   `packages/` is live in all eight: rebuild (`npm run build:shared`) and run the affected modelers'
   `test:browser` (contract) or `test:e2e` (shell) before pushing, and `npm run test:browser:shared`
   (the shell's `./export` and palette skin in Chromium and WebKit) after a change to the shell.
+- **Operations kit.** `@miragon/modeler-operations` (`packages/operations`) knows no notation and
+  nothing of designIQ: no modeler's package or app, no BPMN or DMN library, no `@designiq/*` or
+  `@miragon/design-iq-*` (dependencies run from designIQ to the suite only). Its root entry imports
+  no Node builtin and no DOM library, so a host runs it in a worker, a browser or an MCP App
+  widget; only `./conformance` is Node's. `packages/operations/.dependency-cruiser.cjs` holds these
+  rules and `test/operations-boundaries.test.ts` probes them. The kit was moved from designIQ, so
+  until each notation's swap (designIQ taking that notation's engine from the suite) the rule
+  [moved as measured](modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured) covers
+  every file it copied: a line changes only for one of its seven reasons, a fix only with the
+  owner's decision and a test that fails without it
+  ([its README](packages/operations/README.md#moved-as-measured)).
+  The operations packages' tests also run on Windows (CI job `operations-windows`).
 - **A change to a modeler reaches the board.** `modelers/board/apps/editors` is the one workspace
   that imports other modelers: it bundles the seven renderers from source, and the board's tests
   read the other modelers' example files and the suffixes their VS Code extensions open. A change
@@ -181,7 +196,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **Conventional Commits**, checked on the PR title: `feat`, `fix`, `chore`, `docs`, `refactor`,
   `ci`, `build`, `test`, `revert`. The scope names the area: a modeler (`wardley-maps`,
   `event-storming`, `team-topologies`, `context-maps`, `value-chain`, `c4`,
-  `business-model-canvas`, `board`), `api`, `shell` or `plugin`, e.g.
+  `business-model-canvas`, `board`), `api`, `shell`, `operations` or `plugin`, e.g.
   `feat(wardley-maps): add an inertia decorator`.
 - **Every commit is GPG-signed** (`git commit -S`); after rewriting history, sign again
   (`git rebase -S`).
@@ -291,7 +306,7 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
 - Write comments only when explicitly requested. Otherwise write self-explanatory code: descriptive
   function and parameter names, no abbreviations.
 - If comments are needed, make them **why**-driven, not **how**.
-- ESLint holds the sources (not the tests) of every modeler and both shared packages to complexity
+- ESLint holds the sources (not the tests) of every modeler and the shared packages to complexity
   40, depth 6, 150 lines per function and 1000 lines per file (`complexityRatchet` in
   `tooling/eslint.mjs`, the lines without blanks and comments). A file that was over a limit when
   it came keeps a ceiling of its own in its `eslint.config.js` (`grandfatheredCeilings`), at the

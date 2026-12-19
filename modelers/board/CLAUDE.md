@@ -435,7 +435,7 @@ run again only when designIQ consumes this package. Until then a change of behav
 change nobody measures, so the canvas is a **move**, not a rewrite, and the rule holds for every
 change until the batteries have run against this package.
 
-A line of a moved file may change only for one of six reasons:
+A line of a moved file may change only for one of seven reasons:
 
 1. An import that cannot exist in the suite (designIQ's packages, the new layout, the `.js`
    specifier).
@@ -454,6 +454,11 @@ A line of a moved file may change only for one of six reasons:
    there, and nothing else of the file changes. The owner decided on it for `NEW_NODE`,
    `GROUP_PADDING` and `facingSides` (#759, part of S0 of #755); anything further needs the
    owner's word again.
+7. The suite's tooling, applied mechanically by the copy recipe: Prettier at printWidth 100, and
+   the test runner's lines (a `node:test` import becomes `vitest`'s, `t.diagnostic` becomes
+   `t.annotate`). The owner named it with `@miragon/modeler-operations` (`packages/operations`, the
+   first pull request of S1 of #755), which the rule binds as well until each notation's swap: the
+   recipe in that pull request regenerates the copy from designIQ, so a review diffs it to zero.
 
 What may not change in passing: the logic, the order of statements, of hooks and of effects, the
 timing (`flushSync`, the microtask in `destroy()`, the import queue), the DOM (class names, data

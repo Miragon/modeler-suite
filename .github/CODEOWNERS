@@ -1,2 +1,5 @@
 # Single owner until ownership per modeler is decided: https://github.com/Miragon/modeler-suite/issues/327
 * @dominikhorn93
+# designIQ's maintainer owns the operations packages (#755, decision 2) until #327 sets lasting terms
+/packages/operations/ @dominikhorn93
+/modelers/*/packages/operations/ @dominikhorn93

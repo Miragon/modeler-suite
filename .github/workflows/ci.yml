@@ -22,9 +22,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Which modelers, and whether the shared packages, the new-modeler template and the docs site a
-  # change reaches (.github/scripts/ci-paths.sh). A path filter on the trigger is no way out: ci-ok has to report
-  # on every run.
+  # Which modelers, and whether the shared packages, the new-modeler template, the docs site, the
+  # Confluence app and the operations packages a change reaches (.github/scripts/ci-paths.sh). A
+  # path filter on the trigger is no way out: ci-ok has to report on every run.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -33,6 +33,7 @@ jobs:
       template: ${{ steps.paths.outputs.template }}
       docs: ${{ steps.paths.outputs.docs }}
       confluence: ${{ steps.paths.outputs.confluence }}
+      operations: ${{ steps.paths.outputs.operations }}
       modelers: ${{ steps.paths.outputs.modelers }}
       orca-modelers: ${{ steps.paths.outputs.orca-modelers }}
       playwright: ${{ steps.playwright.outputs.version }}
@@ -162,6 +163,23 @@ jobs:
           name: playwright-traces-shell-${{ matrix.shard }}
           path: packages/shell/test-results/
           retention-days: 7
+
+  # The operations packages' tests on Windows, where designIQ local runs their engines (#755,
+  # decision 10): the kit, @miragon/modeler-operations, and each modeler's operations package as it
+  # lands (its workspace joins the step). Vitest on the sources, so nothing is built; Node is the
+  # engines floor, as in every job. The runner checks out with core.autocrlf true, and the kit's
+  # checks hold its fixture's bytes and canonical form as committed (LF).
+  operations-windows:
+    needs: changes
+    if: needs.changes.outputs.operations == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: npm run test -w @miragon/modeler-operations
 
   # The per-modeler jobs run once for each modeler the change reaches. Every one builds the shared
   # packages first: the modelers resolve @miragon/modeler-api and @miragon/modeler-shell from their
@@ -492,6 +510,7 @@ jobs:
       - template-vscode-smoke
       - template-orca-smoke
       - confluence
+      - operations-windows
       - docs
       - dependency-review
       - vscode-smoke

@@ -27,6 +27,7 @@ keeps its own version, npm name and extension id.
 packages/
   api/                   @miragon/modeler-api: the collaborative-modeler contract and its conformance kit
   shell/                 @miragon/modeler-shell: the shared chrome, its conformance kit, the VS Code smoke driver
+  operations/            @miragon/modeler-operations: the kit every operations package builds on, from designIQ
 modelers/<modeler>/      wardley-maps, event-storming, team-topologies, context-maps, value-chain, c4,
                          business-model-canvas, board (a preview, in progress)
   packages/              the npm libraries: schema-model, dsl / cml / layout / transforms, renderer;
@@ -56,7 +57,7 @@ Node `^22.22.2` or `>=24.15.0` and npm. From the repository root:
 
 ```sh
 npm ci                                   # every workspace, and the pre-commit hook
-npm run build:shared                     # @miragon/modeler-api and @miragon/modeler-shell
+npm run build:shared                     # @miragon/modeler-api, -shell and -operations
 npx playwright install chromium webkit   # once, for the browser and e2e tests
 ```
 
@@ -77,7 +78,7 @@ Everything runs from the root. `npm run <modeler> <script>` runs a script of one
 | `npm test`                                  | the shared packages' tests, the repository checks, every modeler's unit tests |
 | `npm run lint` / `npm run typecheck`        | ESLint and type checks / type checks only                                     |
 | `npm run format` / `npm run format:check`   | Prettier over the whole repository                                            |
-| `npm run depcruise`                         | every modeler's module-graph rules                                            |
+| `npm run depcruise`                         | the module-graph rules of the shared packages and every modeler               |
 | `npm run publint`                           | the published shape of the shared packages                                    |
 | `npm run test:plugin`                       | the checks in `test/`                                                         |
 | `npm run test:browser` / `npm run test:e2e` | every browser test / e2e suite                                                |
@@ -239,8 +240,8 @@ It runs **no** tests, builds or dependency-cruiser. Never bypass it with `--no-v
 ## Commits and pull requests
 
 - **Conventional Commits**, checked on the pull request title: `feat`, `fix`, `chore`, `docs`,
-  `refactor`, `ci`, `build`, `test`, `revert`. The scope names the area: a modeler, `api`, `shell`
-  or `plugin`, e.g. `feat(wardley-maps): add an inertia decorator`.
+  `refactor`, `ci`, `build`, `test`, `revert`. The scope names the area: a modeler, `api`, `shell`,
+  `operations` or `plugin`, e.g. `feat(wardley-maps): add an inertia decorator`.
 - **Signed commits:** `git commit -S`; after a rebase, sign again with `git rebase -S`.
 - **Branches:** branch off `main`, keep pull requests small, and open them into `main`. They are
   squash-merged with the title as the subject. More than one changelog entry or breaking change
@@ -286,6 +287,22 @@ accepted implementation choice gets a variant that fails nothing, in
 in the jsdom suites `packages/api/test/{keys,appearance,user-action}.conformance.test.ts`. A new
 merge case needs a broken merge that fails it in `packages/api/test/merge-cases.test.ts`; the merge
 helpers' tests are in `packages/api/test/merge.test.ts`.
+
+## The operations kit
+
+`@miragon/modeler-operations` (`packages/operations`) came from designIQ, where its engine checks
+were measured against designIQ's engines. Until each notation's swap, the files it copied change
+only for one of the seven reasons of
+[moved as measured](modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured), a fix only
+with the owner's decision and a test that fails without it
+([the package README](packages/operations/README.md#moved-as-measured)).
+
+A new engine check (a `K` case of `CONFORMANCE` in
+`packages/operations/src/conformance/kit-conformance.ts`) needs a saboteur: a bug of the toy engine
+(`Bugs` in `src/conformance/kit-toy.ts`) that fails exactly that check, asserted with the check's
+own message in `packages/operations/test/kit-conformance.test.ts`, so CI proves the check bites. Of
+the checks that came from designIQ, K4, K5, K8, K9, K10 and K17 have one; K1, K2, K3, K6, K7, K11,
+K13, K14, K15 and K18 do not yet.
 
 ## Finding codes
 
