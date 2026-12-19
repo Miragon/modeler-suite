@@ -15,6 +15,6 @@ export const MAP_EDITOR_OPTIONS = {
   viewType: MAP_VIEW_TYPE,
   title: WEBVIEW_TITLE,
   themes: WEBVIEW_THEMES,
-  presence: {},
+  presence: { cursors: true },
   insertExample: withExampleInserted,
 } satisfies ModelerEditorOptions;

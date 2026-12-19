@@ -251,7 +251,7 @@ describe("the board room on designIQ's file system", () => {
     expect(handle?.subscriptions).toEqual([{ cursors: true }]);
 
     stub.designIq?.setPeers(BOARD_URI, [ADA]);
-    expect(panel.posted).toContainEqual({ type: "presence.peers", peers: [ADA] });
+    expect(panel.posted).toContainEqual({ type: "presence.peers", peers: [ADA], cursors: true });
     await panel.receive({
       type: "presence.publish",
       canvas: { cursor: { x: 1, y: 2 }, selection: ["n_note"] },

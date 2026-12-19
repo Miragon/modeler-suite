@@ -350,6 +350,17 @@ describe("connectPresenceBridge: peers", () => {
     expect(peersPosted(panel).at(-1)).toEqual([ADA]);
   });
 
+  it("tells the page whether pointers are shared, with every delivery of the peers", async () => {
+    const pointers = await bridge(LIVE, { cursors: true });
+    const selections = await bridge(LIVE, {}, createDesignIqStub());
+    const flags = (panel: StubWebviewPanel) =>
+      panel.posted
+        .filter((message) => (message as { type?: unknown }).type === PRESENCE_PEERS_MESSAGE_TYPE)
+        .map((message) => (message as { cursors?: unknown }).cursors);
+    expect(flags(pointers.panel)).toEqual([true]);
+    expect(flags(selections.panel)).toEqual([false]);
+  });
+
   it("posts nothing while hidden and the latest peers when the panel shows again", async () => {
     const { stub, panel } = await bridge();
     panel.setActive(false);
@@ -400,7 +411,7 @@ describe("connectPresenceBridge: peers", () => {
 
 describe("connectPresenceBridge: publishing by visibility, not focus", () => {
   it("passes the page's canvas on while visible, as plain capped data", async () => {
-    const { handle, panel } = await bridge();
+    const { handle, panel } = await bridge(LIVE, { cursors: true });
     const selection = [...Array.from({ length: 60 }, (_, index) => `e${index}`), "e0", "", 3];
     await panel.receive({
       type: PRESENCE_PUBLISH_MESSAGE_TYPE,
@@ -421,8 +432,17 @@ describe("connectPresenceBridge: publishing by visibility, not focus", () => {
     ]);
   });
 
-  it("withdraws when hidden, keeps what the page sends meanwhile, and shows it again without the pointer", async () => {
+  it("passes no pointer on for an editor registered without cursors", async () => {
     const { handle, panel } = await bridge();
+    await panel.receive({
+      type: PRESENCE_PUBLISH_MESSAGE_TYPE,
+      canvas: { selection: ["a"], cursor: { x: 1, y: 2 } },
+    });
+    expect(handle().published).toEqual([null, { selection: ["a"] }]);
+  });
+
+  it("withdraws when hidden, keeps what the page sends meanwhile, and shows it again without the pointer", async () => {
+    const { handle, panel } = await bridge(LIVE, { cursors: true });
     await panel.receive({
       type: PRESENCE_PUBLISH_MESSAGE_TYPE,
       canvas: { selection: ["a"], cursor: { x: 1, y: 2 } },

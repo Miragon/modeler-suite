@@ -12,6 +12,6 @@ export const DIAGRAM_EDITOR_OPTIONS = {
   viewType: DIAGRAM_VIEW_TYPE,
   title: "Value Chain Diagram",
   themes: VALUE_CHAIN_THEMES,
-  presence: {},
+  presence: { cursors: true },
   insertExample: withExampleInserted,
 } satisfies ModelerEditorOptions;

@@ -2464,25 +2464,34 @@ function attachIdePresence(
 ```
 
 - **What it shares.** `elements.selection()`, capped at `PRESENCE_MAX_SELECTION`, as
-  `setLocal({ selection })` without a pointer: at once, on every `onSelection` and after every
+  `setLocal({ selection, cursor })`: at once, on every `onSelection` and after every
   `commandStack.changed` (a rename gives the selected element another id without a new
-  selection). An identical selection is published once; a surface whose `selection()` throws
-  publishes nothing. `destroy()` publishes `null`; `mountIdeEditor` calls it on `diagram.destroy`.
-- **Quiet.** `quiet(task)` publishes nothing while `task` runs and then the selection it left,
-  once, so a peer never sees the empty selection an import or a picture export passes through.
-  `mountIdeEditor` runs every import and every export with `picture: true` in it. After an import
-  it selects again by the canvas ids and by the element surface's ids it had before, since an
-  element created or renamed on the canvas keeps its canvas id until the next import gives it the
-  document's (Wardley Maps).
+  selection). The pointer over the diagram-js container goes along in diagram coordinates
+  (`canvas.viewbox()`, rounded to a tenth, as designIQ's web canvases round it): a move publishes
+  at most once per 33 ms, the latest one last, and follows the diagram when the view moves under
+  a pointer that stands still (a wheel, a key, the fit). `pointerleave` takes it back at once,
+  after which the canvas has no `cursor`. An identical canvas is published once; a surface whose
+  `selection()` throws publishes nothing. `destroy()` publishes `null` and drops a move that
+  waits; `mountIdeEditor` calls it on `diagram.destroy`. Whether the pointer reaches the room is
+  the host's to decide: `vsCodeEditorHost` passes it on only for an editor registered with
+  `presence: { cursors: true }`.
+- **Quiet.** `quiet(task)` publishes nothing while `task` runs, the pointer included, and then
+  the canvas it left, once, so a peer never sees the empty selection an import or a picture
+  export passes through. `mountIdeEditor` runs every import and every export with
+  `picture: true` in it. After an import it selects again by the canvas ids and by the element
+  surface's ids it had before, since an element created or renamed on the canvas keeps its canvas
+  id until the next import gives it the document's (Wardley Maps).
 - **What it draws.** Per peer with a canvas, an outline 3 px off the box `elements.bounds` gives
   for each selected id (screen px from `canvas.viewbox()`), at most `PRESENCE_MAX_SELECTION`, in
   the peer's colour (`presenceColor`, else the neutral `--cd-ui-text-leise`), dashed for an agent
-  (`kind: "agent"`), and the peer's name (`presenceLabel`, as text) on its colour above the first
-  outline, since a peer that shares its selection only has no pointer to carry it. Ids without a
-  box are left out silently, and a peer with none of them is not drawn; a notation without
-  `bounds` draws nobody. It draws again once per frame on `import.done`, `elements.changed`,
-  `canvas.viewbox.changed` and every delivery; a drawing that throws is logged and leaves the
-  layer empty.
+  (`kind: "agent"`), and the peer's pointer where its `cursor` lies (designIQ's arrow on the
+  peer's colour), with the name (`presenceLabel`, as text) on its colour beside it. A peer without
+  a pointer (an agent, an editor that shares its selection only, a cursor that is no finite point)
+  is named above its first outline instead. Ids without a box are left out silently, and a peer
+  with neither a box nor a pointer is not drawn; a notation without `bounds` draws pointers only.
+  A pointer off the view is clipped with the layer. It draws again once per frame on
+  `import.done`, `elements.changed`, `canvas.viewbox.changed` and every delivery; a drawing that
+  throws is logged and leaves the layer empty.
 - **The overlay is HTML, not SVG.** One layer `div.cd-shell-presence` (`aria-hidden`, no pointer
   events, `position: absolute; inset: 0`) right after the canvas's `<svg>` in the diagram-js
   container, so no export of the diagram can take it along. It is removed with the diagram.
@@ -2500,14 +2509,22 @@ function attachIdePresence(
         class="cd-shell-presence__outline"
         style="left: …px; top: …px; width: …px; height: …px"
       ></div>
+      <!-- with a pointer: -->
+      <div class="cd-shell-presence__cursor" style="left: …px; top: …px">
+        <svg class="cd-shell-presence__arrow" width="12" height="17" viewBox="0 0 12 17">
+          <path d="M0,0 L0,14 …" />
+        </svg>
+        <div class="cd-shell-presence__name">Ada</div>
+      </div>
+      <!-- without one: -->
       <div class="cd-shell-presence__name" style="left: …px; top: …px">Ada</div>
     </div>
   </div>
   ```
 
-  The name's text is `--cd-weiss` in every mode, the one fixed token of `ide/presence.css`:
-  designIQ tunes every identity colour for white name text on a light canvas, and the canvases
-  draw light in every mode. The stylesheet test allows it there and nowhere else.
+  The name's text and the arrow's edge are `--cd-weiss` in every mode, the one fixed token of
+  `ide/presence.css`: designIQ tunes every identity colour for white name text on a light canvas,
+  and the canvases draw light in every mode. The stylesheet test allows it there and nowhere else.
 
 ## `./orca/webview`: an Orca custom editor (0.11)
 
@@ -2836,7 +2853,7 @@ type DocumentHostMessage =
   | { type: "update"; text: string }
   | { type: "problems"; count: number; errors: number }
   | { type: "command"; name: string }
-  | { type: "presence.peers"; peers: PresencePeer[] }; // after 0.17.0
+  | { type: "presence.peers"; peers: PresencePeer[]; cursors: boolean }; // after 0.17.0
 type DocumentWebviewMessage =
   | { type: "ready" }
   | { type: "edit"; text: string }
@@ -3164,7 +3181,7 @@ exports the API; the shell is its consumer and adds no connection, Yjs or settin
 ```ts
 const DESIGN_IQ_EXTENSION_ID = "miragon-gmbh.design-iq";
 interface ModelerEditorPresenceOptions {
-  cursors?: boolean; // the peers' pointers too (the board); default their selections only
+  cursors?: boolean; // the peers' pointers and the editor's own too; default the selections only
 }
 function lookUpDesignIqPresence(
   vscode: Pick<VsCodeEditorLike, "extensions">,
@@ -3184,7 +3201,7 @@ interface PresenceBridge extends DisposableLike {
 // DesignIq.DesignIqExports, DesignIqApiV1, DocumentPresence, PublishedCanvas, Peer, PeerUser, …
 export type * as DesignIq from "../design-iq/design-iq-api.js";
 
-const PRESENCE_PEERS_MESSAGE_TYPE = "presence.peers"; // host to page: { peers }
+const PRESENCE_PEERS_MESSAGE_TYPE = "presence.peers"; // host to page: { peers, cursors }
 const PRESENCE_PUBLISH_MESSAGE_TYPE = "presence.publish"; // page to host: { canvas }
 ```
 
@@ -3196,7 +3213,7 @@ const PRESENCE_PUBLISH_MESSAGE_TYPE = "presence.publish"; // page to host: { can
 - **`registerModelerEditor`'s `presence`.** With it, every editor of the registration takes part
   through `connectPresenceBridge`, connected with the editor and disposed with its panel; without
   it the editor takes no handle. The five diagram-js modelers with live rooms (Wardley Maps, Team
-  Topologies, Event Storming, Context Maps, Value Chain) pass `presence: {}`, the board
+  Topologies, Event Storming, Context Maps, Value Chain) and the board pass
   `presence: { cursors: true }`. A path designIQ holds no room for gets a handle that delivers no
   peers or no handle at all; nothing is special-cased.
 - **`lookUpDesignIqPresence`** follows the recipe of the `.d.ts`: designIQ is activated only for a
@@ -3214,12 +3231,14 @@ const PRESENCE_PUBLISH_MESSAGE_TYPE = "presence.publish"; // page to host: { can
   - **Visibility, not focus.** The handle publishes while the panel is visible, `publish(null)`
     when it is hidden and `dispose()` when it closes; losing the focus withdraws nothing.
   - **What the page shares** arrives as `presence.publish`, is read with `presenceCanvasOf` and
-    kept, and goes to `handle.publish` while the panel is visible. When the panel becomes visible
+    kept, and goes to `handle.publish` while the panel is visible. Without `cursors: true` its
+    pointer is dropped, whatever the page sends. When the panel becomes visible
     again the kept canvas is published once more, without its pointer, which stood where it was
     before the panel went. On `ready` the kept canvas is withdrawn: a reloaded page has selected
     nothing yet and posts its canvas once it has one.
-  - **The peers** go to the page as `presence.peers` with the full snapshot, only once a handle is
-    held and only while the panel is visible: again on every `ready` and when the panel becomes
+  - **The peers** go to the page as `presence.peers` with the full snapshot and `cursors` (the
+    registration's option, `false` without it), only once a handle is held and only while the
+    panel is visible: again on every `ready` and when the panel becomes
     visible, since a hidden or reloaded webview misses messages.
   - Neither message reaches the document, its history or `onMessage`, so a peer never causes an
     import or an undo step.
@@ -3402,7 +3421,9 @@ function connectVsCodePresence(api: PresenceApi): VsCodePresence;
 - **Nothing is posted before the extension has spoken.** Without designIQ's handle the extension
   never posts `presence.peers`, so an editor without a room sends no message per selection or
   pointer move. The first delivery posts the canvas set last (unless it is `null`), and from then
-  on every `setLocal` posts `presence.publish`.
+  on every `setLocal` posts `presence.publish`, but for a canvas equal to the one posted last.
+  The pointer goes along only while the last delivery said `cursors: true`: for an editor that
+  shares none, a move of the pointer alone posts nothing.
 - `vsCodeEditorHost()` connects it and hands it as `IdeEditorHost.presence`; `connectDocument`
   starts it listening before the sync posts `ready`, and the document connection's `disconnect()`
   disconnects it too. `connectDocumentSync` ignores `presence.peers`:

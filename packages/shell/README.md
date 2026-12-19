@@ -182,15 +182,16 @@ save dialog in the first workspace folder, the empty document or the example wri
 file, opened with `vscode.openWith` in the modeler. The modeler names its export kinds (the image
 kinds are `IMAGE_EXPORT_KINDS`), its commands and its example.
 
-Live presence (after 0.17.0): with `presence: {}` in its options (the board passes
-`{ cursors: true }`), an editor on a document designIQ holds a live room of shows the other
-clients' selections, with their names and colours, an agent dashed, and shares its own selection
-there. The extension looks up designIQ's API (`miragon-gmbh.design-iq`) by the recipe of its
-vendored `design-iq-api.d.ts`: it activates designIQ only for a `designiq:` document and treats
-every miss as no presence. The editor shares while its panel is visible and withdraws when it is
-hidden or closed, never on a loss of focus. In the page `vsCodeEditorHost()` hands the room to
-`mountIdeEditor`, which publishes the contract's `elements.selection()` and draws the peers on an
-HTML layer beside the canvas's SVG, so no export takes them along. Nothing of it touches the
+Live presence (after 0.17.0): with `presence: { cursors: true }` in its options, an editor on a
+document designIQ holds a live room of shows the other clients' pointers and selections, with
+their names and colours, an agent dashed, and shares its own pointer and selection there
+(`presence: {}` shares and shows the selections only). The extension looks up designIQ's API
+(`miragon-gmbh.design-iq`) by the recipe of its vendored `design-iq-api.d.ts`: it activates
+designIQ only for a `designiq:` document and treats every miss as no presence. The editor shares
+while its panel is visible and withdraws when it is hidden or closed, never on a loss of focus. In
+the page `vsCodeEditorHost()` hands the room to `mountIdeEditor`, which publishes the contract's
+`elements.selection()` and the pointer over the canvas, and draws the peers on an HTML layer
+beside the canvas's SVG, so no export takes them along. Nothing of it touches the
 document or its history. The modeler adds no setting: sharing is designIQ's
 (`designiq.presence.shareSelection`). The details are in [API.md][api].
 

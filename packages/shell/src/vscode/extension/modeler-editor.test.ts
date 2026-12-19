@@ -597,6 +597,7 @@ describe("registerModelerEditor: designIQ's presence", () => {
     expect(messagesOf(board.panel, PRESENCE_PEERS_MESSAGE_TYPE).at(-1)).toEqual({
       type: PRESENCE_PEERS_MESSAGE_TYPE,
       peers: [GRACE],
+      cursors: true,
     });
   });
 

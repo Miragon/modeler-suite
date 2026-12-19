@@ -1,8 +1,9 @@
 /*
  * The peers of the room over the canvas (ide/presence.ts): HTML beside the diagram's SVG, so no
  * export takes it along, and never in the pointer's way. The look is designIQ's web canvas: a
- * 1.5 px outline 3 px off the element (the offset is in the placement), dashed for an agent, and
- * the name on the peer's colour above the first outline. A peer without a hex colour reads as
+ * 1.5 px outline 3 px off the element (the offset is in the placement), dashed for an agent, the
+ * peer's pointer with the name beside it, and the name above the first outline of a peer without
+ * a pointer. A peer without a hex colour reads as
  * "someone" in the neutral text colour, never as a person's hue.
  */
 .cd-shell-presence {
@@ -37,4 +38,22 @@
   color: var(--cd-weiss);
   font: 600 10px/16px var(--modeler-shell-font);
   white-space: nowrap;
+}
+
+.cd-shell-presence__cursor {
+  position: absolute;
+}
+
+.cd-shell-presence__arrow {
+  display: block;
+  overflow: visible;
+  fill: var(--modeler-shell-presence-color, var(--cd-ui-text-leise));
+  stroke: var(--cd-weiss);
+  stroke-width: 0.75;
+}
+
+.cd-shell-presence__cursor > .cd-shell-presence__name {
+  top: 14px;
+  left: 12px;
+  transform: none;
 }

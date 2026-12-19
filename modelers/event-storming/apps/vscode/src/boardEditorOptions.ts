@@ -13,6 +13,6 @@ export const BOARD_EDITOR_OPTIONS = {
   viewType: BOARD_VIEW_TYPE,
   title: "Event Storming Board",
   themes: EVENT_STORMING_THEMES,
-  presence: {},
+  presence: { cursors: true },
   insertExample: withExampleInserted,
 } satisfies ModelerEditorOptions;

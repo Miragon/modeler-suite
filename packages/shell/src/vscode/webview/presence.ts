@@ -18,8 +18,8 @@ export interface VsCodePresence extends PresenceSurface {
   disconnect(): void;
 }
 
-function copyOf(canvas: PresenceCanvas): PresenceCanvas {
-  return canvas.cursor
+function copyOf(canvas: PresenceCanvas, withPointer: boolean): PresenceCanvas {
+  return canvas.cursor && withPointer
     ? { selection: [...canvas.selection], cursor: { x: canvas.cursor.x, y: canvas.cursor.y } }
     : { selection: [...canvas.selection] };
 }
@@ -28,20 +28,30 @@ function copyOf(canvas: PresenceCanvas): PresenceCanvas {
  * The page's half of `registerModelerEditor`'s `presence`: the room's peers as the extension
  * posts them, and this editor's canvas for the extension. Nothing is posted before the extension
  * has spoken: without designIQ's handle it never does, so an editor without a room sends no
- * message per pointer move. Its first delivery brings the canvas set last; after that the
- * extension keeps the last canvas itself and sends it again whenever the panel shows.
+ * message per pointer move. The pointer goes along only while the extension's peers say
+ * `cursors: true`, and a canvas equal to the one posted last is not posted again, so an editor
+ * that shares no pointer sends nothing when only the pointer moves. Its first delivery brings the
+ * canvas set last; after that the extension keeps the last canvas itself and sends it again
+ * whenever the panel shows.
  */
 export function connectVsCodePresence(api: PresenceApi): VsCodePresence {
   let peers: PresencePeer[] = [];
   let local: PresenceCanvas | null = null;
   let connected = false;
+  let pointers = false;
+  let posted: string | undefined;
   const listeners = new Set<(peers: PresencePeer[]) => void>();
 
-  const post = (): void =>
+  const post = (): void => {
+    const canvas = local ? copyOf(local, pointers) : null;
+    const key = JSON.stringify(canvas);
+    if (key === posted) return;
+    posted = key;
     api.postMessage({
       type: PRESENCE_PUBLISH_MESSAGE_TYPE,
-      canvas: local,
+      canvas,
     } satisfies DocumentWebviewMessage);
+  };
 
   const call = (listener: (peers: PresencePeer[]) => void): void => {
     try {
@@ -59,6 +69,7 @@ export function connectVsCodePresence(api: PresenceApi): VsCodePresence {
     if (!isTypedMessage(message) || message.type !== PRESENCE_PEERS_MESSAGE_TYPE) return;
     if (!Array.isArray(message.peers)) return;
     peers = message.peers as PresencePeer[];
+    pointers = message.cursors === true;
     if (!connected) {
       connected = true;
       if (local) post();
@@ -77,7 +88,7 @@ export function connectVsCodePresence(api: PresenceApi): VsCodePresence {
     listen,
     setLocal(canvas) {
       listen();
-      local = canvas ? copyOf(canvas) : null;
+      local = canvas ? copyOf(canvas, true) : null;
       if (connected) post();
     },
     onRemote(listener) {

@@ -13,7 +13,7 @@ export const DESIGN_IQ_EXTENSION_ID = "miragon-gmbh.design-iq";
 
 /** `registerModelerEditor`'s `presence`: the editor shows designIQ's peers and shares its own selection. */
 export interface ModelerEditorPresenceOptions {
-  /** The peers' pointers too, as the board draws them; default only their selections. */
+  /** The peers' pointers, and this editor's own for them; default only the selections. */
   cursors?: boolean | undefined;
 }
 
@@ -91,6 +91,7 @@ export function connectPresenceBridge(
     void panel.webview.postMessage({
       type: PRESENCE_PEERS_MESSAGE_TYPE,
       peers,
+      cursors: options.cursors === true,
     } satisfies DocumentHostMessage);
   };
   const publish = (): void => handle?.publish(panel.visible ? local : null);
@@ -151,6 +152,8 @@ export function connectPresenceBridge(
       }
       if (message.type !== PRESENCE_PUBLISH_MESSAGE_TYPE) return;
       local = presenceCanvasOf(message.canvas);
+      // an editor registered without pointers shares none, whatever its page sends
+      if (local?.cursor && !options.cursors) local = { selection: local.selection };
       if (panel.visible) handle?.publish(local);
     },
     dispose() {
