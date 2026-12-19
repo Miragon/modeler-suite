@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.3](https://github.com/Miragon/modeler-suite/compare/c4-renderer-v0.2.2...c4-renderer-v0.2.3) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/c4-dsl bumped from 0.1.0 to 0.2.0
+    * @miragon/c4-layout bumped from 0.1.0 to 0.1.1
+
 ## [0.2.2](https://github.com/Miragon/modeler-suite/compare/c4-renderer-v0.2.1...c4-renderer-v0.2.2) (2026-12-11)
 
 

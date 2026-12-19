@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.1](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-renderer-v0.3.0...business-model-canvas-renderer-v0.3.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 5 updates ([#685](https://github.com/Miragon/modeler-suite/issues/685)) ([9581962](https://github.com/Miragon/modeler-suite/commit/9581962ae5cccbf1a2f496583d1388b5c0e652a5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/business-model-canvas-dsl bumped from 0.3.0 to 0.4.0
+
 ## [0.3.0](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-renderer-v0.2.0...business-model-canvas-renderer-v0.3.0) (2026-11-20)
 
 

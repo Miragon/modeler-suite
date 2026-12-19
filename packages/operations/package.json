@@ -1,6 +1,6 @@
 {
   "name": "@miragon/modeler-operations",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The kit every Miragon modeler's operations package builds on: the engine contract (ModelEngine, EngineRefusal and its brand), op parsing, addresses, geometry, ids and report words, the shapes a reading returns, and the engine conformance kit with its toy engine.",
   "keywords": [
     "modeler",

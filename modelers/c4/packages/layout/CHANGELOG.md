@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/Miragon/modeler-suite/compare/c4-layout-v0.1.0...c4-layout-v0.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-production-minor-patch group across 2 directories with 5 updates ([#685](https://github.com/Miragon/modeler-suite/issues/685)) ([9581962](https://github.com/Miragon/modeler-suite/commit/9581962ae5cccbf1a2f496583d1388b5c0e652a5))
+
 ## 0.1.0 (2026-11-02)
 
 

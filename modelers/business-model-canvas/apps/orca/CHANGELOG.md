@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.7](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-orca-v0.1.6...business-model-canvas-orca-v0.1.7) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/business-model-canvas-renderer bumped from 0.3.0 to 0.3.1
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * business-model-canvas-ide-editor bumped from 0.1.6 to 0.1.7
+
 ## [0.1.6](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-orca-v0.1.5...business-model-canvas-orca-v0.1.6) (2026-12-11)
 
 

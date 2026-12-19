@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/Miragon/modeler-suite/compare/event-storming-dsl-v0.4.0...event-storming-dsl-v0.5.0) (2026-12-19)
+
+
+### Features
+
+* **event-storming:** codes on parse diagnostics and the id allocator exported ([#757](https://github.com/Miragon/modeler-suite/issues/757)) ([7c8fdbc](https://github.com/Miragon/modeler-suite/commit/7c8fdbcad3566a43f6d39b2737dd396caa19398e))
+* newModelText for every modeler ([#758](https://github.com/Miragon/modeler-suite/issues/758)) ([a4adc98](https://github.com/Miragon/modeler-suite/commit/a4adc98bb2387022ad45f632b72e5f6ce3b2c12f))
+
 ## [0.4.0](https://github.com/Miragon/modeler-suite/compare/event-storming-dsl-v0.3.4...event-storming-dsl-v0.4.0) (2026-11-09)
 
 
