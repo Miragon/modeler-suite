@@ -51,11 +51,12 @@
   },
   "scripts": {
     "build": "tsup",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run depcruise",
     "publint": "publint",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.kit.json",
     "test": "vitest run --project=source",
-    "test:dist": "vitest run --project=dist"
+    "test:dist": "vitest run --project=dist",
+    "depcruise": "depcruise src test --config .dependency-cruiser.cjs"
   },
   "dependencies": {
     "path-intersection": "4.2.1"
