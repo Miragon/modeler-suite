@@ -37,6 +37,7 @@ commit and decides which jobs it can break:
 | `packages/**`, `.github/workflows/{ci,vscode-smoke,orca-smoke}.yml`, `.github/{actions,scripts}/**`, any other root file                                                                          | the shared jobs, the template job and every modeler                                                                                                     |
 | `plugins/modeler-kit/**`, `modelers/event-storming/packages/renderer/src/theme/**`                                                                                                                | the template job (and, for the theme, Event Storming)                                                                                                   |
 | `docs/**`                                                                                                                                                                                         | the docs job                                                                                                                                            |
+| `packages/operations/**`, `modelers/<m>/packages/operations/**`                                                                                                                                   | also the Windows job of the operations packages (as do the paths that run everything)                                                                   |
 | `docs/modelers/<m>/**`, the format page of modeler `<m>`                                                                                                                                          | also the jobs of modeler `<m>`, whose unit tests parse the page's examples                                                                              |
 | `extensions/confluence/**`, `modelers/<m>/apps/confluence/**`, and `modelers/<m>/packages/**` or `modelers/<m>/apps/ide-editor/**` of a modeler with an `apps/confluence`                         | the Confluence job (as do the paths that run everything)                                                                                                |
 | `modelers/<m>/docs/**`, Markdown at the root or at the top of a modeler, `LICENSE`, `plugins/**`, `test/**`, `extensions/**`, `.claude-plugin/**`, `.husky/**`, every other file under `.github/` | nothing but the always-on jobs                                                                                                                          |
@@ -53,8 +54,9 @@ that cannot be fetched run everything; so does any path no rule names.
 
 - **Always** (`format-check`, `pin-check`, `shared-test`, `dependency-review`): Prettier over the
   whole suite; exact pins in every `package.json` and every Playwright pin equal to the root's;
-  ESLint of modeler-api and modeler-shell, the type check of both and of the root tests, their unit
-  tests plus `test:plugin`
+  ESLint of modeler-api, modeler-shell, modeler-confluence and modeler-operations (the last two with
+  their dependency rules), the type check of each and of the root tests, their unit tests (the
+  kit's on its sources and then on its build, `test:dist`) plus `test:plugin`
   (the repository-level checks in `test/`: the modeler-kit and release-config drift tests, the
   manifests and skills of every plugin in the marketplace, every modeler's boundaries, the
   Dependabot auto-merge workflow, the path decisions of `ci-paths.sh` and the verdict of `ci-ok`),
@@ -84,6 +86,14 @@ that cannot be fetched run everything; so does any path no rule names.
   (`npm run build:shared`, then `node .github/scripts/template-instance.mjs <empty folder>`;
   `npx playwright install chromium` once). The drift test of `test:plugin` only type-checks the
   template against the sources.
+- **Operations on Windows** (`operations-windows`, on `windows-latest`): the unit tests of
+  `@miragon/modeler-operations`, on the sources with nothing built, at the floor of the root's
+  `engines.node`, after a checkout that keeps the line endings as committed (the runner's Git
+  writes CRLF otherwise). designIQ local runs the engines on Windows too, and the kit's tests spawn
+  Node on its sources, read its fixture by URL and time its walks with Windows' own bound. Each
+  modeler's operations package joins the job's step as it lands; a change under
+  `packages/operations/` or `modelers/<m>/packages/operations/` starts it (decision 10 of
+  [#755](https://github.com/Miragon/modeler-suite/issues/755)).
 - **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
 - **Docs** (`docs`): the VitePress site in `docs/` as [`docs.yml`](../.github/workflows/docs.yml)
   deploys it from `main`: a build with the Miragon docs kit (`@miragon/docs-starter`), which fails
@@ -137,6 +147,7 @@ or Orca release can break them without a change here. A failure opens, or commen
 | Component path                   | Component (tag `<component>-v<version>`) | Publishes                              |
 | -------------------------------- | ---------------------------------------- | -------------------------------------- |
 | `packages/api`, `packages/shell` | `modeler-api`, `modeler-shell`           | npm                                    |
+| `packages/operations`            | `modeler-operations`                     | npm                                    |
 | `modelers/<m>/packages/<p>`      | `<m>-<p>`, e.g. `wardley-renderer`       | npm                                    |
 | `modelers/<m>/apps/vscode`       | `<m>-vscode`                             | VS Code Marketplace, Open VSX          |
 | `modelers/<m>/apps/webapp`       | `<m>-webapp`                             | nothing (Netlify deploys `main`)       |
@@ -171,6 +182,11 @@ source. Its eight components get a version, a changelog and a tag on every relea
 `-vscode` (Marketplace and Open VSX) and `-webapp` (nothing: the board has no Netlify site). It has
 no Orca plugin. Each starts with `initial-version` 0.1.0; remove that key once the components have
 been released.
+
+`@miragon/modeler-operations` (`packages/operations`), the kit every operations package builds on,
+publishes to npm, ESM only. Its component `modeler-operations` starts with `initial-version` 0.1.0,
+and its first publish takes the [manual step](#the-first-release-of-a-new-npm-package) of every new
+npm package; remove that key once 0.1.0 has been released.
 
 A component that was never released stands at 0.0.0 in `.release-please-manifest.json` and needs an
 `initial-version`: without one release-please proposes 1.0.0 for its first release.
