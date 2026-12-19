@@ -11,7 +11,7 @@ is written here.
 `mountBoardEditor(host, { root?, files?, editors, containHistoryKeys, invalidText?, fileKeys?, pictures? })`
 (`src/board-editor.ts`) is for the board what the shell's `mountIdeEditor` is for a modeler on
 diagram-js, without its diagram-js lines. `host` is a `BoardEditorHost`,
-`Pick<IdeEditorHost, "canvasOwnsHistory" | "mountShell" | "connectDocument">` with an optional
+`Pick<IdeEditorHost, "canvasOwnsHistory" | "mountShell" | "connectDocument" | "presence">` with an optional
 `state`, the place the host keeps the board's view in (`KeptState`: the `read` and `write` of the
 shell's `IdeEditorState`). The shell's `IdeEditorHost` fits (`vsCodeEditorHost()` in the webview,
 whose `state` is the webview's), and a web app brings the members itself, with a `mountShell`
@@ -28,7 +28,10 @@ keys and gestures; the shell adds its zoom and fit keys itself) and the empty-fi
 note, a group or a model from the toolbar to start.", which shows while an accepted board has no
 node. With `files` it builds `createFilesHost({ files, editors, containHistoryKeys })` and calls
 the host package's `followMoves(modeler, files)` for the image nodes; without, the board is one of
-notes, groups and arrows. The board is
+notes, groups and arrows. A host's `presence` (designIQ's room in VS Code, #761) is handed to the
+board as `host.presence` beside the files host, also for a board without files: the renderer
+draws the peers and publishes this person's pointer and selection
+([What is left with the host](renderer.md#what-is-left-with-the-host)). The board is
 `createCollaborativeModeler({ host, undoRedoKeys: host.canvasOwnsHistory, fitOnImport: false, freeArea })`,
 attached to `shell.canvas`. Then `host.connectDocument`: every change of the board is `pushEdit`,
 `exportText` is the board's canonical text, and the host is offered the command `fitView`. The
@@ -299,7 +302,7 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     inert slot that is not the lock's own left alone) and `shortcuts` (the board's rows, a web
     app's File group, and the row of a pasted and a dropped picture, with and without Shift).
 - `npm run board test:browser`, the browser project:
-  - `apps/ide-editor/test/browser/board-editor.browser.test.ts` (47 tests): `mountBoardEditor` on
+  - `apps/ide-editor/test/browser/board-editor.browser.test.ts` (48 tests): `mountBoardEditor` on
     the shell's real `mountShell` in the IDE column through a host of the test's own
     (`support/ide-host.ts`, whose document keeps the rules of the shell's sync and is driven by the
     test), with real input. The two chromes (no overlap of trigger and toolbar, the Done control at
@@ -326,4 +329,6 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     dialog for a host that says `shift-drop`, `drop` or nothing. The host of these tests keeps
     what the editor writes (`support/ide-host.ts`: `state.values`, `state.writes`). The files of
     every test come from `support/files.ts` alone, which takes pictures as bytes and counts the
-    listeners that wait for a move.
+    listeners that wait for a move. With #761: a host's presence reaches the board (a peer's
+    outline and name drawn, a real click's selection published, `null` and no listener left
+    after the teardown), through the test host's `presence` option.

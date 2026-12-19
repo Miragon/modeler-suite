@@ -2,6 +2,7 @@ import {
   INVALID_STATUS_DELAY_MS,
   type Insets,
   type Point,
+  type PresenceSurface,
   type Theme,
   type ViewportState,
 } from "../core/index.js";
@@ -15,6 +16,7 @@ import {
   type Viewport,
 } from "../diagram-js/index.js";
 import type { MenuGroups, ShellHandle, ShellOptions } from "../dom/index.js";
+import { attachIdePresence, type IdeElementsSurface, type IdePresence } from "./presence.js";
 
 export interface DocumentImportContext {
   /** The first text this editor shows. */
@@ -105,11 +107,18 @@ export interface IdeEditorHost {
   saveExport(file: IdeExportFile): Promise<void>;
   /** A notification for an action the user took (guide §13.5). */
   notify(severity: "info" | "error", message: string): void;
+  /**
+   * The room of the document, where the host has one (VS Code with designIQ): the editor shares
+   * its selection there and draws the peers'. Absent: no presence.
+   */
+  readonly presence?: PresenceSurface | undefined;
 }
 
 /** The renderer's contract instance with its diagram-js modeler, as `createCollaborativeModeler` returns it. */
 export type IdeCollaborativeModeler = CollaborativeModelerLike & {
   readonly diagram: InjectorLike & { readonly container: HTMLElement };
+  /** The contract's element surface; without it the editor shares and draws no presence. */
+  readonly elements?: IdeElementsSurface | undefined;
   importText(text: string): Promise<unknown>;
   exportText(): string;
   onContentChanged(listener: () => void): unknown;
@@ -243,6 +252,61 @@ function menuForHost(host: IdeEditorHost, groups: MenuGroups): MenuGroups {
   return host.savesFiles === false ? { ...groups, export: undefined } : groups;
 }
 
+function surfaceSelection(elements: IdeElementsSurface | undefined): string[] {
+  try {
+    return elements?.selection() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The selection across an import and a picture export. A picture export keeps the canvas ids. An
+ * import keeps the element surface's ids where the modeler has one: an element created or renamed
+ * on the canvas keeps its canvas id until the next import, which gives it the document's id, and
+ * its old canvas id may then name another element (Wardley Maps).
+ */
+function selectionKeeper(
+  modeler: IdeCollaborativeModeler,
+  presence: IdePresence,
+): {
+  selectedIds(acrossImport?: boolean): string[];
+  reselect(ids: readonly string[]): void;
+  withoutSelection<T>(task: () => Promise<T>): Promise<T>;
+} {
+  const selection = optionalService<SelectionLike>(modeler.diagram, "selection");
+  const registry = modeler.diagram.get<ElementRegistryLike>("elementRegistry");
+  const selectedIds = (acrossImport = false): string[] => {
+    const canvasIds = selection?.get().map((element) => element.id) ?? [];
+    const surfaceIds = acrossImport ? surfaceSelection(modeler.elements) : [];
+    return surfaceIds.length ? surfaceIds : canvasIds;
+  };
+  const reselect = (ids: readonly string[]): void => {
+    const elements = [
+      ...new Set(
+        ids
+          .map((id) => registry.get(id))
+          .filter((element): element is DiagramElement => element !== undefined),
+      ),
+    ];
+    if (elements.length) selection?.select(elements);
+  };
+  return {
+    selectedIds,
+    reselect,
+    withoutSelection: (task) =>
+      presence.quiet(async () => {
+        const ids = selectedIds();
+        selection?.select(null);
+        try {
+          return await task();
+        } finally {
+          reselect(ids);
+        }
+      }),
+  };
+}
+
 /**
  * Mounts a modeler's IDE editor into `#app` (or `root`): the diagram, the shell through the host,
  * the diagram-js connection, the document sync and the exports. Imports keep the view and the
@@ -264,25 +328,8 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
   });
   const { diagram } = modeler;
   diagram.get("canvas");
-  const selection = optionalService<SelectionLike>(diagram, "selection");
-  const registry = diagram.get<ElementRegistryLike>("elementRegistry");
-
-  const selectedIds = (): string[] => selection?.get().map((element) => element.id) ?? [];
-  const reselect = (ids: readonly string[]): void => {
-    const elements = ids
-      .map((id) => registry.get(id))
-      .filter((element): element is DiagramElement => element !== undefined);
-    if (elements.length) selection?.select(elements);
-  };
-  async function withoutSelection<T>(task: () => Promise<T>): Promise<T> {
-    const ids = selectedIds();
-    selection?.select(null);
-    try {
-      return await task();
-    } finally {
-      reselect(ids);
-    }
-  }
+  const presence = attachIdePresence(diagram, modeler.elements, host.presence);
+  const { selectedIds, reselect, withoutSelection } = selectionKeeper(modeler, presence);
 
   async function runExport(format: string): Promise<void> {
     const exported = definition.exports[format];
@@ -363,14 +410,16 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
       return true;
     }
     const keep = first ? undefined : viewport.getViewbox();
-    const selected = first ? [] : selectedIds();
+    const selected = first ? [] : selectedIds(true);
     const wasEmpty = definition.isEmpty(modeler);
     try {
-      await modeler.importText(text);
-      showValid();
-      if (keep) viewport.restore(keep);
-      else if (first && host.state.view) viewport.setState(host.state.view);
-      reselect(selected);
+      await presence.quiet(async () => {
+        await modeler.importText(text);
+        showValid();
+        if (keep) viewport.restore(keep);
+        else if (first && host.state.view) viewport.setState(host.state.view);
+        reselect(selected);
+      });
       viewport.afterImport();
       definition.imported?.(context, { first, wasEmpty });
       context.refreshMenu();
@@ -386,6 +435,7 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
   diagram.get<EventBusLike>("eventBus").on("diagram.destroy", () => {
     stopExtras?.();
     stopPersistingView();
+    presence.destroy();
     documentConnection?.disconnect();
   });
 

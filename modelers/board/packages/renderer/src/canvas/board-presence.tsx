@@ -11,7 +11,7 @@
  * publishes it in the model's room, in model coordinates, and every board that shows that model
  * draws it in its preview (overlay-surface.tsx). Two cursors for one pointer otherwise.
  */
-import { absoluteBoxes } from "@miragon/board-schema-model";
+import { absoluteBoxes, type Box } from "@miragon/board-schema-model";
 import { useOnSelectionChange, useReactFlow, useStore, ViewportPortal } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -118,6 +118,7 @@ function Presence({ presence }: { presence: BoardPresence }) {
             : [];
           const { cursor } = peer.canvas;
           const shown = cursor !== null && Number.isFinite(cursor?.x) && Number.isFinite(cursor?.y);
+          const labelled = shown ? undefined : firstBox(selection, boxes);
           return (
             <div key={peer.clientId} className="board-presence__peer" data-peer={peer.clientId}>
               {selection.map((id) => {
@@ -158,10 +159,35 @@ function Presence({ presence }: { presence: BoardPresence }) {
                   </span>
                 </div>
               ) : null}
+              {labelled ? (
+                <div
+                  className="board-presence__label"
+                  style={{
+                    // flush with the outline's outer edge, 4.5 px off the box on screen
+                    transform: `translate(${labelled.x - 4.5 * scale}px, ${labelled.y - 4.5 * scale}px) scale(${scale})`,
+                  }}
+                >
+                  <span className="board-presence__name" style={{ backgroundColor: color }}>
+                    {safePresenceLabel(peer.user.name)}
+                  </span>
+                </div>
+              ) : null}
             </div>
           );
         })}
       </div>
     </ViewportPortal>
   );
+}
+
+/**
+ * Where a peer without a pointer (an agent, an editor that shares its selection only) is named:
+ * the first node of its selection that is outlined.
+ */
+function firstBox(selection: unknown[], boxes: Map<string, Box>): Box | undefined {
+  for (const id of selection) {
+    const box = typeof id === "string" ? boxes.get(id) : undefined;
+    if (box) return box;
+  }
+  return undefined;
 }

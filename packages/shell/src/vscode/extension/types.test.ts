@@ -1,6 +1,13 @@
 import type * as vscode from "vscode";
 import { describe, expectTypeOf, it } from "vitest";
 
+import type {
+  PresenceCanvas,
+  PresencePeer,
+  PresenceSurface,
+  presenceCanvasOf,
+} from "../../core/index.js";
+import type { DesignIqStub } from "../../testing/design-iq-stub.js";
 import {
   IMAGE_EXPORT_KINDS,
   createNewDocument,
@@ -8,8 +15,10 @@ import {
   registerModelerEditor,
   registerNewDocumentCommand,
   type CustomTextEditorProviderLike,
+  type DesignIq,
   type DisposableLike,
   type EditorWebviewPanelLike,
+  type ExtensionLike,
   type FileUriLike,
   type ModelerEditorRegistration,
   type TextDocumentChangeEventLike,
@@ -103,5 +112,44 @@ describe("structural vscode types", () => {
     expectTypeOf<
       ReturnType<ModelerEditorRegistration<vscode.TextDocument>["revealActiveDocument"]>
     >().toEqualTypeOf<vscode.Uri | undefined>();
+  });
+
+  it("find designIQ through the real vscode.extensions", () => {
+    expectTypeOf<typeof vscode.extensions>().toExtend<
+      NonNullable<VsCodeEditorLike["extensions"]>
+    >();
+    expectTypeOf<vscode.Extension<unknown>>().toExtend<ExtensionLike>();
+    expectTypeOf<
+      ReturnType<typeof vscode.extensions.getExtension<DesignIq.DesignIqExports>>
+    >().toExtend<ExtensionLike | undefined>();
+  });
+});
+
+describe("designIQ's presence API", () => {
+  it("is implemented by the stub's exports, the vendored .d.ts unchanged", () => {
+    type StubExtension = DesignIqStub["extension"];
+    expectTypeOf<StubExtension["exports"]>().toEqualTypeOf<DesignIq.DesignIqExports | undefined>();
+    expectTypeOf<ReturnType<StubExtension["activate"]>>().toEqualTypeOf<
+      Promise<DesignIq.DesignIqExports | undefined>
+    >();
+    expectTypeOf<StubExtension>().toExtend<ExtensionLike>();
+    expectTypeOf<NonNullable<DesignIq.DesignIqExports["v1"]>["presence"]>().toEqualTypeOf<
+      (uri: DesignIq.UriLike | string) => DesignIq.DocumentPresence | undefined
+    >();
+  });
+
+  it("delivers peers the shell's presence draws without a cast", () => {
+    expectTypeOf<DesignIq.Peer>().toExtend<PresencePeer>();
+    expectTypeOf<DesignIq.Peer[]>().toExtend<PresencePeer[]>();
+  });
+
+  it("hands designIQ the canvas the bridge cleaned, and the shell takes designIQ's", () => {
+    expectTypeOf<
+      NonNullable<ReturnType<typeof presenceCanvasOf>>
+    >().toExtend<DesignIq.PublishedCanvas>();
+    expectTypeOf<DesignIq.PublishedCanvas>().toExtend<PresenceCanvas>();
+    expectTypeOf<Parameters<PresenceSurface["onRemote"]>[0]>().toExtend<
+      Parameters<DesignIq.DocumentPresence["onPeers"]>[0]
+    >();
   });
 });

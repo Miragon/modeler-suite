@@ -1,5 +1,6 @@
 import type { Theme } from "../../core/index.js";
 import {
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
   isTypedMessage,
   type DocumentHostMessage,
   type ProblemCounts,
@@ -7,6 +8,11 @@ import {
 } from "../protocol.js";
 import { createDocumentWriter } from "./document-writer.js";
 import { renderWebviewHtml } from "./html.js";
+import {
+  connectPresenceBridge,
+  type ModelerEditorPresenceOptions,
+  type PresenceBridge,
+} from "./presence-bridge.js";
 import { connectThemeBridge, currentAppearance } from "./theme-bridge.js";
 import type {
   DisposableLike,
@@ -73,6 +79,12 @@ export interface ModelerEditorOptions<
   onMessage?: ((message: Message, editor: ModelerEditor<Document>) => unknown) | undefined;
   /** Runs when an editor opens; what it returns is disposed with the editor. */
   onDidOpen?: ((editor: ModelerEditor<Document>) => DisposableLike | void) | undefined;
+  /**
+   * designIQ's live presence for a document it holds a room of (`connectPresenceBridge`): the
+   * page's `vsCodeEditorHost().presence` then shows the peers and shares the selection. Without
+   * it the editor takes no handle.
+   */
+  presence?: ModelerEditorPresenceOptions | undefined;
 }
 
 export interface ModelerEditorRegistration<
@@ -109,6 +121,56 @@ function problemsMessage(counts: ProblemCounts): DocumentHostMessage {
   return { type: "problems", count: counts.count, errors: counts.errors };
 }
 
+/** The page's messages: the editor answers them, and the presence bridge hears them too. */
+function pageMessages(
+  answer: (message: TypedMessage) => Promise<unknown>,
+  presence: PresenceBridge | undefined,
+): (message: unknown) => Promise<unknown> | undefined {
+  return (message) => {
+    if (!isTypedMessage(message)) return undefined;
+    // `init` first: the page shows the document before the peers on it
+    const answered = message.type === PRESENCE_PUBLISH_MESSAGE_TYPE ? undefined : answer(message);
+    presence?.receive(message);
+    return answered;
+  };
+}
+
+/** The webview's HTML: the bundle in `bundleDirectory`, its only local resource root. */
+function writeHtml(
+  vscode: VsCodeEditorLike,
+  extensionUri: UriLike,
+  panel: EditorWebviewPanelLike,
+  options: Pick<
+    ModelerEditorOptions,
+    | "bundleDirectory"
+    | "script"
+    | "styles"
+    | "title"
+    | "lang"
+    | "themes"
+    | "settingKey"
+    | "inlineStyles"
+  >,
+): void {
+  const { webview } = panel;
+  const bundle = vscode.Uri.joinPath(extensionUri, options.bundleDirectory ?? "dist");
+  webview.options = { enableScripts: true, localResourceRoots: [bundle] };
+  const asset = (file: string): string =>
+    webview.asWebviewUri(vscode.Uri.joinPath(bundle, file)).toString();
+  webview.html = renderWebviewHtml({
+    cspSource: webview.cspSource,
+    scriptUri: asset(options.script ?? "webview.js"),
+    styleUris: (options.styles ?? ["webview.css"]).map(asset),
+    title: options.title,
+    lang: options.lang ?? "en",
+    appearance: currentAppearance(vscode, {
+      themes: options.themes,
+      settingKey: options.settingKey,
+    }),
+    inlineStyles: options.inlineStyles,
+  });
+}
+
 /**
  * Registers a custom text editor whose document stays the source of truth: VS Code keeps dirty
  * state, saving, Git, diff and the undo history, and the webview shows the canvas in the shell.
@@ -139,25 +201,8 @@ export function registerModelerEditor<
     if (index !== -1) focusOrder.splice(index, 1);
   };
 
-  function writeHtml(panel: EditorWebviewPanelLike): void {
-    const { webview } = panel;
-    const bundle = vscode.Uri.joinPath(context.extensionUri, options.bundleDirectory ?? "dist");
-    webview.options = { enableScripts: true, localResourceRoots: [bundle] };
-    const asset = (file: string): string =>
-      webview.asWebviewUri(vscode.Uri.joinPath(bundle, file)).toString();
-    webview.html = renderWebviewHtml({
-      cspSource: webview.cspSource,
-      scriptUri: asset(options.script ?? "webview.js"),
-      styleUris: (options.styles ?? ["webview.css"]).map(asset),
-      title: options.title,
-      lang: options.lang ?? "en",
-      appearance: currentAppearance(vscode, bridgeOptions),
-      inlineStyles: options.inlineStyles,
-    });
-  }
-
   function open(document: Document, panel: EditorWebviewPanelLike): void {
-    writeHtml(panel);
+    writeHtml(vscode, context.extensionUri, panel, options);
     const key = document.uri.toString();
     const writer = createDocumentWriter(vscode, document);
     const post = (message: unknown): PromiseLike<boolean> => panel.webview.postMessage(message);
@@ -223,6 +268,9 @@ export function registerModelerEditor<
       }
     }
 
+    const presence = options.presence
+      ? connectPresenceBridge(vscode, document.uri, panel, options.presence)
+      : undefined;
     const subscriptions: DisposableLike[] = [
       connectThemeBridge(vscode, panel, bridgeOptions),
       vscode.workspace.onDidChangeTextDocument((event) => {
@@ -234,9 +282,8 @@ export function registerModelerEditor<
         if (!writer.consumeEcho()) resync();
         refreshProblems();
       }),
-      panel.webview.onDidReceiveMessage((message) =>
-        isTypedMessage(message) ? answer(message) : undefined,
-      ),
+      panel.webview.onDidReceiveMessage(pageMessages(answer, presence)),
+      ...(presence ? [presence] : []),
       panel.onDidChangeViewState(() => {
         if (panel.active) {
           focused = entry;

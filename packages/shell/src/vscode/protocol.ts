@@ -1,4 +1,4 @@
-import type { Appearance } from "../core/index.js";
+import type { Appearance, PresenceCanvas, PresencePeer } from "../core/index.js";
 
 /** The one message the theme bridge posts to the webview. */
 export const APPEARANCE_MESSAGE_TYPE = "modelerShell.appearance";
@@ -31,6 +31,11 @@ export function isAppearanceMessage(value: unknown): value is AppearanceMessage 
   return (theme === "light" || theme === "dark") && (kontrast === undefined || kontrast === "hoch");
 }
 
+/** Host to page: the room's peers. Posted only once the extension holds designIQ's handle. */
+export const PRESENCE_PEERS_MESSAGE_TYPE = "presence.peers";
+/** Page to host: what the page shares. Neither message reaches the document or its history. */
+export const PRESENCE_PUBLISH_MESSAGE_TYPE = "presence.publish";
+
 /** The problems pill's summary of a document's findings, as the Problems view lists them. */
 export interface ProblemCounts {
   count: number;
@@ -50,7 +55,9 @@ export type DocumentHostMessage =
   | { type: "update"; text: string }
   | { type: "problems"; count: number; errors: number }
   /** A Command Palette or editor title command for this editor. */
-  | { type: "command"; name: string };
+  | { type: "command"; name: string }
+  /** The other clients in the room of the document, all of them, while the panel is visible. */
+  | { type: typeof PRESENCE_PEERS_MESSAGE_TYPE; peers: PresencePeer[] };
 
 /** What the webview posts to the extension's document plumbing (`connectDocumentSync`). */
 export type DocumentWebviewMessage =
@@ -63,7 +70,9 @@ export type DocumentWebviewMessage =
   | { type: "showProblems" }
   /** A notification of the host, only for an action the user triggered (guide §13.5). */
   | { type: "info"; message: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  /** This editor's selection and pointer for the room, or `null`: not here. */
+  | { type: typeof PRESENCE_PUBLISH_MESSAGE_TYPE; canvas: PresenceCanvas | null };
 
 /** A message of either side as it arrives: a record with a string `type`. */
 export interface TypedMessage {

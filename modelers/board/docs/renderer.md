@@ -183,6 +183,11 @@ the specification). Without any of them the board is one of notes, groups and ar
 - **`presence`.** The cursors and selections of the people on this board. All of it is untrusted
   input: `canvas/presence-format.ts` sanitises the name and takes hex colours only, a peer list
   that is no array is nobody, and an entry that is no object or names no `user` is skipped.
+  A peer's pointer carries its name chip. A peer without a finite pointer (an agent, an editor
+  that shares its selection only, as every editor in VS Code but the board does) is named at its
+  first outlined node instead, the first id of its selection that is a node the board draws
+  (`.board-presence__label`, since #761): the chip 4 px above the outline and flush with its
+  left edge, the same size on screen at every zoom, as designIQ's web canvas labels it.
 - **The page.** The element a board is attached to and its ancestors carry no `transform` and
   nothing else that makes an element the containing block of its fixed descendants (`filter`,
   `perspective`, `contain`, `will-change`), or a `position: fixed` popup of the armed editor is

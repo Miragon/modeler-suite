@@ -16,3 +16,5 @@ export type {
   IdeShellOptions,
 } from "./editor.js";
 export { mountIdeEditor } from "./editor.js";
+export type { IdeElementsSurface, IdePresence } from "./presence.js";
+export { attachIdePresence } from "./presence.js";
