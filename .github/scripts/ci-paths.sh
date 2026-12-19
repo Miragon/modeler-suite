@@ -2,7 +2,7 @@
 # The path decisions of CI, so a change runs the jobs it can break and no more:
 #   ci-paths.sh affected   which modelers a change reaches (and which of them have an Orca plugin),
 #                          and whether it reaches the shared packages, the new-modeler template, the
-#                          docs site and the Confluence app
+#                          docs site, the Confluence app and the operations packages
 #   ci-paths.sh modelers   every modeler and every modeler with an Orca plugin (the weekly smokes)
 # Each writes key=value lines to $GITHUB_OUTPUT. The event comes from EVENT_NAME and the base commit
 # from PULL_REQUEST_BASE_SHA or PUSH_BEFORE_SHA. Whenever there is nothing to compare with, or a
@@ -145,9 +145,24 @@ reaches_confluence() {
   esac
 }
 
+# The operations packages' tests run on Windows too (job operations-windows): the kit in
+# packages/operations, and each modeler's packages/operations as it lands. The modeler's folder is
+# cut off as in reaches_board.
+reaches_operations() {
+  case "$1" in
+    packages/operations/*) return 0 ;;
+    modelers/*/*) ;;
+    *) return 1 ;;
+  esac
+  case "${1#modelers/*/}" in
+    packages/operations/*) ;;
+    *) return 1 ;;
+  esac
+}
+
 affected() {
   local changed reach path all
-  local everything=false template=false docs=false confluence=false modelers=""
+  local everything=false template=false docs=false confluence=false operations=false modelers=""
   all=$(all_modelers)
   changed=$(mktemp)
   if ! changed_paths "$changed"; then
@@ -159,6 +174,7 @@ affected() {
       if reaches_template "$path"; then template=true; fi
       if reaches_board "$path"; then modelers+="board"$'\n'; fi
       if reaches_confluence "$path"; then confluence=true; fi
+      if reaches_operations "$path"; then operations=true; fi
       if [[ "$path" == docs/* ]]; then docs=true; fi
       case "$reach" in
         all) everything=true ;;
@@ -170,14 +186,16 @@ affected() {
     template=true
     docs=true
     confluence=true
+    operations=true
     modelers=$all
   fi
   modelers=$(printf '%s' "$modelers" | sort -u | sed '/^$/d')
-  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' ')"
+  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Operations: $operations. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' ')"
   output shared "$everything"
   output template "$template"
   output docs "$docs"
   output confluence "$confluence"
+  output operations "$operations"
   output modelers "$(lines_to_json "$modelers")"
   output orca-modelers "$(lines_to_json "$(with_orca_plugin "$modelers")")"
 }
