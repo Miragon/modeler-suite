@@ -22,7 +22,15 @@ export interface WebListing {
    * address.
    */
   readonly image?: string;
+  /**
+   * The address of the app's licence text, which the JSON-LD names; without one
+   * `DEFAULT_LICENSE_URL`, the MIT License the suite is under.
+   */
+  readonly license?: string;
 }
+
+/** The licence the JSON-LD names for a listing without `license`: the suite's MIT License. */
+export const DEFAULT_LICENSE_URL = "https://opensource.org/licenses/MIT";
 
 /** Where the web app serves the listing's image. */
 export const LISTING_IMAGE_FILE = "preview.png";
@@ -38,12 +46,13 @@ const LISTING_FIELDS = [
   "url",
   "docsUrl",
   "image",
+  "license",
 ] as const;
 
 /**
  * The listing in `input`, checked: every text non-empty, the description within
- * `MAX_DESCRIPTION_LENGTH`, `url` and `docsUrl` absolute https addresses, `url` ending in "/",
- * `image` only with `url`, no unknown field. Throws an `Error` that names the field otherwise.
+ * `MAX_DESCRIPTION_LENGTH`, `url`, `docsUrl` and `license` absolute https addresses, `url` ending
+ * in "/", `image` only with `url`, no unknown field. Throws an `Error` that names the field otherwise.
  */
 export function parseWebListing(input: unknown): WebListing {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -74,6 +83,8 @@ export function parseWebListing(input: unknown): WebListing {
   if (image !== undefined && url === undefined) {
     throw new Error(`The listing's "image" needs a "url" to be served from`);
   }
+  const license = fields.optionalText("license");
+  if (license !== undefined) ListingRecord.requireHttpsAddress("license", license);
   return {
     name: fields.requiredText("name"),
     claim: fields.requiredText("claim"),
@@ -82,6 +93,7 @@ export function parseWebListing(input: unknown): WebListing {
     ...(url === undefined ? {} : { url }),
     docsUrl,
     ...(image === undefined ? {} : { image }),
+    ...(license === undefined ? {} : { license }),
   };
 }
 
@@ -149,7 +161,7 @@ export class ListingMarkup {
       browserRequirements: "Requires JavaScript.",
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-      license: "https://opensource.org/licenses/MIT",
+      license: listing.license ?? DEFAULT_LICENSE_URL,
       keywords: listing.keywords.join(", "),
       softwareHelp: { "@type": "CreativeWork", url: listing.docsUrl },
       publisher: { "@type": "Organization", name: "Miragon", url: "https://www.miragon.io/" },

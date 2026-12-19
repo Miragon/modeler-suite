@@ -1712,6 +1712,7 @@ interface WebListing {
   url?: string; // https://…/ the app is served at; without it no canonical, sitemap or image
   docsUrl: string; // the docs page of the modeler
   image?: string; // the preview image's file, relative to the modeler's folder; needs url
+  license?: string; // after 0.19.0: https://… of the licence the JSON-LD names; default the MIT License
 }
 const LISTING_IMAGE_FILE = "preview.png"; // where the build serves the image
 const LISTING_MARKER = "<!-- miragon-listing -->";
@@ -1769,6 +1770,10 @@ function webListingBuildProblems(html: string, files: readonly string[]): string
   primary button's fixed fill, `noindex`, and absolute addresses, since Netlify serves it with
   status 404 at any unknown path. It writes in Geist when the plugin hands it the build's file:
   `font: geistFontUrl(Object.keys(bundle))` in `generateBundle(options, bundle)`.
+- The JSON-LD's `license` is the listing's `license`, else the MIT License
+  (`https://opensource.org/licenses/MIT`): a modeler
+  under another licence than the suite's MIT names its text there (Domain Storytelling, which is
+  GPL-3.0-or-later because it bundles egon-core).
 - Every text is escaped, and no value ends the JSON-LD's `<script>` (`<` is written as
   `\u003c`).
 - `webListingBuildProblems` is for the web app's `check-build.mjs`: the marker replaced, a
