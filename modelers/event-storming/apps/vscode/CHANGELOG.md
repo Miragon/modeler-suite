@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.11](https://github.com/Miragon/modeler-suite/compare/event-storming-vscode-v0.9.10...event-storming-vscode-v0.9.11) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/event-storming-dsl bumped from 0.4.0 to 0.5.0
+    * @miragon/event-storming-renderer bumped from 0.11.0 to 0.11.1
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * event-storming-ide-editor bumped from 0.0.9 to 0.0.10
+
 ## [0.9.10](https://github.com/Miragon/modeler-suite/compare/event-storming-vscode-v0.9.9...event-storming-vscode-v0.9.10) (2026-12-11)
 
 

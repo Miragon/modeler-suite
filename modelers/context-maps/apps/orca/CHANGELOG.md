@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.8](https://github.com/Miragon/modeler-suite/compare/context-maps-orca-v0.4.7...context-maps-orca-v0.4.8) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/context-maps-renderer bumped from 0.10.1 to 0.10.2
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * context-maps-ide-editor bumped from 0.1.8 to 0.1.9
+
 ## [0.4.7](https://github.com/Miragon/modeler-suite/compare/context-maps-orca-v0.4.6...context-maps-orca-v0.4.7) (2026-12-11)
 
 

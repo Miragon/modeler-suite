@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.9](https://github.com/Miragon/modeler-suite/compare/wardley-maps-orca-v0.4.8...wardley-maps-orca-v0.4.9) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * @miragon/wardley-renderer bumped from 0.19.0 to 0.19.1
+    * wardley-maps-ide-editor bumped from 0.2.6 to 0.2.7
+
 ## [0.4.8](https://github.com/Miragon/modeler-suite/compare/wardley-maps-orca-v0.4.7...wardley-maps-orca-v0.4.8) (2026-12-11)
 
 
