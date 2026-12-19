@@ -56,8 +56,11 @@ export type DocumentHostMessage =
   | { type: "problems"; count: number; errors: number }
   /** A Command Palette or editor title command for this editor. */
   | { type: "command"; name: string }
-  /** The other clients in the room of the document, all of them, while the panel is visible. */
-  | { type: typeof PRESENCE_PEERS_MESSAGE_TYPE; peers: PresencePeer[] };
+  /**
+   * The other clients in the room of the document, all of them, while the panel is visible.
+   * `cursors`: the peers' pointers are delivered, and the page shares its own.
+   */
+  | { type: typeof PRESENCE_PEERS_MESSAGE_TYPE; peers: PresencePeer[]; cursors: boolean };
 
 /** What the webview posts to the extension's document plumbing (`connectDocumentSync`). */
 export type DocumentWebviewMessage =

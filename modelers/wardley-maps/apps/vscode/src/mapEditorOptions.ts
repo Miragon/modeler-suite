@@ -12,6 +12,6 @@ export const MAP_EDITOR_OPTIONS = {
   viewType: MAP_VIEW_TYPE,
   title: "Wardley Map",
   themes: WARDLEY_THEMES,
-  presence: {},
+  presence: { cursors: true },
   insertExample: withExampleInserted,
 } satisfies ModelerEditorOptions;

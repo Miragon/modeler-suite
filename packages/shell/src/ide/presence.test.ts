@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeCanvas, FakeEventBus, FrameQueue } from "../../test/support/diagram-js.js";
 import type { PresenceCanvas, PresencePeer, PresenceSurface } from "../core/index.js";
 import { attachIdePresence, type IdeElementsSurface } from "./index.js";
+import { PRESENCE_POINTER_MS } from "./presence.js";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -77,12 +78,21 @@ function fakePresence() {
   };
 }
 
-function peer(clientId: number, selection: unknown[], user: Partial<PresencePeer["user"]> = {}) {
+function peer(
+  clientId: number,
+  selection: unknown[],
+  user: Partial<PresencePeer["user"]> = {},
+  cursor: unknown = null,
+) {
   return {
     clientId,
     user: { name: `Peer ${clientId}`, color: "#1a73e8", ...user },
-    canvas: { cursor: null, selection },
+    canvas: { cursor, selection },
   } as PresencePeer;
+}
+
+function point(container: HTMLElement, type: string, clientX = 0, clientY = 0): void {
+  container.dispatchEvent(new PointerEvent(type, { clientX, clientY }));
 }
 
 function attach(boxes: Record<string, Box> = {}) {
@@ -372,5 +382,150 @@ describe("attachIdePresence: the peers", () => {
     frames.run(0);
     expect(error).toHaveBeenCalledTimes(1);
     expect(layer()?.children).toHaveLength(0);
+  });
+});
+
+describe("attachIdePresence: the pointer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function attachAtView() {
+    const attached = attach();
+    // 1000 x 800 px for 500 x 400 diagram units: a scale of 2
+    attached.canvas.viewbox({ x: 100, y: 50, width: 500, height: 400 });
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    return attached;
+  }
+
+  it("publishes the pointer over the canvas in diagram coordinates, with the selection", () => {
+    const { canvas, presence, elements } = attachAtView();
+    elements.surface.select(["a"]);
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    point(canvas.container, "pointermove", 41, 30.3);
+    expect(presence.published.at(-1)).toEqual({ selection: ["a"], cursor: { x: 120.5, y: 65.2 } });
+    elements.surface.select(["b"]);
+    expect(presence.published.at(-1)).toEqual({ selection: ["b"], cursor: { x: 120.5, y: 65.2 } });
+  });
+
+  it("publishes pointer moves at most once per PRESENCE_POINTER_MS, the latest one last", () => {
+    const { canvas, presence } = attachAtView();
+    const before = presence.published.length;
+    point(canvas.container, "pointermove", 10, 10);
+    point(canvas.container, "pointermove", 20, 20);
+    point(canvas.container, "pointermove", 30, 30);
+    expect(presence.published.slice(before)).toEqual([
+      { selection: [], cursor: { x: 105, y: 55 } },
+    ]);
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    expect(presence.published.slice(before)).toEqual([
+      { selection: [], cursor: { x: 105, y: 55 } },
+      { selection: [], cursor: { x: 115, y: 65 } },
+    ]);
+  });
+
+  it("takes the pointer back at once when it leaves the canvas, and only then", () => {
+    const { canvas, presence } = attachAtView();
+    point(canvas.container, "pointerleave");
+    const before = presence.published.length;
+    point(canvas.container, "pointermove", 10, 10);
+    point(canvas.container, "pointermove", 20, 20);
+    point(canvas.container, "pointerleave");
+    expect(presence.published.slice(before)).toEqual([
+      { selection: [], cursor: { x: 105, y: 55 } },
+      { selection: [] },
+    ]);
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    expect(presence.published).toHaveLength(before + 2);
+  });
+
+  it("publishes no pointer during a quiet task, and the one it left after it", async () => {
+    const { canvas, presence, handle } = attachAtView();
+    const before = presence.published.length;
+    await handle.quiet(async () => {
+      point(canvas.container, "pointermove", 10, 10);
+      vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+      expect(presence.published).toHaveLength(before);
+    });
+    expect(presence.published.slice(before)).toEqual([
+      { selection: [], cursor: { x: 105, y: 55 } },
+    ]);
+  });
+
+  it("listens to the pointer no more after destroy, and drops a move that waits", () => {
+    const { canvas, presence, handle } = attachAtView();
+    const removed = vi.spyOn(canvas.container, "removeEventListener");
+    point(canvas.container, "pointermove", 10, 10);
+    point(canvas.container, "pointermove", 20, 20);
+    expect(vi.getTimerCount()).toBe(1);
+    handle.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(removed.mock.calls.map(([type]) => type).sort()).toEqual([
+      "pointerleave",
+      "pointermove",
+    ]);
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    point(canvas.container, "pointermove", 30, 30);
+    point(canvas.container, "pointerleave");
+    expect(presence.published.at(-1)).toBeNull();
+  });
+
+  it("moves the shared pointer with the view under a pointer that stands still", () => {
+    const { canvas, presence } = attachAtView();
+    point(canvas.container, "pointermove", 10, 10);
+    expect(presence.published.at(-1)).toEqual({ selection: [], cursor: { x: 105, y: 55 } });
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    canvas.viewbox({ x: 200, y: 100, width: 500, height: 400 });
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    expect(presence.published.at(-1)).toEqual({ selection: [], cursor: { x: 205, y: 105 } });
+
+    point(canvas.container, "pointerleave");
+    const before = presence.published.length;
+    canvas.viewbox({ x: 0, y: 0, width: 500, height: 400 });
+    vi.advanceTimersByTime(PRESENCE_POINTER_MS);
+    expect(presence.published).toHaveLength(before);
+  });
+
+  it("draws a peer's pointer on its spot with the name beside it, not at the outline", () => {
+    const { canvas, presence, layer } = attach({ a: { x: 110, y: 60, width: 20, height: 10 } });
+    canvas.viewbox({ x: 100, y: 50, width: 500, height: 400 });
+    presence.emit([
+      peer(1, ["a"], { name: "Ada" }, { x: 150, y: 75 }),
+      peer(2, [], {}, { x: 0, y: 0 }),
+    ]);
+    frames.run(0);
+
+    const [ada, other] = [
+      ...(layer()?.querySelectorAll<HTMLElement>(".cd-shell-presence__peer") ?? []),
+    ];
+    const pointer = ada?.querySelector<HTMLElement>(".cd-shell-presence__cursor");
+    expect([pointer?.style.left, pointer?.style.top]).toEqual(["100px", "50px"]);
+    expect(pointer?.querySelector("svg path")?.getAttribute("d")).toMatch(/^M0,0 /);
+    const name = pointer?.querySelector<HTMLElement>(".cd-shell-presence__name");
+    expect(name?.textContent).toBe("Ada");
+    // beside the arrow by the stylesheet, so no inline place may override it
+    expect(name?.getAttribute("style")).toBeNull();
+    expect(ada?.querySelectorAll(".cd-shell-presence__name")).toHaveLength(1);
+    expect(ada?.querySelectorAll(".cd-shell-presence__outline")).toHaveLength(1);
+    // a pointer alone is drawn too, also where it lies off the view
+    expect(other?.querySelector<HTMLElement>(".cd-shell-presence__cursor")?.style.left).toBe(
+      "-200px",
+    );
+  });
+
+  it("names a peer whose pointer is no finite point at its first outline", () => {
+    const { presence, layer } = attach({ a: { x: 0, y: 0, width: 10, height: 10 } });
+    presence.emit([
+      peer(1, ["a"], {}, { x: Number.NaN, y: 1 }),
+      peer(2, ["a"], {}, { x: "1", y: 1 }),
+      peer(3, [], {}, { x: Number.POSITIVE_INFINITY, y: 1 }),
+    ]);
+    frames.run(0);
+    expect(layer()?.querySelectorAll(".cd-shell-presence__cursor")).toHaveLength(0);
+    expect(layer()?.querySelectorAll(".cd-shell-presence__peer")).toHaveLength(2);
+    expect(layer()?.querySelectorAll(".cd-shell-presence__name")).toHaveLength(2);
   });
 });

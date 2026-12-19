@@ -302,6 +302,14 @@ The extension owns file, document, history and mode; the webview shows canvas an
     delivery, with the canvas set last: an editor without a room sends no message per selection or
     pointer move. Neither message goes through the document sync, so presence never causes an
     import or an undo step.
+  - _Pointers as designIQ's web shares them._ The diagram-js editors publish the pointer over the
+    canvas in diagram coordinates (the space of `elements.bounds`, what designIQ's `Point` asks
+    for), at most every 33 ms as designIQ's web canvases do, and draw the peers' pointers with the
+    same arrow. The extension decides whether a pointer leaves the page: the `presence.peers`
+    message carries the registration's `cursors`, and without it the page posts no pointer and
+    nothing for a pointer move alone, so an editor that shows no pointers sends no message per
+    move. The page also posts no canvas equal to the one before, as each pointer move of a
+    throttled tick may change nothing a peer sees.
   - _An HTML overlay, not an SVG layer._ The diagram-js editors draw the peers on a `div` beside the
     canvas's `<svg>`, positioned from `elements.bounds` (diagram coordinates) and the viewbox. A
     layer inside the SVG would be in every export that serializes the canvas (Wardley Maps'
@@ -315,10 +323,9 @@ The extension owns file, document, history and mode; the webview shows canvas an
     id until the import gives it the document's (Wardley Maps), and its selection would otherwise
     be lost, published as empty and drawn on no peer.
   - _Not done:_ no per-modeler setting to hide the peers (the owner decided against one; sharing is
-    designIQ's `designiq.presence.shareSelection`); no pointers on the diagram-js canvases, only
-    selections (the board alone shares and draws pointers, through its renderer's presence); no
-    roster of who is in the room; and Wardley Maps' explore mode still outlines a peer's
-    selection on components it hides, since `elements.bounds` answers for them.
+    designIQ's `designiq.presence.shareSelection`); no roster of who is in the room; and Wardley
+    Maps' explore mode still outlines a peer's selection on components it hides, since
+    `elements.bounds` answers for them.
 
 ## PNG export
 
