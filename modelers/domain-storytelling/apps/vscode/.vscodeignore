@@ -1,0 +1,12 @@
+# Source and build tooling stay out of the .vsix: it ships dist/, the manifest, the media and THIRD_PARTY_NOTICES.md.
+src/**
+test/**
+test-smoke/**
+scripts/**
+node_modules/**
+esbuild.config.mjs
+tsconfig.json
+**/*.map
+.gitignore
+**/tsconfig.tsbuildinfo
+icon.svg

@@ -1,0 +1,23 @@
+{
+  "name": "domain-storytelling-ide-editor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Domain Storytelling editor that the VS Code extension mounts.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/editor.ts",
+    "./geist": "./src/geist.ts",
+    "./esbuild": "./esbuild.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@miragon/domain-storytelling-renderer": "0.0.0",
+    "@miragon/domain-storytelling-schema-model": "0.0.0",
+    "@miragon/modeler-shell": "0.19.0"
+  }
+}

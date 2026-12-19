@@ -1,0 +1,27 @@
+{
+  "name": "@miragon/domain-storytelling-schema-model",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Domain Storytelling document model: the EGN file format, new and example stories, and the findings for a text that does not open.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./notation": "./src/notation/index.ts",
+    "./package.json": "./package.json"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "npm --prefix ../.. run test"
+  },
+  "dependencies": {
+    "@miragon/modeler-api": "2.1.0",
+    "jsonc-parser": "3.3.1"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}

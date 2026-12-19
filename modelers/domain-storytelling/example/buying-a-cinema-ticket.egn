@@ -1,0 +1,158 @@
+{
+  "iconSet": {
+    "name": "egon-default",
+    "actors": {
+      "Person": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 26\">\n    <path d=\"M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 10c3 0 8 1.5 8 4.5V22H4v-3.5C4 15.5 9 14 12 14Z\"/>\n</svg>"
+    },
+    "workObjects": {
+      "Document": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 26\">\n    <path d=\"M6 2h8l6 6v16H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 2v5h5ZM8 14h8v-2H8Zm0 4h8v-2H8Z\"/>\n</svg>"
+    }
+  },
+  "domainStory": {
+    "businessObjects": [
+      {
+        "id": "connection_asks",
+        "type": "domainStory:activity",
+        "name": "asks for",
+        "number": 1,
+        "source": "shape_moviegoer",
+        "target": "shape_seats",
+        "waypoints": [
+          {
+            "x": 175,
+            "y": 188
+          },
+          {
+            "x": 350,
+            "y": 188
+          }
+        ]
+      },
+      {
+        "id": "connection_at",
+        "type": "domainStory:activity",
+        "name": "at",
+        "source": "shape_seats",
+        "target": "shape_cashier",
+        "waypoints": [
+          {
+            "x": 425,
+            "y": 188
+          },
+          {
+            "x": 600,
+            "y": 188
+          }
+        ]
+      },
+      {
+        "id": "connection_hands",
+        "type": "domainStory:activity",
+        "name": "hands over",
+        "number": 2,
+        "source": "shape_cashier",
+        "target": "shape_ticket",
+        "waypoints": [
+          {
+            "x": 620,
+            "y": 225
+          },
+          {
+            "x": 425,
+            "y": 350
+          }
+        ]
+      },
+      {
+        "id": "connection_note",
+        "type": "domainStory:connection",
+        "name": "",
+        "source": "shape_note",
+        "target": "shape_moviegoer",
+        "waypoints": [
+          {
+            "x": 120,
+            "y": 380
+          },
+          {
+            "x": 137,
+            "y": 225
+          }
+        ]
+      },
+      {
+        "id": "connection_to",
+        "type": "domainStory:activity",
+        "name": "to",
+        "source": "shape_ticket",
+        "target": "shape_moviegoer",
+        "waypoints": [
+          {
+            "x": 350,
+            "y": 350
+          },
+          {
+            "x": 160,
+            "y": 225
+          }
+        ]
+      },
+      {
+        "id": "shape_box_office",
+        "type": "domainStory:group",
+        "name": "Box office",
+        "x": 560,
+        "y": 100,
+        "width": 160,
+        "height": 150
+      },
+      {
+        "id": "shape_cashier",
+        "type": "domainStory:actorPerson",
+        "name": "Cashier",
+        "x": 600,
+        "y": 150,
+        "parent": "shape_box_office"
+      },
+      {
+        "id": "shape_moviegoer",
+        "type": "domainStory:actorPerson",
+        "name": "Moviegoer",
+        "x": 100,
+        "y": 150
+      },
+      {
+        "id": "shape_note",
+        "type": "domainStory:textAnnotation",
+        "name": "",
+        "text": "Pays by card",
+        "x": 60,
+        "y": 380,
+        "width": 120,
+        "height": 40
+      },
+      {
+        "id": "shape_seats",
+        "type": "domainStory:workObjectDocument",
+        "name": "Two seats",
+        "x": 350,
+        "y": 150
+      },
+      {
+        "id": "shape_ticket",
+        "type": "domainStory:workObjectDocument",
+        "name": "Ticket",
+        "x": 350,
+        "y": 330
+      }
+    ],
+    "title": "Buying a cinema ticket",
+    "description": "A moviegoer buys two seats for the evening show at the box office.",
+    "version": "4.0.0",
+    "scope": {
+      "granularity": "fine-grained",
+      "pointInTime": "as-is",
+      "domainPurity": "pure"
+    }
+  }
+}

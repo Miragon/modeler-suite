@@ -196,3 +196,33 @@ describe.each(modelers)("$name boundaries", ({ root, boundaries, packageNames })
     expect(ruleCovers(forbiddenRule(root, "dom-free-no-diagram-js"), source)).toBe(false);
   });
 });
+
+describe("domain-storytelling keeps egon-core out of its schema model", () => {
+  const root = join(ROOT, "modelers", "domain-storytelling");
+  const EGON_CORE_CODES = [
+    'import "egon-core";',
+    'import { createCollaborativeModeler } from "egon-core/collaborative";',
+    'import type { CollaborativeExtensions } from "egon-core/collaborative";',
+  ];
+  const schemaModelSource = "packages/schema-model/src/egon-core-probe.ts";
+  const rendererSource = "packages/renderer/src/egon-core-probe.ts";
+  let reported: ReadonlyMap<string, readonly string[]>;
+  beforeAll(() => {
+    reported = OxlintProbes.rulesReported(relative(ROOT, root), [
+      ...probesAt(schemaModelSource, EGON_CORE_CODES),
+      ...probesAt(rendererSource, EGON_CORE_CODES.slice(0, 1)),
+    ]);
+  });
+
+  it("in Oxlint, so the pre-commit hook stops it, and not in the renderer", () => {
+    restrictionsOf(reported, schemaModelSource, EGON_CORE_CODES).forEach((found, index) =>
+      expect(found, EGON_CORE_CODES[index]).not.toHaveLength(0),
+    );
+    const [renderer] = restrictionsOf(reported, rendererSource, EGON_CORE_CODES.slice(0, 1));
+    expect(renderer).toHaveLength(0);
+  });
+
+  it("in dependency-cruiser", () => {
+    expect(ruleCovers(forbiddenRule(root, "dom-free-no-egon-core"), schemaModelSource)).toBe(true);
+  });
+});

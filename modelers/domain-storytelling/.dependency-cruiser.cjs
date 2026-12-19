@@ -1,0 +1,22 @@
+const { layered, modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
+
+module.exports = modelerDependencyCruiserConfig(__dirname, {
+  layers: [
+    layered(
+      "packages/renderer",
+      [["model", "theme"], ["read-only", "palette", "diagram-menu"], "collaborative"],
+      { entryOnly: ["collaborative"] },
+    ),
+  ],
+  forbidden: [
+    {
+      name: "dom-free-no-egon-core",
+      comment:
+        "The schema model reads and writes EGN text without the editor: egon-core draws on " +
+        "diagram-js and the DOM, so only the renderer and the apps import it.",
+      severity: "error",
+      from: { path: "^packages/schema-model/src" },
+      to: { path: "node_modules/egon-core" },
+    },
+  ],
+});

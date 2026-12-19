@@ -1,0 +1,25 @@
+{
+  "name": "@miragon/domain-storytelling-webapp",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner",
+    "check:build": "node scripts/check-build.mjs",
+    "notices": "node scripts/third-party-notices.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@miragon/domain-storytelling-renderer": "0.0.0",
+    "@miragon/domain-storytelling-schema-model": "0.0.0",
+    "@miragon/modeler-shell": "0.19.0"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.3"
+  }
+}

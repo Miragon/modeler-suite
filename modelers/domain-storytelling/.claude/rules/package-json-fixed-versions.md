@@ -1,0 +1,47 @@
+---
+paths:
+  - "**/package.json"
+---
+
+# Always use fixed dependency versions
+
+Never use version ranges (`^`, `~`, `>=`, `*`) in `package.json`. Always pin to an exact version
+(e.g. `"diagram-js": "15.30.1"`).
+
+This applies to `dependencies` and `devDependencies`, including the internal
+`@miragon/domain-storytelling-*` workspace dependencies, which are pinned to the exact current
+workspace version (not `*` or `workspace:*`); npm links them locally because the versions match,
+and release-please bumps them on release (see the suite's
+[docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)).
+
+**egon-core is a URL pin.** The renderer draws with
+[egon-core](https://github.com/Miragon/egon-core), which is not on npm. `packages/renderer`, the
+one workspace that imports it, names the archive of one GitHub release; the apps bundle it through
+the renderer and read its licence files from there:
+
+    "egon-core": "https://github.com/Miragon/egon-core/releases/download/v0.6.1/egon-core-0.6.1.tgz"
+
+The lockfile records its integrity, `Miragon/actions/pin-npm-dependencies` accepts the URL, and
+Dependabot never moves it: a new egon-core release is a manual bump of the URL, then `npm install`
+from the root. The root `.npmrc`'s `min-release-age` (7 days) does not reach a URL either, so the
+cooldown does not hold a bump back: egon-core is Miragon's own release, taken on purpose for its
+fixes after reading its release notes, and the bump is reviewed in its pull request like code.
+egon-core pins `@miragon/modeler-api`, `diagram-js` and `didi` as plain dependencies; while they
+match the suite's, npm dedupes them to one copy (`npm ls diagram-js didi @miragon/modeler-api`
+shows each `deduped`). A contract bump of the suite therefore needs an egon-core release that
+follows it, or the modeler gets a second copy of the contract.
+
+**No ranged `peerDependencies` here.** The other modelers declare `zod` and the
+`diagram-js` / `didi` / `tiny-svg` ecosystem as ranged peers so that a host installing their npm
+packages dedupes them against its own copy. This modeler publishes nothing to npm: every workspace
+is `private` (a package that depends on a GitHub archive must not be published), and the web app
+and the VS Code extension bundle the packages from source. No host ever installs them, so there is
+nothing to dedupe, and a runtime library is an exact `dependency` of the package that imports it.
+
+Exact pinning is enforced in CI by
+[`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies).
+
+When adding a dependency: install it with `npm install <pkg> -w <workspace>` from the repository
+root (the root `.npmrc` sets `save-exact=true`), then check the installed version with
+`npm ls <pkg>` and make sure that exact version is in `package.json`. Keep it on the version the
+rest of the suite uses: the hoisted root copy is the one the bundles take.

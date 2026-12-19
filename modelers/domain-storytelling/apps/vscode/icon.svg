@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img">
+  <!-- Source of icon.png (256×256, Marketplace needs PNG): re-render it after changes. A placeholder until the brand plugin ships an icon for this notation. -->
+  <title>Miragon Modeler for Domain Storytelling</title>
+  <rect width="512" height="512" rx="112" fill="#335DE5"/>
+  <g transform="translate(56 56) scale(16.6667)">
+    <path d="M5 9.5A2.5 2.5 0 1 0 5 4.5A2.5 2.5 0 1 0 5 9.5ZM1 19V17A4 4 0 0 1 9 17V19M10.5 12H14M12.5 10.5L14 12L12.5 13.5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 5H20L23 8V18.5A0.5 0.5 0 0 1 22.5 19H16A0.5 0.5 0 0 1 15.5 18.5V5.5A0.5 0.5 0 0 1 16 5Z" fill="#00E676"/>
+  </g>
+</svg>
