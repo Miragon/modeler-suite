@@ -45,7 +45,7 @@
     "test:vscode:docker": "modeler-shell-vscode-docker --results modelers/team-topologies/test-results/vscode-smoke",
     "test:orca": "vitest run --project=orca --silent=false",
     "test:orca:docker": "modeler-shell-orca-docker --results modelers/team-topologies/test-results/orca-smoke",
-    "test:e2e": "npm run test:e2e -w e2e",
+    "test:e2e": "npm run test:e2e -w e2e --",
     "dev": "npm run dev:webapp",
     "dev:webapp": "npm run dev -w apps/webapp",
     "dev:webapp:plain": "npm run dev:app -w apps/webapp",
