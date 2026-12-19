@@ -7,7 +7,9 @@ special to it ([Wardley Maps](modelers/wardley-maps/CONTRIBUTING.md),
 [Context Maps](modelers/context-maps/CONTRIBUTING.md),
 [Value Chain](modelers/value-chain/CONTRIBUTING.md), [C4 model](modelers/c4/CONTRIBUTING.md),
 [Business Model Canvas](modelers/business-model-canvas/CONTRIBUTING.md),
-[the board](modelers/board/CONTRIBUTING.md), which is a preview, in progress).
+[the board](modelers/board/CONTRIBUTING.md), which is a preview, in progress,
+[Domain Storytelling](modelers/domain-storytelling/CONTRIBUTING.md), which is in progress and
+GPL-3.0-or-later).
 CI, releases and publishing are in [docs/ci-and-releases.md](docs/ci-and-releases.md), the rules
 for agents in [CLAUDE.md](CLAUDE.md).
 
@@ -29,7 +31,8 @@ packages/
   shell/                 @miragon/modeler-shell: the shared chrome, its conformance kit, the VS Code smoke driver
   operations/            @miragon/modeler-operations: the kit every operations package builds on, from designIQ
 modelers/<modeler>/      wardley-maps, event-storming, team-topologies, context-maps, value-chain, c4,
-                         business-model-canvas, board (a preview, in progress)
+                         business-model-canvas, board (a preview, in progress),
+                         domain-storytelling (in progress, GPL-3.0-or-later)
   packages/              the npm libraries: schema-model, dsl / cml / layout / transforms, renderer;
                          in the board also files and host, which stay private
   apps/webapp            the web app
@@ -50,7 +53,11 @@ implements `@miragon/modeler-api` on diagram-js with what the renderers share fr
 `@miragon/modeler-diagram-js`, and both apps mount `@miragon/modeler-shell`. The
 board differs: its canvas is React Flow, its DOM-free packages are `schema-model` and `files`, its
 `docs/` holds the parts of its guide and no demo or screenshots yet, and its `apps/editors` bundles
-the seven other renderers, whose models a board shows in place.
+the seven other renderers, whose models a board shows in place. Domain Storytelling differs too:
+it draws with [egon-core](https://github.com/Miragon/egon-core) (GPL-3.0-or-later), which its
+`renderer` package wraps for the contract and the shell, so the folder is GPL-3.0-or-later, every
+workspace in it is `private`, the board does not carry it, and it has no `docs/` yet while it is
+held back.
 
 ## Setup
 
@@ -65,13 +72,15 @@ npx playwright install chromium webkit   # once, for the browser and e2e tests
 The modelers read the shared packages from `dist`, so run `npm run build:shared` again after
 changing them. Wardley Maps, Event Storming, Value Chain and C4 also resolve their own packages from
 `dist` in their unit tests: run `npm run <modeler> build` before `npm run <modeler> test`. Team
-Topologies, Context Maps, Business Model Canvas and the board read their packages from source.
+Topologies, Context Maps, Business Model Canvas, Domain Storytelling and the board read their
+packages from source.
 
 ## Scripts
 
 Everything runs from the root. `npm run <modeler> <script>` runs a script of one modeler
 (`wardley-maps`, `event-storming`, `team-topologies`, `context-maps`, `value-chain`, `c4`,
-`business-model-canvas`, `board`), `npm run modelers <script>` runs it in all eight.
+`business-model-canvas`, `board`, `domain-storytelling`), `npm run modelers <script>` runs it in
+all nine.
 
 | Root script                                 | Does                                                                          |
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -123,6 +132,7 @@ the port).
 | C4 model              | `https://<branch>.c4.localhost`                       | `http://127.0.0.1:5182` |
 | Business Model Canvas | plain Vite: `http://localhost:5183`                   | (no Portless)           |
 | Modeler Board         | plain Vite: `http://localhost:5184`                   | (no Portless)           |
+| Domain Storytelling   | plain Vite: `http://localhost:5185`                   | (no Portless)           |
 
 The HTTPS URLs need Portless's proxy, installed once per machine (asks for `sudo`):
 `npx portless trust` and `npx portless service install`. `npm run <modeler> dev:vscode`
@@ -167,7 +177,7 @@ The driver and the container are documented in the shell's README,
 
 ### Orca plugins
 
-Every modeler but C4 and the board is also an [Orca](https://orca.dev) custom editor in
+Every modeler but C4, the board and Domain Storytelling is also an [Orca](https://orca.dev) custom editor in
 `apps/orca`: the editor the VS Code webview mounts too (`apps/ide-editor`), on the shell's
 `orcaEditorHost` with the notation's merge (`wardleyNotation.merge`, `eventStormingNotation.merge`, …), which Orca calls
 for an agent's write under unsaved edits. Orca keeps the file, its dirty state, saving and
@@ -266,8 +276,8 @@ release of a new npm package are in [docs/ci-and-releases.md](docs/ci-and-releas
 
 A modeler can be on `main` before it is public: while `HELD_BACK` in
 `.github/scripts/release-plan.mjs` names it, a release tags its components and publishes nothing
-of it ([a modeler that is held back](docs/ci-and-releases.md#a-modeler-that-is-held-back)). None
-is held today; the board was, until the pull request that made it public.
+of it ([a modeler that is held back](docs/ci-and-releases.md#a-modeler-that-is-held-back)).
+Domain Storytelling is held today; the board was, until the pull request that made it public.
 
 `@miragon/modeler-api` is on 2.x: a new optional surface of the contract or kit is a `feat`; a new
 required member, a stricter law or a breaking change to the kit's harness is breaking (`feat!:`).
@@ -366,7 +376,8 @@ modelers' tests; maintaining the modeler-kit and its template is described in
 
 All UI follows the Miragon design system (skill `miragon-brand:modeler-tool-design`). Every
 renderer vendors its `cd-tokens.generated.css`, `cd-tokens.generated.json` and `cd-canvas.css`
-unchanged into `packages/renderer/src/theme/` (the board's renderer the two token files only): to
+unchanged into `packages/renderer/src/theme/` (the renderers of the board and of Domain
+Storytelling the two token files only): to
 update, re-copy them with `node <miragon-brand plugin>/scripts/brand-assets.mjs .` (the copies are
 listed in
 [`.miragon/brand-assets.yaml`](.miragon/brand-assets.yaml), their checksums in

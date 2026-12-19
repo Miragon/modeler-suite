@@ -8,7 +8,7 @@ import { notationApps } from "../../extensions/confluence/notation-apps.mjs";
 
 // Modelers on main that are not public yet: a release tags them and publishes nothing of them.
 // Taking one off is the decision to publish it (docs/ci-and-releases.md, "A modeler that is held back").
-const HELD_BACK = new Set([]);
+const HELD_BACK = new Set(["domain-storytelling"]);
 
 class Suite {
   #root;

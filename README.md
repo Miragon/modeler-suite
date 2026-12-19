@@ -57,6 +57,14 @@ next to notes, images, groups and arrows. Its VS Code extension, **Modeler Board
 (`miragon-gmbh.board-modeler`), is a preview that the board's releases publish. It is not in the
 extension pack yet, there is no public web app, and it has no Orca plugin.
 
+### In progress: Domain Storytelling
+
+[Domain Storytelling](modelers/domain-storytelling/README.md) draws domain stories (`.egn`, the
+JSON format of [egon.io](https://egon.io/)): actors and work objects, connected by numbered
+activities. It draws with [egon-core](https://github.com/Miragon/egon-core), the core of egon.io,
+in a web app and a VS Code extension. It is in progress and not published yet: no web app, no
+extension on a marketplace, no Orca plugin.
+
 ## With your AI assistant
 
 The Claude Code plugins teach Claude the methods and the file formats, so it can draft a map from
@@ -114,13 +122,20 @@ implement them, not affiliated with or endorsed by their authors.
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); every canvas and every export of
   the modeler carries that attribution. The hints are Miragon's own. This project is not affiliated
   with or endorsed by Strategyzer AG.
+- **Domain Storytelling** by Stefan Hofer and Henning Schwentner,
+  [domainstorytelling.org](https://domainstorytelling.org/). The modeler draws with egon-core, the
+  core of [egon.io](https://github.com/WPS/egon.io) by WPS - Workplace Solutions, and reads and
+  writes its `.egn` files.
 
 ## Credits
 
-Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. The canvases build on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/), the board on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/).
+Built and maintained by [Miragon](https://miragon.io/), a consultancy for process automation and software architecture. The canvases build on [diagram-js](https://github.com/bpmn-io/diagram-js) by [bpmn.io](https://bpmn.io/), the board on [React Flow](https://github.com/xyflow/xyflow) by [xyflow](https://xyflow.com/), Domain Storytelling on [egon-core](https://github.com/Miragon/egon-core), the core of [egon.io](https://github.com/WPS/egon.io).
 
 Looking for more? See [our other tools](https://miragon.io/tools/).
 
 ## License
 
-Distributed under the [MIT License](LICENSE).
+Distributed under the [MIT License](LICENSE), except
+[`modelers/domain-storytelling`](modelers/domain-storytelling), which is
+[GPL-3.0-or-later](modelers/domain-storytelling/LICENSE) because it bundles egon-core
+(GPL-3.0-or-later).

@@ -150,6 +150,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/c4/packages/dsl'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/packages/renderer'].dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/packages/schema-model'].dependencies['@miragon/modeler-api']"
         }
       ]
     },
@@ -571,6 +581,41 @@
           "type": "json",
           "path": "/modelers/wardley-maps/package.json",
           "jsonpath": "$.devDependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling'].devDependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/domain-storytelling/package.json",
+          "jsonpath": "$.devDependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/ide-editor'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/vscode'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/webapp'].dependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/e2e'].devDependencies['@miragon/modeler-shell']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/domain-storytelling/e2e/package.json",
+          "jsonpath": "$.devDependencies['@miragon/modeler-shell']"
         }
       ]
     },
@@ -627,6 +672,11 @@
           "type": "json",
           "path": "/plugins/modeler-kit/skills/new-modeler/assets/template/packages/renderer/package.json",
           "jsonpath": "$.dependencies['@miragon/modeler-diagram-js']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/packages/renderer'].dependencies['@miragon/modeler-diagram-js']"
         }
       ]
     },
@@ -2355,6 +2405,131 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/apps/webapp'].version"
+        }
+      ]
+    },
+    "modelers/domain-storytelling/packages/schema-model": {
+      "component": "domain-storytelling-schema-model",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/packages/schema-model'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/packages/renderer'].dependencies['@miragon/domain-storytelling-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/ide-editor'].dependencies['@miragon/domain-storytelling-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/vscode'].dependencies['@miragon/domain-storytelling-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/webapp'].dependencies['@miragon/domain-storytelling-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/e2e'].devDependencies['@miragon/domain-storytelling-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/domain-storytelling/e2e/package.json",
+          "jsonpath": "$.devDependencies['@miragon/domain-storytelling-schema-model']"
+        }
+      ]
+    },
+    "modelers/domain-storytelling/packages/renderer": {
+      "component": "domain-storytelling-renderer",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/packages/renderer'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/ide-editor'].dependencies['@miragon/domain-storytelling-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/vscode'].dependencies['@miragon/domain-storytelling-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/webapp'].dependencies['@miragon/domain-storytelling-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/e2e'].devDependencies['@miragon/domain-storytelling-renderer']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/domain-storytelling/e2e/package.json",
+          "jsonpath": "$.devDependencies['@miragon/domain-storytelling-renderer']"
+        }
+      ]
+    },
+    "modelers/domain-storytelling/apps/ide-editor": {
+      "component": "domain-storytelling-ide-editor",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/ide-editor'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/vscode'].dependencies['domain-storytelling-ide-editor']"
+        }
+      ]
+    },
+    "modelers/domain-storytelling/apps/vscode": {
+      "component": "domain-storytelling-vscode",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/vscode'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/e2e'].devDependencies['domain-storytelling-modeler']"
+        },
+        {
+          "type": "json",
+          "path": "/modelers/domain-storytelling/e2e/package.json",
+          "jsonpath": "$.devDependencies['domain-storytelling-modeler']"
+        }
+      ]
+    },
+    "modelers/domain-storytelling/apps/webapp": {
+      "component": "domain-storytelling-webapp",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/domain-storytelling/apps/webapp'].version"
         }
       ]
     },

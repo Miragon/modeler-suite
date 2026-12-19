@@ -1,0 +1,38 @@
+{
+  "name": "@miragon/domain-storytelling-renderer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "View and edit domain stories in the browser: egon-core's collaborative modeler, wrapped for the shell of the Miragon modeler suite.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./diagram-menu": "./src/diagram-menu/index.ts",
+    "./style.css": "./src/style/domain-storytelling.css",
+    "./theme/cd-tokens.generated.css": "./src/theme/cd-tokens.generated.css",
+    "./theme/cd-tokens.generated.json": "./src/theme/cd-tokens.generated.json",
+    "./licences/bpmn-font.txt": "./licences/bpmn-font.txt",
+    "./package.json": "./package.json"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "npm --prefix ../.. run test",
+    "test:browser": "npm --prefix ../.. run test:browser"
+  },
+  "dependencies": {
+    "@miragon/domain-storytelling-schema-model": "0.0.0",
+    "@miragon/modeler-api": "2.1.0",
+    "@miragon/modeler-diagram-js": "0.1.0",
+    "diagram-js": "15.30.1",
+    "didi": "12.0.0",
+    "egon-core": "https://github.com/Miragon/egon-core/releases/download/v0.6.1/egon-core-0.6.1.tgz"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}

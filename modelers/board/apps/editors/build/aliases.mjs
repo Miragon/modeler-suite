@@ -10,6 +10,15 @@ import { fileURLToPath } from "node:url";
 
 const MODELERS = fileURLToPath(new URL("../../../../", import.meta.url));
 
+/**
+ * Modelers of the suite the board does not carry. Domain Storytelling draws with egon-core, which
+ * is GPL-3.0-or-later: the board is MIT and ships no GPL code, so none of its packages gets an
+ * alias here and no bundle of the board can reach them.
+ *
+ * @type {readonly string[]}
+ */
+export const NOT_ON_THE_BOARD = ["domain-storytelling"];
+
 /** @typedef {{ find: string, replacement: string }} SourceAlias */
 
 /**
@@ -67,6 +76,7 @@ function aliasesOf(packageRoot) {
 /** @returns {string[]} */
 function packageRoots() {
   return readdirSync(MODELERS)
+    .filter((modeler) => !NOT_ON_THE_BOARD.includes(modeler))
     .sort()
     .map((modeler) => join(MODELERS, modeler, "packages"))
     .filter((packages) => existsSync(packages))

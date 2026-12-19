@@ -1,0 +1,269 @@
+{
+  "name": "domain-storytelling-modeler",
+  "private": true,
+  "version": "0.0.0",
+  "displayName": "Domain Storytelling Modeler",
+  "description": "Draw domain stories (Domain Storytelling) directly in VS Code as *.egn files, the format of egon.io.",
+  "publisher": "miragon-gmbh",
+  "sponsor": {
+    "url": "https://github.com/sponsors/Miragon"
+  },
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#335DE5",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Miragon/modeler-suite.git",
+    "directory": "modelers/domain-storytelling/apps/vscode"
+  },
+  "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "qna": "https://github.com/Miragon/modeler-suite/issues",
+  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/domain-storytelling#readme",
+  "license": "GPL-3.0-or-later",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "domain storytelling",
+    "domain story",
+    "egon",
+    "egon.io",
+    "domain-driven design",
+    "ddd",
+    "collaborative modeling",
+    "diagram"
+  ],
+  "main": "./dist/extension.cjs",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/diagramEditorOptions.ts",
+    "./package.json": "./package.json"
+  },
+  "type": "module",
+  "activationEvents": [
+    "onCustomEditor:domainStorytelling.diagramEditor"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "domain-story",
+        "aliases": [
+          "Domain Story",
+          "domain-story"
+        ],
+        "extensions": [
+          ".egn"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/icons/domain-storytelling-light.svg",
+          "dark": "./media/icons/domain-storytelling-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "domain-story",
+        "scopeName": "source.domain-story",
+        "path": "./syntaxes/domain-story.tmLanguage.json"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "domainStorytelling.diagramEditor",
+        "displayName": "Domain Story",
+        "selector": [
+          {
+            "filenamePattern": "*.egn"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      {
+        "command": "domainStorytelling.newDiagram",
+        "title": "New Empty Domain Story",
+        "category": "Domain Storytelling",
+        "shortTitle": "Domain Story"
+      },
+      {
+        "command": "domainStorytelling.newDiagramFromExample",
+        "title": "New Domain Story from Example",
+        "category": "Domain Storytelling"
+      },
+      {
+        "command": "domainStorytelling.openSource",
+        "title": "Open Source to the Side",
+        "category": "Domain Storytelling",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "domainStorytelling.openDiagram",
+        "title": "Open Diagram to the Side",
+        "category": "Domain Storytelling",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "domainStorytelling.fitView",
+        "title": "Fit to View",
+        "category": "Domain Storytelling"
+      },
+      {
+        "command": "domainStorytelling.exportPng",
+        "title": "Export as PNG",
+        "category": "Domain Storytelling"
+      },
+      {
+        "command": "domainStorytelling.exportSvg",
+        "title": "Export as SVG",
+        "category": "Domain Storytelling"
+      }
+    ],
+    "menus": {
+      "file/newFile": [
+        {
+          "command": "domainStorytelling.newDiagram",
+          "group": "domainStorytelling@1"
+        },
+        {
+          "command": "domainStorytelling.newDiagramFromExample",
+          "group": "domainStorytelling@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "domainStorytelling.openSource",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor",
+          "group": "navigation"
+        },
+        {
+          "command": "domainStorytelling.openDiagram",
+          "when": "editorLangId == domain-story",
+          "group": "navigation"
+        },
+        {
+          "command": "domainStorytelling.fitView",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor",
+          "group": "domainStorytelling@1"
+        },
+        {
+          "command": "domainStorytelling.exportPng",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor",
+          "group": "domainStorytelling@2"
+        },
+        {
+          "command": "domainStorytelling.exportSvg",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor",
+          "group": "domainStorytelling@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "domainStorytelling.openSource",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor"
+        },
+        {
+          "command": "domainStorytelling.openDiagram",
+          "when": "editorLangId == domain-story"
+        },
+        {
+          "command": "domainStorytelling.fitView",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor"
+        },
+        {
+          "command": "domainStorytelling.exportPng",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor"
+        },
+        {
+          "command": "domainStorytelling.exportSvg",
+          "when": "activeCustomEditorId == domainStorytelling.diagramEditor"
+        }
+      ]
+    },
+    "walkthroughs": [
+      {
+        "id": "getStarted",
+        "title": "Get Started with Domain Storytelling",
+        "description": "A domain story shows how people and systems work together in a domain: actors pass work objects to each other in numbered activities, sentence by sentence. This extension lets you draw domain stories in VS Code as *.egn files, the format of egon.io.",
+        "steps": [
+          {
+            "id": "new",
+            "title": "Create a story",
+            "description": "Start from an empty story: an .egn file that opens as a canvas.\n[Create empty story](command:domainStorytelling.newDiagram)",
+            "media": {
+              "markdown": "media/walkthrough/new.md"
+            },
+            "completionEvents": [
+              "onCommand:domainStorytelling.newDiagram"
+            ]
+          },
+          {
+            "id": "example",
+            "title": "Open the example",
+            "description": "See a finished story: buying a cinema ticket, told in numbered activities.\n[Create story from example](command:domainStorytelling.newDiagramFromExample)",
+            "media": {
+              "markdown": "media/walkthrough/example.md"
+            },
+            "completionEvents": [
+              "onCommand:domainStorytelling.newDiagramFromExample"
+            ]
+          },
+          {
+            "id": "source",
+            "title": "Open the source to the side",
+            "description": "The file is the story: edit the JSON beside the canvas and watch both stay in sync.\n[Open Source to the Side](command:domainStorytelling.openSource)",
+            "media": {
+              "markdown": "media/walkthrough/source.md"
+            },
+            "completionEvents": [
+              "onCommand:domainStorytelling.openSource"
+            ]
+          },
+          {
+            "id": "learn",
+            "title": "Learn the basics",
+            "description": "Place actors and work objects from the palette, connect them with numbered activities, then export the story as PNG or SVG.",
+            "media": {
+              "markdown": "media/walkthrough/learn.md"
+            },
+            "completionEvents": [
+              "onStepSelected"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc -p tsconfig.json",
+    "notices": "node scripts/third-party-notices.mjs",
+    "vscode:prepublish": "node esbuild.config.mjs --production",
+    "package": "vsce package --no-dependencies -o domain-storytelling-modeler.vsix"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@miragon/domain-storytelling-renderer": "0.0.0",
+    "@miragon/domain-storytelling-schema-model": "0.0.0",
+    "@miragon/modeler-shell": "0.19.0",
+    "domain-storytelling-ide-editor": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/vscode": "1.96.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2",
+    "typescript": "7.1.2"
+  }
+}

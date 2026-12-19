@@ -1,0 +1,87 @@
+/*
+ * The stylesheet a host loads for the domain story canvas: the design tokens, egon-core's sheet
+ * (diagram-js, the bpmn icon font, egon's own rules), then the chrome's colours on the roles of the
+ * design system. egon-core draws the story itself in fixed light colours, as the canvas draws
+ * light (guide §13.5); its exports never read these rules.
+ */
+@import "../theme/cd-tokens.generated.css";
+@import "egon-core/style.css";
+
+.domain-storytelling {
+  background-color: var(--cd-ui-grund);
+  color: var(--cd-ui-text);
+}
+
+/*
+ * diagram-js's chrome reads the --bio-* variables, which it sets on its container
+ * (.bio-theme-parent). Set again there, below the mount, they resolve the roles of the mode the
+ * mount draws in, also when `appearance.set` gives the mount a mode of its own.
+ */
+.domain-storytelling .bio-theme-parent {
+  --bio-surface: var(--cd-ui-flaeche-hoch);
+  --bio-surface-overlay: var(--cd-ui-flaeche-hoch);
+  --bio-surface-subtle: var(--cd-ui-flaeche-hoch);
+  --bio-surface-medium: var(--cd-ui-hover);
+  --bio-surface-inverted: var(--cd-ui-flaeche-hoch);
+  --bio-surface-inverted-subtle: var(--cd-ui-hover);
+  --bio-text: var(--cd-ui-text);
+  --bio-text-subtle: var(--cd-ui-text-leise);
+  --bio-text-subtlest: var(--cd-ui-text-leise);
+  --bio-text-on-inverted: var(--cd-ui-text);
+  --bio-border: var(--cd-ui-linie);
+  --bio-border-disabled: var(--cd-ui-linie);
+  --bio-primary: var(--cd-ui-interaktion);
+  --bio-primary-surface: var(--cd-ui-hover);
+  --bio-danger: var(--cd-ui-danger);
+  --bio-danger-surface-subtle: var(--cd-ui-danger-flaeche);
+  --bio-selected-surface: var(--cd-ui-hover);
+  --bio-selected-text: var(--cd-ui-text);
+  --bio-focus: var(--cd-ui-fokus);
+  --bio-focus-surface: var(--cd-ui-hover);
+  --bio-canvas-accent: var(--cd-ui-interaktion);
+  --bio-canvas-accent-subtle: var(--cd-ui-interaktion);
+  --bio-radius-sm: var(--cd-radius-sm);
+  --bio-radius-md: var(--cd-radius-md);
+  --bio-radius-lg: var(--cd-radius-lg);
+}
+
+/* The lasso without a tint, handles on the plot with an edge in the interaction role. */
+.domain-storytelling .djs-parent {
+  --canvas-fill-color: var(--cd-ui-grund);
+  --lasso-fill-color: transparent;
+  --search-preselected-background-color: var(--cd-ui-hover);
+  --snap-line-stroke-color: var(--cd-ui-kontur);
+  --resizer-fill-color: var(--cd-ui-plot);
+  --resizer-stroke-color: var(--cd-ui-interaktion);
+  --bendpoint-fill-color: var(--cd-ui-plot);
+  --bendpoint-stroke-color: var(--cd-ui-interaktion);
+  --shape-connect-allowed-fill-color: var(--cd-ui-hover);
+  --shape-drop-allowed-fill-color: var(--cd-ui-hover);
+  --popup-border-color: var(--cd-ui-linie);
+  --popup-scrollbar-thumb-color: var(--cd-ui-linie);
+  --popup-font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --search-font-family: var(--popup-font-family);
+  --hover-tooltip-font-family: var(--popup-font-family);
+}
+
+/* A refused drop or connection shows a dashed edge in the danger role beside the tint. */
+.domain-storytelling .djs-shape.drop-not-ok .djs-visual > :nth-child(1),
+.domain-storytelling .djs-shape.connect-not-ok .djs-visual > :nth-child(1) {
+  stroke: var(--cd-ui-danger) !important;
+  stroke-dasharray: 6 4 !important;
+}
+
+/*
+ * egon-core paints its icon masks in a fixed dark grey: they follow the entry's colour instead.
+ * An icon of the icon set is `egon-icon-<name>`, a built-in glyph `icon-domain-story-<glyph>`.
+ */
+.domain-storytelling [class*="egon-icon-"]::before,
+.domain-storytelling [class*="icon-domain-story-"]::before {
+  background-color: currentColor;
+}
+
+/* A viewer shows the story, not the tools that change it. */
+.domain-storytelling--viewer .djs-palette,
+.domain-storytelling--viewer .djs-context-pad {
+  display: none !important;
+}

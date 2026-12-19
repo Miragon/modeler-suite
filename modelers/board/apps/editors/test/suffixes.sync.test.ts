@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { NOT_ON_THE_BOARD } from "../build/aliases.mjs";
 import type * as Declared from "../index.js";
 import * as registry from "../src/registry.js";
 import { SUITE_EDITORS } from "../src/registry.js";
@@ -49,6 +50,7 @@ function manifestSuffixes(modeler: string): string[] {
 
 const modelers = readdirSync(MODELERS)
   .filter((modeler) => modeler !== "board")
+  .filter((modeler) => !NOT_ON_THE_BOARD.includes(modeler))
   .filter((modeler) => existsSync(join(MODELERS, modeler, "apps/vscode/package.json")))
   .sort();
 
@@ -63,6 +65,18 @@ describe("SUITE_SUFFIXES", () => {
         ...Object.keys(BEYOND_THE_SUITE),
       ]),
     );
+  });
+
+  it("opens none of the files the modelers it leaves out open", () => {
+    const suffixes = SUITE_SUFFIXES.flatMap((entry) => entry.suffixes);
+    for (const modeler of NOT_ON_THE_BOARD) {
+      const opened = manifestSuffixes(modeler);
+      expect(opened.length, modeler).toBeGreaterThan(0);
+      expect(
+        suffixes.filter((suffix) => opened.includes(suffix)),
+        modeler,
+      ).toEqual([]);
+    }
   });
 
   it.each(Object.entries(BEYOND_THE_SUITE))(

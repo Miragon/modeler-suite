@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@miragon/domain-storytelling-schema-model/notation": [
+        "../packages/schema-model/src/notation/index.ts"
+      ],
+      "@miragon/domain-storytelling-schema-model": ["../packages/schema-model/src/index.ts"],
+      "@miragon/domain-storytelling-renderer/diagram-menu": [
+        "../packages/renderer/src/diagram-menu/index.ts"
+      ],
+      "@miragon/domain-storytelling-renderer": ["../packages/renderer/src/index.ts"]
+    }
+  },
+  "include": ["tests/**/*.ts", "webview/**/*.ts", "playwright.config.ts"]
+}
