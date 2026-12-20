@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.2](https://github.com/Miragon/modeler-suite/compare/event-storming-webapp-v0.9.1...event-storming-webapp-v0.9.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* refuse share links that inflate past five mebibytes ([#743](https://github.com/Miragon/modeler-suite/issues/743)) ([80321bc](https://github.com/Miragon/modeler-suite/commit/80321bcc730c8da41df55da1d65288b395a1aa0d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/event-storming-dsl bumped from 0.4.0 to 0.5.0
+    * @miragon/event-storming-renderer bumped from 0.11.0 to 0.11.1
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+
 ## [0.9.1](https://github.com/Miragon/modeler-suite/compare/event-storming-webapp-v0.9.0...event-storming-webapp-v0.9.1) (2026-12-11)
 
 

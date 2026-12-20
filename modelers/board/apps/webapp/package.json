@@ -1,6 +1,6 @@
 {
   "name": "@miragon/board-webapp",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,13 +13,13 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/board-files": "0.1.0",
-    "@miragon/board-host": "0.3.2",
-    "@miragon/board-renderer": "0.2.2",
-    "@miragon/board-schema-model": "0.2.0",
-    "@miragon/modeler-shell": "0.17.0",
+    "@miragon/board-host": "0.3.3",
+    "@miragon/board-renderer": "0.3.0",
+    "@miragon/board-schema-model": "0.3.0",
+    "@miragon/modeler-shell": "0.18.0",
     "@xyflow/react": "12.12.1",
-    "board-ide-editor": "0.2.4",
-    "board-suite-editors": "0.3.2",
+    "board-ide-editor": "0.2.5",
+    "board-suite-editors": "0.3.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "yjs": "13.6.33"

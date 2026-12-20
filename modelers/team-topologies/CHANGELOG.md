@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.25.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.24.1...team-topologies-v0.25.0) (2026-12-19)
+
+
+### Features
+
+* newModelText for every modeler ([#758](https://github.com/Miragon/modeler-suite/issues/758)) ([a4adc98](https://github.com/Miragon/modeler-suite/commit/a4adc98bb2387022ad45f632b72e5f6ce3b2c12f))
+* **team-topologies:** bring Team Topologies to Confluence ([#731](https://github.com/Miragon/modeler-suite/issues/731)) ([28e8da1](https://github.com/Miragon/modeler-suite/commit/28e8da18d14e9a18d551a661287c3b33d440b76e)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+
+
+### Bug Fixes
+
+* **team-topologies:** wrap labels by the measured widths of their glyphs ([#737](https://github.com/Miragon/modeler-suite/issues/737)) ([ccc595a](https://github.com/Miragon/modeler-suite/commit/ccc595a94b4453f0231f34261e9e2baa0c39570c)), refs [#517](https://github.com/Miragon/modeler-suite/issues/517)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+
 ## [0.24.1](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.24.0...team-topologies-v0.24.1) (2026-12-11)
 
 

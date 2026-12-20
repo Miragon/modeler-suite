@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.17.0...modeler-shell-v0.18.0) (2026-12-19)
+
+
+### Features
+
+* add @miragon/modeler-confluence, the notation-free core of the Confluence app ([#727](https://github.com/Miragon/modeler-suite/issues/727)) ([aa3ff11](https://github.com/Miragon/modeler-suite/commit/aa3ff11247cc45f9fc9c8eafa18e38bb1c4be444)), refs [#724](https://github.com/Miragon/modeler-suite/issues/724)
+
 ## [0.17.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.16.0...modeler-shell-v0.17.0) (2026-12-11)
 
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.7](https://github.com/Miragon/modeler-suite/compare/wardley-maps-ide-editor-v0.2.6...wardley-maps-ide-editor-v0.2.7) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.17.0 to 0.18.0
+    * @miragon/wardley-dsl bumped from 0.10.0 to 0.11.0
+    * @miragon/wardley-renderer bumped from 0.19.0 to 0.19.1
+
 ## [0.2.6](https://github.com/Miragon/modeler-suite/compare/wardley-maps-ide-editor-v0.2.5...wardley-maps-ide-editor-v0.2.6) (2026-12-11)
 
 
