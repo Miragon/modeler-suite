@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CD_TOKENS, MIRAGON } from "../src/theme/palette.js";
+import { CD_TOKENS, MIRAGON } from "../src/theme/index.js";
 
 /**
  * Drift guard for the design system (the `miragon-brand:modeler-tool-design` skill; CLAUDE.md

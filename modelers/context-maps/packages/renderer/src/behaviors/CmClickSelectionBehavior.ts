@@ -1,19 +1,12 @@
-/**
- * Clicking an already-selected element KEEPS it selected. diagram-js' stock
- * SelectionBehavior toggles instead (click on selected = deselect), which
- * reads as "the editor lost my selection" — especially since the connect
- * handles and the inspector vanish with it. Deselecting is done by clicking
- * the empty canvas. Ctrl/Cmd-click still toggles for multi-select workflows.
- */
-
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import { hasPrimaryModifier } from "diagram-js/lib/util/Mouse";
-import { isCmElement } from "../model/di-types.js";
+import { isCmElement } from "../model/index.js";
 
 /** Above SelectionBehavior's element.click listener (default priority 500). */
 const BEFORE_SELECTION_BEHAVIOR = 2000;
 
+/** A click on a selected element keeps it selected; diagram-js's own toggles it off. */
 export default class CmClickSelectionBehavior {
   static $inject = ["eventBus", "selection"];
 

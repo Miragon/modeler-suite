@@ -1,12 +1,12 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
 import { CmPngEditorProvider } from "./CmPngEditorProvider.js";
-import { ActivePanels, registerSideBySideCommands, registerWebviewCommands } from "./commands.js";
-import { DIAGNOSTIC_COLLECTION_NAME } from "./diagnostics.js";
-import { EMPTY_MAP, EXAMPLE_MAP } from "context-maps-ide-editor/examples";
-import { newDiagramFromCml } from "./importCml.js";
-import { registerMapEditor } from "./mapEditor.js";
-import { MAP_VIEW_TYPE } from "./mapEditorOptions.js";
+import { ActivePanels, ContextMapCommands } from "./commands.js";
+import { MapDiagnostics, PNG_DIAGNOSTIC_COLLECTION_NAME } from "./diagnostics.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+import { CmlImport } from "./importCml.js";
+import { MapEditor } from "./mapEditor.js";
+import { MAP_VIEW_TYPE, NEW_MAP_TEXT } from "./mapEditorOptions.js";
 
 const NEW_DIAGRAM = {
   viewType: MAP_VIEW_TYPE,
@@ -35,23 +35,26 @@ const NEW_PNG_DIAGRAM = {
 
 export function activate(context: vscode.ExtensionContext): void {
   const panels = new ActivePanels();
-  const diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_COLLECTION_NAME);
+  const mapDiagnostics = new MapDiagnostics();
+  const pngDiagnostics = vscode.languages.createDiagnosticCollection(
+    PNG_DIAGNOSTIC_COLLECTION_NAME,
+  );
   context.subscriptions.push(
-    diagnostics,
-    registerMapEditor(context, panels, diagnostics),
-    CmPngEditorProvider.register(context, panels, diagnostics),
-    ...registerWebviewCommands((name) => panels.runCommand(name)),
-    ...registerSideBySideCommands(() => panels.revealTextDiagram()),
+    mapDiagnostics,
+    pngDiagnostics,
+    new MapEditor(panels, mapDiagnostics).register(context),
+    CmPngEditorProvider.register(context, panels, pngDiagnostics),
+    ...new ContextMapCommands(panels).register(),
     registerNewDocumentCommand(vscode, "contextMaps.newDiagram", {
       ...NEW_DIAGRAM,
-      text: EMPTY_MAP,
+      text: NEW_MAP_TEXT,
     }),
     registerNewDocumentCommand(vscode, "contextMaps.newFromExample", {
       ...NEW_DIAGRAM,
-      text: EXAMPLE_MAP,
+      text: contextMapsNotation.exampleText,
     }),
     registerNewDocumentCommand(vscode, "contextMaps.newPngDiagram", NEW_PNG_DIAGRAM),
-    vscode.commands.registerCommand("contextMaps.newFromCml", () => newDiagramFromCml()),
+    vscode.commands.registerCommand("contextMaps.newFromCml", () => CmlImport.newDiagram()),
   );
 }
 

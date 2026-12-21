@@ -33,6 +33,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./notation": {
+      "types": "./dist/notation/index.d.ts",
+      "import": "./dist/notation/index.js",
+      "require": "./dist/notation/index.cjs"
     }
   },
   "main": "./dist/index.cjs",
@@ -45,11 +50,13 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "npm --prefix ../.. run test"
   },
   "dependencies": {
+    "@miragon/modeler-api": "2.0.0",
+    "jsonc-parser": "3.3.1",
     "nanoid": "6.0.2"
   },
   "peerDependencies": {

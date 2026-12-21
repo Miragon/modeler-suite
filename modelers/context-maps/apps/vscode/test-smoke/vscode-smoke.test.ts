@@ -12,7 +12,7 @@ import {
 import { formatVsCodeSmoke, runVsCodeSmoke } from "@miragon/modeler-shell/testing/vscode-electron";
 import { createVSIX } from "@vscode/vsce";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { WEBVIEW_THEMES } from "../src/themes.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 
 const appDirectory = fileURLToPath(new URL("..", import.meta.url));
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -74,7 +74,7 @@ async function openEditSaveUndoAndTheme(): Promise<void> {
     extensionPath,
     fixture: { fileName: "ordering.cm", text: fixtureText },
     parse: parseMap,
-    themes: WEBVIEW_THEMES,
+    themes: contextMapsNotation.themes,
     name: "context-maps",
     screenshotDir: screenshotDirectory,
     vscodeVersion: process.env.VSCODE_VERSION || undefined,

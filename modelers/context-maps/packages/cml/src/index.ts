@@ -5,6 +5,6 @@
  * strategic-DDD tooling. DOM-free.
  */
 
-export { parseCml } from "./parser";
-export type { CmlParseResult, CmlDiagnostic } from "./parser";
-export { serializeCml } from "./serializer";
+export { parseCml } from "./parser.js";
+export type { CmlParseResult, CmlDiagnostic } from "./parser.js";
+export { serializeCml } from "./serializer.js";

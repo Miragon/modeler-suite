@@ -1,21 +1,19 @@
 import { fileURLToPath, URL } from "node:url";
 import { readFileSync } from "node:fs";
 import {
+  WebListingSite,
   LISTING_IMAGE_FILE,
   geistFontUrl,
   LISTING_MARKER,
   START_MARKER,
   parseWebListing,
   webHeadMarkup,
-  webListingFiles,
-  webListingMarkup,
   webStartMarkup,
 } from "@miragon/modeler-shell/core";
 import { defineConfig, type Plugin } from "vite";
-import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
-import workspace from "../../package.json" with { type: "json" };
-import { START_SCREEN, STORED_DOCUMENT_KEYS } from "./src/start-screen.ts";
-import { THEMES } from "./src/themes.ts";
+import tokens from "@miragon/context-maps-renderer/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "@miragon/context-maps-modeler-workspace/package.json" with { type: "json" };
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const portlessUrl = process.env.PORTLESS_URL || undefined;
@@ -35,15 +33,16 @@ const portlessBanner = (url: string): Plugin => ({
 
 const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
 const modeOptions = {
-  themes: THEMES,
+  themes: contextMapsNotation.themes,
   themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
 };
 
 /**
  * The web app's mode before the first paint (guide §13.3): a light-only map writes
  * `data-cd-theme="light"` statically in index.html, one theme-color and the contrast line of the
- * guide's script. With the joint dark-mode release THEMES gains "dark" and the same call writes
- * the whole script with both theme-colors (index.html then says `data-cd-theme="system"`).
+ * guide's script. With the joint dark-mode release the notation's themes gain "dark" and the same
+ * call writes the whole script with both theme-colors (index.html then says
+ * `data-cd-theme="system"`).
  */
 const modeMarkup = (): Plugin => ({
   name: "miragon-mode",
@@ -57,10 +56,20 @@ const modeMarkup = (): Plugin => ({
  * preview image and the 404 page.
  */
 const listing = parseWebListing(workspace.modelerSuite.listing);
+/**
+ * The start screen's card from the modeler's listing: the static HTML in #app and, defined for the
+ * app as `__START_SCREEN__`, the same texts, so the card stays in place when the app mounts.
+ */
+const START_SCREEN = {
+  title: listing.name,
+  text: listing.claim,
+  dropHint: "Or drop a .cm, .json, or .cml file here",
+};
+
 const listingFiles = (): Plugin => ({
   name: "miragon-listing",
   transformIndexHtml: (html) =>
-    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+    html.replace(LISTING_MARKER, WebListingSite.of(listing).headMarkup()).replace(
       START_MARKER,
       webStartMarkup({
         ...START_SCREEN,
@@ -68,7 +77,7 @@ const listingFiles = (): Plugin => ({
         showExample: true,
         dropZone: true,
         openFile: { shortcut: true },
-        storedDocumentKeys: STORED_DOCUMENT_KEYS,
+        storedDocumentKeys: [],
       }),
     ),
   generateBundle(_options, bundle) {
@@ -78,7 +87,7 @@ const listingFiles = (): Plugin => ({
       komet: "/miragon-komet-blau.svg",
       font: geistFontUrl(Object.keys(bundle)),
     };
-    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+    for (const [fileName, source] of Object.entries(WebListingSite.of(listing).files(notFound))) {
       this.emitFile({ type: "asset", fileName, source });
     }
     if (listing.image !== undefined) {
@@ -89,6 +98,7 @@ const listingFiles = (): Plugin => ({
 });
 
 export default defineConfig({
+  define: { __START_SCREEN__: JSON.stringify(START_SCREEN) },
   plugins: [modeMarkup(), listingFiles(), ...(portlessUrl ? [portlessBanner(portlessUrl)] : [])],
   base: "./",
   resolve: {
@@ -104,6 +114,10 @@ export default defineConfig({
       {
         find: "@miragon/context-maps-cml",
         replacement: fromHere("../../packages/cml/src/index.ts"),
+      },
+      {
+        find: "@miragon/context-maps-schema-model/notation",
+        replacement: fromHere("../../packages/schema-model/src/notation/index.ts"),
       },
       {
         find: "@miragon/context-maps-schema-model",

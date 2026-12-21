@@ -11,6 +11,9 @@ const alias = {
   "@miragon/context-maps-renderer": fileURLToPath(
     new URL("./packages/renderer/src/index.ts", import.meta.url),
   ),
+  "@miragon/context-maps-schema-model/notation": fileURLToPath(
+    new URL("./packages/schema-model/src/notation/index.ts", import.meta.url),
+  ),
   "@miragon/context-maps-schema-model": fileURLToPath(
     new URL("./packages/schema-model/src/index.ts", import.meta.url),
   ),

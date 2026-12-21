@@ -19,8 +19,8 @@ mount the [`@miragon/modeler-shell`](../../packages/shell/README.md) chrome. The
 packages from TypeScript source (`vite.config.ts` aliases), so `build` is only needed to publish.
 Serialisation is deterministic (sorted, rounded, fixed key order) for small diffs and stable share
 URLs; everything imported is validated with Zod and migrated by `version`. The notation colours
-live in [`notation.ts`](packages/schema-model/src/notation.ts), tuned for text 4.5:1 and lines 3:1;
-a document stores only a context's own `fill` / `stroke`. `validateDocument()` checks thirteen
+live in [`notation-spec.ts`](packages/schema-model/src/notation-spec.ts), tuned for text 4.5:1 and lines 3:1;
+a document stores only a context's own `fill` / `stroke`. `ContextMap.validate()` checks thirteen
 rules: ten from Context Mapper, two advisory warnings (a core domain should not conform, a shared
 kernel should not span two teams) and at most one relationship per pair of contexts.
 
@@ -37,7 +37,7 @@ redirect, so an unknown path answers 404.
 ```bash
 npm run build:shared              # once, and after changing packages/api or packages/shell
 npm run context-maps test         # unit tests; the packages come from source
-npm run context-maps lint         # eslint + type-check (what the pre-commit hook runs)
+npm run context-maps lint         # oxlint + type-check (what the pre-commit hook runs)
 npm run context-maps depcruise    # module-graph check
 npm run context-maps build        # builds packages/* (only needed to publish)
 npm run context-maps dev:webapp   # web app through Portless, see below

@@ -1,16 +1,3 @@
-/**
- * Pure (DOM-free) domain types for the Context Maps model.
- *
- * This module is the canonical representation of a Domain-Driven Design context
- * map and must never import from the rendering layer (diagram-js) or touch the
- * DOM, so it can be unit-tested in isolation and reused across views / exporters.
- *
- * The vocabulary deliberately mirrors Context Mapper's CML (OHS, PL, ACL, CF,
- * Partnership, Shared Kernel, Customer-Supplier, Upstream-Downstream) so maps
- * stay interoperable with the wider strategic-DDD tooling ecosystem, while the
- * native serialisation format stays lean JSON.
- */
-
 /** MIME type used when dragging a subdomain type from the palette onto the canvas. */
 export const DND_MIME = "application/x-cm-subdomain-type";
 
@@ -68,29 +55,29 @@ export const DOWNSTREAM_ROLES: readonly DownstreamRole[] = ["ACL", "CF"] as cons
 
 /** Geometric size of a shape in canvas units (px). */
 export interface Size {
-  width: number;
-  height: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** Position of a shape on the canvas in canvas units (px). */
 export interface Position {
-  x: number;
-  y: number;
+  readonly x: number;
+  readonly y: number;
 }
 
-/** A bounded context — the boxes on a context map. */
+/** A bounded context: the boxes on a context map. */
 export interface BoundedContext {
-  id: string;
-  label: string;
+  readonly id: string;
+  readonly label: string;
   /** Strategic subdomain classification; drives the box colour. */
-  subdomainType?: SubdomainType;
+  readonly subdomainType?: SubdomainType;
   /** Owning team (one team per context is the DDD ideal). */
-  team?: string;
-  description?: string;
-  position: Position;
-  size: Size;
-  fill?: string;
-  stroke?: string;
+  readonly team?: string;
+  readonly description?: string;
+  readonly position: Position;
+  readonly size: Size;
+  readonly fill?: string;
+  readonly stroke?: string;
 }
 
 /**
@@ -102,21 +89,21 @@ export interface BoundedContext {
  * then decorate the respective ends.
  */
 export interface Relationship {
-  id: string;
+  readonly id: string;
   /** Upstream / first symmetric partner (a context id). */
-  from: string;
+  readonly from: string;
   /** Downstream / second symmetric partner (a context id). */
-  to: string;
-  pattern: RelationshipPattern;
+  readonly to: string;
+  readonly pattern: RelationshipPattern;
   /** Roles on the upstream end (asymmetric patterns only). */
-  upstreamRoles?: UpstreamRole[];
+  readonly upstreamRoles?: readonly UpstreamRole[];
   /** Roles on the downstream end (asymmetric patterns only). */
-  downstreamRoles?: DownstreamRole[];
-  label?: string;
+  readonly downstreamRoles?: readonly DownstreamRole[];
+  readonly label?: string;
   /** Free-text explanation of the integration, shown on hover in the editor. */
-  description?: string;
+  readonly description?: string;
   /** Free-text integration technology, e.g. "RESTful HTTP" (CML-compatible). */
-  implementationTechnology?: string;
+  readonly implementationTechnology?: string;
 }
 
 /** Current document schema version. Bump + add a migration when shape changes. */
@@ -127,8 +114,8 @@ export const DOCUMENT_VERSION = 1 as const;
  * exported images, and encoded into share URLs.
  */
 export interface CmDocument {
-  version: typeof DOCUMENT_VERSION;
-  title: string;
-  contexts: BoundedContext[];
-  relationships: Relationship[];
+  readonly version: typeof DOCUMENT_VERSION;
+  readonly title: string;
+  readonly contexts: readonly BoundedContext[];
+  readonly relationships: readonly Relationship[];
 }

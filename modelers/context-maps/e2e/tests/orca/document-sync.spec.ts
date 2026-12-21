@@ -5,7 +5,7 @@ import { openOrcaEditor, orcaTab } from "./support/orca.js";
 /**
  * The Orca editor's document sync against the stub's tab, which follows the rules of Orca's own
  * session: an agent's write to a clean tab reaches the canvas, one under unsaved edits is merged
- * with them by `mergeContextMapText`, a conflicting one leaves the user's draft and Orca's banner,
+ * with them by `contextMapsNotation.merge` (`ContextMapMerge`), a conflicting one leaves the user's draft and Orca's banner,
  * and the canvas owns undo.
  */
 const MAP = readFileSync(

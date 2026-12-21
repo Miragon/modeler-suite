@@ -37,13 +37,19 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./shortcuts": {
+      "types": "./dist/chrome/shortcuts.d.ts",
+      "import": "./dist/shortcuts.js"
+    },
     "./assets/context-maps.css": "./dist/context-maps.css",
+    "./theme/cd-tokens.generated.json": "./src/theme/cd-tokens.generated.json",
     "./package.json": "./package.json"
   },
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "src/theme/cd-tokens.generated.json"
   ],
   "publishConfig": {
     "access": "public"
@@ -57,6 +63,7 @@
   "dependencies": {
     "@miragon/context-maps-schema-model": "0.6.0",
     "@miragon/modeler-api": "2.0.0",
+    "@miragon/modeler-diagram-js": "0.0.0",
     "diagram-js-direct-editing": "3.6.0"
   },
   "peerDependencies": {

@@ -1,10 +1,3 @@
-/**
- * The notation legend's content — subdomain types, integration roles and relationship patterns —
- * driven entirely by the notation spec, so it can never drift from what the canvas draws. The
- * Miragon modeler shell renders it into its legend card (`legend.render`); the rows use the
- * shell's row classes, so they look like every other modeler's legend.
- */
-
 import {
   ALL_PATTERN_SPECS,
   ALL_SUBDOMAIN_SPECS,
@@ -12,7 +5,7 @@ import {
   UPSTREAM_ROLE_SPECS,
 } from "@miragon/context-maps-schema-model";
 import type { DownstreamRole, UpstreamRole } from "@miragon/context-maps-schema-model";
-import { contextIconSvg, relationshipIconSvg, roleChipSvg } from "../draw/palette-icons.js";
+import { contextIconSvg, relationshipIconSvg, roleChipSvg } from "../draw/index.js";
 
 export interface LegendRow {
   /** The 24px notation preview, as SVG markup (the palette's and the context pad's). */

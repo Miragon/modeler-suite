@@ -6,7 +6,7 @@
 [build]
   # The web app bundles the modeler's packages from source (Vite aliases, see apps/webapp/vite.config.ts)
   # and @miragon/modeler-api and @miragon/modeler-shell from their build.
-  command = "npm run build:shared && npm run context-maps build:webapp"
+  command = "npm run build:shared && npm run context-maps build && npm run context-maps build:webapp"
   publish = "modelers/context-maps/apps/webapp/dist"
   # Every push to the repository reaches every site; build only when the web app's inputs changed:
   # this modeler, the shared packages or the root install. Exit 0 skips the build; without a

@@ -13,7 +13,7 @@ const context = (id: string, label: string, x: number, y: number) => ({
  * relationship whose downstream conforms and whose upstream offers an Open Host Service (two
  * errors), and one with an ACL (a warning).
  */
-export const MAP_WITH_FINDINGS = {
+export const MAP_WITH_FINDINGS = Object.freeze({
   version: 1,
   title: "Findings",
   contexts: [
@@ -38,7 +38,7 @@ export const MAP_WITH_FINDINGS = {
       downstreamRoles: ["ACL"],
     },
   ],
-};
+});
 
 /** A Context Mapper file with a role the reader does not know and skips. */
 export const CML_WITH_UNKNOWN_ROLE = `ContextMap Shop {

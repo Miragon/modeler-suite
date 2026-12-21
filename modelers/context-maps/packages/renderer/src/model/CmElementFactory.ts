@@ -1,9 +1,3 @@
-/**
- * Creates diagram-js runtime elements carrying Context Maps markers: bounded
- * contexts (shapes) and relationships (connections), from canonical document
- * elements (import) or from scratch (palette / context-pad create).
- */
-
 import type ElementFactory from "diagram-js/lib/core/ElementFactory";
 import type { Point } from "diagram-js/lib/util/Types";
 import {
@@ -19,26 +13,13 @@ import type {
 } from "@miragon/context-maps-schema-model";
 import type { CmContext, CmRelationship } from "./di-types.js";
 
-/** `{ cmForeign }` when `source` carries keys this version does not know, else nothing. */
-function foreignAttributes(
-  source: object,
-  knownKeys: readonly string[],
-): { cmForeign?: Record<string, unknown> } {
-  const foreign = foreignFields(source, knownKeys);
-  return Object.keys(foreign).length > 0 ? { cmForeign: foreign } : {};
-}
-
 export default class CmElementFactory {
   static $inject = ["elementFactory"];
 
   constructor(private readonly elementFactory: ElementFactory) {}
 
-  // --- from canonical document elements (import) -------------------------
-
   createContext(ctx: BoundedContext): CmContext {
-    // Boxes are fixed-size on the canvas (no resize feature) — clamp legacy or
-    // hand-edited imports up to the notation minimum so the fixed name/team
-    // layout always fits inside the box.
+    // Boxes cannot be resized, so the fixed name and team layout needs the minimum.
     const spec = ctx.subdomainType ? SUBDOMAIN_TYPE_SPECS[ctx.subdomainType] : undefined;
     const minSize = spec?.minSize ?? { width: 120, height: 72 };
     return this.elementFactory.createShape({
@@ -54,7 +35,7 @@ export default class CmElementFactory {
       ...(ctx.description ? { description: ctx.description } : {}),
       ...(ctx.fill ? { fill: ctx.fill } : {}),
       ...(ctx.stroke ? { stroke: ctx.stroke } : {}),
-      ...foreignAttributes(ctx, CONTEXT_KEYS),
+      ...CmElementFactory.#foreignAttributes(ctx, CONTEXT_KEYS),
     } as Partial<CmContext>) as unknown as CmContext;
   }
 
@@ -78,18 +59,12 @@ export default class CmElementFactory {
       ...(rel.implementationTechnology
         ? { implementationTechnology: rel.implementationTechnology }
         : {}),
-      ...foreignAttributes(rel, RELATIONSHIP_KEYS),
+      ...CmElementFactory.#foreignAttributes(rel, RELATIONSHIP_KEYS),
     } as unknown as Partial<CmRelationship>) as unknown as CmRelationship;
   }
 
-  // --- fresh, not-yet-placed elements (palette / context-pad create) -----
-  //
-  // No explicit id: the element factory (CmDiagramElementFactory) assigns a
-  // collision-free model-style id (`ctx_…`).
-
   /** No type → an unclassified context (the pad's append action starts blank). */
   createNewContext(subdomainType?: SubdomainType, label?: string): CmContext {
-    // Every type shares one default size; generic serves as the neutral fallback.
     const size =
       (subdomainType ? SUBDOMAIN_TYPE_SPECS[subdomainType] : undefined)?.defaultSize ??
       SUBDOMAIN_TYPE_SPECS.generic.defaultSize;
@@ -100,5 +75,14 @@ export default class CmElementFactory {
       ...(subdomainType ? { subdomainType } : {}),
       cmLabel: label ?? "New Context",
     } as Partial<CmContext>) as unknown as CmContext;
+  }
+
+  /** `{ cmForeign }` when `source` carries keys this version does not know, else nothing. */
+  static #foreignAttributes(
+    source: object,
+    knownKeys: readonly string[],
+  ): { cmForeign?: Record<string, unknown> } {
+    const foreign = foreignFields(source, knownKeys);
+    return Object.keys(foreign).length > 0 ? { cmForeign: foreign } : {};
   }
 }

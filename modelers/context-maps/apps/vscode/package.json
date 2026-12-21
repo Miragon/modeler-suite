@@ -41,6 +41,11 @@
   ],
   "main": "./dist/extension.cjs",
   "type": "module",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/mapEditorOptions.ts",
+    "./package.json": "./package.json"
+  },
   "activationEvents": [
     "onCustomEditor:contextMaps.editor",
     "onCustomEditor:contextMaps.pngEditor"
@@ -312,7 +317,6 @@
     "context-maps-ide-editor": "0.1.9",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
-    "jsonc-parser": "3.3.1",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"
   },
