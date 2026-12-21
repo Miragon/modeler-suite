@@ -1,0 +1,67 @@
+{
+  "name": "@miragon/modeler-diagram-js",
+  "version": "0.0.0",
+  "description": "What every Miragon modeler on diagram-js shares: the edit lock, the property command, the palette toolbar and tooltip, the key scope and the contract's plumbing.",
+  "keywords": [
+    "modeler",
+    "diagram",
+    "diagram-js",
+    "palette",
+    "accessibility",
+    "miragon"
+  ],
+  "license": "MIT",
+  "funding": "https://github.com/sponsors/Miragon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Miragon/modeler-suite.git",
+    "directory": "packages/diagram-js"
+  },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
+  "homepage": "https://miragon.github.io/modeler-suite/platform/diagram-js",
+  "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shortcuts": {
+      "types": "./dist/shortcuts.d.ts",
+      "default": "./dist/shortcuts.js"
+    }
+  },
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup && tsc -p tsconfig.build.json",
+    "lint": "oxlint --type-aware --deny-warnings && npm run depcruise",
+    "publint": "publint",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --project unit",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
+    "test:browser": "vitest run --project browser"
+  },
+  "dependencies": {
+    "@miragon/modeler-api": "2.0.0"
+  },
+  "peerDependencies": {
+    "diagram-js": "^15.28.0",
+    "didi": "^11.0.0 || ^12.0.0"
+  },
+  "devDependencies": {
+    "diagram-js": "15.30.1",
+    "didi": "12.0.0",
+    "jsdom": "31.0.0"
+  }
+}

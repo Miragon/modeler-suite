@@ -111,6 +111,7 @@ const kit = miragonDocs({
       items: [
         { text: "Modeler API", link: "/platform/api" },
         { text: "Modeler shell", link: "/platform/shell" },
+        { text: "diagram-js kit", link: "/platform/diagram-js" },
         { text: "Shell implementation notes", link: "/shell/implementation-notes" },
       ],
     },

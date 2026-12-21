@@ -95,6 +95,16 @@
           "type": "json",
           "path": "/packages/confluence/package.json",
           "jsonpath": "$.dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/packages/diagram-js/package.json",
+          "jsonpath": "$.dependencies['@miragon/modeler-api']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/diagram-js'].dependencies['@miragon/modeler-api']"
         }
       ]
     },
@@ -446,6 +456,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/wardley-maps/apps/confluence'].dependencies['@miragon/modeler-shell']"
+        }
+      ]
+    },
+    "packages/diagram-js": {
+      "component": "modeler-diagram-js",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['packages/diagram-js'].version"
         }
       ]
     },
