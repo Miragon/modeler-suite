@@ -92,7 +92,7 @@ jobs:
             | select(.value != $root)
             | "\(input_filename): \(.key) \(.value), the root pins playwright \($root)"
 
-  # The lint (ESLint and type check) and unit tests of the shared packages and the repository's own
+  # The lint (Oxlint and type check) and unit tests of the shared packages and the repository's own
   # tests (test:plugin), which read files of every modeler, the docs and .github: run on every
   # change, so no path rule has to know them.
   shared-test:
@@ -110,7 +110,8 @@ jobs:
       - run: npm run package -w extensions/modeler-collection
 
   # The shell's DOM code that needs a real browser (the PNG export of ./export, the palette skin's
-  # focus across a rebuild and its armed tools), in Chromium and WebKit.
+  # focus across a rebuild and its armed tools), in Chromium and WebKit, and the diagram-js kit's
+  # commands on a drawn canvas, in Chromium.
   shared-test-browser:
     needs: changes
     if: needs.changes.outputs.shared == 'true'

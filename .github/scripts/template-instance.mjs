@@ -34,6 +34,7 @@ const vendoredThemeFiles = ["cd-tokens.generated.css", "cd-tokens.generated.json
 const sharedPackages = [
   { name: "@miragon/modeler-api", directory: "packages/api" },
   { name: "@miragon/modeler-shell", directory: "packages/shell" },
+  { name: "@miragon/modeler-diagram-js", directory: "packages/diagram-js" },
 ];
 
 const target = process.argv[2] ? resolve(process.argv[2]) : undefined;

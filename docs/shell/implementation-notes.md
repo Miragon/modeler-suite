@@ -316,7 +316,7 @@ the real one (usage in the [shell README](../../packages/shell/README.md#smoke-t
 - **Playwright, not `runTests`.** `runTests` cannot reach the webview's DOM. The driver downloads VS
   Code with `@vscode/test-electron` (3.1.0 or later for the renamed macOS executable) and drives it
   with `_electron.launch` through the two webview frames.
-- **Cache.** VS Code goes to the OS cache directory, outside every repository (ESLint would lint a
+- **Cache.** VS Code goes to the OS cache directory, outside every repository (a linter would walk a
   `.vscode-test` folder). Parallel runs download into private folders and move the result into the
   cache with one `rename`, so they never delete each other's install.
 - **Clean profile.** Temporary user data and extensions directories, no welcome page, no automatic

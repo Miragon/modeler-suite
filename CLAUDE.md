@@ -1,10 +1,10 @@
 # CLAUDE.md
 
 The Miragon modeler suite: the collaborative-modeler contract `@miragon/modeler-api`, the shared
-chrome `@miragon/modeler-shell`, the kit of every operations package `@miragon/modeler-operations`,
-and the modelers built on them: seven notations (Wardley Maps, Event Storming, Team Topologies,
-Context Maps, Value Chain, C4 model, Business Model Canvas) and the board. Each of the seven is one
-notation on
+chrome `@miragon/modeler-shell`, the diagram-js kit `@miragon/modeler-diagram-js`, the kit of every
+operations package `@miragon/modeler-operations`, and the modelers built on them: seven notations
+(Wardley Maps, Event Storming, Team Topologies, Context Maps, Value Chain, C4 model, Business Model
+Canvas) and the board. Each of the seven is one notation on
 [diagram-js](https://github.com/bpmn-io/diagram-js) (MIT): DOM-free model packages, a renderer, a
 web app and a VS Code extension. The board is a canvas of a repository's own files on
 [React Flow](https://github.com/xyflow/xyflow) (MIT) that shows the models of the seven in place,
@@ -21,6 +21,7 @@ special to its notation (packages, DSL or file format, renderer architecture, te
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/api`                    | `@miragon/modeler-api`: the contract and its conformance kit, 0 runtime dependencies                                                                                             | [README](packages/api/README.md)                                                                                                |
 | `packages/shell`                  | `@miragon/modeler-shell`: chrome, shell conformance kit, VS Code smoke driver                                                                                                    | [README](packages/shell/README.md), [API](packages/shell/API.md)                                                                |
+| `packages/diagram-js`             | `@miragon/modeler-diagram-js`: what every diagram-js renderer shares (edit lock, property command, palette toolbar and tooltip, key scope, contract plumbing)                    | [README](packages/diagram-js/README.md)                                                                                         |
 | `packages/operations`             | `@miragon/modeler-operations`: the engine kit, the reading kit and the engine conformance kit every operations package builds on, moved as measured from designIQ                | [README](packages/operations/README.md)                                                                                         |
 | `modelers/wardley-maps`           | Wardley Maps, `.wmap` / `.owm`                                                                                                                                                   | [CLAUDE.md](modelers/wardley-maps/CLAUDE.md)                                                                                    |
 | `modelers/event-storming`         | Event Storming, `.storm`                                                                                                                                                         | [CLAUDE.md](modelers/event-storming/CLAUDE.md)                                                                                  |
@@ -35,8 +36,8 @@ special to its notation (packages, DSL or file format, renderer architecture, te
 | `.claude-plugin/marketplace.json` | the suite's one Claude plugin marketplace (`modeler-suite`)                                                                                                                      |                                                                                                                                 |
 | `.miragon/brand.json`             | the suite's one brand-lint config (see [Design system](#design-system-mandatory))                                                                                                |                                                                                                                                 |
 | `.miragon/product-shots.yaml`     | the store images (VS Code Marketplace, Orca) made with the `miragon-brand:product-shots` skill                                                                                   | [CONTRIBUTING](CONTRIBUTING.md#store-images)                                                                                    |
-| `tooling/`                        | the ESLint and dependency-cruiser presets every modeler's config calls                                                                                                           |                                                                                                                                 |
-| `test/`                           | repository-level checks: modeler-kit drift, modeler boundaries, Dependabot auto-merge, brand-lint config, CI path decisions                                                      |                                                                                                                                 |
+| `tooling/`                        | the Oxlint and dependency-cruiser presets every modeler's config calls                                                                                                           |                                                                                                                                 |
+| `test/`                           | repository-level checks: modeler-kit drift, modeler boundaries, the dependency-cruiser rules' guards, Dependabot auto-merge, brand-lint config, CI path decisions                |                                                                                                                                 |
 | `docs/`                           | the VitePress docs site (https://miragon.github.io/modeler-suite/): [shell implementation notes](docs/shell/implementation-notes.md), [CI and releases](docs/ci-and-releases.md) | own npm project: `npm ci` and `npm run dev` in `docs/`; the Miragon docs kit comes from the npm package `@miragon/docs-starter` |
 
 Each modeler folder holds `packages/` (its npm libraries), `apps/webapp`, `apps/vscode`, `e2e/`
@@ -49,12 +50,13 @@ demo or screenshots yet.
 
 Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the repository root.
 
-- Setup: `npm ci`, then `npm run build:shared`. The modelers link `@miragon/modeler-api` and
-  `@miragon/modeler-shell` from this workspace and read their `dist`, so build them again after
-  changing them. `build:shared` builds `@miragon/modeler-operations` too, whose `test:dist` (part of
-  `npm test`) runs on its `dist`. Wardley Maps, Event Storming, Value Chain and C4 also resolve
-  their own packages from `dist` in their unit tests: `npm run <modeler> build` first. Team
-  Topologies, Context Maps, Business Model Canvas and the board consume their packages from source.
+- Setup: `npm ci`, then `npm run build:shared`. The modelers link `@miragon/modeler-api`,
+  `@miragon/modeler-shell` and `@miragon/modeler-diagram-js` from this workspace and read their
+  `dist`, so build them again after changing them. `build:shared` builds
+  `@miragon/modeler-operations` too, whose `test:dist` (part of `npm test`) runs on its `dist`.
+  Wardley Maps, Event Storming, Value Chain and C4 also resolve their own packages from `dist` in
+  their unit tests: `npm run <modeler> build` first. Team Topologies, Context Maps, Business Model
+  Canvas and the board consume their packages from source.
 - One modeler: `npm run <modeler> <script>` with the aliases `wardley-maps`, `event-storming`,
   `team-topologies`, `context-maps`, `value-chain`, `c4`, `business-model-canvas`, `board` (e.g.
   `npm run wardley-maps test`). All eight: `npm run modelers <script>`. One workspace:
@@ -68,22 +70,24 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   `modelers/<modeler>` would also select every workspace beneath it, and those without the script
   fail the run).
 - Per modeler: `build`, `build:webapp`, `build:vscode`, `package:vscode`, `typecheck`, `lint`
-  (ESLint + type check), `test` (Vitest unit), `test:browser` (Vitest in Chromium, the contract's
+  (Oxlint + type check), `test` (Vitest unit), `test:browser` (Vitest in Chromium, the contract's
   conformance kit), `test:e2e` (Playwright: the web app and the VS Code webview, the shell's kit;
   in the board its own specs instead), `test:vscode` and `test:vscode:docker` (the packed extension
   in a real VS Code), `depcruise`, `format`, `format:check`, `dev:webapp`, `dev:webapp:plain` (not
   in value-chain, business-model-canvas and board, whose `dev:webapp` is plain Vite), `dev:vscode`.
 - Root: `npm run build` (shared, modelers, apps), `npm test` (shared packages, the kit also on its
-  build, plugin drift test, every modeler's unit tests), `npm run lint` (`lint:shared`: ESLint and
-  the type check of the shared packages, then every modeler's `lint`), `npm run typecheck`,
-  `npm run format` / `format:check`, `npm run depcruise`, `npm run publint`, `npm run test:plugin`,
+  build, plugin drift test, every modeler's unit tests), `npm run lint` (`lint:shared`: Oxlint and
+  the type check of the shared packages and knip over the whole suite, then every modeler's
+  `lint`), `npm run typecheck`, `npm run format` / `format:check`, `npm run depcruise`,
+  `npm run knip` (files, dependencies and exports nobody uses, `knip.ts`), `npm run publint`,
+  `npm run test:plugin`,
   `npm run test:browser`, `npm run test:e2e`, `npm run package:vscode`.
 - **Never run `test:vscode` on the user's Mac**: it opens a VS Code window that takes the focus.
   Run `npm run <modeler> test:vscode:docker` (needs Docker, no window) or leave it to CI, and ask
   first if a real window is unavoidable. Its command is the shell's bin, which `npm ci` links only
   when `packages/shell/dist` exists: after a fresh `npm ci` and `npm run build:shared`, run
   `npm rebuild @miragon/modeler-shell` once.
-- The pre-commit hook runs lint-staged with the root config only (`--config package.json`: ESLint
+- The pre-commit hook runs lint-staged with the root config only (`--config package.json`: Oxlint
   and Prettier on staged files under the root `.prettierignore`, which keeps the new-modeler
   template's Markdown placeholders; the template's own config is for the repository it starts),
   `npm run lint` of every modeler whose files are staged and `npm run lint:shared` when `packages/`,
@@ -93,21 +97,33 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 
 ## Boundaries
 
+- **Architecture rules.** [docs/architecture/rules.md](docs/architecture/rules.md) holds the suite's
+  rules for packages (S1 to S6), folders (F1 to F4), classes and modules (C1 to C11) and tests
+  (T1): the modeler preset of `tooling/dependency-cruiser.cjs`, the Oxlint plugin
+  `tooling/oxlint-plugin-encapsulation.mjs` and the scans of `test/encapsulation.test.ts` and
+  `test/test-mapping.test.ts`, each probed by a guard test, and knip (`knip.ts`) for C9: no file,
+  dependency or export nobody uses. Every function in `src` has an owner, a class, but for a
+  workspace's entries, React components and hooks (C11); every test is named after the file of
+  `src` or the build script (`.mjs`) it tests (T1).
+  Every root meets every rule, with no list of known breaks: a new break fails `lint`, `depcruise`,
+  `npm run knip` or `npm run test:plugin`, so fix the code; a rule changes only with its guard test,
+  in the same commit. Where knip cannot see a use (a file a build reads by path, a binary of the
+  system), `knip.ts` names that one case with a comment that says why, never a broad ignore.
 - **DOM boundary (P1), per modeler.** These packages must never import `diagram-js` or DOM libraries
   (`tiny-svg`, `min-dom`) and never use `window` / `document`:
 
-  | Modeler               | DOM-free packages                   |
-  | --------------------- | ----------------------------------- |
-  | Wardley Maps          | `schema-model`, `dsl`, `transforms` |
-  | Event Storming        | `schema-model`, `dsl`, `transforms` |
-  | Team Topologies       | `schema-model`                      |
-  | Context Maps          | `schema-model`, `cml`               |
-  | Value Chain           | `schema-model`                      |
-  | C4 model              | `schema-model`, `dsl`, `layout`     |
-  | Business Model Canvas | `schema-model`, `dsl`               |
-  | Modeler Board         | `schema-model`, `files`             |
+  | Modeler               | DOM-free packages               |
+  | --------------------- | ------------------------------- |
+  | Wardley Maps          | `schema-model`, `dsl`           |
+  | Event Storming        | `schema-model`, `dsl`           |
+  | Team Topologies       | `schema-model`                  |
+  | Context Maps          | `schema-model`, `cml`           |
+  | Value Chain           | `schema-model`                  |
+  | C4 model              | `schema-model`, `dsl`, `layout` |
+  | Business Model Canvas | `schema-model`, `dsl`           |
+  | Modeler Board         | `schema-model`, `files`         |
 
-  ESLint (`no-restricted-imports` / `no-restricted-globals`) and dependency-cruiser enforce it, so a
+  Oxlint (`no-restricted-imports` / `no-restricted-globals`) and dependency-cruiser enforce it, so a
   violation fails `npm run <modeler> lint` and `npm run <modeler> depcruise`. Both configs come from
   the presets in `tooling/`; a modeler names its DOM-free packages once, in `modelerSuite` of its
   `package.json`, and adds only its own rules. `test/modeler-boundaries.test.ts`
@@ -120,21 +136,29 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   `packages/renderer/src/collaborative/`) and runs its conformance kit in `test:browser`; a skipped
   case or an advisory fails the run. The board deviates, with an end: it ships no viewer and binds
   the kit with seven pinned skips ([its guide](modelers/board/CLAUDE.md#tests)). The DOM-free
-  packages may import the contract's **types only**. The contract has no runtime dependencies; its
+  packages may import the contract's **types only**, but for a format package's notation entry
+  (`src/notation/`, the `NotationDescriptor` its `./notation` export gives the hosts), which builds
+  on the contract's merge functions and `ModelOutline`. The contract has no runtime dependencies; its
   laws, versioning and the rule for a new kit case are in
   [packages/api/README.md](packages/api/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Shell.** Only the apps (`apps/webapp`, `apps/vscode`) and the `e2e/` suites import
-  `@miragon/modeler-shell`; **no package under `modelers/*/packages/` does** (ESLint and
-  dependency-cruiser). A renderer hands the chrome structurally typed parts (menu entries, dialogs,
+- **Shell and kit.** Only the apps (`apps/webapp`, `apps/vscode`) and the `e2e/` suites import
+  `@miragon/modeler-shell`; **no package under `modelers/*/packages/` does** (Oxlint and
+  dependency-cruiser). A renderer takes what every diagram-js modeler shares (the edit lock, the
+  property command, the palette toolbar and tooltip, the key scope, the contract's plumbing) from
+  `@miragon/modeler-diagram-js`, never a copy of its own; the kit takes only types from the
+  contract and knows neither the shell nor a modeler (S5, its `.dependency-cruiser.cjs`, guarded
+  by `test/diagram-js-boundaries.test.ts`). A renderer hands the chrome structurally typed parts (menu entries, dialogs,
   legend rows, a read-only lock) and never the shell's own types. Both apps of every modeler mount
   the shell and run its conformance kit in the e2e projects `webapp` (`chromium` in Context Maps)
   and `vscode-webview`. The board deviates, with an end: under the shell it keeps a toolbar of its
   own, and its e2e projects run the board's own specs, not the kit
   ([its guide](modelers/board/docs/ide-editor.md#three-deviations-under-the-shell-each-with-an-end)). The
   shell itself has zero runtime dependencies and a DOM-free `src/core`;
-  `packages/shell/test/package-boundaries.test.ts` enforces both.
+  `test/shell-package-boundaries.test.ts` enforces the first, the shell's
+  `.dependency-cruiser.cjs` the second and its other layers, guarded by `test/shell-boundaries.test.ts`.
 - **Shared code changes reach every modeler at once.** The modelers pin the workspace's current
-  `@miragon/modeler-api` and `@miragon/modeler-shell` and npm links them, so a change in
+  `@miragon/modeler-api`, `@miragon/modeler-shell` and `@miragon/modeler-diagram-js` and npm links
+  them, so a change in
   `packages/` is live in all eight: rebuild (`npm run build:shared`) and run the affected modelers'
   `test:browser` (contract) or `test:e2e` (shell) before pushing, and `npm run test:browser:shared`
   (the shell's `./export` and palette skin in Chromium and WebKit) after a change to the shell.
@@ -146,7 +170,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   rules and `test/operations-boundaries.test.ts` probes them. The kit was moved from designIQ, so
   until each notation's swap (designIQ taking that notation's engine from the suite) the rule
   [moved as measured](modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured) covers
-  every file it copied: a line changes only for one of its seven reasons, a fix only with the
+  every file it copied: a line changes only for one of its eight reasons, a fix only with the
   owner's decision and a test that fails without it
   ([its README](packages/operations/README.md#moved-as-measured)).
   The operations packages' tests also run on Windows (CI job `operations-windows`).
@@ -179,15 +203,29 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   nothing to npm, so no host dedupes its packages, and its apps bundle them from source with exact
   `dependencies` only. Of the board, the schema model and the renderer are public; its files and
   host packages and its apps stay `private`.
-- The toolchain (TypeScript, Vitest, tsup, Vite, ESLint, Prettier, Playwright, …) is pinned once in
+- The toolchain (TypeScript, Vitest, tsup, Vite, Oxlint, Prettier, Playwright, …) is pinned once in
   the root `package.json`; a workspace declares only what it alone needs. Keep `@playwright/test` in the `e2e` workspaces and `playwright-core` in
   `apps/vscode` on the root `playwright` version.
+- A package built by tsup gets its declarations from `tsc -p tsconfig.build.json`, one `.d.ts`
+  per source file, so every relative import in its `src` names its `.js` (`import/extensions`
+  in Oxlint): a consumer on moduleResolution nodenext resolves the declarations only so. Where
+  its `exports` name a `.d.cts`, `tooling/cjs-declarations.mjs` writes it as a re-export of the
+  `.d.ts` beside it: a CommonJS consumer reads it on moduleResolution nodenext (TypeScript 5.8 or
+  later) or with `skipLibCheck`, as Node's require of an ES module allows. The suite is on TypeScript 7.1, whose native compiler
+  dependency-cruiser reads through `typescript/sync`; it reads none below 7.1, so never pin a
+  7.0. The renderers keep `vite-plugin-dts`, which reads TypeScript's JavaScript API from
+  `@typescript/typescript6`. The new-modeler template moves to 7.1 once its release is 7 days old.
 - A root `overrides` entry also lifts a transitive dependency past a security advisory when no
   release of what pulls it in accepts the fix yet: `minimatch` 11.0.12 for GHSA-g3hv-75wg-m249,
   which `@vscode/vsce` and release-please still hold on 10.x or older, and past the advisories of
   11.0.3 to 11.0.9. Drop it once they accept 11.x: `npm explain minimatch` names the range each one
   asks for (`npm ls` shows only the overridden version). `test/root-overrides.test.ts` keeps every
   override exact and the advisories out of the lockfile.
+- Supply chain (root `.npmrc`): npm installs no version younger than 7 days (`min-release-age`, as
+  Dependabot's cooldown), and no install script of a dependency runs unless `allowScripts` in the
+  root `package.json` names it (`strict-allow-scripts`, npm 12): today `esbuild`, `fsevents` and
+  `@vscode/vsce-sign` are denied, as none needs its script here. A new dependency with an install
+  script fails `npm ci` until it gets an entry there.
 - Adding one: `npm install <pkg> -w <workspace>` from the root, then check the exact version in
   `package.json` against `npm ls <pkg>`.
 
@@ -196,7 +234,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **Conventional Commits**, checked on the PR title: `feat`, `fix`, `chore`, `docs`, `refactor`,
   `ci`, `build`, `test`, `revert`. The scope names the area: a modeler (`wardley-maps`,
   `event-storming`, `team-topologies`, `context-maps`, `value-chain`, `c4`,
-  `business-model-canvas`, `board`), `api`, `shell`, `operations` or `plugin`, e.g.
+  `business-model-canvas`, `board`), `api`, `shell`, `diagram-js`, `operations` or `plugin`, e.g.
   `feat(wardley-maps): add an inertia decorator`.
 - **Every commit is GPG-signed** (`git commit -S`); after rewriting history, sign again
   (`git rebase -S`).
@@ -245,17 +283,18 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
 - The official notation colours of Team Topologies (`notation.ts` in its `schema-model`) stay as
   they are, for fidelity to the official templates. Its strokes below 3:1 on the canvas ground are
   an accepted exception, recorded in guide §10.6 since release 1.22.0; the modeler's
-  `notation-contrast` test lists them exactly. The notation colours of Context Maps (`notation.ts`
+  `underlay` test lists them exactly. The notation colours of Context Maps (`notation-spec.ts`
   in its `schema-model`) follow conventions, not a template, so they may be tuned for contrast:
-  text 4.5:1 and lines 3:1, no exception, checked by its `notation-contrast` tests. A document
-  serializes only an element's optional `fill` / `stroke` override, never a notation colour. C4
-  draws its default look in the roles only, as Structurizr's own default is monochrome; its Model
-  menu entry "Apply C4 colours" writes the classic C4 palette, tuned for text 4.5:1 and lines 3:1
-  (`C4_COLOUR_STYLES` in `notation.ts` of its `schema-model`, checked by its `notation-contrast`
-  tests), as Structurizr tag styles into the user's own `views { styles }`. That is a self-set
-  colour (guide §10.6), and new workspaces carry the same block from the start, as every other
-  modeler shows its notation colours; a workspace without styles is drawn in the roles. The design
-  system covers everything else.
+  text 4.5:1 and lines 3:1, no exception, checked by its colour tests (`contextColours`,
+  `relationshipColours`, `palette-icons`) and `ContextMapsRenderer.browser`. A document serializes
+  only an element's optional `fill` / `stroke` override, never a notation colour. C4 draws its
+  default look in the roles only, as Structurizr's own default is monochrome; its Model menu entry
+  "Apply C4 colours" writes the classic C4 palette, tuned for text 4.5:1 and lines 3:1
+  (`C4_COLOUR_STYLES` in `notation.ts` of its `schema-model`, checked by its `notation` test and the
+  renderer's `colour.browser` test), as Structurizr tag styles into the user's own
+  `views { styles }`. That is a self-set colour (guide §10.6), and new workspaces carry the same
+  block from the start, as every other modeler shows its notation colours; a workspace without
+  styles is drawn in the roles. The design system covers everything else.
 - Each modeler's `CLAUDE.md` names its reference files and drift tests.
 - The root [`.miragon/brand.json`](.miragon/brand.json) turns on the plugin's brand-lint hook: after
   every file Claude writes or edits, it reports each hard finding back to Claude, which fixes it
@@ -306,10 +345,19 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
 - Write comments only when explicitly requested. Otherwise write self-explanatory code: descriptive
   function and parameter names, no abbreviations.
 - If comments are needed, make them **why**-driven, not **how**.
-- ESLint holds the sources (not the tests) of every modeler and the shared packages to complexity
-  40, depth 6, 150 lines per function and 1000 lines per file (`complexityRatchet` in
-  `tooling/eslint.mjs`, the lines without blanks and comments). A file that was over a limit when
-  it came keeps a ceiling of its own in its `eslint.config.js` (`grandfatheredCeilings`), at the
+- Oxlint is the one linter (`tooling/oxlint.mjs`, an `oxlint.config.ts` per root; Prettier
+  formats). Each root's `lint` runs it with `--type-aware` (`oxlint-tsgolint`, which reads the
+  tsconfigs by TypeScript 7's rules): the category correctness and what ESLint's and
+  typescript-eslint's recommended sets add, `no-floating-promises`, `no-misused-promises` and
+  `await-thenable`; the type-aware rules of correctness whose findings were idioms here are off,
+  each under a comment that says why. A directive that turns a rule off says why
+  (`// oxlint-disable-next-line <rule> -- <why>`), which `test/suite-architecture.test.ts` checks.
+- Oxlint holds the sources (not the tests) of every modeler and the shared packages to complexity
+  25, depth 6, 100 lines per function, 500 lines per file and four parameters, and allows no class
+  of static members alone, private ones included (`sourceLimits` in `tooling/oxlint.mjs`, the lines without blanks and
+  comments). A constructor that didi injects by position keeps its parameters behind
+  `// oxlint-disable-next-line max-params -- didi injects the services by position`. A file that was over a limit when
+  it came keeps a ceiling of its own in its `oxlint.config.ts` (`grandfatheredCeilings`), at the
   size it had: lower it when a change shrinks the file, never raise it, and split a function or a
   file instead of adding a ceiling.
 - A parser's findings carry a `code` that hosts switch on, named `<subject>-<problem>` with a

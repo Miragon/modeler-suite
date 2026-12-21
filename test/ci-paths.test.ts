@@ -100,7 +100,7 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["modelers/wardley-maps/docs/example/tea.owm", NOTHING],
   ["modelers/wardley-maps/vitest.config.ts", modeler("wardley-maps")],
   ["modelers/wardley-maps/package.json", modeler("wardley-maps")],
-  ["modelers/wardley-maps/eslint.config.js", modeler("wardley-maps")],
+  ["modelers/wardley-maps/oxlint.config.ts", modeler("wardley-maps")],
   [
     "modelers/wardley-maps/plugins/wardley-maps-modeler/.claude-plugin/plugin.json",
     modeler("wardley-maps"),
@@ -140,6 +140,7 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["modelers/wardley-maps/docs/packages/operations/notes.md", NOTHING],
   ["modelers/wardley-maps/apps/operations/src/index.ts", modeler("wardley-maps")],
   ["packages/shell/README.md", EVERYTHING],
+  ["packages/diagram-js/src/index.ts", EVERYTHING],
   [".github/workflows/ci.yml", EVERYTHING],
   [".github/workflows/vscode-smoke.yml", EVERYTHING],
   [".github/workflows/orca-smoke.yml", EVERYTHING],

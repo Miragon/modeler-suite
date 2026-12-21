@@ -9,8 +9,8 @@ import { miragonDocs } from "@miragon/docs-starter";
 // The listing's own module, from source: the docs install no workspace package, and this module
 // imports nothing, so a modeler page describes its app as the app's head does.
 import {
+  ListingMarkup,
   parseWebListing,
-  softwareApplication,
 } from "../../packages/shell/src/core/web-listing/listing.ts";
 
 const repositoryBlobUrl = "https://github.com/Miragon/modeler-suite/blob/main/";
@@ -41,7 +41,9 @@ function describeModelerApp(pageData: PageData): void {
   const manifest = JSON.parse(
     readFileSync(new URL(`../../modelers/${modeler}/package.json`, import.meta.url), "utf8"),
   ) as { modelerSuite: { listing: unknown } };
-  const json = JSON.stringify(softwareApplication(parseWebListing(manifest.modelerSuite.listing)));
+  const json = JSON.stringify(
+    new ListingMarkup(parseWebListing(manifest.modelerSuite.listing)).softwareApplication(),
+  );
   pageData.frontmatter.head = [
     ...(pageData.frontmatter.head ?? []),
     // VitePress writes a script's content raw: "<" escaped, so no value ends it.
@@ -120,6 +122,8 @@ const kit = miragonDocs({
       items: [
         { text: "Build from source", link: "/build-from-source" },
         { text: "CI and releases", link: "/ci-and-releases" },
+        { text: "Architecture rules", link: "/architecture/rules" },
+        { text: "Playbook: one modeler to the rules", link: "/architecture/playbook" },
       ],
     },
   ],

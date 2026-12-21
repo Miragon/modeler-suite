@@ -54,9 +54,10 @@ that cannot be fetched run everything; so does any path no rule names.
 
 - **Always** (`format-check`, `pin-check`, `shared-test`, `dependency-review`): Prettier over the
   whole suite; exact pins in every `package.json` and every Playwright pin equal to the root's;
-  ESLint of modeler-api, modeler-shell, modeler-confluence and modeler-operations (the last two with
-  their dependency rules), the type check of each and of the root tests, their unit tests (the
-  kit's on its sources and then on its build, `test:dist`) plus `test:plugin`
+  Oxlint of modeler-api, modeler-shell, modeler-diagram-js, modeler-operations and
+  modeler-confluence, the type check of each and of the root tests and knip over the whole suite,
+  their unit tests (the operations kit's on its sources and then on its build, `test:dist`) plus
+  `test:plugin`
   (the repository-level checks in `test/`: the modeler-kit and release-config drift tests, the
   manifests and skills of every plugin in the marketplace, every modeler's boundaries, the
   Dependabot auto-merge workflow, the path decisions of `ci-paths.sh` and the verdict of `ci-ok`),
@@ -66,14 +67,14 @@ that cannot be fetched run everything; so does any path no rule names.
   Playwright image of the root's `playwright` pin); the shell's Playwright suite in four shards,
   each of which runs a quarter of the other tests and then a quarter of the saboteurs that run the
   whole kit (sharded together, those all fell into one shard).
-- **Per modeler**, a matrix over the modelers the change reaches: `modeler-check` (ESLint, type
+- **Per modeler**, a matrix over the modelers the change reaches: `modeler-check` (Oxlint, type
   check, dependency-cruiser, build, unit tests, web app build and `check:build`, VSIX via
   `package:vscode`), `modeler-test-browser` and `modeler-e2e` (in the Playwright image of the
   root's `playwright` pin). Every job builds the shared packages first. The Node version is the
   floor of the root's `engines.node`, raised to the modeler's own (Node 24.15.0 for context-maps).
 - **Template** (`template`): a modeler created from the new-modeler template, to run what nothing
   else runs. The shared packages are built and packed as they are published (`npm pack` of
-  `packages/api` and `packages/shell`, so a release pull request tests the unreleased versions),
+  `packages/api`, `packages/shell` and `packages/diagram-js`, so a release pull request tests the unreleased versions),
   `.github/scripts/template-instance.mjs` writes the template into a folder of the runner with the
   skill's `new-modeler.mjs`, copies the vendored `cd-tokens.generated.*` and `cd-canvas.css` of
   Event Storming's renderer into it (the template has none), points every dependency on the shared
@@ -94,7 +95,7 @@ that cannot be fetched run everything; so does any path no rule names.
   modeler's operations package joins the job's step as it lands; a change under
   `packages/operations/` or `modelers/<m>/packages/operations/` starts it (decision 10 of
   [#755](https://github.com/Miragon/modeler-suite/issues/755)).
-- **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
+- **Confluence** (`confluence`): `@miragon/modeler-confluence` (Oxlint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
 - **Docs** (`docs`): the VitePress site in `docs/` as [`docs.yml`](../.github/workflows/docs.yml)
   deploys it from `main`: a build with the Miragon docs kit (`@miragon/docs-starter`), which fails
   on a dead link.
@@ -144,14 +145,13 @@ or Orca release can break them without a change here. A failure opens, or commen
 [release-please](https://github.com/googleapis/release-please) keeps one release pull request,
 `chore: release main`, for the whole suite. Every package keeps its own version, changelog and tag:
 
-| Component path                                          | Component (tag `<component>-v<version>`)             | Publishes                              |
-| ------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------- |
-| `packages/api`, `packages/shell`, `packages/diagram-js` | `modeler-api`, `modeler-shell`, `modeler-diagram-js` | npm                                    |
-| `packages/operations`                                   | `modeler-operations`                                 | npm                                    |
-| `modelers/<m>/packages/<p>`                             | `<m>-<p>`, e.g. `wardley-renderer`                   | npm                                    |
-| `modelers/<m>/apps/vscode`                              | `<m>-vscode`                                         | VS Code Marketplace, Open VSX          |
-| `modelers/<m>/apps/webapp`                              | `<m>-webapp`                                         | nothing (Netlify deploys `main`)       |
-| `modelers/team-topologies`                              | `team-topologies`                                    | its two npm packages and its extension |
+| Component path                                                                 | Component (tag `<component>-v<version>`)                                   | Publishes                              |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | -------------------------------------- |
+| `packages/api`, `packages/shell`, `packages/diagram-js`, `packages/operations` | `modeler-api`, `modeler-shell`, `modeler-diagram-js`, `modeler-operations` | npm                                    |
+| `modelers/<m>/packages/<p>`                                                    | `<m>-<p>`, e.g. `wardley-renderer`                                         | npm                                    |
+| `modelers/<m>/apps/vscode`                                                     | `<m>-vscode`                                                               | VS Code Marketplace, Open VSX          |
+| `modelers/<m>/apps/webapp`                                                     | `<m>-webapp`                                                               | nothing (Netlify deploys `main`)       |
+| `modelers/team-topologies`                                                     | `team-topologies`                                                          | its two npm packages and its extension |
 
 for `<m>` in event-storming, context-maps, value-chain and c4; Wardley Maps lives in
 `modelers/wardley-maps` and keeps its released components `wardley-<p>`, `wardley-vscode` and

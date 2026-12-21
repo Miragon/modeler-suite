@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { expectProbes } from "./support/depcruise-probes";
+import { expectProbes } from "./support/dependency-cruiser-probes";
 
 /**
  * Guards the dependency-cruiser rules of the Confluence app: each rule gets a probe file with an
@@ -61,6 +61,11 @@ describe("@miragon/modeler-confluence's layers", () => {
         code: 'import "../core/model-id.js";',
         rule: "folder-public-api",
       },
+      {
+        file: "src/core/probe-test.ts",
+        code: 'import "../../test/support.ts";',
+        rule: "test-code-only-in-tests",
+      },
       { file: "src/browser/probe-forge.ts", code: 'import "@forge/bridge";', rule: "no-forge" },
       {
         file: "src/core/probe-notation.ts",
@@ -73,6 +78,14 @@ describe("@miragon/modeler-confluence's layers", () => {
         rule: "no-circular",
       },
       { file: "src/core/probe-cycle-b.ts", code: 'import "./probe-cycle-a.js";' },
+      {
+        file: "src/probe-folder-a/index.ts",
+        code: 'import "../probe-folder-b/index.js";',
+        rule: "no-folder-cycle",
+        from: "src/probe-folder-a",
+      },
+      { file: "src/probe-folder-b/index.ts", code: "export {};" },
+      { file: "src/probe-folder-b/back.ts", code: 'import "../probe-folder-a/index.js";' },
       {
         file: "src/server/probe-allowed.ts",
         code: 'import "../core/index.js";\nimport "../confluence/index.js";',
