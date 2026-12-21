@@ -1,4 +1,4 @@
-import { defaultMessages, isTextField, isUndoRedoKey, matchChromeKey } from "../core/index.js";
+import { KeyPress, defaultMessages, isTextField } from "../core/index.js";
 import type { ShellHandle } from "../dom/index.js";
 import { PaletteSkin, type PaletteEntryLike } from "./palette-skin.js";
 import type {
@@ -14,7 +14,7 @@ import type {
 export const SHELL_SERVICE = "modelerShell";
 
 /** Above `KeyboardBindings` and the modelers' keyboard modules (default priority 1000). */
-export const KEYBOARD_PRIORITY = 2000;
+const KEYBOARD_PRIORITY = 2000;
 
 /** Ahead of every default-priority `palette.trigger` listener, so the read-only veto comes first. */
 const TRIGGER_PRIORITY = 2000;
@@ -248,9 +248,9 @@ export class ShellDiagramService {
     if (!event) return undefined;
     // `false` keeps every other diagram-js listener off the key without preventing it: in a text
     // field the field keeps it, behind the web app's start screen the browser zooms the page.
-    if (matchChromeKey(event))
+    if (KeyPress.of(event).chromeKey())
       return !isTextField(event.target) && this.shell?.isEmptyStateShown?.() !== true;
-    if (this.shell && !this.canvasOwnsHistory && isUndoRedoKey(event)) return false;
+    if (this.shell && !this.canvasOwnsHistory && KeyPress.of(event).isUndoRedo()) return false;
     return undefined;
   };
 
@@ -271,25 +271,25 @@ export class ShellDiagramService {
     this.droppedTool = undefined;
     for (const [name, listener] of this.subscriptions.splice(0)) this.eventBus.off(name, listener);
   }
-}
 
-/** The service of `shellModule` in `diagram`; throws when the modeler was built without it. */
-export function shellServiceOf(diagram: InjectorLike): ShellDiagramService {
-  let service: unknown;
-  try {
-    service = diagram.get<unknown>(SHELL_SERVICE);
-  } catch {
-    service = undefined;
+  /** The service of `shellModule` in `diagram`; throws when the modeler was built without it. */
+  static of(diagram: InjectorLike): ShellDiagramService {
+    let service: unknown;
+    try {
+      service = diagram.get<unknown>(SHELL_SERVICE);
+    } catch {
+      service = undefined;
+    }
+    if (!ShellDiagramService.is(service)) {
+      throw new Error(
+        "@miragon/modeler-shell: connectDiagramJs needs shellModule in the modeler's modules (additionalModules: [shellModule])",
+      );
+    }
+    return service;
   }
-  if (!isShellService(service)) {
-    throw new Error(
-      "@miragon/modeler-shell: connectDiagramJs needs shellModule in the modeler's modules (additionalModules: [shellModule])",
-    );
-  }
-  return service;
-}
 
-// Duck-typed rather than `instanceof`, so a shellModule from the CJS build connects to the ESM one.
-function isShellService(value: unknown): value is ShellDiagramService {
-  return typeof (value as Partial<ShellDiagramService> | null)?.attachShell === "function";
+  // Duck-typed rather than `instanceof`, so a shellModule from the CJS build connects to the ESM one.
+  private static is(value: unknown): value is ShellDiagramService {
+    return typeof (value as Partial<ShellDiagramService> | null)?.attachShell === "function";
+  }
 }

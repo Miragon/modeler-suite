@@ -1,6 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { EMPTY_BOARD, withExampleInserted } from "../../../apps/ide-editor/src/examples.js";
-import { openWebview, postedMessages } from "./support/webview.js";
+import { VsCodeWebviewPage } from "@miragon/modeler-shell/testing";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+const EMPTY_BOARD = eventStormingNotation.newModelText("New board");
+const withExampleInserted = eventStormingNotation.withExampleInserted;
 
 /**
  * The webview and the extension's document plumbing (`registerModelerEditor` of the shell, with the
@@ -41,18 +44,11 @@ function sticky(page: Page, id: string): Locator {
   return page.locator(`.cd-shell-canvas .djs-shape[data-element-id="${id}"]`);
 }
 
-async function openMenu(page: Page): Promise<Locator> {
-  await page.locator('[data-chrome="menu"]').click();
-  const dropdown = page.locator('.cd-shell-menu[role="menu"]');
-  await expect(dropdown).toBeVisible();
-  return dropdown;
-}
-
 test.describe("VS Code webview: the document both ways", () => {
   test("a move on the canvas rewrites only its sticky's line, and neither its echo nor a save comes back", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, text: BOARD });
+    await new VsCodeWebviewPage(page).open({ host: true, text: BOARD });
     expect(await canvasText(page)).toBe(BOARD);
     const box = (await sticky(page, "event_order_placed").boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -76,7 +72,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a change in the text editor reaches the canvas, which writes nothing back", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, text: BOARD });
+    await new VsCodeWebviewPage(page).open({ host: true, text: BOARD });
     await page.evaluate((text) => {
       const { host, document } = window.vscodeHost!;
       host.replaceText(document, text);
@@ -89,7 +85,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a change of formatting only, as insertFinalNewline on a save, leaves the canvas as it is", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, text: BOARD.trimEnd() });
+    await new VsCodeWebviewPage(page).open({ host: true, text: BOARD.trimEnd() });
     await sticky(page, "event_order_placed").click();
     const shapeBefore = await page.evaluateHandle(() =>
       window
@@ -141,14 +137,16 @@ test.describe("VS Code webview: the document both ways", () => {
         .moveElements([shape], { x: 0, y: 0 });
     });
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect((await postedMessages(page)).filter((message) => message.type === "edit")).toEqual([]);
+    expect(
+      (await new VsCodeWebviewPage(page).posted()).filter((message) => message.type === "edit"),
+    ).toEqual([]);
   });
 
   test("undo and redo in VS Code take the canvas back and forth, one canvas change per step", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, text: BOARD });
-    const dropdown = await openMenu(page);
+    await new VsCodeWebviewPage(page).open({ host: true, text: BOARD });
+    const dropdown = await new VsCodeWebviewPage(page).openMenu();
     for (const level of ["process", "design"]) {
       await dropdown.locator(`[data-menu-value="${level}"]`).click();
       await expect.poll(() => documentText(page)).toMatch(new RegExp(`^level ${level}$`, "m"));
@@ -172,7 +170,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("Insert example is one edit the canvas imports and fits, and one undo step", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, board: "empty" });
+    await new VsCodeWebviewPage(page).open({ host: true, document: "empty" });
     const hint = page.locator(".cd-shell-hint");
     await hint.locator(".cd-shell-hint-action").click();
 
@@ -196,11 +194,11 @@ test.describe("VS Code webview: the document both ways", () => {
   test("an edit VS Code refuses, as for a read-only file, takes the canvas back to the document", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, text: BOARD });
+    await new VsCodeWebviewPage(page).open({ host: true, text: BOARD });
     await page.evaluate(() => {
       window.vscodeHost!.document.readOnly = true;
     });
-    const dropdown = await openMenu(page);
+    const dropdown = await new VsCodeWebviewPage(page).openMenu();
     await dropdown.locator('[data-menu-value="process"]').click();
 
     await expect.poll(() => postedTypes(page)).toContain("update");

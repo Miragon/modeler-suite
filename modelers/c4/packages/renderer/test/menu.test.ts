@@ -1,16 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import type { MenuGroups, ShellHandle, openShellDialog } from "@miragon/modeler-shell";
 import type { ViewEntry } from "@miragon/c4-schema-model";
-import type { InspectorSlot } from "../src/inspector/Inspector.js";
 import {
   SHORTCUTS_KEY,
   c4Menu,
   diagramMenu,
   type C4MenuModeler,
   type DiagramMenuEntry,
-} from "../src/menu/menu.js";
-import { diagramShortcuts } from "../src/menu/shortcuts.js";
-import type { DialogChrome, OpenDialog } from "../src/navigation/types.js";
+  diagramShortcuts,
+} from "../src/menu/index.js";
 
 const MESSAGES = {
   zoomIn: "Zoom in",
@@ -260,20 +257,5 @@ describe("the diagram menu", () => {
       { action: "Open…", keys: ["⌘O"] },
       { action: "Export as .c4", keys: ["⌘S"] },
     ]);
-  });
-});
-
-describe("the parts the apps hand the shell, and the shell's parts the renderer takes", () => {
-  it("fit structurally: the menu, the dialog opener and the inspector slot", () => {
-    const { modeler } = fakeModeler(view("Landscape", "systemLandscape"));
-    const groups: MenuGroups = c4Menu({ modeler, exports: EXPORTS, showKeyboardShortcuts() {} });
-    const opener = (open: typeof openShellDialog): OpenDialog => open;
-    const chrome = (shell: ShellHandle, open: typeof openShellDialog): DialogChrome => ({
-      container: shell.root,
-      openDialog: open,
-    });
-    const slot = (shell: ShellHandle): InspectorSlot | undefined => shell.inspector;
-    expect(groups.model).toHaveLength(8);
-    expect([opener, chrome, slot].every((check) => typeof check === "function")).toBe(true);
   });
 });

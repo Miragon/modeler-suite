@@ -6,4 +6,4 @@ export const labelEditingModule: ModuleDeclaration = {
   labelEditing: ["type", LabelEditing],
 };
 
-export { default as LabelEditing, type OpenLabelEdit } from "./LabelEditing.js";
+export { default as LabelEditing } from "./LabelEditing.js";

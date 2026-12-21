@@ -1,35 +1,25 @@
 import * as vscode from "vscode";
 import { PNG_VIEW_TYPE } from "./commands.js";
-import { documentDiagnostics, problemCounts } from "./diagnostics.js";
+import type { TopologyDiagnosticsLike } from "./diagnostics.js";
+import { EMPTY_DIAGRAM } from "./diagramEditorOptions.js";
 import type { DiagramPanels } from "./diagramPanels.js";
-import { EMPTY_MAP, withExampleInserted } from "team-topologies-ide-editor/examples";
-import { exportImage } from "./exportImage.js";
-import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "team-topologies-ide-editor/png";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+import { ImageExport } from "./exportImage.js";
+import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "@miragon/team-topologies-schema-model";
 import type { HostToWebview, WebviewToHost } from "./protocol.js";
 
 /** The warning of a PNG whose labels came out in the system sans (the webview says so). */
 const FONT_FALLBACK_SAVED = "Saved the PNG in a system font. Geist couldn't be embedded.";
 
-/** The embedded document has no text editor; its problems point at the start of the file. */
-const START_OF_FILE = { positionAt: () => new vscode.Position(0, 0) };
-
-/**
- * How long to wait for the webview's rasterized PNG before the save aborts. Generously sized:
- * rasterizing large diagrams on slow machines must not abort falsely (a timeout leaves the document
- * "dirty" -> the user can save again, nothing is lost).
- */
+/** Long enough for a large diagram on a slow machine; a timeout leaves the document dirty. */
 const PNG_TIMEOUT_MS = 60_000;
 
-/**
- * In-memory model of a `.tt.png`/`.ttm.png` file. The source of truth is the native JSON (`text`);
- * on disk lives a rendered PNG with the JSON embedded as a tEXt chunk.
- */
+/** A `.tt.png`/`.ttm.png` file: the JSON text, written as a PNG that embeds it in a tEXt chunk. */
 class TtPngDocument implements vscode.CustomDocument {
-  text: string;
-  /** Originated from an empty/new file -> mark "dirty" once on the first `ready`. */
-  isNew: boolean;
-  /** Prevents seeding the dirty state more than once across webview reloads. */
-  seededDirty = false;
+  #text: string;
+  /** Started as an empty file: dirty once on the first `ready`, so the first save writes a PNG. */
+  #isNew: boolean;
+  #seededDirty = false;
 
   private readonly _onDidDispose = new vscode.EventEmitter<void>();
   readonly onDidDispose = this._onDidDispose.event;
@@ -39,8 +29,38 @@ class TtPngDocument implements vscode.CustomDocument {
     text: string,
     isNew: boolean,
   ) {
-    this.text = text;
-    this.isNew = isNew;
+    this.#text = text;
+    this.#isNew = isNew;
+  }
+
+  get text(): string {
+    return this.#text;
+  }
+
+  edit(text: string): void {
+    this.#text = text;
+    this.#isNew = false;
+  }
+
+  restore(text: string): void {
+    this.#text = text;
+  }
+
+  markSaved(): void {
+    this.#isNew = false;
+  }
+
+  revertTo(text: string): void {
+    this.#text = text;
+    this.#isNew = false;
+    this.#seededDirty = false;
+  }
+
+  /** Once for an empty file, not again on a webview reload. */
+  claimDirtySeed(): boolean {
+    if (!this.#isNew || this.#seededDirty) return false;
+    this.#seededDirty = true;
+    return true;
   }
 
   dispose(): void {
@@ -49,49 +69,41 @@ class TtPngDocument implements vscode.CustomDocument {
   }
 }
 
-/** Link between document <-> active webview (exactly one, since supportsMultipleEditorsPerDocument=false). */
+/** The one webview of a document (`supportsMultipleEditorsPerDocument: false`). */
 interface PanelBinding {
   readonly webview: vscode.Webview;
   readonly pending: Map<number, PendingPng>;
   nextId: number;
-  /** The webview has its document, so it takes the problems summary. */
   problemsShown: boolean;
 }
 
-/** The webview's PNG as Base64; `fontFallback`: its labels are in the system sans. */
 interface RenderedPng {
   readonly base64: string;
   readonly fontFallback: boolean;
 }
 
 interface PendingPng {
-  /** Resolve/reject clean up internally (timer, cancellation subscription, map entry). */
   resolve: (png: RenderedPng) => void;
   reject: (err: Error) => void;
 }
 
 /**
- * Binary CustomEditor for `*.tt.png` / `*.ttm.png` (embedded Team Topologies document).
- *
- * While the text editor (`.tt`/`.ttm.json`) uses the TextDocument as its source of truth, the PNG
- * file is binary — hence a dedicated CustomDocument with a self-managed dirty/undo/save/backup
- * lifecycle. Rendering/serialization happens in the SAME webview as the text editor; only for saving
- * does the host fetch the rasterized PNG via a `requestPng` roundtrip (a canvas only exists in the
- * browser, not in the Node host).
+ * The editor of `*.tt.png` / `*.ttm.png`: a binary file, so it keeps its own dirty state, undo, save
+ * and backup. It renders in the text editor's webview and asks it for the PNG on save
+ * (`requestPng`), since only the browser has a canvas.
  */
 export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDocument> {
   public static readonly viewType = PNG_VIEW_TYPE;
 
   public static register(
     panels: DiagramPanels,
-    diagnostics: vscode.DiagnosticCollection,
+    diagnostics: TopologyDiagnosticsLike,
   ): vscode.Disposable {
     return vscode.window.registerCustomEditorProvider(
       TtPngEditorProvider.viewType,
       new TtPngEditorProvider(panels, diagnostics),
       {
-        // Keep the modeler in memory for as long as the tab exists: needed so `saveCustomDocument`
-        // can rasterize the diagram even with a hidden editor (otherwise no canvas -> no save).
+        // A save rasterizes the diagram, also behind a hidden tab.
         webviewOptions: { retainContextWhenHidden: true },
         supportsMultipleEditorsPerDocument: false,
       },
@@ -100,7 +112,7 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
 
   private constructor(
     private readonly panels: DiagramPanels,
-    private readonly diagnostics: vscode.DiagnosticCollection,
+    private readonly diagnostics: TopologyDiagnosticsLike,
   ) {}
 
   private readonly bindings = new Map<TtPngDocument, PanelBinding>();
@@ -110,21 +122,16 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
   >();
   public readonly onDidChangeCustomDocument = this._onDidChange.event;
 
-  // -------------------------------------------------------------------------
-  // Open / Resolve
-  // -------------------------------------------------------------------------
-
   public async openCustomDocument(
     uri: vscode.Uri,
     openContext: vscode.CustomDocumentOpenContext,
     _token: vscode.CancellationToken,
   ): Promise<TtPngDocument> {
     const bytes = await this.readSource(uri, openContext.backupId);
-    const { text, isNew } = loadDoc(bytes);
+    const { text, isNew } = TtPngEditorProvider.loadDoc(bytes);
     return new TtPngDocument(uri, text, isNew);
   }
 
-  /** Read the source bytes: prefer the backup (hot-exit), otherwise the file itself. */
   private async readSource(uri: vscode.Uri, backupId: string | undefined): Promise<Uint8Array> {
     const candidates = backupId ? [vscode.Uri.parse(backupId), uri] : [uri];
     for (const candidate of candidates) {
@@ -156,19 +163,14 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
           await post({ type: "init", text: document.text });
           binding.problemsShown = true;
           this.refreshDiagnostics(document);
-          // New (empty) file: set "dirty" once so the first Cmd+S materializes a real PNG
-          // (otherwise a 0-byte placeholder file sits there until the first edit).
-          if (document.isNew && !document.seededDirty) {
-            document.seededDirty = true;
-            this.markCreated(document);
-          }
+          if (document.claimDirtySeed()) this.markCreated(document);
           break;
         case "edit":
           this.onWebviewEdit(document, msg.text);
           break;
         case "insertExample": {
-          const text = withExampleInserted(document.text);
-          if (text === undefined) break;
+          const text = teamTopologiesNotation.withExampleInserted(document.text);
+          if (text === document.text) break;
           // One edit, one undo step; the webview imports it like an undo would bring it back.
           this.onWebviewEdit(document, text);
           await post({ type: "update", text });
@@ -178,7 +180,7 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
           void vscode.commands.executeCommand("workbench.actions.view.problems");
           break;
         case "export":
-          await exportImage(document.uri, msg);
+          await new ImageExport(document.uri).save(msg);
           break;
         case "pngResponse":
           this.resolvePng(binding, msg);
@@ -191,10 +193,9 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
 
     webviewPanel.onDidDispose(() => {
       messageSub.dispose();
-      this.diagnostics.delete(document.uri);
+      this.diagnostics.clear(TtPngEditorProvider.embedded(document));
       if (this.bindings.get(document) === binding) this.bindings.delete(document);
-      // Cleanly abort pending save/backup roundtrips of this (now dead) webview. Snapshot first,
-      // because reject() deletes from binding.pending (don't mutate the iterator during iteration).
+      // A snapshot: reject() deletes from binding.pending.
       const closeErr = new Error(
         "The Team Topologies editor was closed before the PNG could be rendered.",
       );
@@ -202,54 +203,43 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     });
   }
 
-  // -------------------------------------------------------------------------
-  // Edits / Undo-Redo (dirty state via the edit stack)
-  // -------------------------------------------------------------------------
-
   /** The Problems view and the pill show the problems of the embedded document. */
   private refreshDiagnostics(document: TtPngDocument): void {
-    const diagnostics = documentDiagnostics(document.text, START_OF_FILE);
-    this.diagnostics.set(document.uri, diagnostics);
+    const counts = this.diagnostics.refresh(TtPngEditorProvider.embedded(document));
     const binding = this.bindings.get(document);
     if (binding?.problemsShown) {
-      void binding.webview.postMessage({
-        type: "problems",
-        ...problemCounts(diagnostics),
-      } satisfies HostToWebview);
+      void binding.webview.postMessage({ type: "problems", ...counts } satisfies HostToWebview);
     }
+  }
+
+  private static embedded(document: TtPngDocument) {
+    return { uri: document.uri, getText: () => document.text };
   }
 
   private onWebviewEdit(document: TtPngDocument, text: string): void {
     if (text === document.text) return;
     const before = document.text;
     const after = text;
-    document.text = after;
-    document.isNew = false;
+    document.edit(after);
     this.refreshDiagnostics(document);
-    // Undo/Redo post to the CURRENT webview (via `bindings`), not one captured when the edit was
-    // created: if the editor is moved to another group, the original webview is disposed and
-    // replaced by a new one — a captured `post` would otherwise go nowhere. Cf. revertCustomDocument.
+    // Undo and redo post to the current webview: moving the editor to another group replaces it.
     this._onDidChange.fire({
       document,
       label: "Edit diagram",
       undo: () => {
-        document.text = before;
+        document.restore(before);
         this.refreshDiagnostics(document);
         void this.bindings.get(document)?.webview.postMessage({ type: "update", text: before });
       },
       redo: () => {
-        document.text = after;
+        document.restore(after);
         this.refreshDiagnostics(document);
         void this.bindings.get(document)?.webview.postMessage({ type: "update", text: after });
       },
     });
   }
 
-  /**
-   * Synthetic "Create" edit for a new, empty file: no content delta (the editor already shows the
-   * empty diagram), only dirty state. Undo/Redo are no-ops — the state is EMPTY_MAP everywhere, VS
-   * Code merely moves the save pointer.
-   */
+  /** An edit without content for a new, empty file: it only makes the document dirty. */
   private markCreated(document: TtPngDocument): void {
     this._onDidChange.fire({
       document,
@@ -259,10 +249,6 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     });
   }
 
-  // -------------------------------------------------------------------------
-  // Save / Backup / Revert
-  // -------------------------------------------------------------------------
-
   public async saveCustomDocument(
     document: TtPngDocument,
     cancellation: vscode.CancellationToken,
@@ -270,8 +256,8 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     const fontFallback = await this.writePng(document, document.uri, cancellation, {
       includeDraft: true,
     });
-    document.isNew = false;
-    if (fontFallback) warnFontFallback();
+    document.markSaved();
+    if (fontFallback) TtPngEditorProvider.warnFontFallback();
   }
 
   public async saveCustomDocumentAs(
@@ -282,7 +268,7 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     const fontFallback = await this.writePng(document, destination, cancellation, {
       includeDraft: true,
     });
-    if (fontFallback) warnFontFallback();
+    if (fontFallback) TtPngEditorProvider.warnFontFallback();
   }
 
   public async backupCustomDocument(
@@ -290,8 +276,7 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     context: vscode.CustomDocumentBackupContext,
     cancellation: vscode.CancellationToken,
   ): Promise<vscode.CustomDocumentBackup> {
-    // The parent folder of the backup target (usually under storagePath) may not exist yet — the
-    // VS Code API requires creating it before writing, otherwise the backup (hot-exit) fails.
+    // VS Code writes no file into a folder that does not exist yet.
     await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(context.destination, ".."));
     // A backup runs on its own timer and must not commit a field the user is still typing in.
     await this.writePng(document, context.destination, cancellation, { includeDraft: false });
@@ -310,15 +295,12 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     _cancellation: vscode.CancellationToken,
   ): Promise<void> {
     const bytes = await this.readSource(document.uri, undefined);
-    const { text } = loadDoc(bytes);
-    document.text = text;
-    document.isNew = false;
-    document.seededDirty = false;
+    const { text } = TtPngEditorProvider.loadDoc(bytes);
+    document.revertTo(text);
     this.refreshDiagnostics(document);
     await this.bindings.get(document)?.webview.postMessage({ type: "update", text });
   }
 
-  /** Writes the webview's PNG to `target`; true when its labels are in the system sans. */
   private async writePng(
     document: TtPngDocument,
     target: vscode.Uri,
@@ -330,10 +312,6 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
     await vscode.workspace.fs.writeFile(target, new Uint8Array(Buffer.from(base64, "base64")));
     return fontFallback;
   }
-
-  // -------------------------------------------------------------------------
-  // PNG roundtrip with the webview
-  // -------------------------------------------------------------------------
 
   private requestPng(
     document: TtPngDocument,
@@ -360,8 +338,7 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
         cleanup();
         reject(new Error("Timed out while rendering the PNG."));
       }, PNG_TIMEOUT_MS);
-      // Propagate cancellation (e.g. a new save overtakes the old one) immediately, instead of
-      // blocking until the timeout. `cleanup` runs here too, so a late response is cleanly discarded.
+      // A save that overtakes this one cancels it at once; a late response is then discarded.
       const cancelSub = cancellation.onCancellationRequested(() => {
         cleanup();
         reject(new vscode.CancellationError());
@@ -391,26 +368,22 @@ export class TtPngEditorProvider implements vscode.CustomEditorProvider<TtPngDoc
       pending.resolve({ base64: msg.data, fontFallback: msg.fontFallback === true });
     } else pending.reject(new Error("The PNG render returned no data."));
   }
-}
 
-/** The file is written when this runs, so "Saved" is true; the console reaches no user (guide §9). */
-function warnFontFallback(): void {
-  void vscode.window.showWarningMessage(FONT_FALLBACK_SAVED);
-}
-
-/**
- * Bytes -> document JSON. Empty file = new/empty diagram (EMPTY_MAP). A non-empty file WITHOUT an
- * embedded scene is not an editable Team Topologies PNG -> a descriptive error (otherwise a normal
- * image would be overwritten on save).
- */
-function loadDoc(bytes: Uint8Array): { text: string; isNew: boolean } {
-  if (bytes.length === 0) return { text: EMPTY_MAP, isNew: true };
-  const embedded = pngExtractText(bytes, EMBED_KEYWORD);
-  if (!embedded) {
-    throw new Error(
-      "This PNG file does not contain an embedded Team Topologies diagram. " +
-        "Only PNGs exported from the Team Topologies editor (with an embedded diagram) can be edited here.",
-    );
+  /** The file is written when this runs, so "Saved" is true; the console reaches no user (guide §9). */
+  private static warnFontFallback(): void {
+    void vscode.window.showWarningMessage(FONT_FALLBACK_SAVED);
   }
-  return { text: decodeDoc(embedded), isNew: false };
+
+  /** An empty file is a new diagram; a PNG without a diagram throws, so a save never overwrites it. */
+  private static loadDoc(bytes: Uint8Array): { text: string; isNew: boolean } {
+    if (bytes.length === 0) return { text: EMPTY_DIAGRAM, isNew: true };
+    const embedded = pngExtractText(bytes, EMBED_KEYWORD);
+    if (!embedded) {
+      throw new Error(
+        "This PNG file does not contain an embedded Team Topologies diagram. " +
+          "Only PNGs exported from the Team Topologies editor (with an embedded diagram) can be edited here.",
+      );
+    }
+    return { text: decodeDoc(embedded), isNew: false };
+  }
 }

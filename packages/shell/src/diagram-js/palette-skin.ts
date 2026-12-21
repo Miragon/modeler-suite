@@ -2,13 +2,13 @@ import { ariaKeyShortcutsFromLabel, defaultMessages } from "../core/index.js";
 import type { PaletteReadOnlyState, TooltipContent } from "../dom/index.js";
 
 /** The diagram-js palette group of the tools (`Palette#updateToolHighlight` looks for it). */
-export const TOOLS_GROUP = "tools";
+const TOOLS_GROUP = "tools";
 
 /**
  * The entries that stay active on a read-only canvas (guide §13.5: Lasso and Hand). Every other
  * entry changes the diagram, also tools such as drawing, space or connect.
  */
-export const READ_ONLY_ACTIONS: ReadonlySet<string> = new Set(["lasso-tool", "hand-tool"]);
+const READ_ONLY_ACTIONS: ReadonlySet<string> = new Set(["lasso-tool", "hand-tool"]);
 
 const TOOL_ACTION_SUFFIX = "-tool";
 const ENTRIES_SELECTOR = ".djs-palette-entries";
@@ -82,7 +82,7 @@ export class PaletteSkin {
         event?.target ??
         null,
     );
-    if (element) return !staysActive(element);
+    if (element) return !PaletteSkin.staysActive(element);
     return entry.group !== TOOLS_GROUP;
   }
 
@@ -127,7 +127,7 @@ export class PaletteSkin {
 
   // Guide §5.6: a button with a shortcut names it for assistive technology, not only in the chip.
   private applyKeyShortcuts(entry: HTMLElement): void {
-    const action = actionOf(entry);
+    const action = PaletteSkin.actionOf(entry);
     const definition = action === undefined ? undefined : this.entries[action];
     const keyShortcuts =
       definition?.ariaKeyShortcuts ??
@@ -136,14 +136,14 @@ export class PaletteSkin {
   }
 
   private applyPressed(entry: HTMLElement): void {
-    const action = actionOf(entry);
-    if (groupOf(entry) !== TOOLS_GROUP || !action?.endsWith(TOOL_ACTION_SUFFIX)) return;
+    const action = PaletteSkin.actionOf(entry);
+    if (PaletteSkin.groupOf(entry) !== TOOLS_GROUP || !action?.endsWith(TOOL_ACTION_SUFFIX)) return;
     const tool = action.slice(0, -TOOL_ACTION_SUFFIX.length);
     entry.setAttribute("aria-pressed", String(tool === this.activeTool));
   }
 
   private applyDisabled(entry: HTMLElement): void {
-    if (this.readOnlyShown && !staysActive(entry)) {
+    if (this.readOnlyShown && !PaletteSkin.staysActive(entry)) {
       if (!this.disabledEntries.has(entry)) {
         this.disabledEntries.set(entry, entry.getAttribute("aria-disabled"));
       }
@@ -158,7 +158,8 @@ export class PaletteSkin {
   }
 
   private applyTabStops(entries: readonly HTMLElement[]): HTMLElement | undefined {
-    const stop = entries.find((entry) => actionOf(entry) === this.rovingAction) ?? entries[0];
+    const stop =
+      entries.find((entry) => PaletteSkin.actionOf(entry) === this.rovingAction) ?? entries[0];
     for (const entry of entries) entry.tabIndex = entry === stop ? 0 : -1;
     return stop;
   }
@@ -170,7 +171,8 @@ export class PaletteSkin {
     const lost = this.focusedEntry;
     if (!lost || lost.isConnected) return;
     this.focusedEntry = undefined;
-    const replacement = entries.find((entry) => actionOf(entry) === actionOf(lost)) ?? stop;
+    const replacement =
+      entries.find((entry) => PaletteSkin.actionOf(entry) === PaletteSkin.actionOf(lost)) ?? stop;
     const active = this.element.ownerDocument.activeElement;
     const focusIsNowhere = !active || active === this.element.ownerDocument.body;
     if (replacement && focusIsNowhere) replacement.focus();
@@ -191,7 +193,7 @@ export class PaletteSkin {
     const entry = this.entryOf(event.target);
     if (!entry) return;
     this.focusedEntry = entry;
-    this.rovingAction = actionOf(entry);
+    this.rovingAction = PaletteSkin.actionOf(entry);
     this.applyTabStops(this.entryElements());
   };
 
@@ -218,7 +220,7 @@ export class PaletteSkin {
     // The page's key: the browser sends it to an entry the host made inert or hid until its next
     // rendering update, and a draw tool leaves Enter there alone, so activating it would throw
     // away the line the tool holds.
-    if (!entry || entry.closest("[inert]") || !isRendered(entry)) return;
+    if (!entry || entry.closest("[inert]") || !PaletteSkin.isRendered(entry)) return;
     const entries = this.entryElements();
     const index = entries.indexOf(entry);
     const last = entries.length - 1;
@@ -240,7 +242,7 @@ export class PaletteSkin {
       case " ":
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat) activate(entry);
+        if (!event.repeat) PaletteSkin.activate(entry);
         return;
       default:
         return;
@@ -248,50 +250,50 @@ export class PaletteSkin {
     event.preventDefault();
     event.stopPropagation();
     if (!next) return;
-    this.rovingAction = actionOf(next);
+    this.rovingAction = PaletteSkin.actionOf(next);
     this.applyTabStops(entries);
     next.focus();
   };
-}
 
-/**
- * The renderers' canvas-key guards ask the same, so `display: none` and `visibility: hidden` both
- * hide the entry and `opacity: 0` does not. Without `checkVisibility` (Safari before 17.4) the
- * browser's focus fixup alone has to do.
- */
-function isRendered(entry: Element): boolean {
-  return (
-    typeof entry.checkVisibility !== "function" ||
-    entry.checkVisibility({ visibilityProperty: true })
-  );
-}
+  /**
+   * The renderers' canvas-key guards ask the same, so `display: none` and `visibility: hidden` both
+   * hide the entry and `opacity: 0` does not. Without `checkVisibility` (Safari before 17.4) the
+   * browser's focus fixup alone has to do.
+   */
+  private static isRendered(entry: Element): boolean {
+    return (
+      typeof entry.checkVisibility !== "function" ||
+      entry.checkVisibility({ visibilityProperty: true })
+    );
+  }
 
-function actionOf(entry: Element): string | undefined {
-  return entry.getAttribute("data-action") ?? undefined;
-}
+  private static actionOf(entry: Element): string | undefined {
+    return entry.getAttribute("data-action") ?? undefined;
+  }
 
-function staysActive(entry: Element): boolean {
-  const action = actionOf(entry);
-  return action !== undefined && READ_ONLY_ACTIONS.has(action);
-}
+  private static staysActive(entry: Element): boolean {
+    const action = PaletteSkin.actionOf(entry);
+    return action !== undefined && READ_ONLY_ACTIONS.has(action);
+  }
 
-function groupOf(entry: Element): string | undefined {
-  return entry.closest(".group")?.getAttribute("data-group") ?? undefined;
-}
+  private static groupOf(entry: Element): string | undefined {
+    return entry.closest(".group")?.getAttribute("data-group") ?? undefined;
+  }
 
-// Enter and Space activate an entry with a synthetic click: `detail` 0, clientX/Y at the entry's
-// centre. A creating entry tells it from a pointer click (`detail` ≥ 1) by that and places its
-// element at `viewport.freeRectCenter()` (guide §5.5). diagram-js handles entry clicks through a
-// delegate on the palette container, so it goes through `palette.trigger` and its read-only veto
-// exactly like a pointer click.
-function activate(entry: HTMLElement): void {
-  const bounds = entry.getBoundingClientRect();
-  entry.dispatchEvent(
-    new MouseEvent("click", {
-      bubbles: true,
-      cancelable: true,
-      clientX: bounds.left + bounds.width / 2,
-      clientY: bounds.top + bounds.height / 2,
-    }),
-  );
+  // Enter and Space activate an entry with a synthetic click: `detail` 0, clientX/Y at the entry's
+  // centre. A creating entry tells it from a pointer click (`detail` ≥ 1) by that and places its
+  // element at `viewport.freeRectCenter()` (guide §5.5). diagram-js handles entry clicks through a
+  // delegate on the palette container, so it goes through `palette.trigger` and its read-only veto
+  // exactly like a pointer click.
+  private static activate(entry: HTMLElement): void {
+    const bounds = entry.getBoundingClientRect();
+    entry.dispatchEvent(
+      new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.left + bounds.width / 2,
+        clientY: bounds.top + bounds.height / 2,
+      }),
+    );
+  }
 }

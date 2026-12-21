@@ -16,10 +16,10 @@ import type {
   EmbeddedEditor,
   EmbeddedEditorContext,
   ModelDescription,
-} from "../../src/host/types.js";
+} from "../../src/index.js";
 import { IMAGE_PATH, MODEL_PATH } from "./board-texts.js";
 
-export interface EditorEvent {
+interface EditorEvent {
   event: "open" | "armed" | "release" | "focus" | "destroy";
   nodeId: string;
   path: string;

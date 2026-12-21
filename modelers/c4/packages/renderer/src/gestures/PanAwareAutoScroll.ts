@@ -47,7 +47,11 @@ export default class PanAwareAutoScroll extends AutoScroll {
     // The move below reports the drag again, with the pointer still at the edge.
     if (this.following) return;
     const drag = this.dragging.context() as ScrollingDrag | null;
-    if (!drag?.active || NO_SCROLL_PREFIXES.has(drag.prefix) || overPalette(drag)) {
+    if (
+      !drag?.active ||
+      NO_SCROLL_PREFIXES.has(drag.prefix) ||
+      PanAwareAutoScroll.overPalette(drag)
+    ) {
       this.stopScroll();
       return;
     }
@@ -67,9 +71,9 @@ export default class PanAwareAutoScroll extends AutoScroll {
       this.following = false;
     }
   }
-}
 
-function overPalette(drag: ScrollingDrag): boolean {
-  const target = drag.payload?.originalEvent?.target;
-  return target instanceof Element && target.closest(".djs-palette") !== null;
+  private static overPalette(drag: ScrollingDrag): boolean {
+    const target = drag.payload?.originalEvent?.target;
+    return target instanceof Element && target.closest(".djs-palette") !== null;
+  }
 }

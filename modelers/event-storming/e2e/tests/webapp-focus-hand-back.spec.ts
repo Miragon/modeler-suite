@@ -1,14 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allowClipboardWrite, clickButtonsLikeSafari } from "./support/safari.js";
-import {
-  closeDialog,
-  diagramPoint,
-  exportBoard,
-  openExample,
-  openMenu,
-  selectShape,
-  waitForViewer,
-} from "./support/viewer.js";
+import { BrowserEngine } from "@miragon/modeler-shell/testing";
+import { diagramPoint, exportBoard, openExample, selectShape, webApp } from "./support/viewer.js";
 
 /**
  * The canvas keys act only while the canvas `<svg>` has the focus. Under Safari's click model
@@ -65,10 +57,12 @@ const HAND_BACK_CASES: readonly HandBackCase[] = [
   {
     name: "the shortcuts dialog closes (the focus on the menu trigger) and a click on the canvas",
     async run(page) {
-      await (await openMenu(page)).locator('[data-menu-id="keyboard-shortcuts"]').click();
+      await (await webApp(page).openMenu()).locator('[data-menu-id="keyboard-shortcuts"]').click();
       const dialog = page.locator(".cd-shell dialog.cd-shell-shortcuts");
       await expect(dialog).toBeVisible();
-      await closeDialog(dialog, () => dialog.getByRole("button", { name: "Close" }).click());
+      await webApp(page).closeDialog(dialog, () =>
+        dialog.getByRole("button", { name: "Close" }).click(),
+      );
       await expect(dialog).toBeHidden();
       await expect(page.locator('[data-chrome="menu"]')).toBeFocused();
       await clickEmptySpot(page);
@@ -83,11 +77,12 @@ const HAND_BACK_CASES: readonly HandBackCase[] = [
   },
 ];
 
-test.beforeEach(async ({ page, context, browserName }) => {
-  await clickButtonsLikeSafari(page);
-  await allowClipboardWrite(context, browserName);
+test.beforeEach(async ({ page, browserName }) => {
+  const engine = new BrowserEngine(page, browserName);
+  await engine.clickButtonsLikeSafari();
+  await engine.allowClipboardWrite();
   await page.goto("/");
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
   await openExample(page);
 });
 

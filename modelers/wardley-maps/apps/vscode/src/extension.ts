@@ -1,10 +1,10 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
-import { MAP_VIEW_TYPE, registerMapEditor } from "./mapEditor.js";
+import { MapEditor, MAP_VIEW_TYPE } from "./mapEditor.js";
 import { WardleyDiagnostics } from "./diagnostics.js";
-import { registerEditorCommands } from "./commands.js";
-import { EMPTY_MAP, EXAMPLE_MAP } from "wardley-maps-ide-editor/examples";
-import { registerLinkUpdates } from "./linkUpdates.js";
+import { EditorCommands } from "./commands.js";
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
+import { LinkUpdates } from "./linkUpdates.js";
 import { WorkspaceMaps } from "./workspaceMaps.js";
 
 const NEW_MAP = {
@@ -18,17 +18,20 @@ const NEW_MAP = {
 export function activate(context: vscode.ExtensionContext): void {
   const maps = new WorkspaceMaps();
   const diagnostics = new WardleyDiagnostics(maps);
-  const editors = registerMapEditor(context, diagnostics);
+  const editors = new MapEditor(context, diagnostics).register();
   context.subscriptions.push(
     maps,
     diagnostics,
     editors,
-    registerLinkUpdates(),
-    ...registerEditorCommands(editors),
-    registerNewDocumentCommand(vscode, "wardley.newMap", { ...NEW_MAP, text: EMPTY_MAP }),
+    LinkUpdates.register(),
+    ...new EditorCommands(editors).register(),
+    registerNewDocumentCommand(vscode, "wardley.newMap", {
+      ...NEW_MAP,
+      text: wardleyNotation.newModelText("New map"),
+    }),
     registerNewDocumentCommand(vscode, "wardley.newMapFromExample", {
       ...NEW_MAP,
-      text: EXAMPLE_MAP,
+      text: wardleyNotation.exampleText,
     }),
   );
 }

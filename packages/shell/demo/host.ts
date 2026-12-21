@@ -15,25 +15,30 @@ const container = document.getElementById("modeler");
 const opener = document.getElementById("open");
 if (!container || !opener) throw new Error("host demo: #modeler or #open is missing");
 
-let dialog: ShellDialog | undefined;
+class HostDemo {
+  readonly ready = true;
+  #dialog: ShellDialog | undefined;
 
-const hostDemo = {
-  ready: true,
+  constructor(private readonly dialogContainer: HTMLElement) {}
+
   open(): ShellDialog {
-    dialog = openShellDialog({
-      container,
+    this.#dialog = openShellDialog({
+      container: this.dialogContainer,
       title: "Host dialog",
       render(body) {
         body.style.height = "240px";
         body.append("A dialog of the shell in a page that mounts no shell.");
       },
     });
-    return dialog;
-  },
+    return this.#dialog;
+  }
+
   close(): void {
-    dialog?.close();
-  },
-};
+    this.#dialog?.close();
+  }
+}
+
+const hostDemo = new HostDemo(container);
 
 opener.addEventListener("click", () => hostDemo.open());
 

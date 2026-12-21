@@ -6,15 +6,20 @@ import {
   type RelationshipPattern,
   type SubdomainType,
   type UpstreamRole,
+  DOWNSTREAM_ROLE_SPECS,
+  UPSTREAM_ROLE_SPECS,
 } from "@miragon/context-maps-schema-model";
 import {
   contextIconSvg,
   relationshipIconSvg,
   roleChipSvg,
   subdomainIconSvg,
-} from "../src/draw/palette-icons.js";
-import { markFill } from "../src/draw/relationshipColours.js";
+  ContextColours,
+} from "../src/draw/index.js";
+import { RelationshipColours } from "../src/draw/relationshipColours.js";
 import { NEUTRAL_FILL, NEUTRAL_STROKE } from "../src/draw/styles.js";
+import vendoredTokens from "../src/theme/cd-tokens.generated.json";
+import { NON_TEXT_CONTRAST, TEXT_CONTRAST, pairBelow } from "./support/contrast.js";
 
 /**
  * The glyphs are exported for host chrome (an inspector, say), so a host may hand them a value it
@@ -160,7 +165,7 @@ describe("palette icons: a value a host hands in stays a value", () => {
   );
 
   it.each(PROTOTYPE_KEYS)("a role chip for %j gets the neutral fill", (role) => {
-    expect(markFill(role)).toBe(NEUTRAL_STROKE);
+    expect(new RelationshipColours(role).markFill()).toBe(NEUTRAL_STROKE);
     expectOnlyGlyphMarkup(roleChipSvg(asRole(role)));
   });
 
@@ -179,8 +184,85 @@ describe("palette icons: a value a host hands in stays a value", () => {
     for (const role of roles) {
       for (const root of parsed(roleChipSvg(role))) {
         expect(root.querySelector("text")?.textContent).toBe(role);
-        expect(root.querySelector("rect")?.getAttribute("fill")).toBe(markFill(role));
+        expect(root.querySelector("rect")?.getAttribute("fill")).toBe(
+          new RelationshipColours(role).markFill(),
+        );
       }
     }
   });
+});
+
+/**
+ * Guide §10.6 measures a line against the resting surface: on the canvas the ground. The palette's
+ * and the legend's glass is lighter than the ground, so the same bound covers their previews.
+ */
+const CANVAS_GROUND = vendoredTokens.hell["--cd-ui-grund"];
+
+const ROLES = [...Object.keys(UPSTREAM_ROLE_SPECS), ...Object.keys(DOWNSTREAM_ROLE_SPECS)] as Array<
+  UpstreamRole | DownstreamRole
+>;
+
+function failures(pairs: Array<string | undefined>): string[] {
+  return pairs.filter((pair): pair is string => pair !== undefined);
+}
+
+function parseSvg(markup: string): Element {
+  return new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+}
+
+function attributeOf(svg: Element, selector: string, name: string): string {
+  const value = svg.querySelector(selector)?.getAttribute(name);
+  expect(value, `${selector} ${name}`).toBeTruthy();
+  return value!;
+}
+
+/** The glyph's colour: the star and the hand are filled paths, the dotted circle is a stroke. */
+function glyphColourOf(svg: Element): string {
+  return svg.querySelector("path")
+    ? attributeOf(svg, "path", "fill")
+    : attributeOf(svg, "circle", "stroke");
+}
+
+describe("notation contrast: the palette and legend previews draw the canvas colours", () => {
+  it.each(ROLES)("the %s chip", (role) => {
+    const svg = parseSvg(roleChipSvg(role));
+    const fill = attributeOf(svg, "rect", "fill");
+    const text = attributeOf(svg, "text", "fill");
+    expect(fill).toBe(new RelationshipColours(role).markFill());
+    expect(text).toBe(new RelationshipColours(role).markText());
+    expect(pairBelow(`${role} chip text`, text, fill, TEXT_CONTRAST)).toBeUndefined();
+  });
+
+  it.each(ALL_SUBDOMAIN_SPECS.map((spec) => [spec.label, spec] as const))(
+    "the %s box and its glyph",
+    (_label, spec) => {
+      const box = parseSvg(contextIconSvg(spec.type));
+      const fill = attributeOf(box, "rect", "fill");
+      const stroke = attributeOf(box, "rect", "stroke");
+      const glyph = glyphColourOf(box);
+      const bareGlyph = glyphColourOf(parseSvg(subdomainIconSvg(spec.type)));
+      expect(glyph).toBe(ContextColours.of({ subdomainType: spec.type }).badge());
+      expect(bareGlyph, "the bare glyph keeps the type's colour").toBe(spec.stroke);
+      expect(
+        failures([
+          pairBelow("outline", stroke, CANVAS_GROUND, NON_TEXT_CONTRAST),
+          pairBelow("glyph", glyph, fill, NON_TEXT_CONTRAST),
+          pairBelow("bare glyph", bareGlyph, CANVAS_GROUND, NON_TEXT_CONTRAST),
+        ]),
+      ).toEqual([]);
+    },
+  );
+
+  it("the unclassified box", () => {
+    const stroke = attributeOf(parseSvg(contextIconSvg()), "rect", "stroke");
+    expect(pairBelow("outline", stroke, CANVAS_GROUND, NON_TEXT_CONTRAST)).toBeUndefined();
+  });
+
+  it.each(ALL_PATTERN_SPECS.map((spec) => [spec.label, spec] as const))(
+    "the %s line",
+    (_label, spec) => {
+      const stroke = attributeOf(parseSvg(relationshipIconSvg(spec.pattern)), "g", "stroke");
+      expect(pairBelow("line", stroke, CANVAS_GROUND, NON_TEXT_CONTRAST)).toBeUndefined();
+    },
+  );
 });

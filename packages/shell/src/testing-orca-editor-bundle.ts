@@ -10,3 +10,7 @@ export {
   openOrcaEditorBundle,
   orcaEditorHtml,
 } from "./testing/orca-editor-bundle.js";
+export {
+  ShippedOrcaEditor,
+  type ShippedOrcaEditorOptions,
+} from "./testing/playwright/shipped-orca-editor.js";

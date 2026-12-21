@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ariaKeyShortcutsFromLabel,
-  commandKeyLabel as shellCommandKeyLabel,
+  commandKeyLabel,
   defaultMessages,
   formatPercent,
   openShellDialog,
@@ -18,7 +18,6 @@ import {
   STORM_EXPORT_LABEL,
   boardMenu,
   boardShortcuts,
-  commandKeyLabel,
   type AggregatesDialogChrome,
   type BoardMenu,
   type ShortcutsChrome,
@@ -71,21 +70,31 @@ describe("the board menu and shortcuts against @miragon/modeler-shell", () => {
     }
   }
 
+  function fileKeyChips(platform: Platform, messages: ShellMessages): readonly string[] {
+    const file = boardShortcuts({ platform, lang: "en", messages }, { fileKeys: true }).find(
+      (group) => group.title === "File",
+    );
+    return file?.rows.flatMap((row) => row.keys) ?? [];
+  }
+
   it("writes an app key chip the shell reads back as aria-keyshortcuts", () => {
-    expect(ariaKeyShortcutsFromLabel(commandKeyLabel("O", "mac", defaultMessages.keyNames))).toBe(
+    expect(fileKeyChips("mac", defaultMessages).map(ariaKeyShortcutsFromLabel)).toEqual([
       "Meta+O",
-    );
-    expect(ariaKeyShortcutsFromLabel(commandKeyLabel("S", "other", defaultMessages.keyNames))).toBe(
+      "Meta+S",
+    ]);
+    expect(fileKeyChips("other", defaultMessages).map(ariaKeyShortcutsFromLabel)).toEqual([
+      "Control+O",
       "Control+S",
-    );
+    ]);
   });
 
   it("writes the app key chips as the shell does", () => {
     for (const platform of ["mac", "other"] as const) {
       for (const messages of [defaultMessages, GERMAN]) {
-        expect(commandKeyLabel("O", platform, messages.keyNames)).toBe(
-          shellCommandKeyLabel("O", platform, messages.keyNames),
-        );
+        expect(fileKeyChips(platform, messages)).toEqual([
+          commandKeyLabel("O", platform, messages.keyNames),
+          commandKeyLabel("S", platform, messages.keyNames),
+        ]);
       }
     }
   });

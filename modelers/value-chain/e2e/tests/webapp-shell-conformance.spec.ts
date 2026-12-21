@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { EXAMPLE_DOCUMENT } from "../../apps/webapp/src/example.js";
-import { VALUE_CHAIN_THEMES } from "../../packages/renderer/src/appearance/themes.js";
-import { labelEditorHooks } from "./support/label-editor.js";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+import { diagramLabelEditor } from "./support/label-editor.js";
 import { diagramShortcutsDialog } from "./support/shortcuts-dialog.js";
-import { exportText, linkTo, waitForApp } from "./support/webapp.js";
+import { exportText, linkTo, webApp } from "./support/webapp.js";
+
+const EXAMPLE_DOCUMENT = valueChainNotation.exampleText;
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
 const listing = parseWebListing(
@@ -37,9 +38,8 @@ const freshPages = new WeakSet<Page>();
 async function openNewDiagram(page: Page): Promise<void> {
   await page.goto("about:blank");
   await page.goto("/");
-  await waitForApp(page);
-  await page.getByRole("button", { name: "New diagram" }).click();
-  await page.locator('[data-chrome="empty-state"]').waitFor({ state: "hidden" });
+  await webApp(page).waitUntilReady();
+  await webApp(page).startNewDiagram();
 }
 
 test.describe("web app: shell conformance", () => {
@@ -49,18 +49,12 @@ test.describe("web app: shell conformance", () => {
     {
       host: "web",
       listing,
-      themes: VALUE_CHAIN_THEMES,
+      themes: valueChainNotation.themes,
       // The kit emulates the system's colour scheme and contrast before every open.
       async open(page, { size, document: documentKey }) {
         if (!freshPages.has(page)) {
           freshPages.add(page);
-          await page.addInitScript(() => {
-            try {
-              localStorage.clear();
-            } catch {
-              // A blocked storage holds no diagram either.
-            }
-          });
+          await webApp(page).forgetStoredPreferences();
         }
         await page.setViewportSize(size);
         if (documentKey === "empty") {
@@ -68,44 +62,23 @@ test.describe("web app: shell conformance", () => {
           return;
         }
         await page.goto(await linkTo(EXAMPLE_DOCUMENT));
-        await waitForApp(page);
+        await webApp(page).waitUntilReady();
       },
       documents: ["empty"],
-      async destroy(page) {
-        await page.evaluate(() => window.__valueChainApp?.destroy());
-      },
+      destroy: (page) => webApp(page).destroy(),
       absent: ["legend", "inspector", "invalid", "problems"],
       show: {
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.__valueChainApp!.shell;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("value chain diagram"),
-            });
-          });
-        },
+        status: (page) => webApp(page).showInvalidFileStatus("value chain diagram"),
         // A fresh visit: the page without a diagram in its link or in the storage.
         async emptyState(page) {
           await page.goto("/");
-          await waitForApp(page);
+          await webApp(page).waitUntilReady();
         },
-        async toast(page, { status, text, actionLabel }) {
-          await page.evaluate(
-            ({ status, text, actionLabel }) => {
-              window.__valueChainApp?.shell.toast({
-                status,
-                text,
-                ...(actionLabel ? { action: { label: actionLabel, onSelect() {} } } : {}),
-              });
-            },
-            { status, text, actionLabel },
-          );
-        },
+        toast: (page, fixture) => webApp(page).toast(fixture),
       },
       // A commit shows in what the app autosaves: the canonical text of the canvas.
       documentState: exportText,
-      labelEditor: labelEditorHooks(),
+      labelEditor: diagramLabelEditor(),
       drop: {
         accepted: {
           name: "porter.vc.json",

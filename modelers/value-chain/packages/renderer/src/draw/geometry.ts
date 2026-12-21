@@ -1,7 +1,6 @@
 /**
- * Chevron ("Blockpfeil") geometry of a value chain step: flat top/bottom, a point on the
- * right and a matching notch cut into the left edge. Point/notch depth is half the height
- * (45° edges, the canonical ARIS/PowerPoint look), clamped so narrow steps don't degenerate.
+ * The depth of a step's chevron point and notch: half the height (45° edges, the ARIS look),
+ * clamped so narrow steps don't degenerate.
  */
 export function notchDepth(width: number, height: number): number {
   return Math.min(height / 2, 0.4 * width);
@@ -10,15 +9,6 @@ export function notchDepth(width: number, height: number): number {
 /** Shape-local chevron path for a step of the given size. */
 export function chevronPath(width: number, height: number): string {
   return chevronPathAt(0, 0, width, height);
-}
-
-/**
- * Horizontal label inset. Less than the full notch depth: lines sit around the vertical
- * middle where the 45° notch/point edges leave `fontSize`-dependent extra room.
- */
-export function labelInset(width: number, height: number): number {
-  const depth = notchDepth(width, height);
-  return Math.max(7, depth - 5);
 }
 
 /** Absolute chevron path, as consumed by diagram-js outline/cropping via getShapePath. */
@@ -49,50 +39,51 @@ export function ellipsePathAt(x: number, y: number, width: number, height: numbe
   ].join("");
 }
 
-/** The shape-local span `[left, right]` a step's chevron covers at the height `y`. */
-export function chevronSpanAt(
-  width: number,
-  height: number,
-  y: number,
-): [number, number] | undefined {
-  const middle = height / 2;
-  if (!(middle > 0) || y < 0 || y > height) return undefined;
-  const depth = notchDepth(width, height);
-  const inset = depth * (1 - Math.abs(y - middle) / middle);
-  return [inset, width - depth + inset];
-}
+/** Where a step's chevron and an organizational unit's ellipse of one size lie, and where their labels may. */
+export class ShapeGeometry {
+  constructor(
+    private readonly width: number,
+    private readonly height: number,
+  ) {}
 
-/** The shape-local span `[left, right]` an organizational unit's ellipse covers at the height `y`. */
-export function ellipseSpanAt(
-  width: number,
-  height: number,
-  y: number,
-): [number, number] | undefined {
-  const radiusX = width / 2;
-  const radiusY = height / 2;
-  if (!(radiusY > 0)) return undefined;
-  const offset = (y - radiusY) / radiusY;
-  if (Math.abs(offset) > 1) return undefined;
-  const half = radiusX * Math.sqrt(1 - offset * offset);
-  return [radiusX - half, radiusX + half];
-}
+  /** Horizontal label inset, less than the notch depth: the lines sit where the edges leave room. */
+  labelInset(): number {
+    const depth = notchDepth(this.width, this.height);
+    return Math.max(7, depth - 5);
+  }
 
-/**
- * Whether a label line, in shape-local coordinates, sits on its shape: whether the shape covers at
- * least half of the line's middle. A line that crosses the shape's edge can take only one colour,
- * so it takes that of the surface under most of it.
- */
-export function shapeHoldsLine(
-  orgUnit: boolean,
-  width: number,
-  height: number,
-  line: { x: number; y: number; width: number; height: number },
-): boolean {
-  const middle = line.y + line.height / 2;
-  const span = orgUnit
-    ? ellipseSpanAt(width, height, middle)
-    : chevronSpanAt(width, height, middle);
-  if (!span) return false;
-  const covered = Math.min(line.x + line.width, span[1]) - Math.max(line.x, span[0]);
-  return covered * 2 >= line.width;
+  /** The shape-local span `[left, right]` a step's chevron covers at the height `y`. */
+  chevronSpanAt(y: number): [number, number] | undefined {
+    const middle = this.height / 2;
+    if (!(middle > 0) || y < 0 || y > this.height) return undefined;
+    const depth = notchDepth(this.width, this.height);
+    const inset = depth * (1 - Math.abs(y - middle) / middle);
+    return [inset, this.width - depth + inset];
+  }
+
+  /** The shape-local span `[left, right]` an organizational unit's ellipse covers at the height `y`. */
+  ellipseSpanAt(y: number): [number, number] | undefined {
+    const radiusX = this.width / 2;
+    const radiusY = this.height / 2;
+    if (!(radiusY > 0)) return undefined;
+    const offset = (y - radiusY) / radiusY;
+    if (Math.abs(offset) > 1) return undefined;
+    const half = radiusX * Math.sqrt(1 - offset * offset);
+    return [radiusX - half, radiusX + half];
+  }
+
+  /**
+   * Whether the shape covers at least half of a label line's middle: a line across the edge takes
+   * the colour of the surface under most of it.
+   */
+  holdsLine(
+    orgUnit: boolean,
+    line: { x: number; y: number; width: number; height: number },
+  ): boolean {
+    const middle = line.y + line.height / 2;
+    const span = orgUnit ? this.ellipseSpanAt(middle) : this.chevronSpanAt(middle);
+    if (!span) return false;
+    const covered = Math.min(line.x + line.width, span[1]) - Math.max(line.x, span[0]);
+    return covered * 2 >= line.width;
+  }
 }

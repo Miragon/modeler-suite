@@ -51,7 +51,7 @@ http://127.0.0.1:5194/webview-test.html?host, inside the shell's stand-in for VS
 `npm run board build:vscode` builds the extension and `npm run board package:vscode` packs it and
 checks the packed notices.
 
-`schema-model` and `files` are DOM-free (P1, enforced by ESLint and dependency-cruiser). No package
+`schema-model` and `files` are DOM-free (P1, enforced by Oxlint and dependency-cruiser). No package
 and no app but `apps/editors` imports another modeler, neither a package of one by its name nor a
 file of one by a relative path; no package imports an app; the sources of `host` import neither
 diagram-js nor React; the sources of `apps/ide-editor` do not import `apps/editors`; and the
@@ -90,7 +90,7 @@ start without its sandbox, run the browser tests through the local config
 ## The extension's tests
 
 The host half is tested in Node against a fake VS Code in memory
-(`apps/vscode/src/files/memory-vscode.ts`, which the `vscode` mock of the unit project is built
+(`apps/vscode/test/__mocks__/memory-vscode.ts`, which the `vscode` mock of the unit project is built
 on): `npm run board test`. The webview is tested as a page: `npm run board test:e2e` runs the
 project `vscode-webview` on the test page `e2e/webview`, with the extension's own editor options
 against the shell's stand-in for VS Code, and its last spec builds the extension for production and
@@ -108,7 +108,7 @@ granted about VS Code and what a real one showed of it: a change that rests on o
 wants a look there first.
 
 A behaviour of VS Code that new host code depends on is built into the fake, held by a sentence in
-`apps/vscode/test/memory-vscode.test.ts`, and listed in `docs/vscode.md` as taken for granted
+`apps/vscode/test/memory-vscode.sync.test.ts`, and listed in `docs/vscode.md` as taken for granted
 until a real VS Code showed it
 ([the list for daily use](docs/vscode.md#taken-for-granted-for-daily-use-as-seen-in-a-real-vs-code)
 is such a list, with how each item ended, and
@@ -130,11 +130,11 @@ The extension's icon is a board on its stand with two cards, drawn in the icon s
 suite's modelers (the blue tile, a white stroke of 2 on a grid of 24, one green accent) on the
 owner's word, since the Miragon modeler icon set had no board icon. Its source is
 `apps/vscode/icon.svg`, which the VSIX leaves out. After a change, render it to `icon.png` at
-256 x 256 on a transparent ground and replace the checksum in `apps/vscode/test/papers.test.ts`.
+256 x 256 on a transparent ground and replace the checksum in `apps/vscode/test/papers.sync.test.ts`.
 The web app's `public/favicon.svg` is the same drawing on the grid of 24, and so are the file
 icons in `apps/vscode/media/icons/`: `board-dark.svg` the drawing without its tile as it is,
 `board-light.svg` with the outline and the white card in `#1D1D1D` and the green card in
-`#335DE5`. A change of the drawing goes into each of them; `apps/vscode/test/contributions.test.ts`
+`#335DE5`. A change of the drawing goes into each of them; `apps/vscode/test/contributions.sync.test.ts`
 holds the favicon and the file icons against `icon.svg`.
 
 ## Design tokens

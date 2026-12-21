@@ -1,13 +1,13 @@
 import { test, type Page } from "@playwright/test";
 import {
+  VsCodeWebviewPage,
   registerShellConformance,
-  vsCodeStubSearch,
   type ShellSkip,
 } from "@miragon/modeler-shell/testing";
-import { VALUE_CHAIN_THEMES } from "../../../packages/renderer/src/appearance/themes.js";
-import { labelEditorHooks } from "../support/label-editor.js";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+import { diagramLabelEditor } from "../support/label-editor.js";
 import { diagramShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { countOf, openShippedWebview, postedMessages } from "./support/webview.js";
+import { shippedWebview } from "./support/webview.js";
 
 /**
  * The shell's conformance kit against the real VS Code webview (main.ts inside the VS Code stub):
@@ -28,59 +28,32 @@ const describeSkips = (skips: readonly ShellSkip[]): string =>
 /** What a half-typed edit in the text editor beside the diagram leaves in the document. */
 const INVALID_DOCUMENT = '{\n  "connections": [\n    {\n      "connectionType": "seq';
 
+/** The edits the webview has sent the extension host: each one would land in the document. */
+const editsSent = async (page: Page): Promise<number> =>
+  (await new VsCodeWebviewPage(page).posted()).filter((message) => message.type === "edit").length;
+
 test.describe("VS Code webview: shell conformance", () => {
   test.describe.configure({ timeout: 60_000 });
 
   registerShellConformance<Page>(
     {
       host: "ide",
-      themes: VALUE_CHAIN_THEMES,
-      csp: { open: openShippedWebview },
-      async open(page, { size, requested, document: documentKey }) {
-        await page.setViewportSize(size);
-        const search = new URLSearchParams(vsCodeStubSearch(requested));
-        if (documentKey) search.set("diagram", documentKey);
-        await page.goto(`/webview-test.html?${search.toString()}`);
-        await page.waitForFunction(() => window.webviewReady === true);
-      },
+      themes: valueChainNotation.themes,
+      csp: { open: (page, context) => shippedWebview.open(page, context) },
+      open: (page, context) => new VsCodeWebviewPage(page).openFor(context),
       documents: ["empty", "blank"],
-      async destroy(page) {
-        await page.evaluate(() => {
-          window.connection?.destroy();
-          window.modeler?.destroy();
-          window.shell?.destroy();
-        });
-      },
+      destroy: (page) => new VsCodeWebviewPage(page).destroy(),
       absent: ["legend", "inspector", "canvasMenuAction"],
       // A commit shows as an edit message to the extension host, which writes the document.
-      documentState: async (page) => `${countOf(await postedMessages(page), "edit")} edits`,
-      labelEditor: labelEditorHooks(),
+      documentState: async (page) => `${await editsSent(page)} edits`,
+      labelEditor: diagramLabelEditor(),
       show: {
         // The way the extension host reports diagnostics: a `problems` message.
-        async problems(page) {
-          await page.evaluate(() =>
-            window.postMessage({ type: "problems", count: 2, errors: 1 }, "*"),
-          );
-          await page.waitForFunction(
-            () => document.querySelector<HTMLElement>('[data-chrome="problems"]')?.hidden === false,
-          );
-        },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.shell!;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("value chain diagram"),
-            });
-          });
-        },
+        problems: (page) => new VsCodeWebviewPage(page).showProblems(2, 1),
+        status: (page) => new VsCodeWebviewPage(page).showInvalidFileStatus("value chain diagram"),
         // The invalid-file state the way the extension host causes it: an update that does not parse.
-        async invalid(page) {
-          await page.evaluate(
-            (text) => window.postMessage({ type: "update", text }, "*"),
-            INVALID_DOCUMENT,
-          );
-        },
+        invalid: (page) =>
+          new VsCodeWebviewPage(page).postFromHost({ type: "update", text: INVALID_DOCUMENT }),
       },
       shortcutsDialog: diagramShortcutsDialog("webview"),
     },

@@ -1,6 +1,7 @@
+// Before any import that builds a schema: the webview CSP forbids the eval Zod probes for.
+import "./zod-jitless.js";
 import {
   EXPLORE_CHANGED,
-  WARDLEY_THEMES,
   createAxisLabelsPopover,
   createCollaborativeModeler,
   createMapSizePopover,
@@ -15,9 +16,9 @@ import {
   type WardleyReadOnly,
 } from "@miragon/wardley-renderer";
 import { patchDSL } from "@miragon/wardley-dsl";
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
 import type { WardleyMap } from "@miragon/wardley-schema-model";
 import type { IdeEditorDefinition } from "@miragon/modeler-shell/ide";
-import { withExampleInserted } from "./examples.js";
 import { GEIST_FACES } from "./geist-faces.js";
 import { PNG_EXPORT_FAILED, pngExport } from "./png-export.js";
 
@@ -26,12 +27,6 @@ export type MapLinks = Pick<
   CollaborativeWardleyOptions,
   "openRelativeLink" | "openExternalLink" | "chooseLinkTarget"
 >;
-
-const diagramOf = (modeler: CollaborativeWardleyModeler): Modeler => modeler.diagram as Modeler;
-
-function sameMapText(a: string, b: string): boolean {
-  return a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
-}
 
 /**
  * The Wardley map as an IDE editor, shared by the VS Code webview and the Orca editor: one per
@@ -46,6 +41,9 @@ export function createMapEditor(links: MapLinks): IdeEditorDefinition<Collaborat
         axisLabels: ReturnType<typeof createAxisLabelsPopover>;
       }
     | undefined;
+  const diagramOf = (modeler: CollaborativeWardleyModeler): Modeler => modeler.diagram as Modeler;
+  const sameMapText = (a: string, b: string): boolean =>
+    a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
   const isEmpty = (modeler: CollaborativeWardleyModeler): boolean =>
     !diagramOf(modeler)
       .get<{ getAll(): unknown[] }>("elementRegistry")
@@ -60,7 +58,7 @@ export function createMapEditor(links: MapLinks): IdeEditorDefinition<Collaborat
   });
   return {
     name: "Wardley map",
-    themes: WARDLEY_THEMES,
+    themes: wardleyNotation.themes,
     createModeler: ({ additionalModules, undoRedoKeys, fitInsets }) =>
       createCollaborativeModeler({
         additionalModules,
@@ -101,7 +99,7 @@ export function createMapEditor(links: MapLinks): IdeEditorDefinition<Collaborat
       },
       "png-transparent": picture("png-transparent"),
     },
-    withExampleInserted,
+    withExampleInserted: wardleyNotation.withExampleInserted,
     imported({ modeler, connection }, { first, wasEmpty }) {
       lastMap = diagramOf(modeler).exportMap();
       // The plot counts as content, so the first elements of an empty map get a fit of their own.

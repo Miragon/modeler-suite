@@ -1,3 +1,5 @@
+// Zod is set up for the webview's CSP before any module builds a schema.
+import "./zod-jitless.js";
 import {
   contextMapMenu,
   contextMapShortcuts,
@@ -12,27 +14,15 @@ import {
 import { parseDocumentText, serializeDocumentText } from "@miragon/context-maps-schema-model";
 import { serializeCml } from "@miragon/context-maps-cml";
 import type { IdeEditorDefinition, IdeExportDefinition } from "@miragon/modeler-shell/ide";
-import { withExampleInserted } from "./examples.js";
-import { CONTEXT_MAPS_THEMES as WEBVIEW_THEMES } from "../../../packages/renderer/src/theme/themes.js";
-import { embedSvg, svgToEmbeddedPng } from "./io.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+import { EmbeddedMap } from "./io.js";
 
 type Modeler = CollaborativeContextMapsModeler;
 
-/** The canonical text of `text`, or undefined when it is no map right now. */
-function canonicalTextOf(text: string): string | undefined {
-  const parsed = parseDocumentText(text);
-  return parsed.ok ? serializeDocumentText(parsed.document) : undefined;
-}
-
-const failure = (format: string): string =>
-  format === "png"
-    ? "Couldn't export the map as PNG. Try again, or export it as SVG."
-    : `Couldn't export the map as ${format.toUpperCase()}. Try again.`;
-
 /** "Export as PNG": the map on its ground with the document inside, so it opens again as the map. */
 export async function embeddedPng(modeler: Modeler) {
-  const { svg } = await modeler.diagram.saveSVG();
-  const { blob, fontFallback } = await svgToEmbeddedPng(svg, modeler.exportText());
+  const { svg } = modeler.diagram.saveSVG();
+  const { blob, fontFallback } = await new EmbeddedMap(svg, modeler.exportText()).toPng();
   return { data: blob, fontFallback };
 }
 
@@ -40,29 +30,29 @@ const EXPORTS: Readonly<Record<"png" | "svg" | "json" | "cml", IdeExportDefiniti
   png: {
     suggestedName: "context-map.png",
     mimeType: "image/png",
-    failure: failure("png"),
+    failure: "Couldn't export the map as PNG. Try again, or export it as SVG.",
     picture: true,
     produce: embeddedPng,
   },
   svg: {
     suggestedName: "context-map.svg",
     mimeType: "image/svg+xml",
-    failure: failure("svg"),
+    failure: "Couldn't export the map as SVG. Try again.",
     picture: true,
     produce: async (modeler) => ({
-      data: embedSvg((await modeler.diagram.saveSVG()).svg, modeler.exportText()),
+      data: new EmbeddedMap(modeler.diagram.saveSVG().svg, modeler.exportText()).toSvg(),
     }),
   },
   json: {
     suggestedName: "context-map.cm.json",
     mimeType: "application/json",
-    failure: failure("json"),
+    failure: "Couldn't export the map as JSON. Try again.",
     produce: (modeler) => ({ data: modeler.exportText() }),
   },
   cml: {
     suggestedName: "context-map.cml",
     mimeType: "text/plain",
-    failure: failure("cml"),
+    failure: "Couldn't export the map as CML. Try again.",
     produce: (modeler) => ({ data: serializeCml(modeler.diagram.exportDocument()) }),
   },
 };
@@ -75,7 +65,7 @@ export function createContextMapEditor(): IdeEditorDefinition<Modeler> {
   let titleDialog: ReturnType<typeof createTitleDialog> | undefined;
   return {
     name: "context map",
-    themes: WEBVIEW_THEMES,
+    themes: contextMapsNotation.themes,
     createModeler: ({ additionalModules, undoRedoKeys, fitInsets }) =>
       createCollaborativeModeler({
         additionalModules,
@@ -101,9 +91,12 @@ export function createContextMapEditor(): IdeEditorDefinition<Modeler> {
           context.shell.showShortcutsDialog(contextMapShortcuts(context.shell)),
         editTitle: () => titleDialog?.open(),
       }),
-    sameText: (text, exported) => canonicalTextOf(text) === exported,
+    sameText: (text, exported) => {
+      const parsed = parseDocumentText(text);
+      return parsed.ok && serializeDocumentText(parsed.document) === exported;
+    },
     exports: EXPORTS,
-    withExampleInserted: (text) => withExampleInserted(text) ?? text,
+    withExampleInserted: contextMapsNotation.withExampleInserted,
     shellOptions: (_modeler, host) => ({
       legend: {
         render: () => undefined,

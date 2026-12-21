@@ -33,7 +33,7 @@ beforeEach(() => {
   frames = new FrameQueue();
   vi.stubGlobal("requestAnimationFrame", frames.request);
   vi.stubGlobal("cancelAnimationFrame", frames.cancel);
-  FakeResizeObserver.instances = [];
+  FakeResizeObserver.reset();
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.spyOn(performance, "now").mockReturnValue(START);
 });
@@ -52,7 +52,7 @@ function setup(
 ): Setup {
   const bus = new FakeEventBus();
   const canvas = new FakeCanvas(bus);
-  canvas.deferUpdate = options.deferUpdate ?? false;
+  canvas.deferUpdates(options.deferUpdate ?? false);
   // diagram-js ZoomScroll#_zoom: snap to the raster, one step, cap to 20 % … 400 %.
   const stepZoom = vi.fn((delta: number) => {
     const step = Math.log10(20) / 10;
@@ -102,7 +102,7 @@ function lastWrite(canvas: FakeCanvas): Bounds | undefined {
 }
 
 function resize({ canvas, observer }: Setup, width: number, height: number): void {
-  canvas.size = { width, height };
+  canvas.setSize({ width, height });
   observer.notify();
   frames.run(START);
 }
@@ -425,7 +425,7 @@ describe("afterImport", () => {
   it("waits for a container size before the first fit (hidden tab)", () => {
     const setupResult = setup();
     const { viewport, canvas } = setupResult;
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     viewport.afterImport();
     expect(canvas.viewboxWrites).toEqual([]);
     resize(setupResult, 900, 700);
@@ -438,7 +438,7 @@ describe("afterImport", () => {
     viewport.fit();
     frames.run(START + 50);
     const writes = canvas.viewboxWrites.length;
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     frames.run(START + 100);
     expect(canvas.viewboxWrites).toHaveLength(writes);
     expect(frames.pending).toBe(0);
@@ -567,7 +567,7 @@ describe("afterImport: an empty file opens at 100 %", () => {
     const setupResult = setup({ content: undefined });
     const { viewport, canvas } = setupResult;
     importEmptyAt(setupResult, 1.18);
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     viewport.afterImport();
     expect(canvas.viewboxWrites).toEqual([]);
     resize(setupResult, 900, 700);
@@ -578,7 +578,7 @@ describe("afterImport: an empty file opens at 100 %", () => {
   it("fits instead when the first content arrives while the tab is still hidden", () => {
     const setupResult = setup({ content: undefined });
     const { viewport, canvas, setContent } = setupResult;
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     importEmptyAt(setupResult, 1.18);
     viewport.afterImport();
     setContent(CONTENT);
@@ -617,9 +617,9 @@ describe("freeRectCenter", () => {
 
   it("is undefined at 0 × 0 and after destroy", () => {
     const { viewport, canvas } = setup();
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     expect(viewport.freeRectCenter()).toBeUndefined();
-    canvas.size = { width: 1000, height: 800 };
+    canvas.setSize({ width: 1000, height: 800 });
     expect(viewport.freeRectCenter()).toBeDefined();
     viewport.destroy();
     expect(viewport.freeRectCenter()).toBeUndefined();
@@ -740,7 +740,7 @@ describe("resize", () => {
     const setupResult = setup();
     const { viewport, canvas, observer } = setupResult;
     viewport.afterImport();
-    canvas.size = { width: 640, height: 480 };
+    canvas.setSize({ width: 640, height: 480 });
     observer.notify();
     observer.notify();
     expect(frames.pending).toBe(1);
@@ -844,7 +844,7 @@ describe("refitIfOnlyInsetChanged (chrome that settles after a fit)", () => {
     const { viewport, canvas, settle, observer } = setupResult;
     viewport.afterImport();
     settle();
-    canvas.size = { width: 900, height: 700 };
+    canvas.setSize({ width: 900, height: 700 });
     expect(viewport.refitIfOnlyInsetChanged("left")).toBe(false);
     expect(canvas.viewboxWrites).toHaveLength(1);
     observer.notify();
@@ -984,14 +984,14 @@ describe("state", () => {
     viewport.fit({ animate: false });
     const scale = canvas.viewbox().scale;
     expect(viewport.getViewbox()?.width).toBeCloseTo(canvas.size.width / scale, 6);
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     expect(viewport.getViewbox()).toBeUndefined();
   });
 
   it("applies a view set in a hidden tab once the container has a size", () => {
     const setupResult = setup();
     const { viewport, canvas } = setupResult;
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     const viewbox = { x: 5, y: 6, width: 900, height: 700 };
     viewport.setState({ viewbox, userMoved: true });
     expect(canvas.viewboxWrites).toEqual([]);
@@ -1003,7 +1003,7 @@ describe("state", () => {
   it("does not refit an automatic stored view the moment the hidden tab shows", () => {
     const setupResult = setup();
     const { viewport, canvas } = setupResult;
-    canvas.size = { width: 0, height: 0 };
+    canvas.setSize({ width: 0, height: 0 });
     const viewbox = { x: 5, y: 6, width: 900, height: 700 };
     viewport.setState({ viewbox, userMoved: false });
     viewport.afterImport();

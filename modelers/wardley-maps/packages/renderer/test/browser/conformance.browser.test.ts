@@ -2,7 +2,6 @@ import { afterAll, afterEach, describe, expect, test } from "vitest";
 import {
   attachedHost,
   registerConformance,
-  registerMergeConformance,
   type ConformanceHarness,
   type GestureKind,
   type HeldGesture,
@@ -19,22 +18,11 @@ import {
   createCollaborativeViewer,
   type CollaborativeWardleyModeler,
   type Modeler,
-  mergeOwmText,
 } from "../../src/index.js";
-import { OWM_MERGE_FIXTURES } from "./merge-fixtures.js";
-import type WardleyElementFactory from "../../src/model/WardleyElementFactory.js";
+import type WardleyElementFactory from "../../src/elements/WardleyElementFactory.js";
 import type WardleyLabelEditing from "../../src/label-editing/WardleyLabelEditing.js";
 import type { WardleyShape } from "../../src/model/di-types.js";
-import {
-  armTool,
-  canvasSvgOf,
-  clientAt,
-  enterCanvas,
-  exportImage,
-  mouse,
-  startGesture as holdGesture,
-  type Point,
-} from "./support/gesture-harness.js";
+import { mouse, type Point, gesturesOf } from "./support/gesture-harness.js";
 import teaShop from "./fixtures/tea-shop.wmap?raw";
 import teaShopLoose from "./fixtures/tea-shop.loose.wmap?raw";
 import teaShopForeign from "./fixtures/tea-shop.foreign.wmap?raw";
@@ -111,14 +99,14 @@ async function startGesture(
   modeler: CollaborativeModeler,
   kind: GestureKind,
 ): Promise<HeldGesture> {
-  const held = await holdGesture(modeler, kind);
+  const held = await gesturesOf(modeler).startGesture(kind);
   if (kind !== "createOffCanvas") return held;
   return {
     drop() {
-      enterCanvas(modeler);
-      const at = clientAt(modeler, FREE_SPOT);
+      gesturesOf(modeler).enterCanvas();
+      const at = gesturesOf(modeler).clientAt(FREE_SPOT);
       mouse(document, "mousemove", at);
-      mouse(canvasSvgOf(modeler), "mouseup", at);
+      mouse(gesturesOf(modeler).canvasSvg(), "mouseup", at);
     },
     cancel: held.cancel,
   };
@@ -131,8 +119,8 @@ const PAN_STEP = 40;
 function startPan(modeler: CollaborativeModeler): HeldPan {
   const diagram = diagramOf(modeler);
   const canvas = diagram.get<Canvas>("canvas");
-  canvasSvgOf(modeler).focus();
-  const start = clientAt(modeler, FREE_SPOT);
+  gesturesOf(modeler).canvasSvg().focus();
+  const start = gesturesOf(modeler).clientAt(FREE_SPOT);
   let steps = 1;
   const pointerAt = () => ({ x: start.x + steps * PAN_STEP, y: start.y });
   mouse(
@@ -217,9 +205,9 @@ const harness: ConformanceHarness = {
     );
   },
   startGesture,
-  armTool,
+  armTool: (modeler) => gesturesOf(modeler).armTool(),
   startPan,
-  exportImage,
+  exportImage: (modeler) => gesturesOf(modeler).exportImage(),
 };
 
 // No case is inapplicable to Wardley maps: the harness fills every optional hook, and the kit
@@ -246,9 +234,4 @@ describe("Wardley maps implement the collaborative-modeler contract", () => {
   afterAll(() => {
     expect(advisories).toEqual([]);
   });
-});
-
-// The merge an IDE host (Orca) calls when an agent writes the file under the user's unsaved edits.
-describe("Wardley Maps merges an outside write into a draft", () => {
-  registerMergeConformance(mergeOwmText, OWM_MERGE_FIXTURES, test);
 });

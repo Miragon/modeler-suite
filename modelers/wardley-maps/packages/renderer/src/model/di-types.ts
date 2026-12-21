@@ -76,12 +76,9 @@ export interface WardleyConnection extends Connection {
   businessObject?: MapEdge;
 }
 
-function isObject(el: unknown): el is Record<string, unknown> {
-  return typeof el === "object" && el !== null;
-}
-
 export function isWardleyShape(el: unknown): el is WardleyShape {
-  return isObject(el) && typeof el["wardleyType"] === "string" && "evolution" in el;
+  if (typeof el !== "object" || el === null) return false;
+  return typeof (el as Record<string, unknown>)["wardleyType"] === "string" && "evolution" in el;
 }
 
 const CONNECTION_TYPES: ReadonlySet<unknown> = new Set<WardleyConnectionType>([
@@ -94,7 +91,8 @@ const CONNECTION_TYPES: ReadonlySet<unknown> = new Set<WardleyConnectionType>([
  * inside `connection.create`'s execute, so pre-execute hooks (e.g. ordering) see it without them.
  */
 export function isWardleyConnection(el: unknown): el is WardleyConnection {
-  return isObject(el) && CONNECTION_TYPES.has(el["wardleyType"]);
+  if (typeof el !== "object" || el === null) return false;
+  return CONNECTION_TYPES.has((el as Record<string, unknown>)["wardleyType"]);
 }
 
 export function isComponent(el: unknown): el is WardleyShape {
@@ -103,8 +101,4 @@ export function isComponent(el: unknown): el is WardleyShape {
 
 export function isPipeline(el: unknown): el is WardleyShape {
   return isWardleyShape(el) && el.wardleyType === "pipeline";
-}
-
-export function isAttitude(el: unknown): el is WardleyShape {
-  return isWardleyShape(el) && el.wardleyType === "attitude";
 }

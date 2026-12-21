@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { ShellHandle } from "@miragon/modeler-shell";
 import type { DiagramJsConnection } from "@miragon/modeler-shell/diagram-js";
+import { WebAppPage } from "@miragon/modeler-shell/testing";
 
 /**
  * Structural handle to the app's debug surface (exposed in apps/webapp/src/main.ts). We never import
  * the renderer here — only the shape we call into — so @miragon/event-storming-e2e stays free of
  * @miragon/event-storming-* dependencies.
  */
-export interface EventStormingBoardElement {
+interface EventStormingBoardElement {
   readonly id: string;
   readonly label: string;
   readonly elementType: string;
@@ -18,7 +19,7 @@ export interface EventStormingBoardElement {
   readonly attachedTo?: string;
 }
 
-export interface EventStormingBoardEdge {
+interface EventStormingBoardEdge {
   readonly id: string;
   readonly edgeType: string;
   readonly from: string;
@@ -31,7 +32,7 @@ export interface EventStormingBoardExport {
   readonly edges: ReadonlyArray<EventStormingBoardEdge>;
 }
 
-export interface EventStormingViewer {
+interface EventStormingViewer {
   importDSL(text: string): Promise<unknown>;
   exportMap(): EventStormingBoardExport;
   exportDSL(): string;
@@ -39,7 +40,7 @@ export interface EventStormingViewer {
 }
 
 /** The web app's parts (apps/webapp/src/main.ts), published once its first board is in place. */
-export interface EventStormingApp {
+interface EventStormingApp {
   readonly ready: boolean;
   readonly shell: ShellHandle;
   readonly connection: DiagramJsConnection;
@@ -58,55 +59,24 @@ interface Point {
   y: number;
 }
 
-/** Waits until the app has started: its first board (the link's, or an empty one) is in place. */
-export async function waitForViewer(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__eventStormingApp?.ready === true);
-}
-
-/** The start screen's card (the shell's empty state). */
-export function startScreen(page: Page): Locator {
-  return page.locator('[data-chrome="empty-state"]');
+/** The web app's page object: its parts are `window.__eventStormingApp`. */
+export function webApp(page: Page): WebAppPage {
+  return new WebAppPage(page, { appHandle: "__eventStormingApp" });
 }
 
 /** Open the app and leave the start screen with an empty canvas and the working chrome. */
 export async function startNewBoard(page: Page): Promise<void> {
   await page.goto("/");
-  await waitForViewer(page);
-  await startScreen(page).getByRole("button", { name: "New diagram" }).click();
+  const app = webApp(page);
+  await app.waitUntilReady();
+  await app.startNewDiagram();
   await expect(page.locator(".djs-palette")).toBeVisible();
 }
 
 /** Load the Order Checkout example from the start screen of a page that has just opened. */
 export async function openExample(page: Page): Promise<void> {
-  await startScreen(page).getByRole("button", { name: "Show example" }).click();
+  await webApp(page).startScreen().getByRole("button", { name: "Show example" }).click();
   await expect(page.locator(".cd-shell-canvas .djs-element").first()).toBeVisible();
-}
-
-/** Opens the chrome menu and returns its dropdown. */
-export async function openMenu(page: Page): Promise<Locator> {
-  await page.locator('[data-chrome="menu"]').click();
-  const dropdown = page.locator('.cd-shell-menu[role="menu"]');
-  await expect(dropdown).toBeVisible();
-  return dropdown;
-}
-
-/**
- * Closes a dialog and waits for its close event: the dialog hands the focus back to the menu
- * trigger there, in a task of its own that can run after a focus the test moves at once. The
- * shell removes the dialog once it closed, so the wait goes through a handle, which a locator
- * would lose with the element.
- */
-export async function closeDialog(dialog: Locator, close: () => Promise<void>): Promise<void> {
-  type Watched = HTMLElement & { closed?: Promise<void> };
-  const element = await dialog.elementHandle();
-  if (!element) throw new Error("the dialog to close is not in the document");
-  await element.evaluate((watched: Watched) => {
-    watched.closed = new Promise<void>((resolve) =>
-      watched.addEventListener("close", () => resolve(), { once: true }),
-    );
-  });
-  await close();
-  await element.evaluate((watched: Watched) => watched.closed);
 }
 
 export function exportBoard(page: Page): Promise<EventStormingBoardExport> {
@@ -117,13 +87,6 @@ export function exportDSL(page: Page): Promise<string> {
 }
 export function exportSvg(page: Page): Promise<string> {
   return page.evaluate(async () => (await window.__eventStormingViewer.saveSVG()).svg);
-}
-
-/** Absolute page coordinate at the given fraction of the canvas slot's bounding box. */
-async function canvasPoint(page: Page, fractionX: number, fractionY: number): Promise<Point> {
-  const box = await page.locator(".cd-shell-canvas").boundingBox();
-  if (!box) throw new Error("the canvas slot has no bounding box");
-  return { x: box.x + box.width * fractionX, y: box.y + box.height * fractionY };
 }
 
 /**
@@ -182,7 +145,7 @@ async function dropAtPoint(page: Page, point: Point): Promise<void> {
 
 /** Drop a pending create/paste drag at the given canvas fraction. */
 export async function dropAt(page: Page, fractionX: number, fractionY: number): Promise<void> {
-  await dropAtPoint(page, await canvasPoint(page, fractionX, fractionY));
+  await dropAtPoint(page, await webApp(page).canvasPoint(fractionX, fractionY));
 }
 
 /**
@@ -191,7 +154,7 @@ export async function dropAt(page: Page, fractionX: number, fractionY: number): 
  * has appeared. Guards against that UI treating the trailing click as an outside click.
  */
 export async function slowDropAt(page: Page, fractionX: number, fractionY: number): Promise<void> {
-  const point = await canvasPoint(page, fractionX, fractionY);
+  const point = await webApp(page).canvasPoint(fractionX, fractionY);
   await page.mouse.move(point.x, point.y, { steps: 6 });
   await page.mouse.down();
   await page.waitForTimeout(150);
@@ -199,7 +162,7 @@ export async function slowDropAt(page: Page, fractionX: number, fractionY: numbe
 }
 
 /** Clear the selection so exported SVG/state does not depend on what happened to be selected. */
-export async function deselectAll(page: Page): Promise<void> {
+async function deselectAll(page: Page): Promise<void> {
   await page.evaluate(() => {
     const viewer = window.__eventStormingViewer as unknown as {
       get(name: string): { select(element: unknown): void };
@@ -233,7 +196,7 @@ export async function createStickyAt(
 ): Promise<string> {
   const before = new Set((await exportBoard(page)).elements.map((element) => element.id));
   await page.locator(`.djs-palette [data-action="create.${kind}"]`).click();
-  await dropAtPoint(page, await canvasPoint(page, fractionX, fractionY));
+  await dropAtPoint(page, await webApp(page).canvasPoint(fractionX, fractionY));
   await expect.poll(async () => (await exportBoard(page)).elements.length).toBe(before.size + 1);
   const created = (await exportBoard(page)).elements.find((element) => !before.has(element.id));
   if (!created) throw new Error("no new element after create");
@@ -274,7 +237,7 @@ export async function dragShape(
 ): Promise<void> {
   const center = await centerOf(shapeHit(page, id));
   const from = { x: center.x + grabOffset.x, y: center.y + grabOffset.y };
-  const to = await canvasPoint(page, toFractionX, toFractionY);
+  const to = await webApp(page).canvasPoint(toFractionX, toFractionY);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 10 });

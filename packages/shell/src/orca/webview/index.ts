@@ -8,10 +8,10 @@ export type {
   OrcaTextMerge,
   OrcaTheme,
 } from "./api.js";
-export type { OrcaShellOptions } from "./mount.js";
-export { connectOrcaAppearance, mountOrcaShell } from "./mount.js";
-export type { OrcaDocumentSync, OrcaDocumentSyncOptions } from "./document-sync.js";
-export { connectOrcaDocumentSync } from "./document-sync.js";
+export type { OrcaShellOptions } from "./orca-mount.js";
+export { connectOrcaAppearance, mountOrcaShell } from "./orca-mount.js";
+export type { OrcaDocumentSync, OrcaDocumentSyncOptions } from "./orca-document-sync.js";
+export { connectOrcaDocumentSync } from "./orca-document-sync.js";
 export type { OrcaExportFile } from "./save-export.js";
 export { openExternal, saveExport } from "./save-export.js";
 export type { OrcaEditorHostOptions } from "./editor-host.js";

@@ -3,6 +3,10 @@
   "version": "0.10.2",
   "private": true,
   "type": "module",
+  "exports": {
+    "./map-link": "./src/map-link.ts",
+    "./package.json": "./package.json"
+  },
   "description": "Context Maps Modeler web application (Vite demo editor).",
   "scripts": {
     "dev": "PORTLESS_HTTPS=0 PORTLESS_PORT=8080 portless",

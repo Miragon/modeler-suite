@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Modeler } from "@miragon/team-topologies-renderer";
 import { makeRoomForLegend } from "./makeRoomForLegend";
 
-function fakeModeler() {
+function fakeSelection() {
   const select = vi.fn();
-  const modeler = { get: () => ({ select }) } as unknown as Modeler;
-  return { modeler, select };
+  return { selection: { select }, select };
 }
 
 describe("makeRoomForLegend", () => {
@@ -16,9 +14,9 @@ describe("makeRoomForLegend", () => {
   it("closes the inspector sheet on narrow screens", () => {
     const matchMedia = vi.fn(() => ({ matches: true }));
     vi.stubGlobal("matchMedia", matchMedia);
-    const { modeler, select } = fakeModeler();
+    const { selection, select } = fakeSelection();
 
-    makeRoomForLegend(modeler);
+    makeRoomForLegend(selection);
 
     expect(matchMedia).toHaveBeenCalledWith("(max-width: 760px)");
     expect(select).toHaveBeenCalledWith(null);
@@ -26,9 +24,9 @@ describe("makeRoomForLegend", () => {
 
   it("keeps the selection where the side panel and the legend fit side by side", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
-    const { modeler, select } = fakeModeler();
+    const { selection, select } = fakeSelection();
 
-    makeRoomForLegend(modeler);
+    makeRoomForLegend(selection);
 
     expect(select).not.toHaveBeenCalled();
   });

@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { EXAMPLE } from '../../apps/webapp/src/example.js';
-import { linkHash } from '../../apps/webapp/src/link.js';
 import { EMBEDDED_GEIST, recordSvgImages, recordedSvgImages } from './support/svg-images.js';
+import { openLinked } from './support/web-app.js';
 
 /**
  * "Export as PNG" draws the diagram with the shell's `svgToPng` (`@miragon/modeler-shell/export`),
@@ -12,15 +11,8 @@ import { EMBEDDED_GEIST, recordSvgImages, recordedSvgImages } from './support/sv
  */
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
-async function openExample(page: Page): Promise<void> {
-  await page.goto(`/${linkHash(EXAMPLE)}`);
-  await page.waitForFunction(
-    () => window.app?.ready === true && document.querySelector('.djs-shape') !== null,
-  );
-}
-
 async function exportAsPng(page: Page): Promise<void> {
-  await openExample(page);
+  await openLinked(page);
   await page.getByRole('button', { name: 'Menu' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: 'Export as PNG', exact: true }).click();
@@ -51,9 +43,9 @@ test('web app: Export as PNG says so when Geist cannot be embedded', async ({ pa
 });
 
 test("web app: a picture the browser cannot draw shows the app's own text", async ({ page }) => {
-  await openExample(page);
+  await openLinked(page);
   await page.evaluate(() => {
-    window.app!.modeler.diagram.saveSVG = () => ({ svg: 'this is no SVG' });
+    window.app!.canvas.modeler.diagram.saveSVG = () => ({ svg: 'this is no SVG' });
   });
   const downloads: string[] = [];
   page.on('download', (download) => downloads.push(download.suggestedFilename()));

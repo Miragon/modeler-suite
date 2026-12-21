@@ -7,46 +7,12 @@
  * Only the frame's border and its label take the pointer. The inside is board ground: a drag
  * there pans the board and a click clears the selection, even on a group that covers half of it.
  */
-import { type Box, SIDES } from "@miragon/board-schema-model";
+import { SIDES } from "@miragon/board-schema-model";
 import { type NodeProps, NodeResizer } from "@xyflow/react";
 
-import type { BoardFlowNode } from "../flow/flow-types.js";
-import { useReceiving } from "../gestures/receiving.js";
-import { useZoomVar } from "../gestures/zoom-var.js";
-import { InlineEdit } from "../parts/inline-edit.js";
-import { useBoardContext } from "../runtime/board-context.js";
-import { regroup, writeRegroup } from "../store/actions.js";
-import type { BoardStore } from "../store/board-store.js";
-
-/**
- * The end of a resize. A member's position is relative to the frame's top-left corner: when that
- * corner moved, every member gets the opposite move in the same gesture and stays where it is on
- * the board. Then whoever the frame no longer holds leaves, and whoever it now holds joins.
- */
-function writeGroupResize(store: BoardStore, id: string, box: Box): void {
-  const before = store.getSnapshot();
-  const group = before.nodes.find((node) => node.id === id);
-  if (!group) return;
-  const [x, y] = [Math.round(box.x), Math.round(box.y)];
-  const [dx, dy] = [x - group.attrs.x, y - group.attrs.y];
-  store.gesture((tx) => {
-    tx.update(id, { x, y, width: Math.round(box.width), height: Math.round(box.height) });
-    if (dx === 0 && dy === 0) return;
-    for (const node of before.nodes) {
-      if (node.parentId === id) tx.update(node.id, { x: node.attrs.x - dx, y: node.attrs.y - dy });
-    }
-  });
-  const after = store.getSnapshot();
-  const others = after.nodes.filter((node) => node.attrs.type !== "group").map((node) => node.id);
-  // only what concerns THIS frame: a node lying in another group it never joined stays as it is
-  writeRegroup(
-    store,
-    regroup(after, others).filter(
-      (move) =>
-        move.parent === id || after.nodes.find((node) => node.id === move.id)?.parentId === id,
-    ),
-  );
-}
+import { type BoardFlowNode, useBoardContext } from "../runtime/index.js";
+import { useReceiving, useZoomVar } from "../gestures/index.js";
+import { InlineEdit } from "../parts/index.js";
 
 export function GroupNode({ id, data, selected }: NodeProps<BoardFlowNode>) {
   const { store } = useBoardContext();
@@ -64,7 +30,7 @@ export function GroupNode({ id, data, selected }: NodeProps<BoardFlowNode>) {
           value={data.element.attrs.text ?? ""}
           placeholder="Group"
           label="Group name"
-          onCommit={(text) => store.gesture((tx) => tx.update(id, { text }))}
+          onCommit={(text) => store.writeText(id, text)}
         />
       </div>
       {/* after the frame: its controls lie over the frame's border, which is what moves the group */}
@@ -72,7 +38,7 @@ export function GroupNode({ id, data, selected }: NodeProps<BoardFlowNode>) {
         isVisible={selected}
         minWidth={160}
         minHeight={120}
-        onResizeEnd={(_event, box) => writeGroupResize(store, id, box)}
+        onResizeEnd={(_event, box) => store.writeGroupResize(id, box)}
       />
     </>
   );

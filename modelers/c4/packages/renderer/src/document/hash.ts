@@ -9,17 +9,27 @@ const SECOND_OFFSET_BASIS = 0x050c5d1f;
  * redo after an undo applies to the text it was made against.
  */
 export function hashText(text: string): string {
-  let units = FNV_OFFSET_BASIS;
-  let bytes = SECOND_OFFSET_BASIS;
-  for (let index = 0; index < text.length; index += 1) {
-    const unit = text.charCodeAt(index);
-    units = Math.imul(units ^ unit, FNV_PRIME);
-    bytes = Math.imul(bytes ^ (unit & 0xff), FNV_PRIME);
-    bytes = Math.imul(bytes ^ (unit >>> 8), FNV_PRIME);
-  }
-  return `${hex(units)}${hex(bytes)}:${text.length}`;
+  const hash = new TextHash();
+  for (let index = 0; index < text.length; index += 1) hash.add(text.charCodeAt(index));
+  return `${hash.toString()}:${text.length}`;
 }
 
-function hex(value: number): string {
-  return (value >>> 0).toString(16).padStart(8, "0");
+/** The two halves of the hash, fed one UTF-16 code unit at a time. */
+class TextHash {
+  #units = FNV_OFFSET_BASIS;
+  #bytes = SECOND_OFFSET_BASIS;
+
+  add(unit: number): void {
+    this.#units = Math.imul(this.#units ^ unit, FNV_PRIME);
+    this.#bytes = Math.imul(this.#bytes ^ (unit & 0xff), FNV_PRIME);
+    this.#bytes = Math.imul(this.#bytes ^ (unit >>> 8), FNV_PRIME);
+  }
+
+  toString(): string {
+    return `${TextHash.#hex(this.#units)}${TextHash.#hex(this.#bytes)}`;
+  }
+
+  static #hex(value: number): string {
+    return (value >>> 0).toString(16).padStart(8, "0");
+  }
 }

@@ -30,7 +30,7 @@ npm run value-chain test
 npm run value-chain lint      # what the pre-commit hook runs
 ```
 
-`schema-model` is DOM-free (P1, enforced by ESLint and dependency-cruiser); its JSON serialization
+`schema-model` is DOM-free (P1, enforced by Oxlint and dependency-cruiser); its JSON serialization
 stays deterministic (sorted ids and keys, 3-decimal rounding).
 
 ## Browser and e2e tests
@@ -47,7 +47,7 @@ stays deterministic (sorted ids and keys, 3-decimal rounding).
 - `webapp-webkit`: `webapp-share.spec.ts` (Share calls `clipboard.write` with a promised
   ClipboardItem inside the click, as Safari requires) and `webapp-focus-hand-back.spec.ts` (canvas
   keys act right after clicks on zoom or Share, and after the menu dialog closes). The focus spec
-  blurs clicked buttons as Safari does (`tests/support/safari.ts`).
+  blurs clicked buttons as Safari does (`BrowserEngine` of `@miragon/modeler-shell/testing`).
 
 Run `npx playwright install chromium webkit` once. Keep `playwright` (root), `@playwright/test`
 (`e2e`) and `playwright-core` (`apps/vscode`) on one version: `pin-check` fails otherwise.

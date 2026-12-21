@@ -3,8 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
-    "baseUrl": ".",
     "paths": {
+      "@miragon/context-maps-schema-model/notation": [
+        "../../packages/schema-model/src/notation/index.ts"
+      ],
       "@miragon/context-maps-schema-model": ["../../packages/schema-model/src/index.ts"],
       "@miragon/context-maps-cml": ["../../packages/cml/src/index.ts"],
       "@miragon/context-maps-renderer": ["../../packages/renderer/src/index.ts"]

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { vsCodeStubSearch } from '@miragon/modeler-shell/testing';
+import { VsCodeWebviewPage } from '@miragon/modeler-shell/testing';
 import { EMBEDDED_GEIST, recordSvgImages, recordedSvgImages } from '../support/svg-images.js';
 
 /**
@@ -10,30 +10,17 @@ import { EMBEDDED_GEIST, recordSvgImages, recordedSvgImages } from '../support/s
  */
 const BASE64_PNG_SIGNATURE = 'iVBORw0KGgo';
 
-async function openWebview(page: Page): Promise<void> {
-  await page.goto(`/webview-test.html?${vsCodeStubSearch({ theme: 'light' })}`);
-  await page.waitForFunction(() => window.webviewReady === true);
-}
-
 async function chooseExportAsPng(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menuitem', { name: 'Export as PNG', exact: true }).click();
 }
 
 function postedOfType(page: Page, type: string): Promise<Record<string, unknown>> {
-  return page
-    .waitForFunction(
-      (wanted) =>
-        (window.__modelerShellVsCodeStub?.posted ?? []).find(
-          (message) => (message as { type?: unknown }).type === wanted,
-        ),
-      type,
-    )
-    .then((handle) => handle.jsonValue() as Promise<Record<string, unknown>>);
+  return new VsCodeWebviewPage(page).waitForPosted(type);
 }
 
 async function exportAsPng(page: Page): Promise<Record<string, unknown>> {
-  await openWebview(page);
+  await new VsCodeWebviewPage(page).open();
   await chooseExportAsPng(page);
   const exported = await postedOfType(page, 'export');
   expect(exported).toMatchObject({ type: 'export', format: 'png' });
@@ -72,7 +59,7 @@ test('VS Code webview: Export as PNG tells the host when Geist cannot be embedde
 test("VS Code webview: a picture the browser cannot draw reaches the host as the app's own text", async ({
   page,
 }) => {
-  await openWebview(page);
+  await new VsCodeWebviewPage(page).open();
   await page.evaluate(() => {
     window.modeler!.diagram.saveSVG = () => ({ svg: 'this is no SVG' });
   });

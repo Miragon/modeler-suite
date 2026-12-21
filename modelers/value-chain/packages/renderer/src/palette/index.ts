@@ -1,4 +1,5 @@
 import type { ModuleDeclaration } from "didi";
+import { hoverTooltipTeardownModule, PaletteTooltip } from "@miragon/modeler-diagram-js";
 import PaletteModule from "diagram-js/lib/features/palette";
 import CreateModule from "diagram-js/lib/features/create";
 import HandToolModule from "diagram-js/lib/features/hand-tool";
@@ -7,18 +8,15 @@ import SpaceToolModule from "diagram-js/lib/features/space-tool";
 import GlobalConnectModule from "diagram-js/lib/features/global-connect";
 import VcPaletteProvider from "./VcPaletteProvider.js";
 import VcPaletteToolbar from "./VcPaletteToolbar.js";
-import VcPaletteTooltip from "./VcPaletteTooltip.js";
-import { vcHoverTooltipTeardownModule } from "./VcHoverTooltipTeardown.js";
 
 /**
- * The palette's entries, and for a host without the modeler shell its toolbar keys and semantics
- * (`vcPaletteToolbar`) and a tooltip below it. `paletteTooltip` overrides the diagram-js service of
- * that name; the shell's `shellModule`, loaded after this one, overrides it again with its own.
+ * The palette's entries, and for a host without the shell its toolbar and tooltip; the shell's
+ * `shellModule`, loaded later, overrides `paletteTooltip` again.
  */
 export const vcPaletteModule: ModuleDeclaration = {
   __depends__: [
     PaletteModule,
-    vcHoverTooltipTeardownModule,
+    hoverTooltipTeardownModule,
     CreateModule,
     HandToolModule,
     LassoToolModule,
@@ -28,7 +26,7 @@ export const vcPaletteModule: ModuleDeclaration = {
   __init__: ["vcPaletteProvider", "vcPaletteToolbar", "paletteTooltip"],
   vcPaletteProvider: ["type", VcPaletteProvider],
   vcPaletteToolbar: ["type", VcPaletteToolbar],
-  paletteTooltip: ["type", VcPaletteTooltip],
+  paletteTooltip: ["type", PaletteTooltip],
 };
 
 export { default as VcPaletteProvider, type VcPaletteConfig } from "./VcPaletteProvider.js";

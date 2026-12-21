@@ -3,13 +3,13 @@ import type ElementFactory from "diagram-js/lib/core/ElementFactory";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Root } from "diagram-js/lib/model/Types";
-import { stickiesOf, type CanvasDocument } from "@miragon/business-model-canvas-schema-model";
-import type CanvasFrame from "../canvas-frame/CanvasFrame.js";
-import type StickyFactory from "../model/StickyFactory.js";
-import { isStickyShape } from "../model/di-types.js";
+import type { CanvasDocument } from "@miragon/business-model-canvas-schema-model";
+import type { CanvasFrame } from "../canvas-frame/index.js";
+import type { StickyFactory } from "../model/index.js";
+import { isStickyShape } from "../model/index.js";
 import type ContentBounds from "./ContentBounds.js";
-import { layoutOf } from "./layoutOf.js";
-import { ROOT_ID, type RootBusinessObject } from "./types.js";
+import type { CanvasLayouts } from "../model/index.js";
+import { ROOT_ID, type RootBusinessObject } from "../model/index.js";
 
 const FIT_PADDING = 20;
 /** diagram-js reads its zoom back rounded to three decimals: a smaller fit would read back as 0. */
@@ -32,9 +32,11 @@ export default class Importer {
     "eventBus",
     "contentBounds",
     "canvasFrame",
+    "canvasLayouts",
     "config.import",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,
@@ -43,6 +45,7 @@ export default class Importer {
     private readonly eventBus: EventBus,
     private readonly bounds: ContentBounds,
     private readonly frame: CanvasFrame,
+    private readonly layouts: CanvasLayouts,
     private readonly config: ImportConfig | undefined,
   ) {}
 
@@ -52,10 +55,10 @@ export default class Importer {
     this.clear();
     const root = this.diagramRoot();
     root.businessObject = { document };
-    const layout = layoutOf(document);
+    const layout = this.layouts.of(document);
     for (const block of document.blocks) {
       if (!block.blockId) continue;
-      for (const sticky of stickiesOf(block)) {
+      for (const sticky of block.items) {
         const rect = layout.stickies.get(sticky.id)!;
         this.canvas.addShape(this.stickyFactory.fromDocument(sticky, block.blockId, rect), root);
       }

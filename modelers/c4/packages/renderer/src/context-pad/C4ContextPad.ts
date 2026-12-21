@@ -5,9 +5,9 @@ import ContextPad, { type ContextPadTarget } from "diagram-js/lib/features/conte
 import type Scheduler from "diagram-js/lib/features/scheduler/Scheduler";
 import type { Shape } from "diagram-js/lib/model/Types";
 import type { Box, Point } from "@miragon/c4-schema-model";
-import type SceneLookup from "../draw/SceneLookup.js";
-import { isRelationshipConnection, type C4Connection } from "../scene/types.js";
-import { relationshipLabelLayout } from "../text/elementTextLayout.js";
+import type { SceneLookup } from "../draw/index.js";
+import { isRelationshipConnection, type C4Connection } from "../model/index.js";
+import { TextLayout } from "../draw/index.js";
 
 /** diagram-js's gap between a shape and its pad, in diagram units. */
 const PAD_MARGIN = 8;
@@ -61,6 +61,7 @@ export default class C4ContextPad extends ContextPad {
   private readonly diagramCanvas: Canvas;
   private readonly lookup: SceneLookup;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     canvas: Canvas,
     elementRegistry: ElementRegistry,
@@ -193,7 +194,8 @@ export default class C4ContextPad extends ContextPad {
       width,
       height,
     }));
-    const covered = (side: Rect) => ends.reduce((sum, end) => sum + overlapArea(side, end), 0);
+    const covered = (side: Rect) =>
+      ends.reduce((sum, end) => sum + C4ContextPad.overlapArea(side, end), 0);
     const clear = sides.find((side) => covered(side) === 0);
     const chosen =
       clear ?? sides.reduce((best, side) => (covered(side) < covered(best) ? side : best));
@@ -203,36 +205,36 @@ export default class C4ContextPad extends ContextPad {
   /** The label's drawn ground, else the middle of the line, in diagram units. */
   private anchorOf(connection: C4Connection): Box {
     const relationship = this.lookup.relationship(connection);
-    const ground = relationship && relationshipLabelLayout(relationship).backing;
+    const ground = relationship && TextLayout.ofRelationshipLabel(relationship).backing;
     if (ground) return ground;
-    const { x, y } = halfwayAlong(connection.waypoints);
+    const { x, y } = C4ContextPad.halfwayAlong(connection.waypoints);
     return { x, y, width: 0, height: 0 };
   }
-}
 
-function overlapArea(first: Rect, second: Rect): number {
-  const width =
-    Math.min(first.left + first.width, second.left + second.width) -
-    Math.max(first.left, second.left);
-  const height =
-    Math.min(first.top + first.height, second.top + second.height) -
-    Math.max(first.top, second.top);
-  return width > 0 && height > 0 ? width * height : 0;
-}
-
-function halfwayAlong(points: readonly Point[]): Point {
-  const lengths = points
-    .slice(1)
-    .map((point, index) => Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y));
-  let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
-  for (const [index, length] of lengths.entries()) {
-    const from = points[index]!;
-    const to = points[index + 1]!;
-    if (length > 0 && remaining <= length) {
-      const ratio = remaining / length;
-      return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio };
-    }
-    remaining -= length;
+  private static overlapArea(first: Rect, second: Rect): number {
+    const width =
+      Math.min(first.left + first.width, second.left + second.width) -
+      Math.max(first.left, second.left);
+    const height =
+      Math.min(first.top + first.height, second.top + second.height) -
+      Math.max(first.top, second.top);
+    return width > 0 && height > 0 ? width * height : 0;
   }
-  return points[0] ?? { x: 0, y: 0 };
+
+  private static halfwayAlong(points: readonly Point[]): Point {
+    const lengths = points
+      .slice(1)
+      .map((point, index) => Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y));
+    let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
+    for (const [index, length] of lengths.entries()) {
+      const from = points[index]!;
+      const to = points[index + 1]!;
+      if (length > 0 && remaining <= length) {
+        const ratio = remaining / length;
+        return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio };
+      }
+      remaining -= length;
+    }
+    return points[0] ?? { x: 0, y: 0 };
+  }
 }

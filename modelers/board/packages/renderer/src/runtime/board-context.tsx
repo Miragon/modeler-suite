@@ -22,15 +22,19 @@ import {
   useMemo,
 } from "react";
 
-import { resolveRules } from "../arming/arm-rules.js";
-import type { ArmBy, BoardArming } from "../arming/arming-api.js";
-import { createBoardArming } from "../arming/board-arming.js";
-import type { Viewport } from "../arming/types.js";
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import type { BoardHost } from "../host/types.js";
-import type { BoardStore } from "../store/board-store.js";
+import {
+  resolveRules,
+  type ArmBy,
+  type BoardArming,
+  ArmRulesAtWork,
+  type Viewport,
+  type BoardOptions,
+} from "../arming/index.js";
+import type { BoardFlowEdge, BoardFlowNode } from "./flow-types.js";
+import type { BoardHost } from "../host/index.js";
+import type { BoardStore } from "../store/index.js";
 import type { BoardCounters } from "./counters.js";
-import type { BoardOptions } from "./options.js";
+import { GestureState } from "./gesture-state.js";
 import type { SurfaceApi } from "./surface.js";
 
 /**
@@ -43,26 +47,152 @@ export type Padding = NonNullable<FitViewOptions["padding"]>;
 export const FIT_PADDING: Padding = { top: "88px", right: "24px", bottom: "24px", left: "24px" };
 
 /** the lines of a board's log and the function that adds one */
-export interface BoardLog {
+interface BoardLog {
   readonly lines: string[];
   log(line: string): void;
 }
-export function createBoardLog(): BoardLog {
-  const lines: string[] = [];
-  return {
-    lines,
-    log(line) {
-      lines.push(line);
-      console.debug("[board]", line);
-    },
-  };
+/**
+ * The runtime of one board: its state, its log and the answers of its editors.
+ */
+export class BoardRuntimeFactory {
+  constructor(
+    private readonly params: BoardOptions,
+    private readonly parts: BoardParts,
+  ) {}
+
+  static #createLog(): BoardLog {
+    const lines: string[] = [];
+    return {
+      lines,
+      log(line) {
+        lines.push(line);
+        console.debug("[board]", line);
+      },
+    };
+  }
+
+  /** the editors a board asked its host for and has not dealt with yet, and who waits for the last of them */
+  static #createEditorAnswers(): Pick<BoardRuntime, "askEditor" | "editorsAnswered"> {
+    let onTheirWay = 0;
+    const waiting: Array<() => void> = [];
+    return {
+      askEditor() {
+        onTheirWay += 1;
+        let answered = false;
+        return () => {
+          if (answered) return;
+          answered = true;
+          onTheirWay -= 1;
+          if (onTheirWay === 0) for (const settle of waiting.splice(0)) settle();
+        };
+      },
+      editorsAnswered: () =>
+        onTheirWay === 0
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => void waiting.push(resolve)),
+    };
+  }
+
+  create(): BoardRuntime {
+    const { params, parts } = this;
+    const { lines, log } = parts.log ?? BoardRuntimeFactory.#createLog();
+    const { host, store } = parts;
+
+    const isModel = (nodeId: string): boolean =>
+      store.getSnapshot().nodes.some((node) => node.id === nodeId && node.attrs.type === "model");
+    // `&arm=`: armed from the first render where arming moves nothing (armzoom=off), as before the
+    // rules. Under any other rule the board may have to move first: board-arming.ts arms it once
+    // the board is measured
+    const armedOnLoad = (nodeId: string | null): nodeId is string =>
+      nodeId !== null && isModel(nodeId) && resolveRules(params).armzoom === "off";
+    let armed: string | null = armedOnLoad(params.arm) ? params.arm : null;
+    const armedListeners = new Set<() => void>();
+
+    const surfaces = new Map<string, SurfaceApi>();
+    const status = new Map<string, boolean>();
+    const counters: BoardRuntime["counters"] = {
+      nodeChanges: 0,
+      edgeChanges: 0,
+      viewportChanges: 0,
+      mounts: {},
+      arm: {
+        transitions: 0,
+        disarmsBeforeZoom: 0,
+        disarmsAtTick: 0,
+        zoomsRefused: 0,
+        zoomsUndone: 0,
+        armedZoomTicks: 0,
+        lateDisarms: 0,
+      },
+    };
+    let layer: HTMLElement | null = null;
+
+    return {
+      params,
+      host,
+      store,
+      embedded: parts.bench === undefined,
+      ...(parts.bench ? { bench: parts.bench } : {}),
+      inputScope: parts.inputScope ?? "board",
+      undoRedoKeys: parts.undoRedoKeys ?? true,
+      fitPadding: parts.fitPadding ?? FIT_PADDING,
+      ...(parts.onFlow ? { onFlow: parts.onFlow } : {}),
+      ...(parts.onSelection ? { onSelection: parts.onSelection } : {}),
+      ...(parts.onArming ? { onArming: parts.onArming } : {}),
+      ...(parts.onHeldMoves ? { onHeldMoves: parts.onHeldMoves } : {}),
+
+      isModel,
+      armedId: () => armed,
+      setArmedId(nodeId) {
+        if (nodeId === armed || (nodeId !== null && !isModel(nodeId))) return;
+        armed = nodeId;
+        for (const listener of [...armedListeners]) listener();
+      },
+      subscribeArmed(listener) {
+        armedListeners.add(listener);
+        return () => void armedListeners.delete(listener);
+      },
+
+      registerSurface(nodeId, api) {
+        surfaces.set(nodeId, api);
+        status.delete(nodeId);
+        const current = (): boolean => surfaces.get(nodeId) === api;
+        api.ready.then(
+          () => void (current() && status.set(nodeId, true)),
+          (error: unknown) => {
+            if (!current()) return;
+            status.set(nodeId, false);
+            log(`${nodeId}: ${error instanceof Error ? error.message : String(error)}`);
+          },
+        );
+        return () => {
+          if (!current()) return;
+          surfaces.delete(nodeId);
+          status.delete(nodeId);
+        };
+      },
+      surface: (nodeId) => surfaces.get(nodeId),
+      mounted: (nodeId) => status.get(nodeId),
+      surfaceFailed: (nodeId) => void status.set(nodeId, false),
+      reportMount: (nodeId) => void (counters.mounts[nodeId] = (counters.mounts[nodeId] ?? 0) + 1),
+      ...BoardRuntimeFactory.#createEditorAnswers(),
+      counters,
+      gestures: new GestureState(),
+
+      log,
+      lines,
+
+      overlayLayer: () => layer,
+      setOverlayLayer: (next) => void (layer = next),
+    };
+  }
 }
 
 /**
  * What the measuring bench adds to a board and a host does not have: the spike page's choice of a
  * sample board and a strategy, its Files panel, and `window.__boardSpike` for the scripts.
  */
-export interface BoardBench {
+interface BoardBench {
   /** in front of the toolbar's own controls */
   ToolbarLead?: ComponentType | undefined;
   /** beside the canvas */
@@ -187,6 +317,8 @@ export interface BoardRuntime {
    */
   editorsAnswered(): Promise<void>;
   readonly counters: BoardCounters;
+  /** what the gestures remember from one event to the next */
+  readonly gestures: GestureState;
 
   /** page errors, sync errors and conflict notices */
   log(line: string): void;
@@ -199,120 +331,6 @@ export interface BoardRuntime {
    */
   overlayLayer(): HTMLElement | null;
   setOverlayLayer(layer: HTMLElement | null): void;
-}
-
-/** the editors a board asked its host for and has not dealt with yet, and who waits for the last of them */
-function createEditorAnswers(): Pick<BoardRuntime, "askEditor" | "editorsAnswered"> {
-  let onTheirWay = 0;
-  const waiting: Array<() => void> = [];
-  return {
-    askEditor() {
-      onTheirWay += 1;
-      let answered = false;
-      return () => {
-        if (answered) return;
-        answered = true;
-        onTheirWay -= 1;
-        if (onTheirWay === 0) for (const settle of waiting.splice(0)) settle();
-      };
-    },
-    editorsAnswered: () =>
-      onTheirWay === 0
-        ? Promise.resolve()
-        : new Promise<void>((resolve) => void waiting.push(resolve)),
-  };
-}
-
-export function createBoardRuntime(params: BoardOptions, parts: BoardParts): BoardRuntime {
-  const { lines, log } = parts.log ?? createBoardLog();
-  const { host, store } = parts;
-
-  const isModel = (nodeId: string): boolean =>
-    store.getSnapshot().nodes.some((node) => node.id === nodeId && node.attrs.type === "model");
-  // `&arm=`: armed from the first render where arming moves nothing (armzoom=off), as before the
-  // rules. Under any other rule the board may have to move first: board-arming.ts arms it once
-  // the board is measured
-  const armedOnLoad = (nodeId: string | null): nodeId is string =>
-    nodeId !== null && isModel(nodeId) && resolveRules(params).armzoom === "off";
-  let armed: string | null = armedOnLoad(params.arm) ? params.arm : null;
-  const armedListeners = new Set<() => void>();
-
-  const surfaces = new Map<string, SurfaceApi>();
-  const status = new Map<string, boolean>();
-  const counters: BoardRuntime["counters"] = {
-    nodeChanges: 0,
-    edgeChanges: 0,
-    viewportChanges: 0,
-    mounts: {},
-    arm: {
-      transitions: 0,
-      disarmsBeforeZoom: 0,
-      disarmsAtTick: 0,
-      zoomsRefused: 0,
-      zoomsUndone: 0,
-      armedZoomTicks: 0,
-      lateDisarms: 0,
-    },
-  };
-  let layer: HTMLElement | null = null;
-
-  return {
-    params,
-    host,
-    store,
-    embedded: parts.bench === undefined,
-    ...(parts.bench ? { bench: parts.bench } : {}),
-    inputScope: parts.inputScope ?? "board",
-    undoRedoKeys: parts.undoRedoKeys ?? true,
-    fitPadding: parts.fitPadding ?? FIT_PADDING,
-    ...(parts.onFlow ? { onFlow: parts.onFlow } : {}),
-    ...(parts.onSelection ? { onSelection: parts.onSelection } : {}),
-    ...(parts.onArming ? { onArming: parts.onArming } : {}),
-    ...(parts.onHeldMoves ? { onHeldMoves: parts.onHeldMoves } : {}),
-
-    isModel,
-    armedId: () => armed,
-    setArmedId(nodeId) {
-      if (nodeId === armed || (nodeId !== null && !isModel(nodeId))) return;
-      armed = nodeId;
-      for (const listener of [...armedListeners]) listener();
-    },
-    subscribeArmed(listener) {
-      armedListeners.add(listener);
-      return () => void armedListeners.delete(listener);
-    },
-
-    registerSurface(nodeId, api) {
-      surfaces.set(nodeId, api);
-      status.delete(nodeId);
-      const current = (): boolean => surfaces.get(nodeId) === api;
-      api.ready.then(
-        () => void (current() && status.set(nodeId, true)),
-        (error: unknown) => {
-          if (!current()) return;
-          status.set(nodeId, false);
-          log(`${nodeId}: ${error instanceof Error ? error.message : String(error)}`);
-        },
-      );
-      return () => {
-        if (!current()) return;
-        surfaces.delete(nodeId);
-        status.delete(nodeId);
-      };
-    },
-    surface: (nodeId) => surfaces.get(nodeId),
-    mounted: (nodeId) => status.get(nodeId),
-    surfaceFailed: (nodeId) => void status.set(nodeId, false),
-    reportMount: (nodeId) => void (counters.mounts[nodeId] = (counters.mounts[nodeId] ?? 0) + 1),
-    ...createEditorAnswers(),
-    counters,
-
-    log,
-    lines,
-
-    overlayLayer: () => layer,
-    setOverlayLayer: (next) => void (layer = next),
-  };
 }
 
 export interface BoardContextValue extends BoardRuntime {
@@ -342,7 +360,7 @@ export function BoardProvider({
   children: ReactNode;
 }) {
   const flowStore = useStoreApi();
-  const arming = useMemo(() => createBoardArming(runtime, flowStore), [runtime, flowStore]);
+  const arming = useMemo(() => new ArmRulesAtWork(runtime, flowStore).arming, [runtime, flowStore]);
   // In this provider's first commit, so before any surface subscribes to the same store (a surface
   // is loaded lazily): a zoom tick reaches the arm rules first, and an armed editor that is
   // disarmed there never hears of the tick
@@ -376,11 +394,9 @@ export function useBoardContext(): BoardContextValue {
   return value;
 }
 
-const selectZoom = (state: ReactFlowState): number => state.transform[2];
-
 /** the board zoom as React state: re-renders the caller per zoom tick, never on a pan */
 export function useBoardZoom(): number {
-  return useStore(selectZoom);
+  return useStore((state: ReactFlowState) => state.transform[2]);
 }
 
 interface SlotProps {
@@ -399,7 +415,7 @@ class SlotBoundary extends Component<
   SlotProps & { log: (line: string) => void },
   { error: Error | null }
 > {
-  override state: { error: Error | null } = { error: null };
+  override readonly state: { error: Error | null } = { error: null };
 
   static getDerivedStateFromError(error: unknown): { error: Error } {
     return { error: error instanceof Error ? error : new Error(String(error)) };

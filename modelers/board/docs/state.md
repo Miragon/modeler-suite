@@ -16,10 +16,10 @@ here. The public API: `BoardImages.taken`, a `BoardImages.store` that may return
 has the type `HeldMoves` and two optional callbacks in the pattern of `onFlow`, `onArming` and
 `onHeldMoves`, through which the factory asks whether the board moves to arm a node and ends an
 arrow-key move that still rests (`useBoard` reads `onHeldMoves` from the board context, so it
-runs only under `BoardProvider`); `placeHost` takes the board's log and `createImportQueue` an
-`ImportCanvas` as a fifth parameter; `surface/place-host.ts` exports `contained` and
-`callEditor`, and `gestures/images.ts` exports `setBoardEnded`, which the factory's `destroy()`
-calls.
+runs only under `BoardProvider`); `HostPlace` holds the board's log with the flow and the node, and `ImportQueue` takes an
+`ImportCanvas` as a fifth parameter; `surface/place-host.ts` exports `Guarded`, an instance over
+the board's log with `run` and `editorCall`, and the store knows that its board ended (`BoardStore.end()` and `ended`), which the
+factory's `destroy()` calls and the image import reads.
 
 ## What was run
 
@@ -50,7 +50,7 @@ the tree as the round left it:
   versions ([the review in a real VS Code](vscode.md#the-review-of-the-fourth-increment-in-a-real-vs-code)).
 - Of 38 single edits of what the round wrote, each made in a file, run against the tests and
   taken back with the file's checksum compared, 37 fail a test (36 a unit test, one the e2e
-  test of a kept view between the nodes, and one of the 36 the browser file `moves` as well).
+  test of a kept view between the nodes, and one of the 36 the browser file `follow-moves` as well).
   The one that passes takes the record of a clean document along when its file is renamed,
   which the document's next change event removes again.
 - Against the third increment's commit no file differs under `packages/renderer/src`,

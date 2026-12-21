@@ -9,27 +9,18 @@ import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type PopupMenu from "diagram-js/lib/features/popup-menu/PopupMenu";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
-import { findSticky } from "@miragon/business-model-canvas-schema-model";
-import { CHROME_ICON, lucideIcon, type LucideIconName } from "../draw/lucide.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
-import { isStickyShape, type StickyShape } from "../model/di-types.js";
-import type StickyFactory from "../model/StickyFactory.js";
-import type CanvasModeling from "../modeling/CanvasModeling.js";
+import { LucideSvg } from "@miragon/modeler-diagram-js";
+import { LucideIcon, type LucideIconName } from "../draw/index.js";
+import type { LabelEditing } from "../label-editing/index.js";
+import { isStickyShape, type StickyShape } from "../model/index.js";
+import type { StickyFactory } from "../model/index.js";
+import type { CanvasModeling } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
 import { COLOR_POPUP_ID } from "./ColorPopupProvider.js";
-import type HostLauncher from "./HostLauncher.js";
+import type { HostLauncher } from "../host-launcher/index.js";
 
 interface EditLock {
   isReadOnly(): boolean;
-}
-
-function pointerOf(event: Event): { x: number; y: number } {
-  const mouse = event as MouseEvent;
-  return { x: mouse.clientX, y: mouse.clientY };
-}
-
-function entryHtml(icon: LucideIconName): string {
-  return `<div class="entry bmc-cp-entry">${lucideIcon(icon, CHROME_ICON)}</div>`;
 }
 
 /** The family's pad on a selected sticky: add after, edit, colour, notes, delete. */
@@ -48,6 +39,7 @@ export default class ContextPadProvider {
     "eventBus",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     contextPad: ContextPad,
     private readonly modeling: Modeling,
@@ -72,34 +64,35 @@ export default class ContextPadProvider {
   getContextPadEntries(element: Element): ContextPadEntries {
     if (this.readOnly.isReadOnly() || !isStickyShape(element)) return {};
     const shape = element;
-    const placed = findSticky(this.canvasModeling.document(), shape.id);
+    const placed = this.canvasModeling.canvas().sticky(shape.id);
     const entries: ContextPadEntries = {
       "append.sticky": {
         group: "model",
         title: "Add a sticky after this one",
-        html: entryHtml("plus"),
+        html: ContextPadProvider.#entryHtml("plus"),
         action: { click: () => this.appendAfter(shape) },
       },
       "edit-text": {
         group: "edit",
         title: "Edit text",
-        html: entryHtml("pencil"),
+        html: ContextPadProvider.#entryHtml("pencil"),
         action: { click: () => this.labelEditing.activate(shape) },
       },
     };
     entries["color"] = {
       group: "edit",
       title: "Colour",
-      html: entryHtml("palette"),
+      html: ContextPadProvider.#entryHtml("palette"),
       action: {
-        click: (event: Event) => this.popupMenu.open(shape, COLOR_POPUP_ID, pointerOf(event)),
+        click: (event: Event) =>
+          this.popupMenu.open(shape, COLOR_POPUP_ID, ContextPadProvider.#pointerOf(event)),
       },
     };
     if (this.host.hasNotes()) {
       entries["notes"] = {
         group: "edit",
         title: "Notes",
-        html: entryHtml("message-square-text"),
+        html: ContextPadProvider.#entryHtml("message-square-text"),
         action: {
           click: () =>
             this.host.openNotes(
@@ -112,7 +105,7 @@ export default class ContextPadProvider {
     entries["delete"] = {
       group: "delete",
       title: "Delete",
-      html: entryHtml("trash"),
+      html: ContextPadProvider.#entryHtml("trash"),
       action: { click: () => this.modeling.removeElements([shape]) },
     };
     return entries;
@@ -120,7 +113,7 @@ export default class ContextPadProvider {
 
   /** A new sticky in the next slot of the same block, selected, with its label editor open. */
   private appendAfter(shape: StickyShape): void {
-    const placed = findSticky(this.canvasModeling.document(), shape.id);
+    const placed = this.canvasModeling.canvas().sticky(shape.id);
     if (!placed) return;
     const created = this.modeling.createShape(
       this.factory.createNew() as Shape,
@@ -131,5 +124,14 @@ export default class ContextPadProvider {
     this.selection.select(created);
     this.canvas.focus();
     this.labelEditing.activate(created);
+  }
+
+  static #pointerOf(event: Event): { x: number; y: number } {
+    const mouse = event as MouseEvent;
+    return { x: mouse.clientX, y: mouse.clientY };
+  }
+
+  static #entryHtml(icon: LucideIconName): string {
+    return `<div class="entry bmc-cp-entry">${new LucideIcon(icon).svg(LucideSvg.CHROME)}</div>`;
   }
 }

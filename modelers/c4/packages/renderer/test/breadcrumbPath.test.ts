@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseWorkspace } from "@miragon/c4-dsl";
-import { viewCatalog } from "@miragon/c4-schema-model";
-import { breadcrumbPath, crumbText } from "../src/navigation/breadcrumbPath.js";
+import { C4Workspace } from "@miragon/c4-schema-model";
+import { BreadcrumbPath } from "../src/navigation/index.js";
 
 const MODEL = `    model {
         customer = person "Customer"
@@ -31,12 +31,15 @@ const ALL_LEVELS = workspaceWith(
 /** The texts of the path to `key`, the current one marked. */
 function pathTo(text: string, key: string): string[] {
   const { workspace } = parseWorkspace(text);
-  const catalog = viewCatalog(workspace);
+  const catalog = C4Workspace.of(workspace).catalog();
   const active = catalog.resolve(key);
   if (!active) throw new Error(`no view ${key}`);
-  return breadcrumbPath(catalog, active, workspace).map(
-    (crumb) => `${crumbText(crumb)}${crumb.current ? " (current)" : ""} [${crumb.key}]`,
-  );
+  return new BreadcrumbPath(catalog, workspace)
+    .to(active)
+    .map(
+      (crumb) =>
+        `${BreadcrumbPath.crumbText(crumb)}${crumb.current ? " (current)" : ""} [${crumb.key}]`,
+    );
 }
 
 describe("breadcrumbPath: the views from the landscape down (SPEC 4.5)", () => {
@@ -85,8 +88,8 @@ describe("breadcrumbPath: the views from the landscape down (SPEC 4.5)", () => {
 
   it("marks each view that is not in the file yet", () => {
     const { workspace } = parseWorkspace(ALL_LEVELS);
-    const catalog = viewCatalog(workspace);
-    const crumbs = breadcrumbPath(catalog, catalog.resolve("Components-api")!, workspace);
+    const catalog = C4Workspace.of(workspace).catalog();
+    const crumbs = new BreadcrumbPath(catalog, workspace).to(catalog.resolve("Components-api")!);
     expect(crumbs.map(({ key, draft }) => [key, draft])).toEqual([
       ["Landscape", false],
       ["ShopContext", false],
@@ -116,8 +119,8 @@ describe("breadcrumbPath: the views from the landscape down (SPEC 4.5)", () => {
 
   it("keeps the name and the level apart, so the level can stay when the name is cut", () => {
     const { workspace } = parseWorkspace(ALL_LEVELS);
-    const catalog = viewCatalog(workspace);
-    const crumbs = breadcrumbPath(catalog, catalog.resolve("Components-api")!, workspace);
+    const catalog = C4Workspace.of(workspace).catalog();
+    const crumbs = new BreadcrumbPath(catalog, workspace).to(catalog.resolve("Components-api")!);
     expect(crumbs.map(({ name, level }) => [name, level])).toEqual([
       ["System landscape", undefined],
       ["Shop", "context"],

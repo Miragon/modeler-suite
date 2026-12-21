@@ -24,11 +24,11 @@ async function showVersion() {
   return model;
 }
 
-document.getElementById("outside-text").addEventListener("focus", async (event) => {
+async function fillOutsideText(event) {
   if (!event.target.value) event.target.value = (await readModel()).body.raw.value;
-});
+}
 
-document.getElementById("outside-write").addEventListener("click", async () => {
+async function writeFromOutside() {
   const model = await readModel();
   await fetch(modelPath, {
     method: "PUT",
@@ -44,7 +44,12 @@ document.getElementById("outside-write").addEventListener("click", async () => {
   });
   document.getElementById("outside-text").value = "";
   await showVersion();
-});
+}
+
+document
+  .getElementById("outside-text")
+  .addEventListener("focus", (event) => void fillOutsideText(event));
+document.getElementById("outside-write").addEventListener("click", () => void writeFromOutside());
 
 /** Forge's `Modal` with `size: "max"`: the same editor in a second frame over the page. */
 function openModal() {

@@ -1,9 +1,4 @@
-/**
- * Creates diagram-js runtime elements carrying Team Topologies markers, from
- * canonical document elements (import) or from scratch (palette drag-to-create).
- * Teams, interaction glyphs, the flow arrow and annotations are shapes; the
- * annotation connector is the only connection.
- */
+/** The canvas's elements, from a document's elements or new ones. */
 
 import type ElementFactory from "diagram-js/lib/core/ElementFactory";
 import { getMid } from "diagram-js/lib/layout/LayoutUtil";
@@ -109,11 +104,7 @@ export default class TtElementFactory {
     } as Partial<TtAnnotation>) as unknown as TtAnnotation;
   }
 
-  /**
-   * The connector of an imported, attached annotation. Its id is derived from
-   * the annotation (connectors aren't stored in the document), so re-importing
-   * the same document yields the same id.
-   */
+  /** Its id derives from the annotation, so a re-import yields the same id. */
   createAssociation(annotation: TtAnnotation, target: TtElement): TtAssociation {
     return this.elementFactory.createConnection({
       id: associationId(annotation.id),
@@ -124,14 +115,7 @@ export default class TtElementFactory {
     } as Partial<TtAssociation>) as unknown as TtAssociation;
   }
 
-  // --- fresh, not-yet-placed shapes (palette / context-pad create) -------
-  //
-  // These set an explicit model-style id (`team_…`/`int_…`/`flow_…`, matching
-  // the model package's factory). We must NOT fall back to diagram-js' own
-  // auto-id: its counter starts at `shape_12` and is not advanced past ids that
-  // come in via import, so a re-imported `shape_N` (an element created in a
-  // previous session, then autosaved) collides with the next palette create —
-  // the first placement after a reload then throws "element already exists".
+  // New shapes take model ids: diagram-js's `shape_N` counter is not advanced past imported ids.
 
   createNewTeam(type: TeamType, label?: string): TtTeam {
     const spec = TEAM_TYPE_SPECS[type];

@@ -4,11 +4,7 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type Dragging from "diagram-js/lib/features/dragging/Dragging";
 import { PAN_PREFIX } from "./VcGestures.js";
 
-/**
- * diagram-js AutoScroll, except under a pan: a pan keeps the diagram point it holds under the
- * pointer, and `VcGestures` keeps every view change the pan did not make, so a scroll at the
- * canvas edge would move the diagram away from the pointer for good.
- */
+/** diagram-js AutoScroll, but not under a pan, which would keep the scroll at the edge for good. */
 export default class PanAwareAutoScroll extends AutoScroll {
   static override $inject = ["config.autoScroll", "eventBus", "canvas", "dragging"];
 

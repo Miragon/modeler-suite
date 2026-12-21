@@ -1,11 +1,12 @@
 import {
   requestedAppearance,
   resolveAppearance,
+  ShellAppearance,
   type Appearance,
   type ColorThemeSetting,
   type Theme,
 } from "../../core/index.js";
-import { appearanceMessage } from "../protocol.js";
+import { APPEARANCE_MESSAGE_TYPE, type AppearanceMessage } from "../protocol.js";
 import type { DisposableLike, VsCodeLike, WebviewPanelLike } from "./types.js";
 
 export interface ThemeBridgeOptions {
@@ -15,22 +16,30 @@ export interface ThemeBridgeOptions {
   settingKey?: string | undefined;
 }
 
-function isColorThemeSetting(value: unknown): value is ColorThemeSetting {
-  return value === "automatic" || value === "light" || value === "dark";
-}
+/**
+ * One colour theme setting of VS Code, `miragon.<modeler>.colorTheme`.
+ */
+class ColorThemeSettingKey {
+  constructor(
+    private readonly vscode: VsCodeLike,
+    private readonly settingKey: string,
+  ) {}
 
-function readColorThemeSetting(
-  vscode: VsCodeLike,
-  settingKey: string,
-): ColorThemeSetting | undefined {
-  const separator = settingKey.lastIndexOf(".");
-  const value =
-    separator < 0
-      ? vscode.workspace.getConfiguration().get<unknown>(settingKey)
-      : vscode.workspace
-          .getConfiguration(settingKey.slice(0, separator))
-          .get<unknown>(settingKey.slice(separator + 1));
-  return isColorThemeSetting(value) ? value : undefined;
+  static #isColorThemeSetting(value: unknown): value is ColorThemeSetting {
+    return value === "automatic" || value === "light" || value === "dark";
+  }
+
+  value(): ColorThemeSetting | undefined {
+    const { vscode, settingKey } = this;
+    const separator = settingKey.lastIndexOf(".");
+    const value =
+      separator < 0
+        ? vscode.workspace.getConfiguration().get<unknown>(settingKey)
+        : vscode.workspace
+            .getConfiguration(settingKey.slice(0, separator))
+            .get<unknown>(settingKey.slice(separator + 1));
+    return ColorThemeSettingKey.#isColorThemeSetting(value) ? value : undefined;
+  }
 }
 
 /**
@@ -39,7 +48,7 @@ function readColorThemeSetting(
  */
 export function currentAppearance(vscode: VsCodeLike, options: ThemeBridgeOptions): Appearance {
   const setting = options.settingKey
-    ? readColorThemeSetting(vscode, options.settingKey)
+    ? new ColorThemeSettingKey(vscode, options.settingKey).value()
     : undefined;
   return resolveAppearance(
     requestedAppearance(vscode.window.activeColorTheme.kind, setting),
@@ -62,7 +71,11 @@ export function connectThemeBridge(
   }
   const { settingKey } = options;
   const post = (): void => {
-    void panel.webview.postMessage(appearanceMessage(currentAppearance(vscode, options)));
+    const message: AppearanceMessage = {
+      type: APPEARANCE_MESSAGE_TYPE,
+      appearance: ShellAppearance.of(currentAppearance(vscode, options)).plain(),
+    };
+    void panel.webview.postMessage(message);
   };
 
   let wasVisible = panel.visible;

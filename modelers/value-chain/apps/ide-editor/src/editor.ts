@@ -1,7 +1,8 @@
+// First: the schema model builds its Zod schemas on import, and a webview's CSP forbids the eval
+// Zod would probe for.
+import "./zod-jitless.js";
 import {
-  BLANK_DOCUMENT_NAME,
   COLORS,
-  VALUE_CHAIN_THEMES,
   createCollaborativeModeler,
   diagramMenu,
   diagramShortcuts,
@@ -9,37 +10,29 @@ import {
   type VcBounds,
   type VcReadOnly,
 } from "@miragon/value-chain-renderer";
-import {
-  createEmptyDocument,
-  parseDocumentJSON,
-  serializeDocument,
-} from "@miragon/value-chain-schema-model";
+import { documentFromText, serializeDocument } from "@miragon/value-chain-schema-model";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
 import type { IdeEditorDefinition } from "@miragon/modeler-shell/ide";
 import { svgToPng } from "@miragon/modeler-shell/export";
-import { withExampleInserted } from "./examples.js";
 import { GEIST_FACES } from "./geist.js";
 
-const service = <T>(modeler: CollaborativeValueChainModeler, name: string): T =>
-  modeler.diagram.get<T>(name);
+class DocumentText {
+  constructor(private readonly text: string) {}
 
-/** The canonical form of a document text, or undefined while it is invalid. */
-function canonical(text: string): string | undefined {
-  try {
-    return serializeDocument(
-      text.trim() === "" ? createEmptyDocument(BLANK_DOCUMENT_NAME) : parseDocumentJSON(text),
-    );
-  } catch {
-    return undefined;
+  /** Undefined while the text is invalid. */
+  canonical(): string | undefined {
+    try {
+      return serializeDocument(documentFromText(this.text));
+    } catch {
+      return undefined;
+    }
   }
 }
 
-/**
- * The value chain diagram as an IDE editor, shared by the VS Code webview and the Orca editor. The
- * shell fits the content into the free area itself, so the modeler's own fit is off.
- */
+/** The diagram as the IDE editor of VS Code and Orca; the shell fits it, the modeler does not. */
 export const diagramEditor: IdeEditorDefinition<CollaborativeValueChainModeler> = {
   name: "value chain diagram",
-  themes: VALUE_CHAIN_THEMES,
+  themes: valueChainNotation.themes,
   createModeler: ({ additionalModules, undoRedoKeys, freeRectCenter }) =>
     createCollaborativeModeler({
       additionalModules,
@@ -48,19 +41,19 @@ export const diagramEditor: IdeEditorDefinition<CollaborativeValueChainModeler> 
       fitOnImport: false,
     }),
   setCanvasReadOnly: (modeler, readOnly) =>
-    service<VcReadOnly>(modeler, "vcReadOnly").setReadOnly(readOnly),
-  isEmpty: (modeler) => service<VcBounds>(modeler, "vcBounds").isEmpty(),
+    modeler.diagram.get<VcReadOnly>("vcReadOnly").setReadOnly(readOnly),
+  isEmpty: (modeler) => modeler.diagram.get<VcBounds>("vcBounds").isEmpty(),
   menu: (context) =>
     diagramMenu({
       exports: { png: context.exportAction("png"), svg: context.exportAction("svg") },
       showKeyboardShortcuts: () =>
         void context.shell.showShortcutsDialog(diagramShortcuts(context.shell)),
     }),
-  sameText: (text, exported) => canonical(text) === exported,
+  sameText: (text, exported) => new DocumentText(text).canonical() === exported,
   // The document's own text while the canvas shows the same diagram, so its formatting stays.
   exportText: (modeler, reconciledText) => {
     const text = modeler.exportText();
-    return canonical(reconciledText) === text ? reconciledText : text;
+    return new DocumentText(reconciledText).canonical() === text ? reconciledText : text;
   },
   exports: {
     png: {
@@ -89,5 +82,5 @@ export const diagramEditor: IdeEditorDefinition<CollaborativeValueChainModeler> 
       produce: (modeler) => ({ data: modeler.diagram.saveSVG().svg }),
     },
   },
-  withExampleInserted,
+  withExampleInserted: valueChainNotation.withExampleInserted,
 };

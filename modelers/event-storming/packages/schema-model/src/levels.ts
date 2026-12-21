@@ -9,7 +9,7 @@ export const DEFAULT_BOARD_LEVEL: BoardLevel = "design";
  * Sticky kinds offered per level (palette, typed append, change-type popup).
  * `note` and `drawing` are annotations — always available, hence not listed here.
  */
-export const LEVEL_STICKY_KINDS: Record<BoardLevel, readonly ElementType[]> = {
+export const LEVEL_STICKY_KINDS: Readonly<Record<BoardLevel, readonly ElementType[]>> = {
   "big-picture": ["event", "actor", "external", "hotspot"],
   process: ["event", "command", "actor", "policy", "readmodel", "external", "hotspot"],
   design: ["event", "command", "actor", "aggregate", "policy", "readmodel", "external", "hotspot"],

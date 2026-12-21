@@ -40,13 +40,14 @@ extensions/
   modeler-collection/    the VS Code extension pack of every published modeler
 plugins/modeler-kit/     the Claude Code plugin with the new-modeler skill and its template
 .claude-plugin/          the suite's Claude Code marketplace
-tooling/                 the ESLint and dependency-cruiser presets every modeler uses
+tooling/                 the Oxlint and dependency-cruiser presets every modeler uses
 test/                    repository-level checks (plugin drift, boundaries, release config, CI paths)
 docs/                    the documentation site, https://miragon.github.io/modeler-suite/
 ```
 
 The `schema-model`, `dsl`, `cml`, `layout` and `transforms` packages are DOM-free; the renderer
-implements `@miragon/modeler-api` on diagram-js, and both apps mount `@miragon/modeler-shell`. The
+implements `@miragon/modeler-api` on diagram-js with what the renderers share from
+`@miragon/modeler-diagram-js`, and both apps mount `@miragon/modeler-shell`. The
 board differs: its canvas is React Flow, its DOM-free packages are `schema-model` and `files`, its
 `docs/` holds the parts of its guide and no demo or screenshots yet, and its `apps/editors` bundles
 the seven other renderers, whose models a board shows in place.
@@ -76,9 +77,10 @@ Everything runs from the root. `npm run <modeler> <script>` runs a script of one
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
 | `npm run build`                             | the shared packages, then every modeler's packages and apps                   |
 | `npm test`                                  | the shared packages' tests, the repository checks, every modeler's unit tests |
-| `npm run lint` / `npm run typecheck`        | ESLint and type checks / type checks only                                     |
+| `npm run lint` / `npm run typecheck`        | Oxlint and type checks / type checks only                                     |
 | `npm run format` / `npm run format:check`   | Prettier over the whole repository                                            |
 | `npm run depcruise`                         | the module-graph rules of the shared packages and every modeler               |
+| `npm run knip`                              | files, dependencies and exports nobody uses (`knip.ts`), part of `lint`       |
 | `npm run publint`                           | the published shape of the shared packages                                    |
 | `npm run test:plugin`                       | the checks in `test/`                                                         |
 | `npm run test:browser` / `npm run test:e2e` | every browser test / e2e suite                                                |
@@ -88,7 +90,7 @@ Everything runs from the root. `npm run <modeler> <script>` runs a script of one
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `build`                                          | its publishable packages                                                                             |
 | `build:webapp`, `build:vscode`, `package:vscode` | the web app, the extension's bundles, the VSIX                                                       |
-| `typecheck`, `lint`                              | type check; ESLint and type check                                                                    |
+| `typecheck`, `lint`                              | type check; Oxlint and type check                                                                    |
 | `test`                                           | Vitest unit tests                                                                                    |
 | `test:browser`                                   | Vitest in Chromium, with the `@miragon/modeler-api` conformance kit                                  |
 | `test:e2e`                                       | Playwright: web app and VS Code webview, with the shell's conformance kit (the board: its own specs) |
@@ -167,7 +169,7 @@ The driver and the container are documented in the shell's README,
 
 Every modeler but C4 and the board is also an [Orca](https://orca.dev) custom editor in
 `apps/orca`: the editor the VS Code webview mounts too (`apps/ide-editor`), on the shell's
-`orcaEditorHost` with the notation's merge (`mergeOwmText`, `mergeStormText`, …), which Orca calls
+`orcaEditorHost` with the notation's merge (`wardleyNotation.merge`, `eventStormingNotation.merge`, …), which Orca calls
 for an agent's write under unsaved edits. Orca keeps the file, its dirty state, saving and
 read-only tabs; the editor owns undo. Build one and load it into your Orca:
 
@@ -232,9 +234,10 @@ than `skillVersion`: then make the images again and raise `skillVersion`.
 
 ## Pre-commit hook
 
-`npm ci` installs one Husky hook. It runs ESLint and Prettier on the staged files (lint-staged with
+`npm ci` installs one Husky hook. It runs Oxlint and Prettier on the staged files (lint-staged with
 the root config), `npm run lint` of every modeler with staged files and `npm run lint:shared`
-(ESLint and the type check of the shared packages) when `packages/`, `test/` or `tooling/` change.
+(Oxlint and the type check of the shared packages, and knip) when `packages/`, `test/` or `tooling/`
+change.
 It runs **no** tests, builds or dependency-cruiser. Never bypass it with `--no-verify`.
 
 ## Commits and pull requests
@@ -292,7 +295,7 @@ helpers' tests are in `packages/api/test/merge.test.ts`.
 
 `@miragon/modeler-operations` (`packages/operations`) came from designIQ, where its engine checks
 were measured against designIQ's engines. Until each notation's swap, the files it copied change
-only for one of the seven reasons of
+only for one of the eight reasons of
 [moved as measured](modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured), a fix only
 with the owner's decision and a test that fails without it
 ([the package README](packages/operations/README.md#moved-as-measured)).
@@ -344,7 +347,7 @@ written, a line read as another statement) get two codes.
 
 A modeler whose parser has codes exports them as a list and as their union
 (`PARSE_DIAGNOSTIC_CODES`, `ParseDiagnosticCode`), documents each code in its DSL's README, and
-tests in its DSL's `test/diagnostic-codes.test.ts` that every code fits this grammar. That test
+tests in the test of the file that lists them (Event Storming's `test/diagnostic-codes.test.ts`) that every code fits this grammar. That test
 holds the vocabulary as its own list, `PROBLEMS`: a finding that no problem above fits adds one to
 this table, with its meaning, and to that list, in the pull request that needs it. The C4 model's
 codes (`DiagnosticCode` of `@miragon/c4-schema-model`) were released before this grammar and keep

@@ -1,12 +1,12 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector } from "didi";
-import { childElements, hiddenScopeRelationships } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { INFO_NODES, LUCIDE_STROKE_WIDTH } from "../draw/lucide.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import { READ_ONLY_CHANGED_EVENT } from "../read-only/ReadOnly.js";
-import { TEXT_REBASED_EVENT, VIEW_CHANGED_EVENT, type C4Views } from "../services.js";
+import { C4Workspace } from "@miragon/c4-schema-model";
+import type { DocumentStore } from "../document/index.js";
+import { INFO_NODES, LUCIDE_STROKE_WIDTH } from "../draw/index.js";
+import type { C4Engine } from "../engine/index.js";
+import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
+import { TEXT_REBASED_EVENT, VIEW_CHANGED_EVENT, type C4Views } from "../model/index.js";
 import type Breadcrumbs from "./Breadcrumbs.js";
 import { DIALOGS_CONNECTED_EVENT, type default as C4Dialogs } from "./C4Dialogs.js";
 import "./hiddenRelationships.css";
@@ -27,13 +27,6 @@ const ICON_SIZE = 16;
 
 interface EditLock {
   isReadOnly(): boolean;
-}
-
-/** "1 relationship of Bookshop isn't shown here", "2 relationships of Bookshop aren't shown here". */
-export function hiddenRelationshipsText(count: number, scopeName: string): string {
-  return count === 1
-    ? `1 relationship of ${scopeName} isn't shown here`
-    : `${count} relationships of ${scopeName} aren't shown here`;
 }
 
 /**
@@ -69,7 +62,7 @@ export default class HiddenRelationshipsHint {
     this.count = owner.createElement("span");
     this.count.className = `${HIDDEN_RELATIONSHIPS_CLASS}-count`;
     this.count.setAttribute("aria-hidden", "true");
-    this.element.append(icon(owner), this.label, this.count);
+    this.element.append(HiddenRelationshipsHint.icon(owner), this.label, this.count);
     this.element.addEventListener("click", () => {
       this.injector.get<C4Dialogs>("c4Dialogs", false)?.showHiddenRelationships();
     });
@@ -113,36 +106,46 @@ export default class HiddenRelationshipsHint {
     const { workspace } = this.injector.get<DocumentStore>("c4Document").current().parse;
     // With no child to assign them to, the chip would lead nowhere; the empty scope's own hint
     // says to add one first.
-    if (childElements(workspace, view.scopeId).length === 0) return undefined;
+    if (C4Workspace.of(workspace).children(view.scopeId).length === 0) return undefined;
     const members = this.injector.get<C4Engine>("c4Engine").members(workspace, view);
-    const hidden = hiddenScopeRelationships(workspace, view, members);
+    const hidden = C4Workspace.of(workspace).hiddenScopeRelationships(view, members);
     if (hidden.length === 0) return undefined;
     const scope = workspace.elements.find((element) => element.id === view.scopeId);
-    return hiddenRelationshipsText(hidden.length, scope?.name ?? view.scopeId);
+    return HiddenRelationshipsHint.hiddenRelationshipsText(
+      hidden.length,
+      scope?.name ?? view.scopeId,
+    );
   }
-}
 
-function icon(owner: Document): SVGSVGElement {
-  const svg = owner.createElementNS(SVG_NAMESPACE, "svg");
-  for (const [name, value] of Object.entries({
-    class: `${HIDDEN_RELATIONSHIPS_CLASS}-icon`,
-    width: String(ICON_SIZE),
-    height: String(ICON_SIZE),
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": String(LUCIDE_STROKE_WIDTH),
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-    "aria-hidden": "true",
-    focusable: "false",
-  })) {
-    svg.setAttribute(name, value);
+  /** "1 relationship of Bookshop isn't shown here", "2 relationships of Bookshop aren't shown here". */
+  private static hiddenRelationshipsText(count: number, scopeName: string): string {
+    return count === 1
+      ? `1 relationship of ${scopeName} isn't shown here`
+      : `${count} relationships of ${scopeName} aren't shown here`;
   }
-  for (const [tag, attributes] of INFO_NODES) {
-    const node = owner.createElementNS(SVG_NAMESPACE, tag);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    svg.append(node);
+
+  private static icon(owner: Document): SVGSVGElement {
+    const svg = owner.createElementNS(SVG_NAMESPACE, "svg");
+    for (const [name, value] of Object.entries({
+      class: `${HIDDEN_RELATIONSHIPS_CLASS}-icon`,
+      width: String(ICON_SIZE),
+      height: String(ICON_SIZE),
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": String(LUCIDE_STROKE_WIDTH),
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+      focusable: "false",
+    })) {
+      svg.setAttribute(name, value);
+    }
+    for (const [tag, attributes] of INFO_NODES) {
+      const node = owner.createElementNS(SVG_NAMESPACE, tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      svg.append(node);
+    }
+    return svg;
   }
-  return svg;
 }

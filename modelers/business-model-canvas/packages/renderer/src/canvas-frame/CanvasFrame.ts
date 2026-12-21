@@ -12,16 +12,14 @@ import {
   BLOCK_HEADING_HEIGHT,
   BLOCK_PADDING,
   BLOCK_TITLES,
-  blockOf,
-  stickiesOf,
-  titleOf,
+  BusinessModelCanvas,
   type BlockLayout,
   type CanvasDocument,
   type CanvasLayout,
   type Rect,
 } from "@miragon/business-model-canvas-schema-model";
-import { documentOf } from "../io/documentOf.js";
-import { layoutOf } from "../io/layoutOf.js";
+import { RootDocument } from "../model/index.js";
+import type { CanvasLayouts } from "../model/index.js";
 import {
   BLOCK_INSET,
   BLOCK_RADIUS,
@@ -30,8 +28,8 @@ import {
   SHEET_MARGIN,
   SHEET_RADIUS,
   STICKY_SHADOW,
-} from "../draw/styles.js";
-import { fittedText } from "../draw/text.js";
+} from "../draw/index.js";
+import { TextFitter } from "../draw/index.js";
 import { BLOCK_HINTS } from "./hints.js";
 
 const FRAME_LAYER = "bmc-frame";
@@ -46,57 +44,18 @@ export const ATTRIBUTION =
 
 type Attributes = Record<string, string | number>;
 
-function element(tag: string, attributes: Attributes, ...classNames: string[]): SVGElement {
-  const created = svgAttr(svgCreate(tag), attributes);
-  for (const name of classNames) svgClasses(created).add(name);
-  return created;
-}
-
-function text(content: string, attributes: Attributes, ...classNames: string[]): SVGElement {
-  const created = element(
-    "text",
-    { "font-family": FONT.family, fill: COLORS.ink, ...attributes },
-    ...classNames,
-  );
-  created.textContent = content;
-  return created;
-}
-
-function translated(child: SVGElement, x: number, y: number): SVGElement {
-  const group = element("g", { transform: `translate(${x}, ${y})` });
-  svgAppend(group, child);
-  return group;
-}
-
-/** One soft shadow under the sheet, in the canvas's defs so exports carry it. */
-function ensureSheetShadow(layer: SVGElement): void {
-  const svg = layer.closest("svg");
-  if (!svg || svg.querySelector(`#${SHEET_SHADOW_ID}`)) return;
-  const filter = element("filter", {
-    id: SHEET_SHADOW_ID,
-    x: "-5%",
-    y: "-5%",
-    width: "110%",
-    height: "110%",
-  });
-  filter.innerHTML = `<feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="${STICKY_SHADOW.color}" flood-opacity="${STICKY_SHADOW.near}"/>`;
-  const defs = svgCreate("defs");
-  svgAppend(defs, filter);
-  svg.insertBefore(defs, svg.firstChild);
-}
-
 /**
- * A white sheet with the nine blocks on it as grey rounded fields, the header band above and the
- * attribution below: a background layer under the elements, drawn again with every document
- * change, never selectable.
+ * The sheet with the nine blocks, the header band and the attribution, as a background layer drawn
+ * again with every document change.
  */
 export default class CanvasFrame {
-  static $inject = ["canvas", "eventBus", "elementRegistry"];
+  static $inject = ["canvas", "eventBus", "elementRegistry", "canvasLayouts"];
 
   constructor(
     private readonly canvas: Canvas,
     eventBus: EventBus,
     private readonly elementRegistry: ElementRegistry,
+    private readonly layouts: CanvasLayouts,
   ) {
     eventBus.on("elements.changed", () => this.render());
   }
@@ -104,9 +63,9 @@ export default class CanvasFrame {
   render(): void {
     const layer = this.canvas.getLayer(FRAME_LAYER, BELOW_ELEMENTS);
     svgClear(layer);
-    const document = documentOf(this.elementRegistry);
+    const document = new RootDocument(this.elementRegistry).read();
     if (!document) return;
-    const layout = layoutOf(document);
+    const layout = this.layouts.of(document);
     this.drawHeader(layer, document, layout.header);
     this.drawSheet(layer, layout);
     for (const block of layout.blocks) this.drawBlock(layer, document, block);
@@ -117,7 +76,7 @@ export default class CanvasFrame {
     const { rect } = block;
     svgAppend(
       layer,
-      element(
+      CanvasFrame.#element(
         "rect",
         {
           x: rect.x + BLOCK_INSET,
@@ -132,23 +91,24 @@ export default class CanvasFrame {
     );
     svgAppend(
       layer,
-      text(BLOCK_TITLES[block.blockId], {
+      CanvasFrame.#text(BLOCK_TITLES[block.blockId], {
         x: rect.x + BLOCK_PADDING,
         y: rect.y + 30,
         "font-size": FONT.blockTitle,
         "font-weight": 600,
       }),
     );
-    const content = blockOf(document, block.blockId);
-    if (stickiesOf(content).length === 0) this.drawHint(layer, block);
+    if (BusinessModelCanvas.of(document).stickiesIn(block.blockId).length === 0) {
+      this.drawHint(layer, block);
+    }
   }
 
   private drawSheet(layer: SVGElement, layout: CanvasLayout): void {
     const { topRow, footer } = layout;
-    ensureSheetShadow(layer);
+    CanvasFrame.#ensureSheetShadow(layer);
     svgAppend(
       layer,
-      element(
+      CanvasFrame.#element(
         "rect",
         {
           x: topRow.x - SHEET_MARGIN,
@@ -166,23 +126,27 @@ export default class CanvasFrame {
 
   private drawHint(layer: SVGElement, block: BlockLayout): void {
     const width = block.rect.width - 2 * BLOCK_PADDING;
-    const { element: hint } = fittedText(BLOCK_HINTS[block.blockId], {
+    const { element: hint } = new TextFitter({
       box: { width, height: 3 * FONT.hint * FONT.lineHeight },
       fontSize: FONT.hint,
       fill: COLORS.quiet,
-    });
+    }).fit(BLOCK_HINTS[block.blockId]);
     svgClasses(hint).add("bmc-hint");
     svgAppend(
       layer,
-      translated(hint, block.rect.x + BLOCK_PADDING, block.rect.y + BLOCK_HEADING_HEIGHT - 6),
+      CanvasFrame.#translated(
+        hint,
+        block.rect.x + BLOCK_PADDING,
+        block.rect.y + BLOCK_HEADING_HEIGHT - 6,
+      ),
     );
   }
 
   private drawHeader(layer: SVGElement, document: CanvasDocument, header: Rect): void {
-    const title = titleOf(document);
+    const title = BusinessModelCanvas.of(document).title();
     svgAppend(
       layer,
-      text(
+      CanvasFrame.#text(
         title ?? "Untitled canvas",
         {
           x: header.x,
@@ -200,7 +164,7 @@ export default class CanvasFrame {
   private drawFooter(layer: SVGElement, layout: CanvasLayout): void {
     svgAppend(
       layer,
-      text(
+      CanvasFrame.#text(
         ATTRIBUTION,
         {
           x: layout.footer.x,
@@ -211,5 +175,44 @@ export default class CanvasFrame {
         "bmc-attribution",
       ),
     );
+  }
+
+  static #element(tag: string, attributes: Attributes, ...classNames: string[]): SVGElement {
+    const created = svgAttr(svgCreate(tag), attributes);
+    for (const name of classNames) svgClasses(created).add(name);
+    return created;
+  }
+
+  static #text(content: string, attributes: Attributes, ...classNames: string[]): SVGElement {
+    const created = CanvasFrame.#element(
+      "text",
+      { "font-family": FONT.family, fill: COLORS.ink, ...attributes },
+      ...classNames,
+    );
+    created.textContent = content;
+    return created;
+  }
+
+  static #translated(child: SVGElement, x: number, y: number): SVGElement {
+    const group = CanvasFrame.#element("g", { transform: `translate(${x}, ${y})` });
+    svgAppend(group, child);
+    return group;
+  }
+
+  /** One soft shadow under the sheet, in the canvas's defs so exports carry it. */
+  static #ensureSheetShadow(layer: SVGElement): void {
+    const svg = layer.closest("svg");
+    if (!svg || svg.querySelector(`#${SHEET_SHADOW_ID}`)) return;
+    const filter = CanvasFrame.#element("filter", {
+      id: SHEET_SHADOW_ID,
+      x: "-5%",
+      y: "-5%",
+      width: "110%",
+      height: "110%",
+    });
+    filter.innerHTML = `<feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="${STICKY_SHADOW.color}" flood-opacity="${STICKY_SHADOW.near}"/>`;
+    const defs = svgCreate("defs");
+    svgAppend(defs, filter);
+    svg.insertBefore(defs, svg.firstChild);
   }
 }

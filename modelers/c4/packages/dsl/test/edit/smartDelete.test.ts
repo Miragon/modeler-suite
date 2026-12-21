@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deleteImpact, planSmartDelete } from "../../src/edit/smartDelete.js";
+import { C4Document } from "../../src/index.js";
 import { dsl, edited, parseWorkspace } from "./support/edit.js";
 
 const TEXT = dsl`
@@ -48,15 +48,14 @@ const document = parseWorkspace(TEXT);
 
 describe("planSmartDelete", () => {
   it("deletes from the model what no other written view shows", () => {
-    expect(planSmartDelete(document, "Landscape", ["ledger"], [])).toEqual({
+    expect(C4Document.of(document).planSmartDelete("Landscape", ["ledger"], [])).toEqual({
       fromModel: { ids: ["ledger"], relationships: [] },
       fromView: { ids: [], relationships: [] },
     });
   });
 
   it("only removes from the view what another view, a dynamic step, an instance or a scope needs", () => {
-    const plan = planSmartDelete(
-      document,
+    const plan = C4Document.of(document).planSmartDelete(
       "Landscape",
       ["mail", "billing", "customer", "shop", "admin"],
       [],
@@ -66,8 +65,7 @@ describe("planSmartDelete", () => {
   });
 
   it("deletes an explicit relationship nothing else shows, keeps one a dynamic step uses", () => {
-    const plan = planSmartDelete(
-      document,
+    const plan = C4Document.of(document).planSmartDelete(
       "Landscape",
       [],
       ["shop->mail", "customer->shop", "ledger->billing"],
@@ -102,31 +100,30 @@ describe("planSmartDelete", () => {
       }
     `;
     const parsed = parseWorkspace(text);
-    const plan = planSmartDelete(
-      parsed,
+    const plan = C4Document.of(parsed).planSmartDelete(
       "Landscape",
       [],
       ["customer->shop", "shop->customer", "customer->web"],
     );
     expect(plan.fromView.relationships).toEqual(["customer->shop", "customer->web"]);
     expect(plan.fromModel.relationships).toEqual(["shop->customer"]);
-    expect(deleteImpact(parsed, [], ["shop->customer"]).dynamicSteps).toBe(0);
-    expect(deleteImpact(parsed, [], ["customer->web"]).dynamicSteps).toBe(1);
+    expect(C4Document.of(parsed).deleteImpact([], ["shop->customer"]).dynamicSteps).toBe(0);
+    expect(C4Document.of(parsed).deleteImpact([], ["customer->web"]).dynamicSteps).toBe(1);
   });
 
   it("removes an implied relationship from the view only", () => {
-    const plan = planSmartDelete(document, "Landscape", [], ["implied:admin->shop"]);
+    const plan = C4Document.of(document).planSmartDelete("Landscape", [], ["implied:admin->shop"]);
     expect(plan.fromView.relationships).toEqual(["implied:admin->shop"]);
   });
 
   it("counts every written view but the current one, a draft's too", () => {
-    expect(planSmartDelete(document, "SystemContext-ledger", ["ledger"], []).fromView.ids).toEqual([
-      "ledger",
-    ]);
+    expect(
+      C4Document.of(document).planSmartDelete("SystemContext-ledger", ["ledger"], []).fromView.ids,
+    ).toEqual(["ledger"]);
   });
 
   it("ignores what the model doesn't have", () => {
-    expect(planSmartDelete(document, "Landscape", ["nobody"], ["a->b"])).toEqual({
+    expect(C4Document.of(document).planSmartDelete("Landscape", ["nobody"], ["a->b"])).toEqual({
       fromModel: { ids: [], relationships: [] },
       fromView: { ids: [], relationships: [] },
     });
@@ -135,13 +132,16 @@ describe("planSmartDelete", () => {
 
 describe("deleteImpact", () => {
   it("names descendants, views, dynamic steps and instances", () => {
-    expect(deleteImpact(document, ["shop"], [])).toEqual({
+    expect(C4Document.of(document).deleteImpact(["shop"], [])).toEqual({
       descendants: 1,
       views: ["Landscape", "ShopContainers"],
       dynamicSteps: 1,
       instances: 0,
     });
-    expect(deleteImpact(document, ["billing"], [])).toMatchObject({ descendants: 0, instances: 1 });
+    expect(C4Document.of(document).deleteImpact(["billing"], [])).toMatchObject({
+      descendants: 0,
+      instances: 1,
+    });
   });
 });
 

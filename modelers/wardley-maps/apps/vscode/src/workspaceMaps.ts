@@ -1,47 +1,11 @@
 import * as vscode from "vscode";
-import { type FileMove, isAtOrBelow, movedLocation } from "./fileMoves.js";
-import { MAP_FILES_GLOB, isMapPath } from "./mapLinks.js";
+import { FileMoves, type FileMove } from "./fileMoves.js";
+import { MapLinks, MAP_FILES_GLOB } from "./mapLinks.js";
 
 /** A burst of file events (a checkout, a folder moved) tells its listeners once. */
 const CHANGE_DELAY_MS = 100;
 
 type Change = (files: Map<string, vscode.Uri>) => boolean;
-
-function removeBelow(folders: readonly vscode.Uri[]): Change {
-  return (files) => {
-    const below = [...files].filter(([, file]) =>
-      folders.some((folder) => isAtOrBelow(file, folder)),
-    );
-    for (const [key] of below) files.delete(key);
-    return below.length > 0;
-  };
-}
-
-function add(found: readonly vscode.Uri[]): Change {
-  return (files) => {
-    let changed = false;
-    for (const file of found) {
-      if (files.has(file.toString())) continue;
-      files.set(file.toString(), file);
-      changed = true;
-    }
-    return changed;
-  };
-}
-
-function move(moves: readonly FileMove[]): Change {
-  return (files) => {
-    const moved: vscode.Uri[] = [];
-    for (const [key, file] of files) {
-      const location = movedLocation(file, moves);
-      if (!location) continue;
-      files.delete(key);
-      moved.push(location);
-    }
-    for (const file of moved) files.set(file.toString(), file);
-    return moved.length > 0;
-  };
-}
 
 /**
  * The map files of the workspace, so a link can be checked on every keystroke without asking the
@@ -66,11 +30,13 @@ export class WorkspaceMaps implements vscode.Disposable {
     const watcher = vscode.workspace.createFileSystemWatcher(MAP_FILES_GLOB, false, true, false);
     this.subscriptions = [
       watcher,
-      watcher.onDidCreate((uri) => this.apply(add([uri]))),
-      watcher.onDidDelete((uri) => this.apply(removeBelow([uri]))),
+      watcher.onDidCreate((uri) => this.apply(WorkspaceMaps.#add([uri]))),
+      watcher.onDidDelete((uri) => this.apply(WorkspaceMaps.#removeBelow([uri]))),
       vscode.workspace.onDidCreateFiles(({ files }) => void this.addCreated(files)),
-      vscode.workspace.onDidDeleteFiles(({ files }) => this.apply(removeBelow(files))),
-      vscode.workspace.onDidRenameFiles(({ files }) => this.apply(move(files))),
+      vscode.workspace.onDidDeleteFiles(({ files }) =>
+        this.apply(WorkspaceMaps.#removeBelow(files)),
+      ),
+      vscode.workspace.onDidRenameFiles(({ files }) => this.apply(WorkspaceMaps.#move(files))),
       vscode.workspace.onDidChangeWorkspaceFolders(() => void this.scan()),
       this.changed,
     ];
@@ -112,14 +78,16 @@ export class WorkspaceMaps implements vscode.Disposable {
 
   /** A folder VS Code created (pasted, say) may hold maps no watcher event names. */
   private async addCreated(created: readonly vscode.Uri[]): Promise<void> {
-    this.apply(add(created.filter(isMapPath)));
+    this.apply(WorkspaceMaps.#add(created.filter(MapLinks.isMapPath)));
     for (const uri of created) {
-      if (isMapPath(uri)) continue;
+      if (MapLinks.isMapPath(uri)) continue;
       try {
         const { type } = await vscode.workspace.fs.stat(uri);
         if (!(type & vscode.FileType.Directory)) continue;
         this.apply(
-          add(await vscode.workspace.findFiles(new vscode.RelativePattern(uri, MAP_FILES_GLOB))),
+          WorkspaceMaps.#add(
+            await vscode.workspace.findFiles(new vscode.RelativePattern(uri, MAP_FILES_GLOB)),
+          ),
         );
       } catch {
         // Gone again before it could be read: its own delete event takes care of it.
@@ -135,5 +103,41 @@ export class WorkspaceMaps implements vscode.Disposable {
   private notify(): void {
     clearTimeout(this.changeTimer);
     this.changeTimer = setTimeout(() => this.changed.fire(), CHANGE_DELAY_MS);
+  }
+
+  static #removeBelow(folders: readonly vscode.Uri[]): Change {
+    return (files) => {
+      const below = [...files].filter(([, file]) =>
+        folders.some((folder) => FileMoves.isAtOrBelow(file, folder)),
+      );
+      for (const [key] of below) files.delete(key);
+      return below.length > 0;
+    };
+  }
+
+  static #add(found: readonly vscode.Uri[]): Change {
+    return (files) => {
+      let changed = false;
+      for (const file of found) {
+        if (files.has(file.toString())) continue;
+        files.set(file.toString(), file);
+        changed = true;
+      }
+      return changed;
+    };
+  }
+
+  static #move(moves: readonly FileMove[]): Change {
+    return (files) => {
+      const moved: vscode.Uri[] = [];
+      for (const [key, file] of files) {
+        const location = new FileMoves(moves).locationOf(file);
+        if (!location) continue;
+        files.delete(key);
+        moved.push(location);
+      }
+      for (const file of moved) files.set(file.toString(), file);
+      return moved.length > 0;
+    };
   }
 }

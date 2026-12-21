@@ -83,6 +83,9 @@ ${APACHE_LICENSE}
 const sources = (path) => resolve(root, path);
 const alias = {
   "@miragon/context-maps-renderer": sources("packages/renderer/src/index.ts"),
+  "@miragon/context-maps-schema-model/notation": sources(
+    "packages/schema-model/src/notation/index.ts",
+  ),
   "@miragon/context-maps-schema-model": sources("packages/schema-model/src/index.ts"),
   "@miragon/context-maps-cml": sources("packages/cml/src/index.ts"),
 };

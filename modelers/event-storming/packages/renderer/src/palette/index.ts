@@ -1,8 +1,7 @@
 import type { ModuleDeclaration } from "didi";
+import { hoverTooltipTeardownModule, PaletteTooltip } from "@miragon/modeler-diagram-js";
 import EventStormingPaletteProvider from "./EventStormingPaletteProvider.js";
 import EventStormingPaletteToolbar from "./EventStormingPaletteToolbar.js";
-import EventStormingPaletteTooltip from "./EventStormingPaletteTooltip.js";
-import { eventStormingHoverTooltipTeardownModule } from "./EventStormingHoverTooltipTeardown.js";
 import { eventStormingReadOnlyModule } from "../read-only/index.js";
 
 /**
@@ -12,12 +11,11 @@ import { eventStormingReadOnlyModule } from "../read-only/index.js";
  * again with its own.
  */
 export const eventStormingPaletteModule: ModuleDeclaration = {
-  __depends__: [eventStormingHoverTooltipTeardownModule, eventStormingReadOnlyModule],
+  __depends__: [hoverTooltipTeardownModule, eventStormingReadOnlyModule],
   __init__: ["eventStormingPaletteProvider", "eventStormingPaletteToolbar", "paletteTooltip"],
   eventStormingPaletteProvider: ["type", EventStormingPaletteProvider],
   eventStormingPaletteToolbar: ["type", EventStormingPaletteToolbar],
-  paletteTooltip: ["type", EventStormingPaletteTooltip],
+  paletteTooltip: ["type", PaletteTooltip],
 };
 
-export { default as EventStormingPaletteProvider } from "./EventStormingPaletteProvider.js";
-export { default as EventStormingPaletteTooltip } from "./EventStormingPaletteTooltip.js";
+export type { EventStormingPaletteConfig, FreeArea } from "./EventStormingPaletteProvider.js";

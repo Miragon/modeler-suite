@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CHROME_SPACING, MIRAGON } from "../src/theme/palette.js";
+import { CHROME_SPACING, MIRAGON } from "../src/theme/index.js";
 import {
   COLORS,
   NOTE_STYLE,
@@ -10,7 +10,7 @@ import {
   STICKY_SHADOW,
   STICKY_STYLES,
 } from "../src/draw/styles.js";
-import { textColorOn } from "../src/draw/contrast.js";
+import { StickyFill } from "../src/draw/contrast.js";
 
 /**
  * Drift guard: `assets/event-storming.css` reads the design-system roles only, and `MIRAGON`
@@ -377,13 +377,16 @@ describe("theme.sync — notation contrast (guide §3.6, §10.1, §10.6)", () =>
 
   it("sticky text reaches 4.5:1 on every fill the notation draws", () => {
     for (const [kind, look] of STICKY_LOOKS) {
-      expect(contrast(textColorOn(look.fill), look.fill), kind).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(new StickyFill(look.fill).textColor(), look.fill),
+        kind,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it("note text reaches 4.5:1 on the review skill's feedback colours", () => {
     for (const fill of REVIEW_NOTE_FILLS) {
-      expect(contrast(textColorOn(fill), fill), fill).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(new StickyFill(fill).textColor(), fill), fill).toBeGreaterThanOrEqual(4.5);
     }
   });
 

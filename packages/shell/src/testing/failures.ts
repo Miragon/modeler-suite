@@ -10,54 +10,71 @@ export interface CspViolation {
   sample: string;
 }
 
-function describeValue(value: unknown): string {
-  if (value instanceof Error) return value.stack ?? `${value.name}: ${value.message}`;
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    return String(value);
-  }
-}
+/**
+ * Records what goes wrong in a stub's page from its construction on: CSP violations, errors,
+ * `console.error`.
+ */
+export class PageFailures {
+  readonly #violations: CspViolation[] = [];
+  readonly #errors: string[] = [];
 
-function describeErrorEvent(event: Event): string {
-  if (event instanceof ErrorEvent) {
-    const where = event.filename ? ` (${event.filename}:${event.lineno}:${event.colno})` : "";
-    return event.error instanceof Error
-      ? describeValue(event.error)
-      : `${event.message || "an error"}${where}`;
-  }
-  const target = event.target;
-  if (target instanceof Element) {
-    const url = target.getAttribute("src") ?? target.getAttribute("href") ?? "";
-    return `<${target.localName}> failed to load ${url}`.trim();
-  }
-  return `an error event of ${String(target)}`;
-}
-
-/** Records what goes wrong in the page from now on: CSP violations, errors, `console.error`. */
-export function recordFailures(): { violations: CspViolation[]; errors: string[] } {
-  const violations: CspViolation[] = [];
-  const errors: string[] = [];
-  document.addEventListener("securitypolicyviolation", (event) => {
-    violations.push({
-      directive: event.effectiveDirective || event.violatedDirective,
-      blockedURI: event.blockedURI,
-      source: event.sourceFile
-        ? `${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`
-        : "",
-      sample: event.sample,
+  constructor() {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      this.#violations.push({
+        directive: event.effectiveDirective || event.violatedDirective,
+        blockedURI: event.blockedURI,
+        source: event.sourceFile
+          ? `${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`
+          : "",
+        sample: event.sample,
+      });
     });
-  });
-  // Capturing, so the failed load of a <script>, <link> or <img> (which does not bubble) counts too.
-  window.addEventListener("error", (event) => errors.push(describeErrorEvent(event)), true);
-  window.addEventListener("unhandledrejection", (event) =>
-    errors.push(`unhandled rejection: ${describeValue(event.reason)}`),
-  );
-  const consoleError = console.error.bind(console);
-  console.error = (...values: unknown[]) => {
-    errors.push(`console.error: ${values.map(describeValue).join(" ")}`);
-    consoleError(...values);
-  };
-  return { violations, errors };
+    // Capturing, so the failed load of a <script>, <link> or <img> (which does not bubble) counts too.
+    window.addEventListener(
+      "error",
+      (event) => this.#errors.push(PageFailures.#describeErrorEvent(event)),
+      true,
+    );
+    window.addEventListener("unhandledrejection", (event) =>
+      this.#errors.push(`unhandled rejection: ${PageFailures.describeValue(event.reason)}`),
+    );
+    const consoleError = console.error.bind(console);
+    console.error = (...values: unknown[]) => {
+      this.#errors.push(`console.error: ${values.map(PageFailures.describeValue).join(" ")}`);
+      consoleError(...values);
+    };
+  }
+
+  get violations(): readonly CspViolation[] {
+    return this.#violations;
+  }
+
+  get errors(): readonly string[] {
+    return this.#errors;
+  }
+
+  private static describeValue(value: unknown): string {
+    if (value instanceof Error) return value.stack ?? `${value.name}: ${value.message}`;
+    if (typeof value === "string") return value;
+    try {
+      return JSON.stringify(value) ?? String(value);
+    } catch {
+      return String(value);
+    }
+  }
+
+  static #describeErrorEvent(event: Event): string {
+    if (event instanceof ErrorEvent) {
+      const where = event.filename ? ` (${event.filename}:${event.lineno}:${event.colno})` : "";
+      return event.error instanceof Error
+        ? PageFailures.describeValue(event.error)
+        : `${event.message || "an error"}${where}`;
+    }
+    const target = event.target;
+    if (target instanceof Element) {
+      const url = target.getAttribute("src") ?? target.getAttribute("href") ?? "";
+      return `<${target.localName}> failed to load ${url}`.trim();
+    }
+    return `an error event of ${String(target)}`;
+  }
 }

@@ -1,9 +1,4 @@
-/**
- * Bridges the canonical `TtDocument` into the diagram-js canvas. Stacking order
- * (back → front) is flows, teams, interactions, annotations, so the interaction
- * glyphs read on top of the team boxes they overlay. Attached
- * annotations get their association connector last, once both ends exist.
- */
+/** A `TtDocument` onto the canvas; an annotation's connector comes last, once both ends exist. */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementFactory from "diagram-js/lib/core/ElementFactory";
@@ -16,9 +11,9 @@ import {
   foreignFields,
   type TtDocument,
 } from "@miragon/team-topologies-schema-model";
-import { isTtAnnotation, isTtElement, type TtAnnotation } from "../model/di-types.js";
-import type TtElementFactory from "../model/TtElementFactory.js";
-import { ROOT_ID, type ImportWarning, type RootBusinessObject } from "./types.js";
+import { isTtAnnotation, isTtElement, type TtAnnotation } from "../model/index.js";
+import type { TtElementFactory } from "../model/index.js";
+import { ROOT_ID, type ImportWarning, type RootBusinessObject } from "../model/index.js";
 
 type RootWithMeta = Root & { businessObject?: RootBusinessObject };
 
@@ -32,6 +27,7 @@ export default class TtImporter {
     "connectionDocking",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,
@@ -61,7 +57,6 @@ export default class TtImporter {
     const foreign = foreignFields(doc, DOCUMENT_FIELDS);
     root.businessObject = { title: doc.title, ...(foreign ? { foreign } : {}) };
 
-    // Back → front: flows, teams, interactions, annotations.
     for (const flow of doc.flows) {
       this.canvas.addShape(this.factory.createFlow(flow), root);
     }

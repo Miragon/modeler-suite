@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { requestedAppearance, resolveAppearance } from "../core/index.js";
 import { createNonce, renderWebviewHtml } from "../vscode/extension/index.js";
 import { VSCODE_DEFAULT_STYLES, VSCODE_DEFAULT_STYLES_ID } from "./vscode-default-styles.js";
-import { colorThemeKindOf, type VsCodeWebviewStubOptions } from "./vscode-stub.js";
+import type { VsCodeWebviewStubOptions } from "./vscode-stub.js";
+import { VsCodeThemeKind } from "./vscode-theme-kind.js";
 import { STUB_OPTIONS_ATTRIBUTE } from "./vscode-stub-script.js";
 
 /*
@@ -66,82 +67,121 @@ export interface WebviewBundleOptions extends VsCodeWebviewStubOptions {
   stubScript?: string | undefined;
 }
 
-function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 /**
- * The page's document: `renderWebviewHtml` with the extension's options on the origin, and
- * prepended to `<head>`, ahead of the page's own policy, VS Code's default styles and the stub (its
- * options in `data-options`). VS Code writes its default styles and its own API script there too,
- * so the policy never blocks them, and the stub records from the first resource the page loads.
+ * The page that serves a webview's bundle with the stub: one bundle's options and the nonce of its
+ * document.
  */
-export function webviewBundleHtml(options: WebviewBundleOptions, nonce = createNonce()): string {
-  const { title, script, styles, body, inlineStyles } = options;
-  const stub: VsCodeWebviewStubOptions = {
-    requested: options.requested,
-    themes: options.themes,
-    lang: options.lang,
-    colorTheme: options.colorTheme,
-    settingKey: options.settingKey,
-    reduceMotion: options.reduceMotion,
-    state: options.state,
-  };
-  const origin = WEBVIEW_BUNDLE_ORIGIN;
-  const html = renderWebviewHtml({
-    cspSource: origin,
-    nonce,
-    scriptUri: `${origin}/${script ?? "webview.js"}`,
-    styleUris: (styles ?? ["webview.css"]).map((style) => `${origin}/${style}`),
-    title,
-    lang: stub.lang ?? "en",
-    appearance: resolveAppearance(
-      requestedAppearance(colorThemeKindOf(stub.requested), stub.colorTheme),
-      stub.themes,
-    ),
-    body,
-    inlineStyles,
-  });
-  return html.replace(
-    "<head>",
-    [
+export class WebviewBundleHtml {
+  readonly #options: WebviewBundleOptions;
+  readonly #nonce: string;
+
+  constructor(options: WebviewBundleOptions, nonce = createNonce()) {
+    this.#options = options;
+    this.#nonce = nonce;
+  }
+
+  /** Routes the origin to the page, the stub and the files of `dist`, and loads the page. */
+  async open(page: WebviewBundlePage): Promise<void> {
+    const options = this.#options;
+    const stub = options.stubScript ?? (await WebviewBundleHtml.#shippedStub());
+    const html = this.html();
+    const pattern = `${WEBVIEW_BUNDLE_ORIGIN}/**`;
+    await page.unroute(pattern);
+    await page.route(pattern, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === "/") {
+        return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+      }
+      if (pathname === STUB_PATH)
+        return route.fulfill({ contentType: "text/javascript", body: stub });
+      const file = WebviewBundleHtml.distFile(options.dist, pathname);
+      if (!file) {
+        return route.fulfill({ status: 404, contentType: "text/plain", body: "not in the bundle" });
+      }
+      return route.fulfill({ path: file });
+    });
+    await page.goto(`${WEBVIEW_BUNDLE_ORIGIN}/`);
+  }
+
+  static #escapeAttribute(value: string): string {
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /**
+   * The page's document: `renderWebviewHtml` with the extension's options on the origin, and
+   * prepended to `<head>`, ahead of the page's own policy, VS Code's default styles and the stub (its
+   * options in `data-options`). VS Code writes its default styles and its own API script there too,
+   * so the policy never blocks them, and the stub records from the first resource the page loads.
+   */
+  html(): string {
+    const options = this.#options;
+    const nonce = this.#nonce;
+    const { title, script, styles, body, inlineStyles } = options;
+    const stub: VsCodeWebviewStubOptions = {
+      requested: options.requested,
+      themes: options.themes,
+      lang: options.lang,
+      colorTheme: options.colorTheme,
+      settingKey: options.settingKey,
+      reduceMotion: options.reduceMotion,
+      state: options.state,
+    };
+    const origin = WEBVIEW_BUNDLE_ORIGIN;
+    const html = renderWebviewHtml({
+      cspSource: origin,
+      nonce,
+      scriptUri: `${origin}/${script ?? "webview.js"}`,
+      styleUris: (styles ?? ["webview.css"]).map((style) => `${origin}/${style}`),
+      title,
+      lang: stub.lang ?? "en",
+      appearance: resolveAppearance(
+        requestedAppearance(VsCodeThemeKind.requesting(stub.requested).kind, stub.colorTheme),
+        stub.themes,
+      ),
+      body,
+      inlineStyles,
+    });
+    return html.replace(
       "<head>",
-      `<style id="${VSCODE_DEFAULT_STYLES_ID}">${VSCODE_DEFAULT_STYLES}</style>`,
-      `<script src="${origin}${STUB_PATH}" ${STUB_OPTIONS_ATTRIBUTE}="${escapeAttribute(JSON.stringify(stub))}"></script>`,
-    ].join("\n    "),
-  );
-}
-
-/** The file of `dist` a request path names; `undefined` outside `dist` or when there is none. */
-export function distFile(dist: string, pathname: string): string | undefined {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return undefined;
-  }
-  const root = resolve(dist);
-  const file = resolve(root, `.${decoded}`);
-  const inside = relative(root, file);
-  if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
-    return undefined;
-  }
-  return existsSync(file) && statSync(file).isFile() ? file : undefined;
-}
-
-async function shippedStub(): Promise<string> {
-  try {
-    return await readFile(SHIPPED_STUB, "utf8");
-  } catch {
-    const where =
-      SHIPPED_STUB.protocol === "file:" ? fileURLToPath(SHIPPED_STUB) : SHIPPED_STUB.href;
-    throw new Error(
-      `@miragon/modeler-shell: openWebviewBundle finds no VS Code stub at ${where}; build the package or pass stubScript`,
+      [
+        "<head>",
+        `<style id="${VSCODE_DEFAULT_STYLES_ID}">${VSCODE_DEFAULT_STYLES}</style>`,
+        `<script src="${origin}${STUB_PATH}" ${STUB_OPTIONS_ATTRIBUTE}="${WebviewBundleHtml.#escapeAttribute(JSON.stringify(stub))}"></script>`,
+      ].join("\n    "),
     );
+  }
+
+  /** The file of `dist` a request path names; `undefined` outside `dist` or when there is none. */
+  static distFile(dist: string, pathname: string): string | undefined {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      return undefined;
+    }
+    const root = resolve(dist);
+    const file = resolve(root, `.${decoded}`);
+    const inside = relative(root, file);
+    if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+      return undefined;
+    }
+    return existsSync(file) && statSync(file).isFile() ? file : undefined;
+  }
+
+  static async #shippedStub(): Promise<string> {
+    try {
+      return await readFile(SHIPPED_STUB, "utf8");
+    } catch {
+      const where =
+        SHIPPED_STUB.protocol === "file:" ? fileURLToPath(SHIPPED_STUB) : SHIPPED_STUB.href;
+      throw new Error(
+        `@miragon/modeler-shell: openWebviewBundle finds no VS Code stub at ${where}; build the package or pass stubScript`,
+      );
+    }
   }
 }
 
@@ -158,22 +198,5 @@ export async function openWebviewBundle(
   page: WebviewBundlePage,
   options: WebviewBundleOptions,
 ): Promise<void> {
-  const stub = options.stubScript ?? (await shippedStub());
-  const html = webviewBundleHtml(options);
-  const pattern = `${WEBVIEW_BUNDLE_ORIGIN}/**`;
-  await page.unroute(pattern);
-  await page.route(pattern, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    if (pathname === "/") {
-      return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-    }
-    if (pathname === STUB_PATH)
-      return route.fulfill({ contentType: "text/javascript", body: stub });
-    const file = distFile(options.dist, pathname);
-    if (!file) {
-      return route.fulfill({ status: 404, contentType: "text/plain", body: "not in the bundle" });
-    }
-    return route.fulfill({ path: file });
-  });
-  await page.goto(`${WEBVIEW_BUNDLE_ORIGIN}/`);
+  return new WebviewBundleHtml(options).open(page);
 }

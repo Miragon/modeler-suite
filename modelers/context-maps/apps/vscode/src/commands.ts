@@ -1,5 +1,8 @@
 import * as vscode from "vscode";
-import type { EditorWebviewPanelLike } from "@miragon/modeler-shell/vscode/extension";
+import {
+  EditorCommandTargets,
+  type EditorWebviewPanelLike,
+} from "@miragon/modeler-shell/vscode/extension";
 import { MAP_VIEW_TYPE } from "./mapEditorOptions.js";
 import type { WebviewCommand } from "./protocol.js";
 
@@ -17,85 +20,64 @@ export const NO_MAP_MESSAGE = "Open a Context Maps diagram in the diagram editor
 
 /** Text and diagram side by side (guide §13.5), from the editor title of either editor. */
 export const OPEN_SOURCE_COMMAND = "contextMaps.openSource";
-export const OPEN_DIAGRAM_COMMAND = "contextMaps.openDiagram";
+const OPEN_DIAGRAM_COMMAND = "contextMaps.openDiagram";
+
+/** The diagrams the commands act on: the focused one, or the text diagram focused last. */
+type CommandDiagrams = Pick<ActivePanels, "revealTextDiagram" | "runCommand">;
 
 /**
- * Editor title buttons pass the editor's resource; the Command Palette and a walkthrough link pass
- * nothing, so the caller falls back to the text diagram focused last (Open Source to the Side) or
- * the focused text editor (Open Diagram to the Side).
+ * Registers the extension's commands: text and diagram side by side, and the webview menu's
+ * commands in the Command Palette.
  */
-function resourceArgument(argument: unknown): vscode.Uri | undefined {
-  return argument instanceof vscode.Uri ? argument : undefined;
-}
+export class ContextMapCommands {
+  readonly #diagrams: CommandDiagrams;
+  readonly #targets = new EditorCommandTargets(vscode);
 
-export function registerSideBySideCommands(
-  revealTextDiagram: () => Promise<vscode.Uri | undefined>,
-): vscode.Disposable[] {
-  return [
-    vscode.commands.registerCommand(OPEN_SOURCE_COMMAND, async (argument?: unknown) => {
-      const uri = resourceArgument(argument) ?? (await revealTextDiagram());
-      if (!uri) return void vscode.window.showInformationMessage(NO_MAP_MESSAGE);
-      return vscode.commands.executeCommand(
-        "vscode.openWith",
-        uri,
-        "default",
-        vscode.ViewColumn.Beside,
-      );
-    }),
-    vscode.commands.registerCommand(OPEN_DIAGRAM_COMMAND, (argument?: unknown) => {
-      const uri = resourceArgument(argument) ?? vscode.window.activeTextEditor?.document.uri;
-      if (!uri) return undefined;
-      return vscode.commands.executeCommand(
-        "vscode.openWith",
-        uri,
-        MAP_VIEW_TYPE,
-        vscode.ViewColumn.Beside,
-      );
-    }),
-  ];
-}
-
-/**
- * Shows a tab of `viewType` that VS Code restored after a reload and returns its document. VS Code
- * resolves a restored tab only once it is shown, so until then the provider knows no panel of it. A
- * tab in the active group comes first (the walkthrough is restored in front of it), then the tab
- * each group shows, then any other.
- */
-export async function revealRestoredTab(viewType: string): Promise<vscode.Uri | undefined> {
-  const { activeTabGroup, all } = vscode.window.tabGroups;
-  const tabs = [
-    ...activeTabGroup.tabs,
-    ...all.flatMap((group) => (group.activeTab ? [group.activeTab] : [])),
-    ...all.flatMap((group) => group.tabs),
-  ];
-  for (const tab of tabs) {
-    const input = tab.input;
-    if (input instanceof vscode.TabInputCustom && input.viewType === viewType) {
-      await vscode.commands.executeCommand(
-        "vscode.openWith",
-        input.uri,
-        viewType,
-        tab.group.viewColumn,
-      );
-      return input.uri;
-    }
+  constructor(diagrams: CommandDiagrams) {
+    this.#diagrams = diagrams;
   }
-  return undefined;
-}
 
-/**
- * The Command Palette commands run the same handlers as the webview menu (guide §13.5): the
- * command only forwards its name to the focused diagram. `runCommand` returns false when no
- * diagram editor is focused (a keybinding of the user's own can still invoke the command then).
- */
-export function registerWebviewCommands(
-  runCommand: (name: WebviewCommand) => boolean,
-): vscode.Disposable[] {
-  return (Object.keys(WEBVIEW_COMMANDS) as WebviewCommand[]).map((name) =>
-    vscode.commands.registerCommand(WEBVIEW_COMMANDS[name], () => {
-      if (!runCommand(name)) void vscode.window.showInformationMessage(NO_MAP_MESSAGE);
-    }),
-  );
+  /** The webview's commands, then Open Source and Open Diagram. */
+  register(): vscode.Disposable[] {
+    return [...this.#registerWebview(), ...this.#registerSideBySide()];
+  }
+
+  #registerSideBySide(): vscode.Disposable[] {
+    return [
+      vscode.commands.registerCommand(OPEN_SOURCE_COMMAND, async (argument?: unknown) => {
+        const uri =
+          this.#targets.resourceOf(argument) ?? (await this.#diagrams.revealTextDiagram());
+        if (!uri) return void vscode.window.showInformationMessage(NO_MAP_MESSAGE);
+        return vscode.commands.executeCommand(
+          "vscode.openWith",
+          uri,
+          "default",
+          vscode.ViewColumn.Beside,
+        );
+      }),
+      vscode.commands.registerCommand(OPEN_DIAGRAM_COMMAND, (argument?: unknown) => {
+        const uri =
+          this.#targets.resourceOf(argument) ?? vscode.window.activeTextEditor?.document.uri;
+        if (!uri) return undefined;
+        return vscode.commands.executeCommand(
+          "vscode.openWith",
+          uri,
+          MAP_VIEW_TYPE,
+          vscode.ViewColumn.Beside,
+        );
+      }),
+    ];
+  }
+
+  /** The Command Palette forwards the webview menu's commands to the focused diagram (guide §13.5). */
+  #registerWebview(): vscode.Disposable[] {
+    return (Object.keys(WEBVIEW_COMMANDS) as WebviewCommand[]).map((name) =>
+      vscode.commands.registerCommand(WEBVIEW_COMMANDS[name], () => {
+        if (!this.#diagrams.runCommand(name))
+          void vscode.window.showInformationMessage(NO_MAP_MESSAGE);
+      }),
+    );
+  }
 }
 
 interface TrackedPanel {
@@ -112,8 +94,8 @@ interface TrackedPanel {
  */
 export class ActivePanels {
   private active: TrackedPanel | undefined;
-  /** The open diagrams of both editors, the one focused last first. */
   private readonly byFocus: TrackedPanel[] = [];
+  readonly #targets = new EditorCommandTargets(vscode);
 
   /** Follows `panel` until it is disposed. */
   track(
@@ -154,24 +136,18 @@ export class ActivePanels {
   }
 
   /**
-   * Shows the text diagram Open Source to the Side means without a resource and returns its
-   * document: the focused diagram, else the text diagram focused last (a link in the walkthrough
-   * takes the focus from the diagram it means), else a text diagram tab VS Code restored after a
-   * reload. Showing it focuses its group, so the source opens beside the diagram, not beside the
-   * walkthrough. A focused PNG diagram has no text.
+   * The text diagram Open Source to the Side means: the focused one, else the one focused last (a
+   * walkthrough link takes the focus), else a restored tab. Showing it focuses its group.
    */
   async revealTextDiagram(): Promise<vscode.Uri | undefined> {
     if (this.active) return this.active.text ? this.active.uri : undefined;
     const last = this.byFocus.find((tracked) => tracked.text);
-    if (!last) return revealRestoredTab(MAP_VIEW_TYPE);
+    if (!last) return this.#targets.revealRestoredTab(MAP_VIEW_TYPE);
     last.panel.reveal(undefined, false);
     return last.uri;
   }
 
-  /**
-   * Forwards a Command Palette command to the focused diagram, never to one focused earlier; false
-   * when none is focused.
-   */
+  /** False when no diagram is focused. */
   runCommand(name: WebviewCommand): boolean {
     if (!this.active) return false;
     void this.active.panel.webview.postMessage({ type: "command", name });

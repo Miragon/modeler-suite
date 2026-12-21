@@ -9,23 +9,17 @@ import { commands } from "vitest/browser";
 import "@miragon/modeler-shell/shell.css";
 import "@miragon/board-renderer/assets/board.css";
 import "board-suite-editors/base";
-import "../../src/app.css";
+import "@miragon/board-host/assets/under-shell.css";
 import type { MemoryFile } from "@miragon/board-files";
 import { INVALID_TEXT, type EditorEntry, type EmbeddableModeler } from "@miragon/board-host";
-import { addNode, createCollaborativeModeler } from "@miragon/board-renderer";
+import { createCollaborativeModeler, type Viewport } from "@miragon/board-renderer";
 import { encodeBoard } from "@miragon/board-schema-model";
 import { SUITE_EDITORS } from "board-suite-editors";
-import { watchPageErrors } from "../../../editors/test/browser/support/page-errors.js";
+import { watchPageErrors } from "board-suite-editors/testing";
 import { mountBoardEditor, type BoardEditor } from "../../src/board-editor.js";
 import { BOARD_VIEW_KEY } from "../../src/kept-view.js";
 import type { PictureGestures } from "../../src/shortcuts.js";
-import {
-  BOARD_MAX_ZOOM,
-  BOARD_MIN_ZOOM,
-  fittedView,
-  viewOf,
-  type BoardView,
-} from "../../src/zoom-target.js";
+import { BOARD_MAX_ZOOM, BOARD_MIN_ZOOM, BoardView, fittedView } from "../../src/zoom-target.js";
 import { testFiles, type TestFiles } from "./support/files.js";
 import { testHost, testWebHost, type TestHost, type TestHostOptions } from "./support/ide-host.js";
 
@@ -278,7 +272,7 @@ function keysAtWindow(): { down: SeenKey[]; up: SeenKey[]; stop(): void } {
   };
 }
 
-const viewNow = (editor: BoardEditor): BoardView => viewOf(editor.modeler);
+const viewNow = (editor: BoardEditor): BoardView => BoardView.ofBoard(editor.modeler);
 const readout = (root: HTMLElement): string | null => one(root, '[data-zoom="actual"]').textContent;
 const asPercent = (zoom: number): string => `${Math.round(zoom * 100)}%`;
 const toolbarButton = (root: HTMLElement, label: string): HTMLButtonElement => {
@@ -304,7 +298,7 @@ function fittedNotes(editor: BoardEditor): BoardView {
   return fitted;
 }
 
-async function expectView(editor: BoardEditor, expected: BoardView): Promise<void> {
+async function expectView(editor: BoardEditor, expected: Viewport): Promise<void> {
   await expect.poll(() => viewNow(editor).zoom, WAIT).toBeCloseTo(expected.zoom, 9);
   expect(viewNow(editor).x).toBeCloseTo(expected.x, 6);
   expect(viewNow(editor).y).toBeCloseTo(expected.y, 6);
@@ -742,7 +736,7 @@ describe("the shell's zoom on the board", () => {
 
 describe("the view the host keeps", () => {
   /** the left note at 150 %, where no fit of this board would put it */
-  const KEPT: BoardView = { x: 120, y: 200, zoom: 1.5 };
+  const KEPT: Viewport = { x: 120, y: 200, zoom: 1.5 };
   const keptViews = (host: TestHost): unknown[] =>
     host.state.writes.filter(([key]) => key === BOARD_VIEW_KEY).map(([, view]) => view);
   /** The view kept last is the one the board shows: asked anew at every look, while a wheel may still run. */
@@ -975,8 +969,7 @@ describe("a text the board refuses", () => {
       await settle();
       expect(nodeIds(editor)).toHaveLength(2);
       // and a change the board makes all the same is not written over the text being repaired
-      addNode(
-        editor.modeler.board.store,
+      editor.modeler.board.store.addNode(
         { type: "text", width: 280, height: 160, text: "Unseen." },
         { x: 0, y: 400 },
       );

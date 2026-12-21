@@ -8,10 +8,10 @@ description: Build a new Miragon modeler end to end, or bring an existing diagra
 
 A Miragon modeler is one notation in one repository: a plain-text file is the source of truth, a
 diagram-js renderer shows and edits it, and three apps put the renderer in front of users, a web
-app, a VS Code custom editor and an [Orca](https://orca.dev) custom editor. Two shared
-packages keep the family uniform: [`@miragon/modeler-api`][api] (the collaborative-modeler contract every host binds, with its
-conformance kit) and [`@miragon/modeler-shell`][shell] (the chrome around the canvas, with its
-conformance kit). Seven modelers follow this recipe, all in
+app, a VS Code custom editor and an [Orca](https://orca.dev) custom editor. Three shared
+packages keep the family uniform: [`@miragon/modeler-api`][api] (the collaborative-modeler contract every host binds, its
+conformance kits and the notation descriptor), [`@miragon/modeler-shell`][shell] (the chrome around the canvas, its
+conformance kit and the page objects of its e2e suites) and [`@miragon/modeler-diagram-js`][kit] (what every renderer on diagram-js shares: the edit lock, the property command, the key scope and the contract adapter's plumbing). The modelers follow the suite's [architecture rules][rules], and so does the template. Seven modelers follow this recipe, all in
 [Miragon/modeler-suite](https://github.com/Miragon/modeler-suite) next to the two packages, C4
 without an Orca editor; read the one closest to your notation:
 
@@ -48,8 +48,8 @@ directory.)
 | `__EXT__`          | `--ext`      | `capmap`                 | the file extension, without the dot                                                         |
 | `__REPO__`         | `--repo`     | `capability-map-modeler` | `github.com/Miragon/<repo>`, the VS Code extension name, the VSIX file                      |
 
-The template's `@miragon/modeler-api` and `@miragon/modeler-shell` pins are the current releases
-(release-please rewrites them in this repository on every release); its third-party pins are the
+The template's `@miragon/modeler-api`, `@miragon/modeler-shell` and `@miragon/modeler-diagram-js` pins are the current releases
+(release-please rewrites them in this repository on every release; a kit still on `0.0.0` installs only from this repository's packs, as `.github/scripts/template-instance.mjs` does, until its first release); its third-party pins are the
 ones Wardley Maps and Event Storming run on (plus `ovsx`, pinned so the Open VSX publish runs a
 known version), and the new repository's Dependabot moves them on.
 
@@ -86,24 +86,25 @@ known version), and the new repository's Dependabot moves them on.
    release of every npm package is published by hand once, see
    [releases](references/releases.md#first-release-of-a-package).
 6. Replace the toy notation, test by test: the grammar in `packages/dsl`, the model in
-   `packages/schema-model`, shapes and tools in `packages/renderer`, the fixtures of the
-   conformance test and of the merge, the examples (`apps/webapp/src/example.ts`,
-   `apps/ide-editor/src/examples.ts`, `example/`), and the extension's walkthrough
+   `packages/schema-model`, shapes and tools in `packages/renderer`, the notation's descriptor in
+   `packages/dsl/src/notation/` (its findings and their codes, the outline, the merge and its fixtures in
+   `packages/dsl/test/notation/index.test.ts`, the example, which `example/` repeats), the fixtures of the
+   conformance test, and the extension's walkthrough
    (`apps/vscode/media/walkthrough/`, its step texts in `apps/vscode/package.json`), which
    describes the example and the notation.
 
 ## Build it in this order
 
-1. **Model and text format, DOM-free.** A lossless round trip: the serializer is a fixpoint of its
-   parser, unknown lines and fields survive, element ids are written into the text. See
+1. **Model, text format and descriptor, DOM-free.** A lossless round trip: the serializer is a fixpoint of its
+   parser, unknown lines and fields survive, element ids are written into the text; the model's data is read-only. The DSL's `./notation` entry exports the notation's `NotationDescriptor`, whose unit tests run the contract's notation and merge kits. See
    [repository](references/repository.md#the-dom-boundary) and
-   [contract](references/contract.md#what-the-laws-mean-for-a-renderer).
-2. **Renderer and contract.** The renderer exports `createCollaborativeModeler` and
+   [contract](references/contract.md#the-notation-descriptor).
+2. **Renderer and contract.** The renderer builds on `@miragon/modeler-diagram-js` and exports `createCollaborativeModeler` and
    `createCollaborativeViewer`; the conformance kit runs in `npm run test:browser` with every hook
-   filled, so a skip or an advisory fails. See [contract](references/contract.md).
-3. **Apps on the shell.** The web app on the `web` host, the VS Code webview and the Orca editor
+   filled, so a skip or an advisory fails. Its folders stand in layers, each reached through its `index.ts`. See [contract](references/contract.md) and [repository](references/repository.md#folders-and-layers).
+3. **Apps on the shell.** The web app on the `web` host (the shell's `startWebModeler`), the VS Code webview and the Orca editor
    on the `ide` host (one editor in `apps/ide-editor` for both), all through the contract factory;
-   the shell's kit runs in `e2e` against all three, and smoke tests open the built extension in a
+   the shell's kit runs in `e2e` against all three on the shell's page objects, and smoke tests open the built extension in a
    real VS Code and the built plugin in a real Orca. See [shell](references/shell.md).
 4. **Design system.** Vendored tokens in a cascade layer, roles only, light until the joint
    dark-mode release, brand-lint on. See [design system](references/design-system.md).
@@ -114,6 +115,8 @@ known version), and the new repository's Dependabot moves them on.
 
 ## Done when
 
+- The format package's `./notation` entry exports the notation's descriptor, and its unit tests run `registerNotationConformance` and `registerMergeConformance`; every app reads the example, the themes and the merge there.
+- `npm run depcruise` holds the folder rules: every folder of the renderer's `src` stands in a layer and is reached through its `index.ts`.
 - CI is green, which `ci-ok` sums up: lint, format, depcruise, pin check, unit tests,
   `test:browser` with zero skips and zero advisories of the contract kit and the merge cases,
   `test:e2e` with the shell kit on every host, the production webview bundle under the webview CSP
@@ -173,3 +176,5 @@ where it bites, and links there for every signature.
 [wardley]: https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps
 [bmc]: https://github.com/Miragon/modeler-suite/tree/main/modelers/business-model-canvas
 [c4]: https://github.com/Miragon/modeler-suite/tree/main/modelers/c4
+[kit]: https://github.com/Miragon/modeler-suite/blob/main/packages/diagram-js/README.md
+[rules]: https://github.com/Miragon/modeler-suite/blob/main/docs/architecture/rules.md

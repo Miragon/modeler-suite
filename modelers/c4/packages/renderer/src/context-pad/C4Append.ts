@@ -6,22 +6,23 @@ import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Connection, Element, Shape } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { Size } from "@miragon/c4-schema-model";
-import type SceneLookup from "../draw/SceneLookup.js";
-import type Gestures from "../gestures/Gestures.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
-import type C4Modeling from "../modeling/C4Modeling.js";
-import { reveal } from "../navigation/reveal.js";
-import type { CreatingEntry } from "../palette/PaletteProvider.js";
-import { relationshipCanvasId } from "../reconcile/Reconciler.js";
-import type { SceneNotation } from "../scene/notation.js";
+import { isImeCompositionKey } from "@miragon/modeler-diagram-js";
+import type { SceneLookup } from "../draw/index.js";
+import type { Gestures } from "../gestures/index.js";
+import type { LabelEditing } from "../label-editing/index.js";
+import type { C4Modeling } from "../modeling/index.js";
+import { CanvasReveal } from "../views/index.js";
+import type { SceneNotation } from "../model/index.js";
 import {
   c4ReferenceOf,
   isElementShape,
   isRelationshipConnection,
   type C4Connection,
   type C4ElementShape,
-} from "../scene/types.js";
-import { VIEW_CHANGED_EVENT, type C4ElementFactory, type C4Views } from "../services.js";
+} from "../model/index.js";
+import { VIEW_CHANGED_EVENT, type C4ElementFactory, type C4Views } from "../model/index.js";
+import type { CreatingEntry } from "../model/index.js";
+import { relationshipCanvasId } from "../model/index.js";
 
 /** After diagram-js's Create (1000) and its preview (750), before the line is drawn (500). */
 const KEEP_THE_APPEND = 600;
@@ -138,7 +139,7 @@ export default class C4Append {
         : (this.elementRegistry.get(relationshipCanvasId(key)) as Element | undefined);
     if (!isElementShape(created)) return;
     this.injector.get<Selection>("selection", false)?.select(created);
-    reveal(this.injector, [created]);
+    new CanvasReveal(this.injector).reveal([created]);
     this.canvas.focus();
     if (this.labelEditing()?.activate(created)) this.follow(created, connection);
   }
@@ -225,7 +226,7 @@ export default class C4Append {
       this.forget();
       return;
     }
-    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    if (event.key !== "Enter" || isImeCompositionKey(event)) return;
     if (event.shiftKey && open.field === "description") return;
     this.settle();
     this.release = this.injector.get<Gestures>("gestures", false)?.holdAction();

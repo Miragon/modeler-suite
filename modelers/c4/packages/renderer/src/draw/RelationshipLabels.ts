@@ -4,14 +4,14 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type PreviewSupport from "diagram-js/lib/features/preview-support/PreviewSupport";
 import type { Element, ElementLike } from "diagram-js/lib/model/Types";
-import { append, clearChildren, svgElement } from "./svg.js";
+import { Svg } from "./svg.js";
 
 /**
  * Above the plane, so every label sits above every line; created at once, so it stays below the
  * utility layers diagram-js adds later (bendpoints, resize handles, selection outlines).
  */
 export const LABELS_LAYER = "c4-labels";
-export const LABELS_LAYER_INDEX = 1;
+const LABELS_LAYER_INDEX = 1;
 /** The group of one relationship's label in the labels layer. */
 export const LABEL_CLASS = "c4-label";
 /**
@@ -32,17 +32,10 @@ interface PreviewEvent {
 }
 
 /**
- * The labels of the relationships, in one layer above the plane (guide §10.1): drawn in its
- * connection's own graphics, a label would lie under the line of every relationship drawn after it.
- *
- * Each label's group is its connection's secondary graphics in the element registry, as the
- * `<svg>` is the root's. So diagram-js resolves a pointer event on the label to the relationship
- * (`djs-element` and `data-element-id`, which the registry keeps through an id change), a click
- * on a label selects its relationship however many lines cross it, and every marker the canvas
- * sets on the relationship (hover, selected, dragging, hidden) reaches the label as well.
- *
- * diagram-js's previews know only the primary graphics: a moved relationship's preview gets its
- * label here, and every preview goes into the drag layer, so no label covers what is dragged.
+ * The labels of the relationships, in one layer above the plane (guide §10.1), so no label lies
+ * under a line drawn after it. Each label's group is its connection's secondary graphics in the
+ * registry, so pointer events and markers reach the relationship. diagram-js's previews know only
+ * the primary graphics: a moved relationship's preview gets its label here.
  */
 export default class RelationshipLabels {
   static $inject = ["canvas", "elementRegistry", "eventBus", "injector"];
@@ -58,7 +51,7 @@ export default class RelationshipLabels {
     eventBus.on("connection.remove", ({ element }: ElementEvent) => {
       if (element) this.group(element)?.remove();
     });
-    eventBus.on("diagram.clear", () => clearChildren(this.layer()));
+    eventBus.on("diagram.clear", () => new Svg(this.layer()).clearChildren());
     eventBus.on("shape.move.start", AFTER_THE_PREVIEWS, ({ context }: PreviewEvent) => {
       if (!context?.dragGroup) return;
       this.addLabelDraggers(context.dragGroup);
@@ -81,7 +74,7 @@ export default class RelationshipLabels {
     const group = this.group(connection) ?? this.create(connection);
     const visual = group.querySelector<SVGGElement>(":scope > .djs-visual");
     if (!visual) return undefined;
-    clearChildren(visual);
+    new Svg(visual).clearChildren();
     return visual;
   }
 
@@ -110,10 +103,10 @@ export default class RelationshipLabels {
   }
 
   private create(connection: ElementLike): SVGGElement {
-    const group = svgElement("g", { class: `djs-element ${LABEL_CLASS}` });
+    const group = Svg.element("g", { class: `djs-element ${LABEL_CLASS}` });
     const markers = (connection as { markers?: Iterable<string> }).markers ?? [];
     for (const marker of markers) group.classList.add(marker);
-    append(group, svgElement("g", { class: "djs-visual" }));
+    new Svg(group).append(Svg.element("g", { class: "djs-visual" }));
     this.layer().append(group);
     this.elementRegistry.updateGraphics(connection, group, true);
     return group;

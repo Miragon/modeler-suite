@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { derivedArrows } from "../src/flow/derived-arrows.js";
-import type { BoardReference } from "../src/host/types.js";
+import { DerivedArrows } from "../src/flow/index.js";
+import type { BoardReference } from "../src/index.js";
 
 const ORDER = "processes/order-to-cash.bpmn";
 const INVOICE = "processes/subprocesses/invoice-handling.bpmn";
@@ -29,7 +29,7 @@ test("an arrow runs from every node of the calling file to every node of the cal
     { id: "d-image", file: "assets/sketch.svg" },
   ];
   assert.deepEqual(
-    derivedArrows(REFERENCES, nodes).map((arrow) => arrow.id),
+    new DerivedArrows(REFERENCES).between(nodes).map((arrow) => arrow.id),
     [
       "derived:calls:d-order:d-invoice",
       "derived:calls:d-order-2:d-invoice",
@@ -40,12 +40,12 @@ test("an arrow runs from every node of the calling file to every node of the cal
     ],
   );
   assert.deepEqual(
-    derivedArrows(REFERENCES, [{ id: "d-order", file: ORDER }]),
+    new DerivedArrows(REFERENCES).between([{ id: "d-order", file: ORDER }]),
     [],
     "no node of the called file",
   );
   assert.deepEqual(
-    derivedArrows(REFERENCES, [...nodes, ...nodes]).length,
+    new DerivedArrows(REFERENCES).between([...nodes, ...nodes]).length,
     6,
     "once per pair and relation",
   );
@@ -53,7 +53,7 @@ test("an arrow runs from every node of the calling file to every node of the cal
 
 test("an arrow carries the reference's relation and the two nodes it joins", () => {
   assert.deepEqual(
-    derivedArrows(REFERENCES, [
+    new DerivedArrows(REFERENCES).between([
       { id: "d-order", file: ORDER },
       { id: "d-credit", file: CREDIT },
     ]),
@@ -75,21 +75,23 @@ test("two relations between the same two files give two arrows, a repeated refer
     { from: ORDER, to: CREDIT, relation: "decides" },
   ];
   assert.deepEqual(
-    derivedArrows(references, [
-      { id: "d-order", file: ORDER },
-      { id: "d-credit", file: CREDIT },
-    ]).map((arrow) => arrow.id),
+    new DerivedArrows(references)
+      .between([
+        { id: "d-order", file: ORDER },
+        { id: "d-credit", file: CREDIT },
+      ])
+      .map((arrow) => arrow.id),
     ["derived:decides:d-order:d-credit", "derived:calls:d-order:d-credit"],
   );
 });
 
 test("no reference and a node without a file give no arrow", () => {
-  assert.deepEqual(derivedArrows([], [{ id: "d-order", file: ORDER }]), []);
+  assert.deepEqual(new DerivedArrows([]).between([{ id: "d-order", file: ORDER }]), []);
   assert.deepEqual(
-    derivedArrows(
-      [{ from: ORDER, to: ORDER, relation: "calls" }],
-      [{ id: "d-note" }, { id: "d-unnamed", file: undefined }],
-    ),
+    new DerivedArrows([{ from: ORDER, to: ORDER, relation: "calls" }]).between([
+      { id: "d-note" },
+      { id: "d-unnamed", file: undefined },
+    ]),
     [],
   );
 });

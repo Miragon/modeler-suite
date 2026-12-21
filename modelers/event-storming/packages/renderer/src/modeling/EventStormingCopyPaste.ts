@@ -11,8 +11,8 @@ import {
   type EventStormingConnection,
   type EventStormingShape,
   type EventStormingShapeType,
-} from "../model/di-types.js";
-import type EventStormingElementFactory from "../model/EventStormingElementFactory.js";
+} from "../model/index.js";
+import type { EventStormingElementFactory } from "../elements/index.js";
 
 /** Offset (px) accumulated per paste operation. */
 const PASTE_OFFSET = 24;
@@ -45,25 +45,10 @@ const SHAPE_PROPS = [
 ] as const;
 const CONNECTION_PROPS = ["eventStormingType", "linkLabel"] as const;
 
-function snapshotProps(
-  el: Record<string, unknown>,
-  keys: readonly string[],
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of keys) {
-    const value = el[key];
-    if (value !== undefined) out[key] = structuredClone(value);
-  }
-  return out;
-}
-
 /**
- * Custom copy/paste for Event Storming elements: copies the selection including the connections
- * BETWEEN selected shapes. Clones keep their labels verbatim — duplicate labels are legal, the
- * DSL disambiguates via `(id …)`/`#id` — and get fresh DSL-style ids.
- * Paste attaches the clones to the cursor like palette create (live preview, click places,
- * Escape cancels); duplicate inserts immediately with an offset. Either way the insert is ONE
- * undoable `elements.create` command.
+ * Copy and paste of the selection with the arrows between its shapes. Clones keep their labels and
+ * get fresh ids. A paste follows the cursor like a palette create; a duplicate inserts at an
+ * offset. Either is one undoable `elements.create`.
  */
 export default class EventStormingCopyPaste {
   static $inject = [
@@ -79,6 +64,7 @@ export default class EventStormingCopyPaste {
   private clipboard: { shapes: ShapeSnapshot[]; connections: ConnectionSnapshot[] } | null = null;
   private pasteCount = 0;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly selection: Selection,
     private readonly modeling: Modeling,
@@ -108,18 +94,23 @@ export default class EventStormingCopyPaste {
         connections.push({
           sourceIdx,
           targetIdx,
-          props: snapshotProps(conn as unknown as Record<string, unknown>, CONNECTION_PROPS),
+          props: EventStormingCopyPaste.snapshotProps(
+            conn as unknown as Record<string, unknown>,
+            CONNECTION_PROPS,
+          ),
         });
       }
     }
 
     this.clipboard = {
       shapes: shapes.map((s) => {
-        // Attachment survives the copy only when the HOST is copied along (like the internal
-        // connections); a lone attacher pastes detached.
+        // A pin survives only when its host is copied along.
         const hostIdx = s.host ? indexOf.get(s.host as unknown as EventStormingShape) : undefined;
         return {
-          props: snapshotProps(s as unknown as Record<string, unknown>, SHAPE_PROPS),
+          props: EventStormingCopyPaste.snapshotProps(
+            s as unknown as Record<string, unknown>,
+            SHAPE_PROPS,
+          ),
           x: s.x,
           y: s.y,
           width: s.width,
@@ -135,9 +126,8 @@ export default class EventStormingCopyPaste {
   }
 
   /**
-   * Paste with placement preview: the clones attach to the cursor exactly like palette create —
-   * click places them, Escape cancels. Falls back to an offset insert when the mouse position
-   * is unknown (e.g. paste before the pointer ever entered the canvas).
+   * Paste at the cursor, as a palette create; an offset insert while the pointer position is
+   * unknown.
    */
   paste(): boolean {
     if (!this.clipboard?.shapes.length) return false;
@@ -159,10 +149,8 @@ export default class EventStormingCopyPaste {
   /** Builds fresh clone elements (fresh ids, labels kept, internal connections rewired). */
   private buildClones(): { shapes: Shape[]; connections: Element[] } {
     const clipboard = this.clipboard!;
-    // Labels are kept verbatim, so the snapshot geometry stays correct for every note (an AUTO
-    // box IS the label's text metrics, a MANUAL box was the user's choice). The fresh ids may
-    // surface in the DSL as `(id …)` — allocate them DSL-style, reserving within the batch
-    // (the clones only enter the registry once placed).
+    // Labels are kept, so every note's snapshot box stays right. Ids are allocated as the DSL does,
+    // reserved within the batch, since the clones reach the registry only once placed.
     const reserved = new Set<string>();
     const shapes = clipboard.shapes.map((snap) => {
       const id = this.esFactory.allocateId(
@@ -180,8 +168,7 @@ export default class EventStormingCopyPaste {
         eventStormingLabel: snap.label,
       });
     });
-    // Re-pin clones onto their clone hosts — the diagram-js bi-directional refs keep
-    // `host.attachers` in sync, and AttachSupport moves/deletes them together after insert.
+    // Re-pin clones onto their cloned hosts, which then move and delete them together.
     clipboard.shapes.forEach((snap, i) => {
       if (snap.hostIdx !== undefined) shapes[i]!.host = shapes[snap.hostIdx]!;
     });
@@ -190,7 +177,10 @@ export default class EventStormingCopyPaste {
         ...structuredClone(c.props),
         source: shapes[c.sourceIdx]!,
         target: shapes[c.targetIdx]!,
-        waypoints: [center(shapes[c.sourceIdx]!), center(shapes[c.targetIdx]!)],
+        waypoints: [
+          EventStormingCopyPaste.center(shapes[c.sourceIdx]!),
+          EventStormingCopyPaste.center(shapes[c.targetIdx]!),
+        ],
       }),
     );
     return { shapes, connections: connections as Element[] };
@@ -200,7 +190,7 @@ export default class EventStormingCopyPaste {
   private insertWithOffset(clones: { shapes: Shape[]; connections: Element[] }): boolean {
     this.pasteCount++;
     const offset = PASTE_OFFSET * this.pasteCount;
-    const bbox = groupBBox(clones.shapes);
+    const bbox = EventStormingCopyPaste.groupBBox(clones.shapes);
     const created = this.modeling.createElements(
       [...clones.shapes, ...clones.connections] as Element[],
       { x: bbox.cx + offset, y: bbox.cy + offset },
@@ -209,22 +199,36 @@ export default class EventStormingCopyPaste {
     this.selection.select(created as Element[]);
     return true;
   }
-}
 
-function center(s: { x: number; y: number; width: number; height: number }): {
-  x: number;
-  y: number;
-} {
-  return { x: s.x + s.width / 2, y: s.y + s.height / 2 };
-}
+  private static snapshotProps(
+    el: Record<string, unknown>,
+    keys: readonly string[],
+  ): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const key of keys) {
+      const value = el[key];
+      if (value !== undefined) out[key] = structuredClone(value);
+    }
+    return out;
+  }
 
-function groupBBox(shapes: Array<{ x: number; y: number; width: number; height: number }>): {
-  cx: number;
-  cy: number;
-} {
-  const minX = Math.min(...shapes.map((s) => s.x));
-  const minY = Math.min(...shapes.map((s) => s.y));
-  const maxX = Math.max(...shapes.map((s) => s.x + s.width));
-  const maxY = Math.max(...shapes.map((s) => s.y + s.height));
-  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+  private static center(s: { x: number; y: number; width: number; height: number }): {
+    x: number;
+    y: number;
+  } {
+    return { x: s.x + s.width / 2, y: s.y + s.height / 2 };
+  }
+
+  private static groupBBox(
+    shapes: Array<{ x: number; y: number; width: number; height: number }>,
+  ): {
+    cx: number;
+    cy: number;
+  } {
+    const minX = Math.min(...shapes.map((s) => s.x));
+    const minY = Math.min(...shapes.map((s) => s.y));
+    const maxX = Math.max(...shapes.map((s) => s.x + s.width));
+    const maxY = Math.max(...shapes.map((s) => s.y + s.height));
+    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+  }
 }

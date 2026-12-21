@@ -6,22 +6,22 @@
 
 /** a point in board coordinates, or on screen where a function says so */
 export interface Point {
-  x: number;
-  y: number;
+  readonly x: number;
+  readonly y: number;
 }
 
 /** an element's box in board coordinates */
 export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** a node's width and height in board coordinates */
 export interface Size {
-  width: number;
-  height: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 export const NODE_TYPES = ["model", "text", "image", "group"] as const;
@@ -33,30 +33,30 @@ export type Side = (typeof SIDES)[number];
 
 // type aliases, not interfaces: an alias fits a snapshot's Record<string, unknown> as it is
 export type NodeAttrs = {
-  kind: "node";
-  type: NodeType;
+  readonly kind: "node";
+  readonly type: NodeType;
   /** relative to `parent` where set, else board coordinates; integers */
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
   /** element id of a group node */
-  parent?: string;
+  readonly parent?: string;
   /** fractional index (fractionalIndexBetween): plain string order, ties broken by element id */
-  z: string;
+  readonly z: string;
   /** model, image: repository-relative path of the file */
-  file?: string;
+  readonly file?: string;
   /** text: Markdown; group: its label */
-  text?: string;
+  readonly text?: string;
 };
 
 export type EdgeAttrs = {
-  kind: "edge";
-  source: string;
-  target: string;
-  sourceHandle?: Side;
-  targetHandle?: Side;
-  label?: string;
+  readonly kind: "edge";
+  readonly source: string;
+  readonly target: string;
+  readonly sourceHandle?: Side;
+  readonly targetHandle?: Side;
+  readonly label?: string;
 };
 
 export type ElementAttrs = NodeAttrs | EdgeAttrs;
@@ -67,26 +67,26 @@ export type ElementAttrs = NodeAttrs | EdgeAttrs;
  * not know are kept as they are: they stay in the document, off the canvas, and are written back.
  */
 export interface BoardSnapshot {
-  elements: Record<string, Record<string, unknown>>;
-  meta: Record<string, unknown>;
+  readonly elements: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly meta: Readonly<Record<string, unknown>>;
 }
 
 export interface BoardNode {
-  id: string;
-  attrs: NodeAttrs;
+  readonly id: string;
+  readonly attrs: NodeAttrs;
   /** `attrs.parent` where that element exists, is a node and closes no cycle */
-  parentId: string | undefined;
+  readonly parentId: string | undefined;
 }
 
 export interface BoardEdge {
-  id: string;
-  attrs: EdgeAttrs;
+  readonly id: string;
+  readonly attrs: EdgeAttrs;
 }
 
 /** a board as a canvas draws it */
 export interface BoardView {
   /** in z order, every parent before its children */
-  nodes: readonly BoardNode[];
-  edges: readonly BoardEdge[];
-  meta: Readonly<Record<string, unknown>>;
+  readonly nodes: readonly BoardNode[];
+  readonly edges: readonly BoardEdge[];
+  readonly meta: Readonly<Record<string, unknown>>;
 }

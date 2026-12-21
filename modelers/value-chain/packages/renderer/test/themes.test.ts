@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VALUE_CHAIN_THEMES } from "../src/appearance/themes.js";
+import { VALUE_CHAIN_THEMES } from "../src/appearance/index.js";
 
 /**
  * Guide §13.5: every host asks for the modes the canvas can draw, read from this one list, and the

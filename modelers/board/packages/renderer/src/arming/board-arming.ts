@@ -55,81 +55,112 @@
  */
 import { ARM_MARGIN, ARM_ZOOM_TOLERANCE, resolveRules } from "./arm-rules.js";
 import type { ArmingHost, BoardArming, FlowStore } from "./arming-api.js";
-import { createArmMotion } from "./arming-motion.js";
-import { armPlacement } from "./arming-placement.js";
-import { createArmingState } from "./arming-state.js";
-import { createArmTransitions } from "./arming-transitions.js";
-import { createViewportWatch } from "./viewport-watch.js";
-import { createZoomGuards } from "./zoom-guards.js";
+import { ArmMotion } from "./arming-motion.js";
+import { ArmingPlacement } from "./arming-placement.js";
+import type { ArmingState } from "./arming-state.js";
+import { ArmTransitions } from "./arming-transitions.js";
+import { ViewportWatch } from "./viewport-watch.js";
+import { ZoomGuards } from "./zoom-guards.js";
 
-export function createBoardArming(host: ArmingHost, flowStore: FlowStore): BoardArming {
-  const { params } = host;
-  const given = {
-    armzoom: params.armzoom,
-    armedzoom: params.armedzoom,
-    armreturn: params.armreturn,
-  };
-  const rulesOf = (_nodeId: string) => resolveRules(given);
+/**
+ * The arm rules at work: the parts that move the board and guard the zoom, composed.
+ */
+export class ArmRulesAtWork {
+  readonly arming: BoardArming;
 
-  const state = createArmingState(host);
-  const armMotion = createArmMotion(host, flowStore, state);
-  const { motion, viewport, finish } = armMotion;
-  const placement = armPlacement(flowStore, viewport, rulesOf);
-  const { disarmNow, armNode, disarm } = createArmTransitions(
-    host,
-    state,
-    rulesOf,
-    placement,
-    armMotion,
-  );
-  const { zoomComes, attach } = createZoomGuards(
-    host,
-    flowStore,
-    state,
-    rulesOf,
-    finish,
-    disarmNow,
-  );
-  const watch = createViewportWatch(host, flowStore, state, rulesOf, disarmNow, armNode);
+  /**
+   * The state the arm rules at work start from.
+   */
+  static #initialState(host: ArmingHost): ArmingState {
+    const { params } = host;
+    return {
+      writing: false,
+      move: null,
+      serial: 0,
+      records: [],
+      home: null,
+      arming: null,
+      urlPending: params.arm !== null && host.isModel(params.arm) && host.armedId() !== params.arm,
+      pressHeld: false,
+      boardElement: null,
+    };
+  }
 
-  return {
-    policy(nodeId) {
-      const rules = rulesOf(nodeId);
-      const fromUrl = (["armzoom", "armedzoom", "armreturn"] as const).filter(
-        (name) => given[name] !== null,
-      );
-      return { ...rules, fromUrl, ...motion(), margin: ARM_MARGIN, tolerance: ARM_ZOOM_TOLERANCE };
-    },
+  constructor(host: ArmingHost, flowStore: FlowStore) {
+    const { params } = host;
+    const given = {
+      armzoom: params.armzoom,
+      armedzoom: params.armedzoom,
+      armreturn: params.armreturn,
+    };
+    const rulesOf = (_nodeId: string) => resolveRules(given);
 
-    arm(nodeId, by = { source: "other" }) {
-      if (nodeId === null) return disarm(by);
-      return host.isModel(nodeId) ? armNode(nodeId, by) : Promise.resolve();
-    },
+    const state = ArmRulesAtWork.#initialState(host);
+    const armMotion = new ArmMotion(host, flowStore, state);
+    const { motion, viewport, finish } = armMotion;
+    const { placement } = new ArmingPlacement(flowStore, viewport, rulesOf);
+    const { disarmNow, armNode, disarm } = new ArmTransitions(
+      host,
+      state,
+      rulesOf,
+      placement,
+      armMotion,
+    );
+    const { zoomComes, attach } = new ZoomGuards(
+      host,
+      flowStore,
+      state,
+      rulesOf,
+      finish,
+      disarmNow,
+    );
+    const { watch } = new ViewportWatch(host, flowStore, state, rulesOf, disarmNow, armNode);
 
-    beforeZoom(changes) {
-      if (state.move) finish("zoom");
-      return changes ? zoomComes() : true;
-    },
+    this.arming = {
+      policy(nodeId) {
+        const rules = rulesOf(nodeId);
+        const fromUrl = (["armzoom", "armedzoom", "armreturn"] as const).filter(
+          (name) => given[name] !== null,
+        );
+        return {
+          ...rules,
+          fromUrl,
+          ...motion(),
+          margin: ARM_MARGIN,
+          tolerance: ARM_ZOOM_TOLERANCE,
+        };
+      },
 
-    state: () => ({
-      armed: host.armedId(),
-      moving: state.move !== null,
-      target: state.move?.record.purpose === "arm" ? state.move.record.nodeId : null,
-      urlPending: state.urlPending,
-    }),
-    lastTransition: () => {
-      const last = state.records[state.records.length - 1];
-      return last ? { ...last } : null;
-    },
-    transitions: () => state.records.map((record) => ({ ...record })),
-    whenRest: () =>
-      new Promise((resolve) => {
-        const look = (): void =>
-          void requestAnimationFrame(state.move || state.urlPending ? look : () => resolve());
-        look();
+      arm(nodeId, by = { source: "other" }) {
+        if (nodeId === null) return disarm(by);
+        return host.isModel(nodeId) ? armNode(nodeId, by) : Promise.resolve();
+      },
+
+      beforeZoom(changes) {
+        if (state.move) finish("zoom");
+        return changes ? zoomComes() : true;
+      },
+
+      state: () => ({
+        armed: host.armedId(),
+        moving: state.move !== null,
+        target: state.move?.record.purpose === "arm" ? state.move.record.nodeId : null,
+        urlPending: state.urlPending,
       }),
+      lastTransition: () => {
+        const last = state.records[state.records.length - 1];
+        return last ? { ...last } : null;
+      },
+      transitions: () => state.records.map((record) => ({ ...record })),
+      whenRest: () =>
+        new Promise((resolve) => {
+          const look = (): void =>
+            void requestAnimationFrame(state.move || state.urlPending ? look : () => resolve());
+          look();
+        }),
 
-    watch,
-    attach,
-  };
+      watch,
+      attach,
+    };
+  }
 }

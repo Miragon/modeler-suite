@@ -10,7 +10,7 @@ import {
   type ShellSkip,
 } from "@miragon/modeler-shell/testing";
 import { openWebviewBundle } from "@miragon/modeler-shell/testing/webview-bundle";
-import { THEMES } from "@miragon/c4-renderer/themes";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 import {
   DUPLICATE_IDENTIFIER,
   EXAMPLE,
@@ -29,7 +29,7 @@ import { shortcutsDialogHooks } from "../support/shortcuts-dialog.js";
  * invalid file, the appearance VS Code requests (a light-only modeler stays light, high contrast
  * passes), reduced motion, forced colours, the canvas's overlay layers, the shell's shortcuts
  * dialog with the renderer's groups and a clean teardown. `documents` adds the file the "New Empty
- * C4 Diagram" command writes (EMPTY_DIAGRAM) and a file of zero bytes: each opens at 100 % with
+ * C4 Diagram" command writes (`c4Notation.newModelText("")`) and a file of zero bytes: each opens at 100 % with
  * the empty-file hint, which the first element takes away (the `emptyFile` case), and the
  * appearance case runs on them too. `csp` opens the production bundle under the webview's CSP.
  * Any skip fails.
@@ -58,7 +58,7 @@ async function openShippedWebview(page: Page, { size, requested }: OpenContext):
     dist: join(appsVscode, "dist"),
     title: "C4",
     requested,
-    themes: THEMES,
+    themes: c4Notation.themes,
   });
   await page.waitForFunction(() =>
     (window.__modelerShellVsCodeStub?.posted ?? []).some(
@@ -73,7 +73,7 @@ test.describe("VS Code webview: shell conformance", () => {
   test.describe.configure({ timeout: 90_000 });
 
   test("the example opens on its landscape, whose first shape is an element", async ({ page }) => {
-    await page.goto(`/webview-test.html?${vsCodeStubSearch({ theme: "light" })}`);
+    await page.goto(`/webview-test.html?${vsCodeStubSearch({ requested: { theme: "light" } })}`);
     await page.waitForFunction(() => window.webviewReady === true);
     expect(await page.evaluate(() => window.modeler!.getViewState()?.view)).toBe(
       EXAMPLE_DEFAULT_VIEW,
@@ -88,7 +88,7 @@ test.describe("VS Code webview: shell conformance", () => {
   test("the first Model action at the landscape is Lay out automatically, idle on a second run", async ({
     page,
   }) => {
-    await page.goto(`/webview-test.html?${vsCodeStubSearch({ theme: "light" })}`);
+    await page.goto(`/webview-test.html?${vsCodeStubSearch({ requested: { theme: "light" } })}`);
     await page.waitForFunction(() => window.webviewReady === true);
     const edits = () =>
       page.evaluate(
@@ -145,11 +145,11 @@ test.describe("VS Code webview: shell conformance", () => {
   registerShellConformance<Page>(
     {
       host: "ide",
-      themes: THEMES,
+      themes: c4Notation.themes,
       csp: { open: openShippedWebview },
       async open(page, { size, requested, document: documentKey }) {
         await page.setViewportSize(size);
-        const search = new URLSearchParams(vsCodeStubSearch(requested));
+        const search = new URLSearchParams(vsCodeStubSearch({ requested }));
         if (documentKey) search.set("doc", documentKey);
         await page.goto(`/webview-test.html?${search.toString()}`);
         await page.waitForFunction(() => window.webviewReady === true);

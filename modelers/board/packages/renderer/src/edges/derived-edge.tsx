@@ -7,14 +7,15 @@
 import { EdgeLabelRenderer, type EdgeProps } from "@xyflow/react";
 import { Link2 } from "lucide-react";
 
-import type { BoardFlowEdge } from "../flow/flow-types.js";
-import { arrowShape } from "./arrow-shape.js";
+import type { BoardFlowEdge } from "../runtime/index.js";
+import { ArrowGeometry } from "./arrow-shape.js";
 
 export function DerivedEdge(props: EdgeProps<BoardFlowEdge>) {
   const { sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, data } = props;
-  const shape = arrowShape(
+  const shape = new ArrowGeometry(
     { x: sourceX, y: sourceY, position: sourcePosition },
     { x: targetX, y: targetY, position: targetPosition },
+  ).shape(
     // an open head: the line runs to its tip
     0,
   );

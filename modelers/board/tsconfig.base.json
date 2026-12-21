@@ -7,7 +7,6 @@
     "lib": ["ES2022"],
     "moduleResolution": "bundler",
     "moduleDetection": "force",
-    "ignoreDeprecations": "6.0",
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
@@ -29,6 +28,7 @@
     "paths": {
       "@miragon/board-schema-model": ["./packages/schema-model/src/index.ts"],
       "@miragon/board-renderer/assets/board.css": ["./packages/renderer/src/assets/board.css"],
+      "@miragon/board-renderer/testing": ["./packages/renderer/src/testing/index.ts"],
       "@miragon/board-renderer": ["./packages/renderer/src/index.ts"]
     }
   }

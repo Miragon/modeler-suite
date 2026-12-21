@@ -3,7 +3,7 @@
  * of its own, because a watch that lists nothing passes every test that expects an empty list.
  */
 import { afterEach, expect, it } from "vitest";
-import { watchPageErrors, type PageErrors } from "./support/page-errors.js";
+import { watchPageErrors, type PageErrors } from "../../src/testing/index.js";
 
 const RESIZE_OBSERVER = "ResizeObserver loop completed with undelivered notifications.";
 

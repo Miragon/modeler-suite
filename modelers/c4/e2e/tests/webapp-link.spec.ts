@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { readLink } from "../../apps/webapp/src/link.js";
+import { readLink } from "./support/link.js";
 import { select } from "./support/canvas.js";
 import {
   EXAMPLE,
@@ -15,6 +15,7 @@ import {
   openMenu,
   openWorkspace,
   showsDiagram,
+  startScreen,
   toast,
   workspaceLink,
 } from "./support/webapp.js";
@@ -172,6 +173,19 @@ test.describe("web app: the link in the address bar", () => {
 
     await expect(toast(page, BROKEN_LINK_TEXT)).toHaveAttribute("data-status", "danger");
     expect(await exportText(page)).toBe(EXAMPLE);
+  });
+
+  test("a broken link at a fresh start stays in the address bar under the start screen", async ({
+    page,
+  }) => {
+    const whole = await workspaceLink(SCRIPTED);
+    const broken = whole.slice(0, whole.length / 2);
+
+    await page.goto(broken);
+
+    await expect(toast(page, BROKEN_LINK_TEXT)).toHaveAttribute("data-status", "danger");
+    await expect(startScreen(page)).toBeVisible();
+    expect(await page.evaluate(() => location.hash)).toBe(broken.slice(1));
   });
 
   test("an empty workspace drops the hash, and its first element writes it again", async ({

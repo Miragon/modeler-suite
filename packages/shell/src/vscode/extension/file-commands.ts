@@ -47,24 +47,134 @@ export const defaultFileCommandMessages: FileCommandMessages = {
   revealFile: revealFileLabel,
 };
 
-function fileCommandMessages(
-  overrides: FileCommandMessageOverrides | undefined,
-): FileCommandMessages {
-  const defined = Object.entries(overrides ?? {}).filter(([, value]) => value !== undefined);
-  return { ...defaultFileCommandMessages, ...Object.fromEntries(defined) };
-}
+/**
+ * The export and new-document commands of a modeler's extension, in its messages.
+ */
+class FileCommands<Uri extends FileUriLike> {
+  readonly #messages: FileCommandMessages;
 
-function fileNameOf(uri: UriLike): string {
-  return uri.path.slice(uri.path.lastIndexOf("/") + 1);
-}
+  constructor(
+    private readonly vscode: VsCodeFilesLike<Uri>,
+    overrides: FileCommandMessageOverrides | undefined,
+  ) {
+    const defined = Object.entries(overrides ?? {}).filter(([, value]) => value !== undefined);
+    this.#messages = { ...defaultFileCommandMessages, ...Object.fromEntries(defined) };
+  }
 
-/** Fresh arrays: the dialog options are VS Code's to keep, the modeler's constants stay its own. */
-function dialogFilters(filters: { readonly [name: string]: readonly string[] }): {
-  [name: string]: string[];
-} {
-  return Object.fromEntries(
-    Object.entries(filters).map(([name, extensions]) => [name, [...extensions]]),
-  );
+  static #fileNameOf(uri: UriLike): string {
+    return uri.path.slice(uri.path.lastIndexOf("/") + 1);
+  }
+
+  /** Fresh arrays: the dialog options are VS Code's to keep, the modeler's constants stay its own. */
+  static #dialogFilters(filters: { readonly [name: string]: readonly string[] }): {
+    [name: string]: string[];
+  } {
+    return Object.fromEntries(
+      Object.entries(filters).map(([name, extensions]) => [name, [...extensions]]),
+    );
+  }
+
+  #suggestedExportUri(options: ExportToFileOptions<Uri>): Uri | undefined {
+    const { sourceUri, kind } = options;
+    if (sourceUri?.scheme === "file") {
+      const base = sourceUri.path.replace(options.sourceExtension ?? LAST_EXTENSION, "");
+      return sourceUri.with({ path: `${base}${kind.suffix}` });
+    }
+    const folder = this.vscode.workspace.workspaceFolders?.[0];
+    return folder
+      ? this.vscode.Uri.joinPath(folder.uri, `${options.defaultName}${kind.suffix}`)
+      : undefined;
+  }
+
+  static #bytesOf(data: string, encoding: ExportKind["encoding"]): Uint8Array {
+    if (encoding === "text") return new TextEncoder().encode(data);
+    // `atob`, not `Buffer`: the entry imports nothing and runs in a web extension host as well.
+    const binary = atob(data);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+  }
+
+  async #fileExists(uri: Uri): Promise<boolean> {
+    try {
+      await this.vscode.workspace.fs.stat(uri);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** See `registerNewDocumentCommand`. */
+  async createNewDocument(options: NewDocumentOptions): Promise<Uri | undefined> {
+    const { vscode } = this;
+    const messages = this.#messages;
+    const dialog: SaveDialogOptionsLike<Uri> = {
+      title: options.title,
+      saveLabel: options.saveLabel,
+      filters: FileCommands.#dialogFilters(options.filters),
+    };
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (folder) dialog.defaultUri = vscode.Uri.joinPath(folder.uri, options.defaultFileName);
+    const chosen = await vscode.window.showSaveDialog(dialog);
+    if (!chosen) return undefined;
+
+    const path = options.targetPath?.(chosen.path) ?? chosen.path;
+    const target = path === chosen.path ? chosen : chosen.with({ path });
+    const fileName = FileCommands.#fileNameOf(target);
+    // The save dialog confirmed replacing only the file it returned, never the one targetPath names.
+    if (target !== chosen && (await this.#fileExists(target))) {
+      const answer = await vscode.window.showWarningMessage(
+        messages.alreadyExists(fileName),
+        { modal: true },
+        messages.replaceLabel,
+      );
+      if (answer !== messages.replaceLabel) return undefined;
+    }
+    try {
+      await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(options.text));
+    } catch (error) {
+      console.error(`Couldn't write ${fileName}`, error);
+      void vscode.window.showErrorMessage(messages.couldNotCreate(fileName));
+      return undefined;
+    }
+    await vscode.commands.executeCommand("vscode.openWith", target, options.viewType);
+    return target;
+  }
+
+  /** See `exportToFile`. */
+  async exportToFile(options: ExportToFileOptions<Uri>): Promise<Uri | undefined> {
+    const { vscode } = this;
+    const messages = this.#messages;
+    const { kind } = options;
+    const dialog: SaveDialogOptionsLike<Uri> = {
+      title: kind.title,
+      saveLabel: messages.exportSaveLabel,
+      filters: FileCommands.#dialogFilters(kind.filters),
+    };
+    const suggested = this.#suggestedExportUri(options);
+    if (suggested) dialog.defaultUri = suggested;
+    const target = await vscode.window.showSaveDialog(dialog);
+    if (!target) return undefined;
+
+    const fileName = FileCommands.#fileNameOf(target);
+    try {
+      await vscode.workspace.fs.writeFile(
+        target,
+        FileCommands.#bytesOf(options.data, kind.encoding),
+      );
+    } catch (error) {
+      console.error(`Couldn't write ${fileName}`, error);
+      void vscode.window.showErrorMessage(messages.couldNotExport(fileName));
+      return undefined;
+    }
+
+    const reveal = messages.revealFile(options.platform);
+    const answer = options.fontFallback
+      ? await vscode.window.showWarningMessage(messages.exportedInSystemFont(fileName), reveal)
+      : await vscode.window.showInformationMessage(messages.exported(fileName), reveal);
+    if (answer === reveal) void vscode.commands.executeCommand("revealFileInOS", target);
+    return target;
+  }
 }
 
 /** One kind of export: its save dialog, its suggested file name and how the webview hands it. */
@@ -124,30 +234,6 @@ export interface ExportToFileOptions<Uri extends FileUriLike = FileUriLike> {
 
 const LAST_EXTENSION = /\.[^./]+$/;
 
-function suggestedExportUri<Uri extends FileUriLike>(
-  vscode: VsCodeFilesLike<Uri>,
-  options: ExportToFileOptions<Uri>,
-): Uri | undefined {
-  const { sourceUri, kind } = options;
-  if (sourceUri?.scheme === "file") {
-    const base = sourceUri.path.replace(options.sourceExtension ?? LAST_EXTENSION, "");
-    return sourceUri.with({ path: `${base}${kind.suffix}` });
-  }
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  return folder
-    ? vscode.Uri.joinPath(folder.uri, `${options.defaultName}${kind.suffix}`)
-    : undefined;
-}
-
-function bytesOf(data: string, encoding: ExportKind["encoding"]): Uint8Array {
-  if (encoding === "text") return new TextEncoder().encode(data);
-  // `atob`, not `Buffer`: the entry imports nothing and runs in a web extension host as well.
-  const binary = atob(data);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-
 /**
  * Writes an export of the webview to a file the user picks (guide §13.5): the save dialog suggests
  * the document's name with the kind's suffix beside the document, the file is written, and a
@@ -160,33 +246,7 @@ export async function exportToFile<Uri extends FileUriLike>(
   vscode: VsCodeFilesLike<Uri>,
   options: ExportToFileOptions<Uri>,
 ): Promise<Uri | undefined> {
-  const { kind } = options;
-  const messages = fileCommandMessages(options.messages);
-  const dialog: SaveDialogOptionsLike<Uri> = {
-    title: kind.title,
-    saveLabel: messages.exportSaveLabel,
-    filters: dialogFilters(kind.filters),
-  };
-  const suggested = suggestedExportUri(vscode, options);
-  if (suggested) dialog.defaultUri = suggested;
-  const target = await vscode.window.showSaveDialog(dialog);
-  if (!target) return undefined;
-
-  const fileName = fileNameOf(target);
-  try {
-    await vscode.workspace.fs.writeFile(target, bytesOf(options.data, kind.encoding));
-  } catch (error) {
-    console.error(`Couldn't write ${fileName}`, error);
-    void vscode.window.showErrorMessage(messages.couldNotExport(fileName));
-    return undefined;
-  }
-
-  const reveal = messages.revealFile(options.platform);
-  const answer = options.fontFallback
-    ? await vscode.window.showWarningMessage(messages.exportedInSystemFont(fileName), reveal)
-    : await vscode.window.showInformationMessage(messages.exported(fileName), reveal);
-  if (answer === reveal) void vscode.commands.executeCommand("revealFileInOS", target);
-  return target;
+  return new FileCommands(vscode, options.messages).exportToFile(options);
 }
 
 export interface NewDocumentOptions {
@@ -211,69 +271,21 @@ export interface NewDocumentOptions {
   readonly messages?: FileCommandMessageOverrides | undefined;
 }
 
-async function fileExists<Uri extends FileUriLike>(
-  vscode: VsCodeFilesLike<Uri>,
-  uri: Uri,
-): Promise<boolean> {
-  try {
-    await vscode.workspace.fs.stat(uri);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * "New …" and "New … from Example" (guide §13.5) as a real file rather than an untitled document,
- * which a custom text editor handles most robustly. The save dialog suggests
- * `defaultFileName` in the first workspace folder, the text is written and the file opens with
- * `vscode.openWith` in `viewType`. A file that cannot be written is an error notification.
- * Resolves to the new file, or to `undefined` when the dialog was dismissed, a replace was declined
- * or the write failed.
+ * Registers `command` (`contributes.commands`) to create a new document with `options`: "New …"
+ * and "New … from Example" (guide §13.5) as a real file rather than an untitled document, which a
+ * custom text editor handles most robustly. The save dialog suggests `defaultFileName` in the
+ * first workspace folder, the text is written and the file opens with `vscode.openWith` in
+ * `viewType`. A file that cannot be written is an error notification. The command resolves to the
+ * new file, or to `undefined` when the dialog was dismissed, a replace was declined or the write
+ * failed.
  */
-export async function createNewDocument<Uri extends FileUriLike>(
-  vscode: VsCodeFilesLike<Uri>,
-  options: NewDocumentOptions,
-): Promise<Uri | undefined> {
-  const messages = fileCommandMessages(options.messages);
-  const dialog: SaveDialogOptionsLike<Uri> = {
-    title: options.title,
-    saveLabel: options.saveLabel,
-    filters: dialogFilters(options.filters),
-  };
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  if (folder) dialog.defaultUri = vscode.Uri.joinPath(folder.uri, options.defaultFileName);
-  const chosen = await vscode.window.showSaveDialog(dialog);
-  if (!chosen) return undefined;
-
-  const path = options.targetPath?.(chosen.path) ?? chosen.path;
-  const target = path === chosen.path ? chosen : chosen.with({ path });
-  const fileName = fileNameOf(target);
-  // The save dialog confirmed replacing only the file it returned, never the one targetPath names.
-  if (target !== chosen && (await fileExists(vscode, target))) {
-    const answer = await vscode.window.showWarningMessage(
-      messages.alreadyExists(fileName),
-      { modal: true },
-      messages.replaceLabel,
-    );
-    if (answer !== messages.replaceLabel) return undefined;
-  }
-  try {
-    await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(options.text));
-  } catch (error) {
-    console.error(`Couldn't write ${fileName}`, error);
-    void vscode.window.showErrorMessage(messages.couldNotCreate(fileName));
-    return undefined;
-  }
-  await vscode.commands.executeCommand("vscode.openWith", target, options.viewType);
-  return target;
-}
-
-/** Registers `command` (`contributes.commands`) to run `createNewDocument` with `options`. */
 export function registerNewDocumentCommand<Uri extends FileUriLike>(
   vscode: VsCodeFilesLike<Uri>,
   command: string,
   options: NewDocumentOptions,
 ): DisposableLike {
-  return vscode.commands.registerCommand(command, () => createNewDocument(vscode, options));
+  return vscode.commands.registerCommand(command, () =>
+    new FileCommands(vscode, options.messages).createNewDocument(options),
+  );
 }

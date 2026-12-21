@@ -6,7 +6,7 @@ import type {
   default as PaletteProvider,
 } from "diagram-js/lib/features/palette/PaletteProvider";
 import type { Injector } from "didi";
-import { paletteToolIcon } from "../draw/palette-icons.js";
+import { PaletteIcon } from "../draw/index.js";
 import {
   EXPLORE_ENTRY,
   type PaletteToolSpec,
@@ -23,30 +23,30 @@ const TOOLBAR_PRIORITY = 100;
 const START_FROM: PaletteToolSpec = {
   key: "explore.start-from",
   title: "Start from…",
-  icon: paletteToolIcon("search"),
+  icon: PaletteIcon.lucide("search"),
 };
 const STEP_BACK: PaletteToolSpec = {
   key: "explore.back",
   title: "Step back",
   shortcut: "B",
-  icon: paletteToolIcon("step-back"),
+  icon: PaletteIcon.lucide("step-back"),
 };
 const SHOW_ALL: PaletteToolSpec = {
   key: "explore.show-all",
   title: "Show all",
-  icon: paletteToolIcon("eye"),
+  icon: PaletteIcon.lucide("eye"),
 };
 const RESTART: PaletteToolSpec = {
   key: "explore.restart",
   title: "Start over",
   shortcut: "R",
-  icon: paletteToolIcon("rotate-ccw"),
+  icon: PaletteIcon.lucide("rotate-ccw"),
 };
 const FADED_REST: PaletteToolSpec = {
   key: "explore.faded",
   title: "Faded rest",
   shortcut: "F",
-  icon: paletteToolIcon("blend"),
+  icon: PaletteIcon.lucide("blend"),
 };
 
 const START_FROM_SELECTOR = `.entry[data-action="${START_FROM.key}"]`;

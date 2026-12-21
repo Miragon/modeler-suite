@@ -1,7 +1,5 @@
 import type { ModelerEditorOptions } from "@miragon/modeler-shell/vscode/extension";
-import { withExampleInserted } from "event-storming-ide-editor/examples";
-// The renderer's DOM-free module, not its entry: the extension host bundle runs in Node.
-import { EVENT_STORMING_THEMES } from "../../../packages/renderer/src/theme/themes.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
 
 export const BOARD_VIEW_TYPE = "eventStorming.boardEditor";
 
@@ -12,6 +10,6 @@ export const BOARD_VIEW_TYPE = "eventStorming.boardEditor";
 export const BOARD_EDITOR_OPTIONS = {
   viewType: BOARD_VIEW_TYPE,
   title: "Event Storming Board",
-  themes: EVENT_STORMING_THEMES,
-  insertExample: withExampleInserted,
-} satisfies ModelerEditorOptions;
+  themes: eventStormingNotation.themes,
+  insertExample: eventStormingNotation.withExampleInserted,
+} as const satisfies ModelerEditorOptions;

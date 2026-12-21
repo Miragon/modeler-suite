@@ -6,7 +6,9 @@
   "description": "Team Topologies Modeler web application (Vite demo editor).",
   "scripts": {
     "dev": "portless",
+    "predev:app": "npm run build -w @miragon/team-topologies-schema-model",
     "dev:app": "vite --host 127.0.0.1 --port ${PORT:-5181}",
+    "prebuild": "npm run build -w @miragon/team-topologies-schema-model",
     "build": "vite build",
     "preview": "vite preview",
     "check:build": "node scripts/check-build.mjs",

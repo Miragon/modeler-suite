@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { CodeEditor } from "@miragon/modeler-shell/testing";
 import {
   SAMPLE_TEXT,
   diagramLink,
@@ -6,7 +7,6 @@ import {
   sampleDocument,
   type TtDocumentJson,
 } from "./support/app.js";
-import { codeEditors, pressIn } from "./support/code-editors.js";
 import { PNG_BACKGROUND, TRANSPARENT, pngPixel, svgPixel } from "./support/png.js";
 import {
   CANVAS,
@@ -14,12 +14,10 @@ import {
   exportDocument,
   gotoApp,
   loadExample,
-  openMenu,
   selectedIds,
-  startBlankCanvas,
-  startScreen,
   toast,
   type TtDoc,
+  webApp,
 } from "./support/modeler.js";
 
 /**
@@ -46,7 +44,7 @@ function canvasSvg(page: Page) {
 }
 
 async function menuLayout(page: Page): Promise<Array<string | null>> {
-  const dropdown = await openMenu(page);
+  const dropdown = await webApp(page).openMenu();
   return dropdown.evaluate((menu) =>
     [...menu.querySelectorAll("[data-menu-id], [role='separator']")].map((entry) =>
       entry.getAttribute("role") === "separator" ? "|" : entry.getAttribute("data-menu-id"),
@@ -55,7 +53,7 @@ async function menuLayout(page: Page): Promise<Array<string | null>> {
 }
 
 async function chooseMenuEntry(page: Page, menuId: string): Promise<void> {
-  await (await openMenu(page)).locator(`[data-menu-id="${menuId}"]`).click();
+  await (await webApp(page).openMenu()).locator(`[data-menu-id="${menuId}"]`).click();
 }
 
 /** A file drop on the page, as the browser delivers one (the drop zone listens on window). */
@@ -184,9 +182,13 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("the start screen hides the work chrome until a diagram starts", async ({ page }) => {
     await gotoApp(page);
 
-    await expect(startScreen(page)).toBeVisible();
-    await expect(startScreen(page).getByRole("heading", { level: 1 })).toHaveText(START_TITLE);
-    await expect(startScreen(page)).toContainText("Or drop a .tt, .ttm.json, or .json file here");
+    await expect(webApp(page).startScreen()).toBeVisible();
+    await expect(webApp(page).startScreen().getByRole("heading", { level: 1 })).toHaveText(
+      START_TITLE,
+    );
+    await expect(webApp(page).startScreen()).toContainText(
+      "Or drop a .tt, .ttm.json, or .json file here",
+    );
     await expect(page).toHaveTitle(APP_NAME);
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeHidden();
@@ -199,7 +201,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
       "https://github.com/Miragon/modeler-suite/tree/main/modelers/team-topologies",
     );
 
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeVisible();
     }
@@ -210,7 +212,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("a shared link opens its diagram at once, without the start screen", async ({ page }) => {
     await gotoApp(page, diagramLink(sampleDocument()));
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     expect((await exportDocument(page)).title).toBe(SAMPLE_TITLE);
     await expect(page).toHaveTitle(`${SAMPLE_TITLE} · ${APP_NAME}`);
     await expect(page.locator(".cd-shell-toast")).toHaveCount(0);
@@ -219,7 +221,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("a damaged link shows a danger toast and stays in the address bar", async ({ page }) => {
     await gotoApp(page, "/#d=broken");
 
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
     await expect(toast(page, "This shared link is incomplete or damaged")).toHaveAttribute(
       "data-status",
       "danger",
@@ -353,8 +355,8 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await expect.poll(async () => (await exportDocument(page)).nodes.length).toBe(0);
     await expect(toast(page, "Diagram replaced")).toBeVisible();
 
-    for (const editor of await codeEditors(page)) {
-      expect(await pressIn(editor, "ControlOrMeta+Z")).toBe("free");
+    for (const editor of await CodeEditor.addTo(page)) {
+      expect(await editor.press("ControlOrMeta+Z")).toBe("free");
     }
 
     await expect(toast(page, "Diagram replaced")).toBeVisible();
@@ -363,7 +365,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("Cmd/Ctrl+Z on a chrome control undoes the canvas", async ({ page }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
     await addTeamByKeyboard(page);
     expect((await exportDocument(page)).nodes).toHaveLength(1);
 
@@ -379,7 +381,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
     await addTeamByKeyboard(page);
     await addTeamByKeyboard(page);
     expect((await exportDocument(page)).nodes).toHaveLength(2);
@@ -400,7 +402,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
     await addTeamByKeyboard(page);
     expect((await exportDocument(page)).nodes).toHaveLength(1);
 
@@ -554,7 +556,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("a dropped .tt file opens on an empty canvas and says so", async ({ page }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
 
     await dropFile(page, "online-shop.tt", SAMPLE_TEXT);
 
@@ -654,8 +656,8 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await gotoApp(page);
     await loadExample(page);
 
-    for (const editor of await codeEditors(page)) {
-      expect(await pressIn(editor, "?")).toBe("free");
+    for (const editor of await CodeEditor.addTo(page)) {
+      expect(await editor.press("?")).toBe("free");
     }
 
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeHidden();
@@ -794,7 +796,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     const legend = page.locator('[data-chrome="legend"]');
     await expect(legend).toBeHidden();
 
-    await (await openMenu(page)).getByRole("menuitemcheckbox", { name: "Legend" }).click();
+    await (await webApp(page).openMenu()).getByRole("menuitemcheckbox", { name: "Legend" }).click();
     await expect(legend).toBeVisible();
     await expect(legend.getByRole("list", { name: "Team types" })).toBeVisible();
     await page.reload();
@@ -815,7 +817,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     const legend = page.locator('[data-chrome="legend"]');
     await expect(legend).toBeHidden();
 
-    await (await openMenu(page)).getByRole("menuitemcheckbox", { name: "Legend" }).click();
+    await (await webApp(page).openMenu()).getByRole("menuitemcheckbox", { name: "Legend" }).click();
     await expect(legend).toBeVisible();
     await page.reload();
     await expect(legend).toBeVisible();
@@ -824,13 +826,13 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("a reload brings the diagram back from the browser's copy", async ({ page }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
     await addTeamByKeyboard(page);
     await expect.poll(() => storedTitle(page)).toBe("Untitled team topology");
 
     await gotoApp(page, "/");
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     expect((await exportDocument(page)).nodes).toHaveLength(1);
   });
 

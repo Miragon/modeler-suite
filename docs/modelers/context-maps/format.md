@@ -289,6 +289,6 @@ The map's name is its title in CamelCase, or `ContextMap` when the title does no
 
 ## Where the rules come from
 
-- The [schema](../../../modelers/context-maps/packages/schema-model/src/schema.ts) that reads a file and checks the rules, the [types](../../../modelers/context-maps/packages/schema-model/src/types.ts), the [serializer](../../../modelers/context-maps/packages/schema-model/src/serialize.ts) that writes the canonical form and the [notation](../../../modelers/context-maps/packages/schema-model/src/notation.ts), in the npm package [`@miragon/context-maps-schema-model`](https://www.npmjs.com/package/@miragon/context-maps-schema-model).
+- The [schema](../../../modelers/context-maps/packages/schema-model/src/schema.ts) that reads a file and checks the rules, the [types](../../../modelers/context-maps/packages/schema-model/src/types.ts), the [serializer](../../../modelers/context-maps/packages/schema-model/src/serialize.ts) that writes the canonical form and the [notation](../../../modelers/context-maps/packages/schema-model/src/notation-spec.ts), in the npm package [`@miragon/context-maps-schema-model`](https://www.npmjs.com/package/@miragon/context-maps-schema-model).
 - The [CML import and export](../../../modelers/context-maps/packages/cml/README.md), in the npm package [`@miragon/context-maps-cml`](https://www.npmjs.com/package/@miragon/context-maps-cml).
 - The [examples](/examples#context-maps-a-conference-event-planner): the conference event planner map, as a file you can open.

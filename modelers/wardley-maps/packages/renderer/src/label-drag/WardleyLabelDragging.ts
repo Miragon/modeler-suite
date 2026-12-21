@@ -1,14 +1,14 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type { Injector } from "didi";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type Selection from "diagram-js/lib/features/selection/Selection";
-import type { LabelOffset, MapElement } from "@miragon/wardley-schema-model";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
-import { isWardleyShape, type WardleyShape } from "../model/di-types.js";
-import { focusCanvasWithoutRing, isCanvasKey } from "../a11y/index.js";
+import type { LabelOffset } from "@miragon/wardley-schema-model";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
+import { isWardleyShape, type WardleyShape } from "../model/index.js";
+import { AimedKey, focusCanvasWithoutRing } from "../a11y/index.js";
 import type { WardleyInteraction } from "../interaction/index.js";
 import {
   COMMAND_START_EVENTS,
@@ -16,14 +16,9 @@ import {
   type LivePreview,
 } from "../live-preview/index.js";
 import {
+  ShapeLabels,
   LABEL_HANDLE_CLASS,
   LABEL_ROLE_ATTRIBUTE,
-  componentLabelPlacement,
-  componentLabelSlot,
-  movementDeltaX,
-  movementLabelPlacement,
-  movementLabelSlot,
-  normalizeLabelOffset,
   type LabelPlacement,
 } from "../draw/index.js";
 
@@ -72,6 +67,7 @@ export default class WardleyLabelDragging {
 
   private active: LabelDrag | null = null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -96,7 +92,7 @@ export default class WardleyLabelDragging {
     // The release puts back the offset the drag started from, which would undo a command in between
     // (an undo pressed mid-drag) and leave the history out of step with the document: a drag that
     // previews ends first, without a commit. The release puts back before its command.
-    eventBus.on(COMMAND_START_EVENTS, PUT_BACK_PRIORITY, () => {
+    eventBus.on([...COMMAND_START_EVENTS], PUT_BACK_PRIORITY, () => {
       if (this.active && livePreview.previewsShape(this.active.shape)) this.cancel();
     });
     eventBus.on("diagram.destroy", () => {
@@ -117,7 +113,7 @@ export default class WardleyLabelDragging {
 
   private readonly onMouseDown = (event: MouseEvent): void => {
     if (event.button !== 0 || this.outerContainer().classList.contains("wardley-draw-mode")) return;
-    if (isReadOnly(this.injector)) return;
+    if (WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     const target = this.labelTarget(event);
     if (!target) return;
     event.stopPropagation();
@@ -182,7 +178,7 @@ export default class WardleyLabelDragging {
     const next = this.snapHome(drag.latest, drag.homeOffset);
     const previous =
       drag.role === "name" ? drag.shape.labelOffset : drag.shape.movement?.labelOffset;
-    if (!sameOffset(next, previous)) {
+    if (!WardleyLabelDragging.#sameOffset(next, previous)) {
       if (drag.role === "name") this.commitNameOffset(drag.shape, next);
       else this.commitMovementOffset(drag.shape, next);
     }
@@ -201,13 +197,14 @@ export default class WardleyLabelDragging {
   // Only an Escape aimed at the canvas, which the press focused: a host's field, menu or dialog
   // keeps its own while a label is dragged.
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || !this.active || !isCanvasKey(event, this.canvas)) return;
+    if (event.key !== "Escape" || !this.active || !new AimedKey(event).isCanvasKey(this.canvas))
+      return;
     event.stopPropagation();
     this.cancel();
   };
 
   private readonly onDoubleClick = (event: MouseEvent): void => {
-    if (!event.altKey || isReadOnly(this.injector)) return;
+    if (!event.altKey || WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     const target = this.labelTarget(event);
     if (!target) return;
     event.stopPropagation();
@@ -245,29 +242,15 @@ export default class WardleyLabelDragging {
     const nearHome =
       Math.abs(offset.dx - home.dx) <= SNAP_HOME_DISTANCE &&
       Math.abs(offset.dy - home.dy) <= SNAP_HOME_DISTANCE;
-    return nearHome ? undefined : normalizeLabelOffset(offset.dx, offset.dy);
+    return nearHome ? undefined : ShapeLabels.normalizeLabelOffset(offset.dx, offset.dy);
   }
 
   private commitNameOffset(shape: WardleyShape, offset: LabelOffset | undefined): void {
-    const properties: Record<string, unknown> = { labelOffset: offset };
-    // The exporter falls back to the imported element's offset; clear it there too, or a reset
-    // would come back on the next export.
-    const imported = shape.businessObject as
-      (MapElement & { labelOffset?: LabelOffset }) | undefined;
-    if (!offset && imported?.labelOffset) {
-      const { labelOffset: _clearedOffset, ...rest } = imported;
-      properties["businessObject"] = rest;
-    }
-    this.modeling.updateProperties(shape, properties);
+    this.modeling.setNameLabelOffset(shape, offset);
   }
 
   private commitMovementOffset(shape: WardleyShape, offset: LabelOffset | undefined): void {
-    const movement = shape.movement;
-    if (!movement) return;
-    const { labelOffset: _previousOffset, ...rest } = movement;
-    this.modeling.updateProperties(shape, {
-      movement: offset ? { ...rest, labelOffset: offset } : rest,
-    });
+    this.modeling.setMovementLabelOffset(shape, offset);
   }
 
   /**
@@ -288,15 +271,25 @@ export default class WardleyLabelDragging {
   /** The offset (OWM frame) of the label's automatic, offset-free position. */
   private defaultOffset(shape: WardleyShape, role: LabelRole, handle: SVGTextElement): LabelOffset {
     if (shape.wardleyType === "anchor") return { dx: 0, dy: 0 };
-    const deltaX = movementDeltaX(shape, this.grid);
+    const deltaX = new ShapeLabels(shape).movementDeltaX(this.grid);
     if (role === "movement") {
       if (deltaX === undefined) return { dx: 0, dy: 0 };
-      const placement = movementLabelPlacement(undefined, deltaX);
-      return offsetFromPlacement(placement, movementLabelSlot(deltaX), handle, shape);
+      const placement = ShapeLabels.movementLabelPlacement(undefined, deltaX);
+      return WardleyLabelDragging.#offsetFromPlacement(
+        placement,
+        ShapeLabels.movementLabelSlot(deltaX),
+        handle,
+        shape,
+      );
     }
     const withoutOffset = { ...shape, labelOffset: undefined } as unknown as WardleyShape;
-    const placement = componentLabelPlacement(withoutOffset, deltaX);
-    return offsetFromPlacement(placement, componentLabelSlot(), handle, shape);
+    const placement = new ShapeLabels(withoutOffset).componentPlacement(deltaX);
+    return WardleyLabelDragging.#offsetFromPlacement(
+      placement,
+      ShapeLabels.componentLabelSlot(),
+      handle,
+      shape,
+    );
   }
 
   private labelTarget(
@@ -321,24 +314,24 @@ export default class WardleyLabelDragging {
     const container = this.canvas.getContainer();
     return (container.closest(".wardley-container") as HTMLElement | null) ?? container;
   }
-}
 
-/**
- * Explicit offsets render start-anchored at `slot + offset`, so an end-anchored automatic label is
- * converted via its measured left edge (only possible in the browser, hence not in the renderer).
- */
-function offsetFromPlacement(
-  placement: LabelPlacement,
-  slot: { x: number; y: number },
-  handle: SVGTextElement,
-  shape: WardleyShape,
-): LabelOffset {
-  const centerX = shape.width / 2;
-  const left = placement.anchor === "end" ? handle.getBBox().x - centerX : placement.x;
-  return { dx: Math.round(left - slot.x), dy: Math.round(placement.y - slot.y) };
-}
+  /**
+   * Explicit offsets render start-anchored at `slot + offset`, so an end-anchored automatic label is
+   * converted via its measured left edge (only possible in the browser, hence not in the renderer).
+   */
+  static #offsetFromPlacement(
+    placement: LabelPlacement,
+    slot: { x: number; y: number },
+    handle: SVGTextElement,
+    shape: WardleyShape,
+  ): LabelOffset {
+    const centerX = shape.width / 2;
+    const left = placement.anchor === "end" ? handle.getBBox().x - centerX : placement.x;
+    return { dx: Math.round(left - slot.x), dy: Math.round(placement.y - slot.y) };
+  }
 
-function sameOffset(a: LabelOffset | undefined, b: LabelOffset | undefined): boolean {
-  if (!a || !b) return !a && !b;
-  return a.dx === b.dx && a.dy === b.dy;
+  static #sameOffset(a: LabelOffset | undefined, b: LabelOffset | undefined): boolean {
+    if (!a || !b) return !a && !b;
+    return a.dx === b.dx && a.dy === b.dy;
+  }
 }

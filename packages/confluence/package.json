@@ -20,7 +20,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "lint": "eslint . && npm run depcruise",
+    "lint": "oxlint --type-aware --deny-warnings && npm run depcruise",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",

@@ -11,44 +11,12 @@ import {
   readInstall,
   type InstallContent,
 } from "../../../test/support/test-electron.js";
-import { runVsCodeSmoke, type VsCodeSmokeOptions } from "./driver.js";
+import { runVsCodeSmoke } from "./driver.js";
+import type { VsCodeSmokeOptions } from "./smoke-session.js";
 import { platformKeys } from "./launch.js";
-import {
-  VSCODE_COLOR_THEMES,
-  expectedWebviewAppearance,
-  webviewBodyClasses,
-  workbenchThemeClass,
-} from "./themes.js";
-import {
-  activeEditorDirtyProbe,
-  activeTextEditorProbe,
-  blurProbe,
-  canvasFactsProbe,
-  chromeProbe,
-  documentMarkedProbe,
-  focusCanvasProbe,
-  focusFrameProbe,
-  installKeyRecorderProbe,
-  installSizeRecorderProbe,
-  legendOpenProbe,
-  markDocumentProbe,
-  settleProbe,
-  takeKeyRecordsProbe,
-  takeSizeRecordsProbe,
-  takeViewFramesProbe,
-  toggleLegendProbe,
-  viewFactsProbe,
-  watchViewFramesProbe,
-  webviewFrameShownProbe,
-  webviewMotionProbe,
-  webviewThemeProbe,
-  workbenchClassesProbe,
-  workbenchFocusProbe,
-  workbenchWebviewsProbe,
-  zoomReadoutProbe,
-  type CanvasFacts,
-  type ViewFacts,
-} from "./webview.js";
+import { VSCODE_COLOR_THEMES } from "./themes.js";
+import { type CanvasFacts, type ViewFacts, WebviewProbes } from "./webview.js";
+import { VsCodeThemeKind } from "../vscode-theme-kind.js";
 
 const peers = vi.hoisted(() => ({
   download: (_options: { cachePath?: string | undefined }): Promise<string> => {
@@ -229,24 +197,29 @@ function fakeVsCode(options: FakeVsCodeOptions) {
       const answer = options.workbench?.webview(probe, argument);
       if (answer) return answer.value;
       if (options.editing) {
-        if (probe === canvasFactsProbe) return options.editing.canvas();
-        if (probe === viewFactsProbe) return options.editing.view();
-        if (probe === focusCanvasProbe) return true;
-        if (probe === zoomReadoutProbe) return null;
+        if (probe === WebviewProbes.canvasFactsProbe) return options.editing.canvas();
+        if (probe === WebviewProbes.viewFactsProbe) return options.editing.view();
+        if (probe === WebviewProbes.focusCanvasProbe) return true;
+        if (probe === WebviewProbes.zoomReadoutProbe) return null;
       }
-      if (probe === canvasFactsProbe) {
+      if (probe === WebviewProbes.canvasFactsProbe) {
         return {
           shapes: shown.shapes,
           connections: 0,
           positions: Array.from({ length: shown.shapes }, () => "0,0"),
         };
       }
-      if (probe === chromeProbe) return shown.chrome ?? { menu: true, palette: true, zoom: true };
-      if (probe === settleProbe || probe === blurProbe || probe === installKeyRecorderProbe) {
+      if (probe === WebviewProbes.chromeProbe)
+        return shown.chrome ?? { menu: true, palette: true, zoom: true };
+      if (
+        probe === WebviewProbes.settleProbe ||
+        probe === WebviewProbes.blurProbe ||
+        probe === WebviewProbes.installKeyRecorderProbe
+      ) {
         return undefined;
       }
       // A canvas that takes no focus ends the keys step before its first key.
-      if (probe === focusCanvasProbe) return false;
+      if (probe === WebviewProbes.focusCanvasProbe) return false;
       throw new Error(
         "the fake webview answers only the probes of the open step and the keys' start",
       );
@@ -265,12 +238,12 @@ function fakeVsCode(options: FakeVsCodeOptions) {
     evaluate: async (probe: unknown, argument?: unknown) => {
       const answer = options.workbench?.page(probe, argument);
       if (answer) return answer.value;
-      if (probe === workbenchWebviewsProbe) return [OWN_WEBVIEW];
-      if (probe === activeTextEditorProbe) {
+      if (probe === WebviewProbes.workbenchWebviewsProbe) return [OWN_WEBVIEW];
+      if (probe === WebviewProbes.activeTextEditorProbe) {
         if (options.textEditorCheckFails) throw new Error(options.textEditorCheckFails);
         return false;
       }
-      if (probe === activeEditorDirtyProbe) return options.editing?.dirty() ?? false;
+      if (probe === WebviewProbes.activeEditorDirtyProbe) return options.editing?.dirty() ?? false;
       return undefined;
     },
     screenshot: async ({ path }: { path: string }) => writeFile(path, ""),
@@ -1036,14 +1009,14 @@ function fakeWorkbench(
       return true;
     },
     webview(probe) {
-      if (probe === webviewMotionProbe) {
+      if (probe === WebviewProbes.webviewMotionProbe) {
         return { value: { body: reduced(), html: reduced() && !options.noMirror } };
       }
-      if (probe === watchViewFramesProbe) {
+      if (probe === WebviewProbes.watchViewFramesProbe) {
         recording = { start: viewString(), fitted: false };
         return { value: true };
       }
-      if (probe === takeViewFramesProbe) {
+      if (probe === WebviewProbes.takeViewFramesProbe) {
         const taken = recording;
         recording = undefined;
         if (!taken) return { value: [] };
@@ -1051,21 +1024,26 @@ function fakeWorkbench(
         const glide = reduced() ? [] : Array.from({ length: 14 }, (_, index) => `glide ${index}`);
         return { value: [taken.start, ...glide, viewString()] };
       }
-      if (probe === markDocumentProbe) {
+      if (probe === WebviewProbes.markDocumentProbe) {
         webviewMarked = true;
         return { value: undefined };
       }
-      if (probe === documentMarkedProbe) return { value: webviewMarked };
-      if (probe === installSizeRecorderProbe) return { value: true };
-      if (probe === takeSizeRecordsProbe || probe === takeKeyRecordsProbe) return { value: [] };
-      if (probe === legendOpenProbe || probe === toggleLegendProbe) return { value: null };
-      if (probe === webviewThemeProbe) {
-        const shown = expectedWebviewAppearance(theme().kind, ["light"]);
+      if (probe === WebviewProbes.documentMarkedProbe) return { value: webviewMarked };
+      if (probe === WebviewProbes.installSizeRecorderProbe) return { value: true };
+      if (
+        probe === WebviewProbes.takeSizeRecordsProbe ||
+        probe === WebviewProbes.takeKeyRecordsProbe
+      )
+        return { value: [] };
+      if (probe === WebviewProbes.legendOpenProbe || probe === WebviewProbes.toggleLegendProbe)
+        return { value: null };
+      if (probe === WebviewProbes.webviewThemeProbe) {
+        const shown = VsCodeThemeKind.of(theme().kind).webviewAppearance(["light"]);
         return {
           value: {
             theme: shown.theme,
             kontrast: shown.kontrast ?? null,
-            bodyClasses: [...webviewBodyClasses(theme().kind)].sort(),
+            bodyClasses: [...VsCodeThemeKind.of(theme().kind).webviewBodyClasses()].sort(),
             switching: false,
           },
         };
@@ -1073,32 +1051,32 @@ function fakeWorkbench(
       return undefined;
     },
     page(probe) {
-      if (probe === workbenchClassesProbe) {
+      if (probe === WebviewProbes.workbenchClassesProbe) {
         const shown = theme();
         return {
           value: [
             "monaco-workbench",
-            workbenchThemeClass(shown.kind),
+            VsCodeThemeKind.of(shown.kind).workbenchClass(),
             `vscode-theme-${shown.id}`,
             reduced() ? "monaco-reduce-motion" : "monaco-enable-motion",
           ],
         };
       }
-      if (probe === activeTextEditorProbe) return { value: untitled !== undefined };
-      if (probe === activeEditorDirtyProbe) {
+      if (probe === WebviewProbes.activeTextEditorProbe) return { value: untitled !== undefined };
+      if (probe === WebviewProbes.activeEditorDirtyProbe) {
         return { value: untitled === undefined ? editing.dirty() : untitled !== "" };
       }
-      if (probe === webviewFrameShownProbe) return { value: untitled === undefined };
-      if (probe === workbenchFocusProbe) {
+      if (probe === WebviewProbes.webviewFrameShownProbe) return { value: untitled === undefined };
+      if (probe === WebviewProbes.workbenchFocusProbe) {
         const webview = untitled === undefined;
         return { value: { webview, sideBar: false, where: webview ? "webview" : "editor" } };
       }
-      if (probe === focusFrameProbe) return { value: untitled === undefined };
-      if (probe === markDocumentProbe) {
+      if (probe === WebviewProbes.focusFrameProbe) return { value: untitled === undefined };
+      if (probe === WebviewProbes.markDocumentProbe) {
         pageMarked = true;
         return { value: undefined };
       }
-      if (probe === documentMarkedProbe) return { value: pageMarked };
+      if (probe === WebviewProbes.documentMarkedProbe) return { value: pageMarked };
       return undefined;
     },
   };

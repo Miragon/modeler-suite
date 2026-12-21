@@ -1,35 +1,35 @@
 import { MARK_COLORS, type RelationshipPatternSpec } from "@miragon/context-maps-schema-model";
-import { readableTextColour } from "./contextColours.js";
+import { ContextColours } from "./contextColours.js";
 import { INK, NEUTRAL_STROKE, PAPER } from "./styles.js";
 
-/** Only the notation's own tokens have a colour, not the keys every object inherits (`toString`). */
-function markColour(token: string): string | undefined {
-  return Object.hasOwn(MARK_COLORS, token) ? MARK_COLORS[token] : undefined;
-}
+/** The colours of a relationship's marks: one token, a role (`OHS`) or a direction letter (`U`). */
+export class RelationshipColours {
+  /** Only the notation's own tokens have a colour, not the keys every object inherits (`toString`). */
+  readonly #mark: string | undefined;
 
-/** The fill of an integration-role chip (OHS, PL, ACL, CF) or of any other marker token. */
-export function markFill(token: string): string {
-  return markColour(token) ?? NEUTRAL_STROKE;
-}
+  constructor(token: string) {
+    this.#mark = Object.hasOwn(MARK_COLORS, token) ? MARK_COLORS[token] : undefined;
+  }
 
-/** A marker's text is schwarz or weiss, whichever has more contrast on its fill (guide §10.6). */
-export function markTextColour(token: string): string {
-  return readableTextColour(markFill(token));
-}
+  markFill(): string {
+    return this.#mark ?? NEUTRAL_STROKE;
+  }
 
-/** The direction letter (U, D, S, C) at a relationship end, drawn on a paper halo. */
-export function directionLetterColour(direction: string): string {
-  return markColour(direction) ?? INK;
-}
+  /** A marker's text is schwarz or weiss, whichever has more contrast on its fill (guide §10.6). */
+  markText(): string {
+    return ContextColours.readableText(this.markFill());
+  }
 
-/**
- * The chip a symmetric pattern (P, SK, SW) carries mid-line: schwarz on paper, because the lighter
- * pattern strokes stay below 4.5:1 as text, edged in the pattern's stroke as its colour cue.
- */
-export function patternChipColours(spec: Pick<RelationshipPatternSpec, "stroke">): {
-  fill: string;
-  text: string;
-  border: string;
-} {
-  return { fill: PAPER, text: INK, border: spec.stroke };
+  directionLetter(): string {
+    return this.#mark ?? INK;
+  }
+
+  /** Schwarz on paper: the lighter pattern strokes stay below 4.5:1 as text. */
+  static patternChip(spec: Pick<RelationshipPatternSpec, "stroke">): {
+    fill: string;
+    text: string;
+    border: string;
+  } {
+    return { fill: PAPER, text: INK, border: spec.stroke };
+  }
 }

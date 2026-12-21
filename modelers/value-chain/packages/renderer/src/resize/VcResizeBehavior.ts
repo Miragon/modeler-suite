@@ -1,7 +1,7 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Shape } from "diagram-js/lib/model/Types";
 import { MIN_STEP_SIZE } from "@miragon/value-chain-schema-model";
-import { isVcShape } from "../model/di-types.js";
+import { isVcShape } from "../model/index.js";
 
 interface ResizeStartEvent {
   context: {

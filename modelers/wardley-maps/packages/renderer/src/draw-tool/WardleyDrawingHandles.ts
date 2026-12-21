@@ -1,5 +1,5 @@
 import type { Injector } from "didi";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import {
   append as svgAppend,
   attr as svgAttr,
@@ -8,11 +8,11 @@ import {
 } from "tiny-svg";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { COLORS } from "../draw/styles.js";
-import { isWardleyShape, type WardleyShape } from "../model/di-types.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
-import { focusCanvasWithoutRing, isCanvasKey } from "../a11y/index.js";
+import { COLORS } from "../draw/index.js";
+import { isWardleyShape, type WardleyShape } from "../model/index.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
+import { AimedKey, focusCanvasWithoutRing } from "../a11y/index.js";
 import { COMMAND_START_EVENTS, PUT_BACK_PRIORITY } from "../live-preview/index.js";
 import type { WardleyInteraction } from "../interaction/index.js";
 
@@ -47,6 +47,7 @@ export default class WardleyDrawingHandles {
   private pointDrag: PointDrag | null = null;
   private unwatchRelease: (() => void) | null = null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -77,7 +78,7 @@ export default class WardleyDrawingHandles {
     // keys that would nudge or duplicate the drawing do nothing while it runs (`WardleyKeyboard`).
     // The button is still down, as after Escape; the watch comes first, so that a host that
     // destroys the map from the interaction listener the end calls drops it with the map (#346).
-    eventBus.on(COMMAND_START_EVENTS, PUT_BACK_PRIORITY, () => {
+    eventBus.on([...COMMAND_START_EVENTS], PUT_BACK_PRIORITY, () => {
       if (!this.pointDrag) return;
       this.swallowClickOfRelease();
       this.endPointDrag();
@@ -122,7 +123,7 @@ export default class WardleyDrawingHandles {
   }
 
   private startDrag(e: MouseEvent, index: number): void {
-    if (e.button !== 0 || !this.shape || isReadOnly(this.injector)) return;
+    if (e.button !== 0 || !this.shape || WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     e.preventDefault();
     e.stopPropagation();
     // The prevented default keeps the browser from focusing the canvas, whose keys act only while
@@ -149,7 +150,7 @@ export default class WardleyDrawingHandles {
     // Escape aimed at the canvas, which the press focused: a host's field, menu or dialog keeps its
     // own.
     const onKey = (ev: KeyboardEvent): void => {
-      if (ev.key !== "Escape" || !isCanvasKey(ev, this.canvas)) return;
+      if (ev.key !== "Escape" || !new AimedKey(ev).isCanvasKey(this.canvas)) return;
       ev.preventDefault();
       ev.stopPropagation();
       // The watch comes first: a host that destroys the modeler from the interaction listener the
@@ -223,14 +224,14 @@ export default class WardleyDrawingHandles {
     return drag;
   }
 
-  /** New bbox + relative points + normalized anchor — ONE undoable updateProperties command. */
+  /** New bbox + relative points + normalized anchor: one undoable step. */
   private commit(shape: WardleyShape, points: Point[]): void {
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
     const x = Math.min(...xs);
     const y = Math.min(...ys);
     const firstNorm = this.grid.fromCanvas(points[0]!);
-    this.modeling.updateProperties(shape, {
+    this.modeling.reshapeDrawing(shape, {
       x,
       y,
       width: Math.max(Math.max(...xs) - x, 4),

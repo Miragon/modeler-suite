@@ -56,6 +56,12 @@ const notationList = await entry(
     `\nexport const notations = [${notationApps.map((_, index) => `n${index}`).join(", ")}];\n`,
 );
 
+/**
+ * A package's ES module build before its CommonJS or UMD one: an ES module bundle cannot hold a
+ * UMD module's `require` of its own files (jsonc-parser's, which Value Chain and Context Maps read).
+ */
+const NODE_MAIN_FIELDS = ["module", "main"];
+
 /** The notations as Node loads them: what the manifest is checked against. */
 async function loadNotations() {
   const outfile = resolve(await mkdtemp(resolve(tmpdir(), "miragon-notations-")), "notations.mjs");
@@ -65,6 +71,7 @@ async function loadNotations() {
     bundle: true,
     format: "esm",
     platform: "node",
+    mainFields: NODE_MAIN_FIELDS,
     alias: notationAlias,
     logLevel: "error",
   });
@@ -223,6 +230,7 @@ await esbuild.build({
   bundle: true,
   format: "esm",
   platform: "node",
+  mainFields: NODE_MAIN_FIELDS,
   // Forge's bundler parses this file again with a Babel that knows no private class methods.
   target: "es2020",
   external: ["@forge/*"],

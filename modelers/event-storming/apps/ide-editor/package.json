@@ -7,8 +7,6 @@
   "type": "module",
   "exports": {
     ".": "./src/editor.ts",
-    "./examples": "./src/examples.ts",
-    "./zod-jitless": "./src/zod-jitless.ts",
     "./esbuild": "./esbuild.mjs",
     "./package.json": "./package.json"
   },
@@ -17,6 +15,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
+    "@miragon/event-storming-dsl": "0.5.0",
     "@miragon/event-storming-renderer": "0.11.1",
     "@miragon/modeler-shell": "0.18.0",
     "zod": "4.6.7"

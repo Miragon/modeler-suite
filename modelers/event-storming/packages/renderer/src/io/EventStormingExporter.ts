@@ -13,14 +13,13 @@ import {
   isEventStormingConnection,
   isEventStormingShape,
   type EventStormingShape,
-} from "../model/di-types.js";
-import { isManualNoteBox } from "../draw/styles.js";
+} from "../model/index.js";
+import { NoteBox } from "../draw/index.js";
 import { ROOT_ID, type RootBusinessObject } from "./types.js";
 
 /**
- * Reconstructs an EventStormingBoard from the diagram-js runtime model. The DI properties are
- * the single source of truth — position is the shape CENTER back-calculated from the pixel
- * geometry; the `businessObject` only serves as identity backref and is not consulted for data.
+ * Builds an `EventStormingBoard` from the diagram-js properties; a position is the centre of the
+ * pixel geometry, and `businessObject` is not read.
  */
 export default class EventStormingExporter {
   static $inject = ["elementRegistry"];
@@ -28,7 +27,8 @@ export default class EventStormingExporter {
   constructor(private readonly elementRegistry: ElementRegistry) {}
 
   export(): EventStormingBoard {
-    // Through the registry: asking the canvas would create an implicit root before the first import.
+    // Through the registry: asking the canvas would create an implicit root before the first
+    // import.
     const root = this.elementRegistry.get(ROOT_ID) as
       (Root & { businessObject?: RootBusinessObject }) | undefined;
     const meta = root?.businessObject;
@@ -81,13 +81,13 @@ export default class EventStormingExporter {
         ...(el.color ? { color: el.color } : {}),
       };
     }
-    // Auto-vs-manual: `size` is emitted ONLY when the note box differs from its text metrics —
-    // auto-sized notes stay absent-size, keeping existing boards byte-identical on round-trip.
+    // `size` only for a box set by hand.
     const manualSize =
-      el.eventStormingType === "note" && isManualNoteBox(el.eventStormingLabel, el)
+      el.eventStormingType === "note" && new NoteBox(el.eventStormingLabel).isManual(el)
         ? { width: el.width, height: el.height }
         : undefined;
-    const align = el.eventStormingType === "note" ? noteAlignOf(el) : undefined;
+    const align =
+      el.eventStormingType === "note" ? EventStormingExporter.noteAlignOf(el) : undefined;
     return {
       id: el.id,
       elementType: el.eventStormingType,
@@ -96,22 +96,16 @@ export default class EventStormingExporter {
       ...(el.color ? { color: el.color } : {}),
       ...(manualSize ? { size: manualSize } : {}),
       ...(align ? { align } : {}),
-      // Pinning lives in the diagram-js host/attachers refs — only actor/hotspot/note ever
-      // carry a host (attach rule), matching the schema's attachedTo placement.
       ...(el.host ? { attachedTo: el.host.id } : {}),
     };
   }
-}
 
-/**
- * Canonical model alignment from the DI props: default axes (left/top) collapse to absent —
- * even when a caller wrote them explicitly — so unaligned boards keep serializing
- * byte-identically (the DSL emits `(align …)` only when this returns a value).
- */
-function noteAlignOf(el: EventStormingShape): NoteAlign | undefined {
-  const horizontal =
-    el.alignHorizontal && el.alignHorizontal !== "left" ? el.alignHorizontal : undefined;
-  const vertical = el.alignVertical && el.alignVertical !== "top" ? el.alignVertical : undefined;
-  if (!horizontal && !vertical) return undefined;
-  return { ...(horizontal ? { horizontal } : {}), ...(vertical ? { vertical } : {}) };
+  /** The alignment as the model holds it: default axes are absent, also when written explicitly. */
+  private static noteAlignOf(el: EventStormingShape): NoteAlign | undefined {
+    const horizontal =
+      el.alignHorizontal && el.alignHorizontal !== "left" ? el.alignHorizontal : undefined;
+    const vertical = el.alignVertical && el.alignVertical !== "top" ? el.alignVertical : undefined;
+    if (!horizontal && !vertical) return undefined;
+    return { ...(horizontal ? { horizontal } : {}), ...(vertical ? { vertical } : {}) };
+  }
 }

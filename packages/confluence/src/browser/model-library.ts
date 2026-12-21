@@ -156,7 +156,7 @@ export class ModelLibrary {
     this.#status.textContent = "Creating…";
     try {
       const { spaceId, onOpen } = this.#options;
-      await onOpen(await kind.models.create(spaceId, title, kind.notation.exampleText));
+      await onOpen(await kind.models.create(spaceId, title, kind.notation.newModelText(title)));
     } catch (error) {
       this.#status.textContent = `Couldn't create it. ${String(error)}`;
     }

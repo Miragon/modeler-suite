@@ -1,12 +1,16 @@
 import type { WardleyMap } from "@miragon/wardley-schema-model";
 import { parseDSLWithSourceMap } from "./parser.js";
-import { serializeKeyedLines } from "./serializer.js";
+import { KeyedLines } from "./serializer.js";
 
 /** The statement keys of an element line: a top-level element or a pipeline block's child. */
 const ELEMENT_KEY = /^(?:element|child):(.*)$/s;
 
-function elementIdOf(key: string): string | undefined {
-  return ELEMENT_KEY.exec(key)?.[1];
+class ElementLineKey {
+  readonly id: string | undefined;
+
+  constructor(key: string) {
+    this.id = ELEMENT_KEY.exec(key)?.[1];
+  }
 }
 
 /**
@@ -17,16 +21,16 @@ function elementIdOf(key: string): string | undefined {
  * missing from the result.
  */
 export function readBackIds(map: WardleyMap): Map<string, string> {
-  const lines = serializeKeyedLines(map);
+  const { lines } = KeyedLines.of(map);
   const { sourceMap } = parseDSLWithSourceMap([...lines.map((line) => line.text), ""].join("\n"));
   const readIdByLine = new Map<number, string>();
   for (const [key, line] of sourceMap.primaryLineOf) {
-    const id = elementIdOf(key);
+    const id = new ElementLineKey(key).id;
     if (id !== undefined) readIdByLine.set(line, id);
   }
   const ids = new Map<string, string>();
   lines.forEach((line, index) => {
-    const id = elementIdOf(line.key);
+    const id = new ElementLineKey(line.key).id;
     const readId = readIdByLine.get(index + 1);
     if (id !== undefined && readId !== undefined) ids.set(id, readId);
   });

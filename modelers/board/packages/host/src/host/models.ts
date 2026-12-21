@@ -6,9 +6,7 @@
 import { bySuffix, type BoardFiles } from "@miragon/board-files";
 import type { BoardModels, ModelDescription } from "@miragon/board-renderer";
 
-import { createEditorHandover } from "../facade/handover.js";
-import { openCard } from "../facade/open-card.js";
-import { openEditor } from "../facade/open-editor.js";
+import { createEditorHandover, FileCard, openEditor } from "../facade/index.js";
 import type { EditorEntry } from "../registry.js";
 
 export interface ModelsOptions {
@@ -27,17 +25,24 @@ interface FileName {
   stem: string;
 }
 
-function fileName(path: string, suffixes: readonly string[]): FileName {
-  const slash = path.lastIndexOf("/");
-  const name = path.slice(slash + 1);
-  const suffix = suffixes.find(
-    (one) => name.toLowerCase().endsWith(one) && name.length > one.length,
-  );
-  return {
-    folder: slash < 0 ? "" : path.slice(0, slash),
-    name,
-    stem: suffix ? name.slice(0, name.length - suffix.length) : name,
-  };
+/**
+ * The parts of a model's path: its folder, its name and its stem.
+ */
+class FileNaming implements FileName {
+  readonly folder: string;
+  readonly name: string;
+  readonly stem: string;
+
+  constructor(path: string, suffixes: readonly string[]) {
+    const slash = path.lastIndexOf("/");
+    const name = path.slice(slash + 1);
+    const suffix = suffixes.find(
+      (one) => name.toLowerCase().endsWith(one) && name.length > one.length,
+    );
+    this.folder = slash < 0 ? "" : path.slice(0, slash);
+    this.name = name;
+    this.stem = suffix ? name.slice(0, name.length - suffix.length) : name;
+  }
 }
 
 export function modelsFrom(options: ModelsOptions): BoardModels {
@@ -53,7 +58,7 @@ export function modelsFrom(options: ModelsOptions): BoardModels {
       from = paths;
       listed = paths.filter((path) => bySuffix(editors, path) !== undefined);
       names = new Map(
-        listed.map((path) => [path, fileName(path, bySuffix(editors, path)?.suffixes ?? [])]),
+        listed.map((path) => [path, new FileNaming(path, bySuffix(editors, path)?.suffixes ?? [])]),
       );
       described.clear();
     }
@@ -76,7 +81,10 @@ export function modelsFrom(options: ModelsOptions): BoardModels {
       if (!entry) return undefined;
       let description = described.get(path);
       if (!description) {
-        description = { title: titleOf(path, fileName(path, entry.suffixes)), kind: entry.kind };
+        description = {
+          title: titleOf(path, new FileNaming(path, entry.suffixes)),
+          kind: entry.kind,
+        };
         described.set(path, description);
       }
       return description;
@@ -84,7 +92,7 @@ export function modelsFrom(options: ModelsOptions): BoardModels {
     open(context) {
       const entry = bySuffix(editors, context.path);
       // a file no editor of this host shows, a board among them
-      if (!entry) return openCard(context, { files });
+      if (!entry) return new FileCard(context, { files });
       return openEditor(context, {
         entry,
         files,

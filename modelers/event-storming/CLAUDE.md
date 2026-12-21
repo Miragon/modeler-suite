@@ -18,21 +18,42 @@ links them to the local workspace because the local version satisfies the pin); 
 to exact pins are the consumer-shared runtime libs declared as ranged `peerDependencies` (see
 Conventions).
 
-| Package                                | Purpose                                                                                    | DOM |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ | --- |
-| `@miragon/event-storming-schema-model` | Board metamodel, Zod validation, timeline sort, JSON serialization, vocabulary, aggregates | no  |
-| `@miragon/event-storming-dsl`          | `.storm` text DSL ↔ model (lossless round-trip)                                            | no  |
-| `@miragon/event-storming-transforms`   | Pure `EventStormingBoard → EventStormingBoard` transforms (move, …)                        | no  |
-| `@miragon/event-storming-renderer`     | diagram-js bootstrap, renderer, viewer, import/export, CSS                                 | yes |
-| `apps/webapp`                          | Vite demo editor                                                                           | yes |
-| `apps/ide-editor`                      | The board's IDE editor (`IdeEditorDefinition`), mounted by `apps/vscode` and `apps/orca`   | yes |
-| `apps/vscode`                          | VS Code extension: custom editor for `.storm`                                              | yes |
-| `apps/orca`                            | Orca plugin: the same editor as an Orca custom editor, built into `apps/orca/plugin/`      | yes |
+| Package                                | Purpose                                                                                                                      | DOM |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --- |
+| `@miragon/event-storming-schema-model` | Board metamodel and `Board` (timeline, moves, retyping, colours), Zod validation, JSON serialization, vocabulary, aggregates | no  |
+| `@miragon/event-storming-dsl`          | `.storm` text DSL ↔ model (lossless round-trip); `./notation`: the notation's descriptor                                     | no  |
+| `@miragon/event-storming-renderer`     | diagram-js bootstrap, renderer, viewer, import/export, CSS                                                                   | yes |
+| `apps/webapp`                          | Vite demo editor                                                                                                             | yes |
+| `apps/ide-editor`                      | The board's IDE editor (`IdeEditorDefinition`), mounted by `apps/vscode` and `apps/orca`                                     | yes |
+| `apps/vscode`                          | VS Code extension: custom editor for `.storm`                                                                                | yes |
+| `apps/orca`                            | Orca plugin: the same editor as an Orca custom editor, built into `apps/orca/plugin/`                                        | yes |
 
-**P1, the DOM boundary:** the DOM-free packages (`schema-model`, `dsl`, `transforms`) must **never**
+**P1, the DOM boundary:** the DOM-free packages (`schema-model`, `dsl`) must **never**
 import `diagram-js`/DOM libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`).
-Enforced twice, by ESLint (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`,
+Enforced twice, by Oxlint (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`,
 so a violating import fails `npm run event-storming lint` and `npm run event-storming depcruise`.
+
+## Architecture
+
+The modeler meets every rule of the suite's [architecture rules](../../docs/architecture/rules.md)
+with no exception: keep it that way. What it looks like:
+
+- The schema model's data is read-only; `Board` (`Board.of(board)`) reads it in timeline order,
+  checks that the canvas can draw it and makes a changed board with its `with…` methods.
+- The DSL's `./notation` entry is the `NotationDescriptor` (`eventStormingNotation`): names, the
+  suffix, the themes, the example, `newModelText`, the merge, the findings and the outline. Hosts
+  take what they know of the notation from there, never from the renderer.
+- The renderer's folders stand in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs):
+  theme and model ← view-options ← draw ← elements ← the services (modeling, io, rules, …) ←
+  gesture and keyboard ← the editors of one element ← their tools ← context pad and palette ←
+  aggregates and board menu ← viewer ← collaborative. A folder is used through its `index.ts`; a
+  new folder needs its place in a layer. Only `EventStormingModeling` writes an element's
+  properties, with one method per intent.
+- The web app is the shell's `startWebModeler` around a `WebCanvas` (`board-canvas.ts`); the e2e
+  suite runs on the shell's page objects and `tooling/playwright.mjs`.
+- Every function has an owner (C11), and no class is a bag of static methods: only the entries (`parseDSL`, `serializeDSL`, `createCollaborativeModeler`, the schema model's functions, `activate`, …) stand free. A helper of a diagram-js service is a `private` or `static` method of it; what several classes of a folder share is a class whose instance holds what its methods have in common: `TimelineOrder` and `CodeUnitOrder` (the items they sort), `PlaceholderName`, `SuggestionRank`, `DrawableRange` (the elements it checks), `BoardValidation` (the data it validates), `BoardSerializer` (the board it writes) and `LabelWords` (a label's words) in the schema model; `StormParser` (one read of a text, `parseDSLWithDiagnostics`), `StormComments`, `Lexer` (one line), `LineWriter` (one board), `BoardTitle`, `StormTextMerge` (the three boards it merges) and `StormExample` (the document it inserts into) in the DSL; `DrawnShape` (a shape), `NoteBox` (a note's label), `StickyFill` (a fill and its text colour), `ChromeIcon`, `NoteRuns` (a line's runs), `TextWrap` (the width it wraps to) and `PaletteIcon` (a fill and stroke) in `draw`; `DRAWING_SHAPES.is` and `NOTE_SHAPES.is` in `model`; `NoteEdit` (a note's WYSIWYG edit) and `NoteEditorDom` (the editor's root) in `label-editing`; `AggregateTable` (the document and the keys it gave) in `aggregates`; `MenuEntries` (the host's actions) in `board-menu`; `BoardStickies` (the registry) in `vocabulary`; `CollaborativeEventStorming`, one instance per mount, in `collaborative`; `IdeBoardEditor`, `TypeCaptionsState` and `BoardPicture` in `apps/ide-editor`; `BoardCommands` (the open board editors) in `apps/vscode`. A viewer counts its own running imports (`isReplacingBoard()`).
+- The sources stay within complexity 25, 100 lines per function, 500 lines per file and four parameters, with no ceiling; the constructors didi injects by position keep their parameters behind `// oxlint-disable-next-line max-params`. More parameters become one object with `readonly` fields (`LabelSuggestionListOptions`, `NoteEditOptions`).
+- Every test has its file (T1): `foo.test.ts` and `foo.browser.test.ts` test `foo.ts` of their workspace, so the renderer's tests carry the names of its services (`EventStormingKeyboard.test.ts`, `CollaborativeEventStorming.browser.test.ts`). The canvas chrome's motion and its keys on a hidden host run through the entry, in `index.browser.test.ts`; the kit bindings (`notation.conformance.test.ts`, `conformance.browser.test.ts`) and the drift tests (`*.sync.test.ts`, the extension's `notices.sync.test.ts`) are named for what they check.
 
 ## Commands
 
@@ -46,12 +67,14 @@ so a violating import fails `npm run event-storming lint` and `npm run event-sto
   (Portless-derived from the git worktree; config in
   [`apps/webapp/portless.json`](apps/webapp/portless.json); one-time setup in the suite's
   [`CONTRIBUTING.md`](../../CONTRIBUTING.md#dev-servers)). `npm run event-storming dev:webapp:plain`
-  for plain Vite on `:5180`. · `npm run event-storming dev:vscode`
+  for plain Vite on `:5180`. Its Vite config reads the notation's themes from the DSL's `dist`, so
+  `npm run event-storming build` comes first. · `npm run event-storming dev:vscode`
 - `npm run event-storming test`: Vitest · `npm run event-storming typecheck` (also
   `apps/webapp/vite.config.ts`, through `apps/webapp/tsconfig.config.json`) ·
-  `npm run event-storming lint` (ESLint + typecheck)
-- `npm run event-storming test:browser`: Vitest in Chromium (renderer integration, the
-  `@miragon/modeler-api` conformance kit and the merge kit of `mergeStormText`) ·
+  `npm run event-storming lint` (Oxlint + typecheck)
+- `npm run event-storming test:browser`: Vitest in Chromium (renderer integration and the
+  `@miragon/modeler-api` conformance kit; the notation and merge kits of `eventStormingNotation`
+  run in `test`) ·
   `npm run event-storming test:e2e`: Playwright, four
   projects: `webapp` (the web app, incl. the shell conformance kit on the `web` host),
   `vscode-webview` (the webview inside the shell's VS Code stub, incl. the kit on the `ide` host),
@@ -90,7 +113,7 @@ so a violating import fails `npm run event-storming lint` and `npm run event-sto
 
 ## Releases
 
-Each package here (`schema-model`, `dsl`, `transforms`, `renderer`, `vscode`, `webapp`) is
+Each package here (`schema-model`, `dsl`, `renderer`, `vscode`, `webapp`) is
 released with its own version and changelog through the suite's one release PR; the mechanics,
 including how internal `@miragon/event-storming-*` pins (peer dependencies included) follow a
 release, are in [docs/ci-and-releases.md](../../docs/ci-and-releases.md). A release publishes the
@@ -99,9 +122,10 @@ release, are in [docs/ci-and-releases.md](../../docs/ci-and-releases.md). A rele
 
 ## Conventions
 
-- Keep core packages (`schema-model`, `dsl`, `transforms`) strictly DOM-free (P1, above).
+- Keep core packages (`schema-model`, `dsl`) strictly DOM-free (P1, above).
 - The `.storm` DSL round-trip must stay lossless (unknown lines survive via `rawPassthrough`);
-  board JSON serialization must be deterministic. Board transforms are pure functions.
+  board JSON serialization must be deterministic. `Board`'s `with…` methods return a new board and never change the one
+  they are called on.
 - Every diagnostic of the parser carries a `code` of `PARSE_DIAGNOSTIC_CODES`
   ([`packages/dsl/src/diagnostic-codes.ts`](packages/dsl/src/diagnostic-codes.ts)), which consumers
   switch on instead of the message. A new kind of finding gets a code of its own, named as the
@@ -133,7 +157,7 @@ release, are in [docs/ci-and-releases.md](../../docs/ci-and-releases.md). A rele
   [`packages/renderer/src/collaborative/`](packages/renderer/src/collaborative/)); its conformance
   kit runs in `npm run event-storming test:browser`, with every harness hook (`moveElement`,
   `openInteraction`, `interactionState`, `commitInteraction`, …), so a skip or an advisory fails
-  the suite. The DOM-free packages may take only type-only imports from the contract (ESLint and
+  the suite. The DOM-free packages may take only type-only imports from the contract (Oxlint and
   dependency-cruiser). The elements surface lists stickies only, with their live box
   (`elements.bounds`): their ids survive a save and re-open because the serializer writes `(id …)`
   back whenever the parser would not derive the same id at that line, and so do notes and drawings
@@ -178,10 +202,10 @@ release, are in [docs/ci-and-releases.md](../../docs/ci-and-releases.md). A rele
   (after a diagram-js drag's init, start, drop, cancel or cleanup, a command, or the start or end
   of a drawing's point drag) tears the board down once that handler has returned
   (`tearDownAfterHandler`, #346, #380, #373), one from the selection listener that
-  `elements.reveal` or an import's clear calls once that call has returned (`selectionListeners`,
+  `elements.reveal` or an import's clear calls once that call has returned (`SelectionListeners`,
   #415), and the selection the cancelled drag brings back reaches no host listener; no delivery
   calls a listener after `destroy()` or one an earlier listener of it unsubscribed
-  (`destroy-from-listener.browser.test.ts`). An import
+  (`CollaborativeEventStorming.browser.test.ts`). An import
   called during an action, from a host's change or selection listener, waits for its end
   (`actionEnded()`), so
   no step of the action, also diagram-js's `SelectionBehavior` after a drop, sees a replaced board
@@ -203,9 +227,9 @@ release, are in [docs/ci-and-releases.md](../../docs/ci-and-releases.md). A rele
   or a point drag's first move until the end; an armed tool, a pan and a line the draw tool holds
   point by point are none, #243, and a drag that an import or a clear from the selection listener
   ends at its start is never reported, #336), and `appearance` lists `EVENT_STORMING_THEMES`
-  (`["light"]`, in
-  [`packages/renderer/src/theme/themes.ts`](packages/renderer/src/theme/themes.ts), the one
-  constant both apps and the VS Code theme bridge read) and writes `data-cd-theme="light"` and
+  ([`packages/renderer/src/theme/themes.ts`](packages/renderer/src/theme/themes.ts)), which mirrors
+  `eventStormingNotation.themes` (`["light"]`) of the DSL's `./notation` entry, the one list both
+  apps and the VS Code theme bridge read, and writes `data-cd-theme="light"` and
   `data-cd-kontrast="hoch"` on the `.event-storming-container`; the renderer's high-contrast rules
   follow the nearest mode carrier (`@scope`), so a request holds on a page in another mode. A view
   change (`setViewState`, a host's fit, scroll, zoom) never commits an open label editor: it stays
@@ -233,7 +257,7 @@ the JSON roles against the CSS so a partial re-copy fails,
 every `MIRAGON` value in [`palette.ts`](packages/renderer/src/theme/palette.ts) against its `--cd-*`
 token, no colour literal and no fixed palette token in `event-storming.css` (it reads the
 `--cd-ui-*` roles only), no `style dark` rendering, overlays below the palette, palette rules scoped
-away from the shell, and the notation contrast: the text colour `textColorOn` picks 4.5:1 on every
+away from the shell, and the notation contrast: the text colour `StickyFill.textColor` picks 4.5:1 on every
 kind fill and on the review skill's note colours, arrows, sticky borders and the provisional
 sticky's dashed border 3:1 on the canvas ground, arrows in `kontur` and their annotation in
 `text-leise`, colour literals only in `palette.ts` and `draw/styles.ts`) and
@@ -252,9 +276,12 @@ editor ([`apps/ide-editor/src/editor.ts`](apps/ide-editor/src/editor.ts), an
 modeler chrome on the `ide` host (menu, palette skin, chrome tooltip, zoom panel and keys, fit,
 problems pill, status box, empty-file hint, theme bridge, key interception); the extension host
 runs on the shell's document plumbing (below). The web app
-([`apps/webapp/src/main.ts`](apps/webapp/src/main.ts)) mounts it on the `web` host: the same chrome
-plus the web column (File group, "Share" as primary action, legal line, toasts, problems list,
-start screen, page-wide drop zone); its `index.html` stays `data-cd-theme="light"` and the Vite
+([`apps/webapp/src/main.ts`](apps/webapp/src/main.ts)) runs on the shell's `startWebModeler`
+(`@miragon/modeler-shell/web`) on the `web` host: the same chrome plus the web column (File group,
+"Share" as primary action, legal line, toasts, problems list, start screen, page-wide drop zone),
+and the share link, the replace-with-undo, the file keys and the exports are the shell's; the app
+keeps the board's menu, its JSON export, its open-error text and
+[`board-canvas.ts`](apps/webapp/src/board-canvas.ts), the `WebCanvas` around the `Modeler`; its `index.html` stays `data-cd-theme="light"` and the Vite
 config writes the shell's `webHeadMarkup` (light only: one theme-color and the contrast line).
 Stylesheet order in both: fonts, the renderer (tokens, diagram-js, canvas mapping),
 `@miragon/modeler-shell/shell.css` last; neither app has a stylesheet of its own. Both take the
@@ -290,7 +317,7 @@ on a shortcuts rule in `event-storming.css`. The
 renderer's own palette rules apply only to `.djs-palette:not([data-chrome='palette'])` inside
 `.event-storming-container`, so a shell-skinned palette wears the shell's look alone and another
 diagram-js palette on the page keeps its own. **Renderers never import the shell**: only
-the apps (and `e2e/`) do; `packages/*` reaching `@miragon/modeler-shell` fails ESLint and
+the apps (and `e2e/`) do; `packages/*` reaching `@miragon/modeler-shell` fails Oxlint and
 dependency-cruiser. Both pass the shell's fit insets as `freeArea: { insets }` (the modeler-api
 factory option, for keyboard creation from the palette) and connect with
 `connectDiagramJs(shell, diagram, { modeler, isEmpty })`, so the shell
@@ -304,17 +331,19 @@ toast instead of a confirmation.
 [`boardEditor.ts`](apps/vscode/src/boardEditor.ts) registers the custom editor with
 `registerModelerEditor` of `@miragon/modeler-shell/vscode/extension` (the webview HTML and CSP,
 the theme bridge, sync, echo suppression, minimal line edits, undo through the document, "Insert
-example", the problems pill, Show in Problems view), handing it `withExampleInserted`, the
-`BoardDiagnostics` of [`diagnostics.ts`](apps/vscode/src/diagnostics.ts) (the parser's findings as
-warnings, so the pill counts no errors; a board's entry lives only while its board editor is open)
+example", the problems pill, Show in Problems view), handing it the descriptor's
+`withExampleInserted`, the `BoardDiagnostics` of [`diagnostics.ts`](apps/vscode/src/diagnostics.ts)
+(the shell's `NotationDiagnostics` on `eventStormingNotation`: the parser's findings as warnings
+with their codes, so the pill counts no errors; a board's entry lives only while its board editor
+is open)
 and the export; the webview's half is `connectDocumentSync` inside `vsCodeEditorHost`, whose
 `exportText` is the contract's `exportText()`. An edit VS Code refuses (a read-only file) brings the document's text back to the
 canvas. The options that need no `vscode` live in
 [`boardEditorOptions.ts`](apps/vscode/src/boardEditorOptions.ts), which the e2e page also
 registers against the shell's host stub (`?host`, `e2e/tests/vscode/document-sync.spec.ts`).
-**PNG export** is `svgToPng` of `@miragon/modeler-shell/export` in both apps (`boardToPng` in
-`apps/webapp/src/io.ts`, `boardPng` in `apps/ide-editor/src/io.ts`, whose Blob the host
-encodes): 2× on `COLORS.paper` (#F9F7F7,
+**PNG export** is `svgToPng` of `@miragon/modeler-shell/export` in both apps (through the web
+app's `startWebModeler` with `pictureBackground`, `BoardPicture.png` in `apps/ide-editor/src/io.ts`, whose
+Blob the host encodes): 2× on `COLORS.paper` (#F9F7F7,
 `hell['--cd-ui-grund']` as guide §10.7 names it for a notation without a plot; both apps' unit
 tests pin it to the vendored tokens), the 4× variant on `"transparent"`, Geist inside the picture.
 The web app lets the shell read the page's own faces and warns with a toast when Geist could not be

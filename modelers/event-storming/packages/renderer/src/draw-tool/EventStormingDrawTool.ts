@@ -9,15 +9,15 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
-import { COLORS, DRAWING_INK } from "../draw/styles.js";
-import type EventStormingElementFactory from "../model/EventStormingElementFactory.js";
+import { COLORS, DRAWING_INK } from "../draw/index.js";
+import type { EventStormingElementFactory } from "../elements/index.js";
 import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
 import {
   focusCanvasWithoutRing,
   isRendered,
   isUnhandledKey,
   targetsCanvas,
-} from "../keyboard/index.js";
+} from "@miragon/modeler-diagram-js";
 
 interface Point {
   x: number;
@@ -31,13 +31,11 @@ const CLOSE_RADIUS = 12;
 export const DRAW_TOOL_PALETTE_ENTRY = "draw-tool";
 
 /**
- * Excalidraw-style polyline tool: activate, click point by point (rubber-band preview).
- * Finishing (like Excalidraw): click the LAST point again, double-click, Enter or Escape
- * commits the open line, and so does Space on the tool's palette entry; clicking the FIRST point
- * closes the shape. Escape with fewer than two points cancels. The result is ONE undoable
- * `drawing` shape that moves as a whole. While a line is in progress the board's keys that start a
- * gesture at the pointer do nothing (`EventStormingKeyboard` asks `holdsLine()`), and an import
- * ends it without a drawing (`endLine()`).
+ * The polyline tool, as in Excalidraw: click point by point with a rubber band. A click on the last
+ * point, a double-click, Enter, Escape or Space on the tool's entry commits the line, a click on
+ * the first closes it; Escape with fewer than two points cancels. The result is one undoable
+ * `drawing`. While a line is open, the keys that start a gesture at the pointer do nothing
+ * (`holdsLine()`), and an import ends it without a drawing (`endLine()`).
  */
 export default class EventStormingDrawTool {
   static $inject = ["canvas", "eventBus", "modeling", "selection", "eventStormingElementFactory"];
@@ -47,6 +45,7 @@ export default class EventStormingDrawTool {
   private cursor: Point | null = null;
   private layer: SVGElement | null = null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly eventBus: EventBus,
@@ -69,11 +68,7 @@ export default class EventStormingDrawTool {
     return this.active && this.points.length > 0;
   }
 
-  /**
-   * Ends a line in progress without a drawing, as an import that replaces the board under it does
-   * (contract L1: no change comes from an import). A tool only armed, with no point yet, stays
-   * armed.
-   */
+  /** Ends an open line without a drawing, as no change comes from an import (contract L1). */
   endLine(): void {
     if (this.holdsLine()) this.cancel();
   }
@@ -83,10 +78,7 @@ export default class EventStormingDrawTool {
     else this.activate();
   }
 
-  /**
-   * The OUTER viewer container — getContainer() returns the inner .djs-container, but the
-   * mode class must sit on .event-storming-container for the crosshair/empty-state CSS to match.
-   */
+  // The mode class must sit on .event-storming-container, not on getContainer()'s .djs-container.
   private outerContainer(): HTMLElement {
     const container = this.canvas.getContainer();
     return (container.closest(".event-storming-container") as HTMLElement | null) ?? container;
@@ -172,12 +164,9 @@ export default class EventStormingDrawTool {
   }
 
   /**
-   * Enter and Escape belong to the tool only when aimed at the canvas `<svg>` or at the tool's own
-   * palette entry, which keeps the focus when Enter starts the tool there (guide §5.5). Every other
-   * target keeps them, inside the modeler's container too: a host's buttons and fields, a host's
-   * overlay next to the canvas, the zoom panel, the other palette entries, an open menu or dialog,
-   * the label editor and `<body>`. A canvas or an entry the host made `inert` or hid with
-   * `display: none` or `visibility: hidden` keeps them too, as in `targetsCanvas`.
+   * Enter and Escape are the tool's only when aimed at the canvas `<svg>` or the tool's own palette
+   * entry, which keeps the focus when Enter starts the tool (guide §5.5). Every other target keeps
+   * them, and so does a canvas the host made inert or hid, as in `targetsCanvas`.
    */
   private ownsKey(e: KeyboardEvent): boolean {
     return isUnhandledKey(e) && (targetsCanvas(e, this.canvas) || this.targetsOwnPaletteEntry(e));
@@ -191,9 +180,8 @@ export default class EventStormingDrawTool {
   }
 
   /**
-   * Enter and Space act alike on a palette entry (guide §5.5), and Space on this tool's entry would
-   * otherwise toggle the tool off and drop the line it holds, where Enter saves it. A Space with
-   * Alt, Ctrl or Meta activates no entry and stays the page's here too.
+   * Space on the tool's entry would toggle the tool off and drop its line, where Enter saves it, so
+   * it saves too (guide §5.5). With Alt, Ctrl or Meta it stays the page's.
    */
   private savesWithSpace(e: KeyboardEvent): boolean {
     return (
@@ -218,14 +206,18 @@ export default class EventStormingDrawTool {
     if (!this.active) return;
     const p = this.toCanvasPoint(e);
     const first = this.points[0];
-    if (first && this.points.length >= 3 && distance(p, first) <= CLOSE_RADIUS) {
+    if (
+      first &&
+      this.points.length >= 3 &&
+      EventStormingDrawTool.distance(p, first) <= CLOSE_RADIUS
+    ) {
       this.finishClosed();
       return;
     }
     // Clicking the LAST point again finishes the open line (Excalidraw behavior) — this is
     // the discoverable way out; double-click/Enter/Escape work as well.
     const last = this.points[this.points.length - 1];
-    if (last && distance(p, last) <= CLOSE_RADIUS) {
+    if (last && EventStormingDrawTool.distance(p, last) <= CLOSE_RADIUS) {
       if (this.points.length >= 2) this.finish();
       return;
     }
@@ -317,8 +309,8 @@ export default class EventStormingDrawTool {
       this.layer = null;
     }
   }
-}
 
-function distance(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+  private static distance(a: Point, b: Point): number {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
 }

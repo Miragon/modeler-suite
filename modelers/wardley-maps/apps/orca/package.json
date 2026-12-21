@@ -5,6 +5,10 @@
   "description": "The Wardley Maps Modeler as an Orca custom editor for .wmap and .owm files.",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./editor": "./src/main.ts",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json"
@@ -13,15 +17,12 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/modeler-shell": "0.18.0",
-    "@miragon/wardley-renderer": "0.19.1",
-    "diagram-js": "15.30.1",
-    "didi": "12.0.0",
-    "tiny-svg": "4.1.4",
+    "@miragon/wardley-dsl": "0.11.0",
     "wardley-maps-ide-editor": "0.2.7",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

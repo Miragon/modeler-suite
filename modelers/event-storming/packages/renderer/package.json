@@ -36,13 +36,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./board-menu": {
+      "types": "./dist/board-menu/index.d.ts",
+      "import": "./dist/board-menu.js"
+    },
     "./assets/event-storming.css": "./dist/event-storming.css",
+    "./theme/cd-tokens.generated.css": "./src/theme/cd-tokens.generated.css",
+    "./theme/cd-tokens.generated.json": "./src/theme/cd-tokens.generated.json",
     "./package.json": "./package.json"
   },
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "src/theme/cd-tokens.generated.css",
+    "src/theme/cd-tokens.generated.json"
   ],
   "publishConfig": {
     "access": "public"
@@ -56,7 +64,7 @@
     "@miragon/event-storming-dsl": "0.5.0",
     "@miragon/event-storming-schema-model": "0.3.1",
     "@miragon/modeler-api": "2.0.0",
-    "clsx": "2.1.1"
+    "@miragon/modeler-diagram-js": "0.0.0"
   },
   "peerDependencies": {
     "diagram-js": "^15.28.0",
@@ -68,7 +76,7 @@
     "didi": "12.0.0",
     "jsdom": "31.0.0",
     "tiny-svg": "4.1.4",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vite": "8.4.1",
     "vite-plugin-dts": "5.1.2",
     "vitest": "5.1.2"

@@ -44,10 +44,11 @@ export function draftKey(
   scopeId: ElementId | undefined,
   workspace: Workspace,
 ): ViewKey {
-  const keys = draftKeysOf(type, workspace);
+  const viewKeys = new ViewKeys(workspace);
+  const keys = viewKeys.draftKeysOf(type);
   const known = keys.get(scopeId ?? "");
   if (known !== undefined) return known;
-  return unusedKey(candidateKey(type, scopeId), takenKeys(workspace, keys));
+  return ViewKeys.unusedKey(ViewKeys.candidateKey(type, scopeId), viewKeys.takenKeys(keys));
 }
 
 /** Structurizr's `generateViewKey`: the first unused `<Type>-NNN`, case-sensitive. */
@@ -59,54 +60,58 @@ export function generateViewKey(type: ViewType, taken: ReadonlySet<ViewKey>): Vi
   }
 }
 
-/** The elements a draft of `type` can be scoped on, in document order. */
-export function draftScopes(type: StaticViewType, workspace: Workspace): readonly ModelElement[] {
-  if (type === "systemLandscape") return [];
-  const kind = type === "component" ? "container" : "softwareSystem";
-  return workspace.elements.filter((element) => element.kind === kind);
-}
+export class ViewKeys {
+  constructor(private readonly workspace: Workspace) {}
 
-function draftKeysOf(type: StaticViewType, workspace: Workspace): Map<string, ViewKey> {
-  let perType = draftKeysByWorkspace.get(workspace);
-  if (perType === undefined) {
-    perType = new Map();
-    draftKeysByWorkspace.set(workspace, perType);
+  /** The elements a draft of `type` can be scoped on, in document order. */
+  draftScopes(type: StaticViewType): readonly ModelElement[] {
+    if (type === "systemLandscape") return [];
+    const kind = type === "component" ? "container" : "softwareSystem";
+    return this.workspace.elements.filter((element) => element.kind === kind);
   }
-  const cached = perType.get(type);
-  if (cached !== undefined) return cached;
-  const keys = new Map<string, ViewKey>();
-  const taken = takenKeys(workspace, keys);
-  if (type === "systemLandscape") {
-    keys.set("", unusedKey(LANDSCAPE_KEY, taken));
-  } else {
-    for (const scope of draftScopes(type, workspace)) {
-      const key = unusedKey(candidateKey(type, scope.id), taken);
-      keys.set(scope.id, key);
-      taken.add(key.toLowerCase());
+
+  draftKeysOf(type: StaticViewType): Map<string, ViewKey> {
+    let perType = draftKeysByWorkspace.get(this.workspace);
+    if (perType === undefined) {
+      perType = new Map();
+      draftKeysByWorkspace.set(this.workspace, perType);
     }
+    const cached = perType.get(type);
+    if (cached !== undefined) return cached;
+    const keys = new Map<string, ViewKey>();
+    const taken = this.takenKeys(keys);
+    if (type === "systemLandscape") {
+      keys.set("", ViewKeys.unusedKey(LANDSCAPE_KEY, taken));
+    } else {
+      for (const scope of this.draftScopes(type)) {
+        const key = ViewKeys.unusedKey(ViewKeys.candidateKey(type, scope.id), taken);
+        keys.set(scope.id, key);
+        taken.add(key.toLowerCase());
+      }
+    }
+    perType.set(type, keys);
+    return keys;
   }
-  perType.set(type, keys);
-  return keys;
-}
 
-function takenKeys(workspace: Workspace, drafts: ReadonlyMap<string, ViewKey>): Set<string> {
-  return new Set([
-    ...workspace.views.map((view) => view.key.toLowerCase()),
-    ...[...drafts.values()].map((key) => key.toLowerCase()),
-  ]);
-}
+  takenKeys(drafts: ReadonlyMap<string, ViewKey>): Set<string> {
+    return new Set([
+      ...this.workspace.views.map((view) => view.key.toLowerCase()),
+      ...[...drafts.values()].map((key) => key.toLowerCase()),
+    ]);
+  }
 
-function candidateKey(type: StaticViewType, scopeId: ElementId | undefined): ViewKey {
-  if (type === "systemLandscape") return LANDSCAPE_KEY;
-  const slug = (scopeId ?? "").replace(/[^A-Za-z0-9_-]/g, "-");
-  return `${DRAFT_PREFIXES[type]}-${slug}`;
-}
+  static candidateKey(type: StaticViewType, scopeId: ElementId | undefined): ViewKey {
+    if (type === "systemLandscape") return LANDSCAPE_KEY;
+    const slug = (scopeId ?? "").replace(/[^A-Za-z0-9_-]/g, "-");
+    return `${DRAFT_PREFIXES[type]}-${slug}`;
+  }
 
-function unusedKey(candidate: ViewKey, taken: ReadonlySet<string>): ViewKey {
-  const usable = (key: string) => !taken.has(key.toLowerCase()) && !GENERATED_KEY.test(key);
-  if (usable(candidate)) return candidate;
-  for (let counter = 2; ; counter++) {
-    const key = `${candidate}-${counter}`;
-    if (usable(key)) return key;
+  static unusedKey(candidate: ViewKey, taken: ReadonlySet<string>): ViewKey {
+    const usable = (key: string) => !taken.has(key.toLowerCase()) && !GENERATED_KEY.test(key);
+    if (usable(candidate)) return candidate;
+    for (let counter = 2; ; counter++) {
+      const key = `${candidate}-${counter}`;
+      if (usable(key)) return key;
+    }
   }
 }

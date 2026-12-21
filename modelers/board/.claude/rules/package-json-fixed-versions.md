@@ -49,7 +49,7 @@ one package with peers and the workspaces that depend on it. A new workspace tha
 renderer declares the four as well.
 
 The board's own apps bundle the renderer from its source, where no peer range is read, so
-`packages/renderer/test/single-copy.test.ts` reads the lockfile as well: none of the four is
+`packages/renderer/test/single-copy.sync.test.ts` reads the lockfile as well: none of the four is
 nested under `modelers/board`, and every workspace of this modeler pins the version the root
 installs.
 
@@ -61,5 +61,5 @@ When adding a dependency: install it with `npm install <pkg> -w <workspace>` fro
 root (the root `.npmrc` sets `save-exact=true`), then check the installed version with
 `npm ls <pkg>` and make sure that exact version is in `package.json`. A bump of `@xyflow/react`
 is a change of what the canvas was measured on (12.12.1): run `npm run board test:browser`, where
-`react-flow-internals.browser.test.tsx` names the fields of React Flow's store the board reads,
+`react-flow-internals.sync.browser.test.tsx` names the fields of React Flow's store the board reads,
 and move the renderer's peer range with it.

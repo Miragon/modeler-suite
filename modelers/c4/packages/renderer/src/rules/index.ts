@@ -18,5 +18,3 @@ export const rulesModule: ModuleDeclaration = {
   c4BendpointEnds: ["type", C4BendpointEnds],
   connectionSegmentMove: ["type", C4SegmentInsert],
 };
-
-export { default as C4Rules } from "./C4Rules.js";

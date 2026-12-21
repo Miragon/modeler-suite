@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { EMPTY_MAP, EXAMPLE_MAP } from "../../../apps/ide-editor/src/examples.js";
-import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "../../../apps/ide-editor/src/png.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "@miragon/context-maps-schema-model";
 import { PNG_GROUND, pngFacts, rasterisedSvgs, recordRasterisedSvgs } from "../support/png.js";
 import {
   INVALID_MAP,
@@ -10,6 +10,9 @@ import {
   postedMessages,
   waitForPosted,
 } from "./support/webview.js";
+
+const EMPTY_MAP = contextMapsNotation.newModelText("New context map");
+const EXAMPLE_MAP = contextMapsNotation.exampleText;
 
 /**
  * The VS Code webview (apps/vscode/src/webview/main.ts) inside the shell's VS Code stub: its

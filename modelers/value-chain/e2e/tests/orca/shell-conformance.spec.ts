@@ -1,9 +1,9 @@
 import { test, type Page } from "@playwright/test";
-import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { VALUE_CHAIN_THEMES } from "../../../packages/renderer/src/appearance/themes.js";
-import { labelEditorHooks } from "../support/label-editor.js";
+import { OrcaPage, registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+import { diagramLabelEditor } from "../support/label-editor.js";
 import { diagramShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { openOrcaEditor, openShippedOrcaEditor, orcaTab } from "./support/orca.js";
+import { shippedOrcaEditor } from "./support/orca.js";
 
 /**
  * The shell's conformance kit against the Orca editor (apps/orca/src/main.ts inside the Orca
@@ -24,44 +24,18 @@ test.describe("Orca editor: shell conformance", () => {
     {
       host: "ide",
       ideHost: "orca",
-      themes: VALUE_CHAIN_THEMES,
-      csp: { open: openShippedOrcaEditor },
-      async open(page, { size, requested, document: documentKey }) {
-        // Orca has no high-contrast theme: the editor follows the system's prefers-contrast.
-        await page.emulateMedia({ contrast: requested.kontrast ? "more" : "no-preference" });
-        await openOrcaEditor(page, {
-          size,
-          theme: requested.theme,
-          ...(documentKey ? { diagram: documentKey } : {}),
-        });
-      },
+      themes: valueChainNotation.themes,
+      csp: { open: (page, context) => shippedOrcaEditor.open(page, context) },
+      open: (page, context) => new OrcaPage(page).openFor(context),
       documents: ["empty", "blank"],
-      async destroy(page) {
-        await page.evaluate(() => {
-          window.connection?.destroy();
-          window.modeler?.destroy();
-          window.shell?.destroy();
-        });
-      },
+      destroy: (page) => new OrcaPage(page).destroy(),
       absent: ["problems", "legend", "inspector", "canvasMenuAction"],
-      documentState: async (page) => `${(await orcaTab(page)).edits} edits`,
-      labelEditor: labelEditorHooks(),
+      documentState: async (page) => `${(await new OrcaPage(page).tab()).edits} edits`,
+      labelEditor: diagramLabelEditor(),
       show: {
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.shell!;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("value chain diagram"),
-            });
-          });
-        },
-        async invalid(page) {
-          await page.evaluate(
-            (text) => window.__modelerShellOrcaStub!.replace(text),
-            INVALID_DOCUMENT,
-          );
-        },
+        status: (page) => new OrcaPage(page).showInvalidFileStatus("value chain diagram"),
+        // The invalid-file state the way Orca causes it: an outside write that does not parse.
+        invalid: (page) => new OrcaPage(page).replace(INVALID_DOCUMENT),
       },
       shortcutsDialog: diagramShortcutsDialog("webview"),
     },

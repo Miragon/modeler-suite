@@ -42,10 +42,7 @@ export async function buildDemoWebview(): Promise<void> {
   ]);
 }
 
-let stubScript: string | undefined;
-
 /** The stub's script `openWebviewBundle` serves, as `buildDemoWebview` left it. */
 export function demoStubScript(): string {
-  stubScript ??= readFileSync(STUB_SCRIPT, "utf8");
-  return stubScript;
+  return readFileSync(STUB_SCRIPT, "utf8");
 }

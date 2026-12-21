@@ -10,10 +10,10 @@ const r = (path) => resolve(root, path);
 
 /** Package aliases pointing at the TS source (mirrors apps/webapp/vite.config.ts). */
 export const alias = {
+  "@miragon/event-storming-dsl/notation": r("packages/dsl/src/notation/index.ts"),
   "@miragon/event-storming-renderer": r("packages/renderer/src/index.ts"),
   "@miragon/event-storming-schema-model": r("packages/schema-model/src/index.ts"),
   "@miragon/event-storming-dsl": r("packages/dsl/src/index.ts"),
-  "@miragon/event-storming-transforms": r("packages/transforms/src/index.ts"),
 };
 
 /**

@@ -1,9 +1,9 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
-import { STICKY_KINDS, type EventStormingShape } from "../model/di-types.js";
-import { STICKY_STYLES } from "../draw/styles.js";
-import { isKeyOnHiddenTarget } from "../keyboard/index.js";
+import type { EventStormingModeling } from "../modeling/index.js";
+import { STICKY_KINDS, type EventStormingShape } from "../model/index.js";
+import { STICKY_STYLES } from "../draw/index.js";
+import { isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
 
 /** The 8 swatches = the 8 sticky fills (recolor any element into another kind's tone). */
 const SWATCHES: ReadonlyArray<{ value: string; title: string }> = STICKY_KINDS.map((kind) => ({
@@ -12,10 +12,8 @@ const SWATCHES: ReadonlyArray<{ value: string; title: string }> = STICKY_KINDS.m
 }));
 
 /**
- * Compact color picker (bpmn.io-style): a 3x3 grid of small color squares (no text), opened from
- * an element's context pad. Uses its own popover (instead of diagram-js PopupMenu) so the swatch
- * grid can be rendered exactly and without text. Sets the color override via
- * `eventStormingModeling` (undo/redo). First cell = "no color" (back to the kind's default).
+ * A 3x3 grid of colour squares, opened from a drawing's context pad, in a popover of its own so the
+ * swatches show without text. The first cell resets the colour; a pick is one undoable command.
  */
 export default class EventStormingColorPicker {
   static $inject = ["canvas", "eventBus", "eventStormingModeling"];

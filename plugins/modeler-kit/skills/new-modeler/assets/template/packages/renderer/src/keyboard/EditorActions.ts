@@ -3,8 +3,8 @@ import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type BaseEditorActions from 'diagram-js/lib/features/editor-actions/EditorActions';
 import type Selection from 'diagram-js/lib/features/selection/Selection';
 import type { Injector } from 'didi';
-import { isNodeShape, type NodeShape } from '../model/di-types.js';
-import type LabelEditing from '../label-editing/LabelEditing.js';
+import { isNodeShape, type NodeShape } from '../model/index.js';
+import type { LabelEditing } from '../label-editing/index.js';
 
 interface Toggle {
   toggle(): void;

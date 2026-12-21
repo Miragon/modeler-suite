@@ -1,13 +1,8 @@
-/**
- * The single entry point for functional icons in the React chrome (webapp and VS Code webview).
- * Every Lucide icon goes through this wrapper, so size and stroke weight are set once (guide §11:
- * 16px chrome icons, stroke 2.5, no absoluteStrokeWidth). Icons are decorative: the surrounding
- * control carries the accessible name.
- */
+/** Every Lucide icon, at guide §11's size and stroke; decorative, the control carries the name. */
 
 import type { LucideIcon } from "lucide-react";
 
-export type IconComponent = LucideIcon;
+type IconComponent = LucideIcon;
 
 interface IconProps {
   icon: IconComponent;

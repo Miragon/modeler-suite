@@ -62,13 +62,23 @@ export interface OrcaEditorApi {
 declare const orca: OrcaEditorApi | undefined;
 
 /** `window.orca` of an editor frame that has `document.session` (Orca 1.4.246 and later). */
-export function orcaEditorApi(): OrcaEditorApi & {
+type OrcaSessionEditorApi = OrcaEditorApi & {
   readonly document: { session(options?: OrcaSessionOptions): Promise<OrcaDocumentSession> };
-} {
-  if (typeof orca === "undefined" || typeof orca.document?.session !== "function") {
-    throw new Error(
-      "@miragon/modeler-shell: this page does not run as an Orca custom editor with document.session",
-    );
+};
+
+/**
+ * The Orca custom editor frame this page runs in, through its `orca` global.
+ */
+export class OrcaEditorFrame {
+  private constructor(readonly api: OrcaSessionEditorApi) {}
+
+  /** The frame's `window.orca`; throws when it lacks `document.session`. */
+  static current(): OrcaEditorFrame {
+    if (typeof orca === "undefined" || typeof orca.document?.session !== "function") {
+      throw new Error(
+        "@miragon/modeler-shell: this page does not run as an Orca custom editor with document.session",
+      );
+    }
+    return new OrcaEditorFrame(orca as OrcaSessionEditorApi);
   }
-  return orca as ReturnType<typeof orcaEditorApi>;
 }

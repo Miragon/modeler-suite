@@ -5,7 +5,7 @@ import RulesModule from "diagram-js/lib/features/rules";
 import SelectionModule from "diagram-js/lib/features/selection";
 import C4ConnectionDocking from "./C4ConnectionDocking.js";
 import C4ElementFactory from "./C4ElementFactory.js";
-import C4Layouter from "./C4Layouter.js";
+import { C4Layouter } from "../geometry/index.js";
 import C4Modeling from "./C4Modeling.js";
 
 /**
@@ -27,13 +27,8 @@ export const elementFactoryModule: ModuleDeclaration = {
 };
 
 export { default as C4Modeling, READ_ONLY_MESSAGE, type C4ModelingConfig } from "./C4Modeling.js";
-export {
-  default as DocumentChangeHandler,
-  DOCUMENT_CHANGE,
-  type DocumentChangeContext,
-} from "./DocumentChangeHandler.js";
-export { default as C4ElementFactory, PREVIEW_PREFIX } from "./C4ElementFactory.js";
-export { default as C4Layouter } from "./C4Layouter.js";
+export { DOCUMENT_CHANGE, type DocumentChangeContext } from "./DocumentChangeHandler.js";
 export { C4HistoryMismatchError, C4UnsupportedOperationError } from "./errors.js";
 export { deleteDoneText } from "./deleteDoneText.js";
-export { refusalLevel } from "./refusalLevel.js";
+export { FramedClosure } from "./closure.js";
+export { EDIT_NOTICE_TEXTS } from "./editNoticeTexts.js";

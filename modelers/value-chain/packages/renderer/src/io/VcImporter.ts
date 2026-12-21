@@ -8,18 +8,15 @@ import {
   metaExtensions,
   type ValueChainDocument,
 } from "@miragon/value-chain-schema-model";
-import type VcBounds from "../bounds/VcBounds.js";
-import type VcElementFactory from "../model/VcElementFactory.js";
-import { isVcConnection, isVcShape } from "../model/di-types.js";
+import type { VcBounds } from "../bounds/index.js";
+import type { VcElementFactory } from "../model/index.js";
+import { isVcConnection, isVcShape } from "../model/index.js";
 import { ROOT_ID, type ImportWarning, type RootBusinessObject } from "./types.js";
 
 /** The margin around the content when an import fits the view, in diagram units. */
 const FIT_PADDING = 20;
 
-/**
- * diagram-js reads its zoom back rounded to three decimals: a fit below 0.0005 would read back as
- * zoom 0 and a NaN viewbox. Content wider than about a thousand viewports shows its centre here.
- */
+/** diagram-js rounds its zoom to three decimals: below 0.0005 it reads back 0 and a NaN viewbox. */
 const SMALLEST_FIT_ZOOM = 0.001;
 
 type DiagramRoot = Root & { businessObject?: RootBusinessObject };
@@ -29,10 +26,7 @@ export interface VcImportConfig {
   fitOnImport?: boolean | undefined;
 }
 
-/**
- * Renders a validated value chain document onto the canvas. Deliberately bypasses the command
- * stack — importing must not create undo entries.
- */
+/** Renders a validated document onto the canvas past the command stack, so no undo entries. */
 export default class VcImporter {
   static $inject = [
     "canvas",
@@ -44,6 +38,7 @@ export default class VcImporter {
     "config.vcImport",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,
@@ -84,7 +79,7 @@ export default class VcImporter {
         continue;
       }
       const element = this.vcElementFactory.createConnection(connection, source, target);
-      // Insert connections at the front of the children so they paint behind the steps.
+      // At the front of the children, so they paint behind the steps.
       this.canvas.addConnection(element, root, connectionIndex);
       connectionIndex += 1;
     }
@@ -113,15 +108,14 @@ export default class VcImporter {
           this.canvas.removeShape(element);
         }
       } catch {
-        // already removed along with a previous element
+        // Already removed with an earlier element.
       }
     }
   }
 
   /**
-   * The diagram's root, created on the first import. Any other root goes: diagram-js creates an
-   * implicit one whenever something asks for the root before the first import (an export, a
-   * palette create), and it would otherwise stay behind in the registry.
+   * The diagram's root, created on the first import. The implicit root diagram-js creates when
+   * asked before (an export, a palette create) goes, or it would stay in the registry.
    */
   private diagramRoot(): DiagramRoot {
     let root = this.elementRegistry.get(ROOT_ID) as DiagramRoot | undefined;
@@ -138,9 +132,8 @@ export default class VcImporter {
   }
 
   /**
-   * Centres the content at the largest zoom that shows all of it, never above 100% (guide §5.9),
-   * so the same document always opens in the same view; an empty diagram shows its origin at
-   * 100%. Hosts with chrome of their own refit with their insets afterwards.
+   * Centres the content at the largest zoom that shows it, never above 100% (guide §5.9); an empty
+   * diagram shows its origin at 100%.
    */
   private fitToContent(): void {
     const { width, height } = this.canvas.getSize();

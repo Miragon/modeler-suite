@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import {
+  WebListingSite,
   LISTING_IMAGE_FILE,
   geistFontUrl,
   LISTING_MARKER,
   START_MARKER,
   parseWebListing,
   webHeadMarkup,
-  webListingFiles,
-  webListingMarkup,
   webStartMarkup,
 } from "@miragon/modeler-shell/core";
 import { sourceAliases } from "board-suite-editors/build/aliases.mjs";
@@ -16,11 +16,13 @@ import { bpmnSheetScopeVite } from "board-suite-editors/build/css-scope.mjs";
 import { noticesPlugin } from "board-suite-editors/build/notices-build.mjs";
 import { prebundle } from "board-suite-editors/build/prebundle.mjs";
 import { defineConfig, type Plugin } from "vite";
-import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
-import workspace from "../../package.json" with { type: "json" };
+import tokens from "@miragon/board-renderer/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "@miragon/board-modeler-workspace/package.json" with { type: "json" };
 import { START_SCREEN, STORED_DOCUMENT_KEYS } from "./src/start-screen.ts";
 
-const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
+const TOKENS_CSS = createRequire(import.meta.url).resolve(
+  "@miragon/board-renderer/theme/cd-tokens.generated.css",
+);
 const modeOptions = {
   themes: ["light"] as const,
   themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
@@ -46,7 +48,7 @@ const listing = parseWebListing(workspace.modelerSuite.listing);
 const listingFiles = (): Plugin => ({
   name: "miragon-listing",
   transformIndexHtml: (html) =>
-    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+    html.replace(LISTING_MARKER, WebListingSite.of(listing).headMarkup()).replace(
       START_MARKER,
       webStartMarkup({
         ...START_SCREEN,
@@ -60,11 +62,11 @@ const listingFiles = (): Plugin => ({
   generateBundle(_options, bundle) {
     const notFound = {
       ...modeOptions,
-      tokensCss: readFileSync(new URL(TOKENS_CSS, import.meta.url), "utf8"),
+      tokensCss: readFileSync(TOKENS_CSS, "utf8"),
       komet: "/miragon-komet-blau.svg",
       font: geistFontUrl(Object.keys(bundle)),
     };
-    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+    for (const [fileName, source] of Object.entries(WebListingSite.of(listing).files(notFound))) {
       this.emitFile({ type: "asset", fileName, source });
     }
     if (listing.image !== undefined) {

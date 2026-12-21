@@ -1,9 +1,9 @@
 import { test, type Page } from "@playwright/test";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { TEAM_TOPOLOGIES_THEMES } from "../../../packages/renderer/src/theme/themes.js";
-import { typeIntoLabelEditor } from "../support/labelEditor.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+import { teamLabelEditor } from "../support/labelEditor.js";
 import { diagramShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { openOrcaEditor, openShippedOrcaEditor, orcaTab } from "./support/orca.js";
+import { shippedOrcaEditor, orcaEditor } from "./support/orca.js";
 
 /**
  * The shell's conformance kit against the Orca editor (apps/orca/src/main.ts inside the Orca
@@ -21,39 +21,18 @@ test.describe("Orca editor: shell conformance", () => {
     {
       host: "ide",
       ideHost: "orca",
-      themes: TEAM_TOPOLOGIES_THEMES,
-      csp: { open: openShippedOrcaEditor },
-      async open(page, { size, requested, document: documentKey }) {
-        // Orca has no high-contrast theme: the editor follows the system's prefers-contrast.
-        await page.emulateMedia({ contrast: requested.kontrast ? "more" : "no-preference" });
-        await openOrcaEditor(page, {
-          size,
-          theme: requested.theme,
-          ...(documentKey ? { doc: documentKey } : {}),
-        });
-      },
+      themes: teamTopologiesNotation.themes,
+      csp: { open: (page, context) => shippedOrcaEditor.open(page, context) },
+      // Orca has no high-contrast theme: the editor follows the system's prefers-contrast.
+      open: (page, context) => orcaEditor(page).openFor(context),
       documents: ["empty", "blank"],
-      async destroy(page) {
-        await page.evaluate(() => {
-          window.connection?.destroy();
-          window.modeler?.destroy();
-          window.shell?.destroy();
-        });
-      },
+      destroy: (page) => orcaEditor(page).destroy(),
       absent: ["problems", "canvasMenuAction"],
       show: {
         async legend(page) {
           await page.evaluate(() => window.shell?.legend?.setOpen(true));
         },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.shell!;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Team Topologies diagram"),
-            });
-          });
-        },
+        status: (page) => orcaEditor(page).showInvalidFileStatus("Team Topologies diagram"),
         async inspector(page) {
           await page.evaluate(() => {
             const diagram = window.modeler!.diagram;
@@ -68,16 +47,14 @@ test.describe("Orca editor: shell conformance", () => {
           );
         },
         async invalid(page) {
-          await page.evaluate(() => {
-            const text = window
-              .modeler!.exportText()
-              .replace('"type": "platform",', '"type": "plat');
-            window.__modelerShellOrcaStub!.replace(text);
-          });
+          const text = await page.evaluate(() =>
+            window.modeler!.exportText().replace('"type": "platform",', '"type": "plat'),
+          );
+          await orcaEditor(page).replace(text);
         },
       },
-      documentState: async (page) => String((await orcaTab(page)).edits),
-      labelEditor: { open: typeIntoLabelEditor },
+      documentState: async (page) => String((await orcaEditor(page).tab()).edits),
+      labelEditor: teamLabelEditor(),
       shortcutsDialog: diagramShortcutsDialog("webview"),
     },
     test,

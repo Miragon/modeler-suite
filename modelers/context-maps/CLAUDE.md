@@ -30,7 +30,7 @@ files to the release's hashes and checks the CSS rules, `MIRAGON` and the import
 [`apps/vscode/test/tokens.sync.test.ts`](apps/vscode/test/tokens.sync.test.ts) pins the modeler
 shell's `SHELL` sizes to the vendored `shell` tokens. The subdomain-type fills and outlines, the
 relationship-pattern strokes and the integration-role marker colours in
-[`packages/schema-model/src/notation.ts`](packages/schema-model/src/notation.ts) are the Context
+[`packages/schema-model/src/notation-spec.ts`](packages/schema-model/src/notation-spec.ts) are the Context
 Maps notation. They follow the conventions of strategic DDD context maps, not the fixed values of an
 official template, so they may be tuned for contrast. Every text reaches 4.5:1 on what it sits on,
 every subdomain glyph 3:1 on its box, and every line 3:1 on the canvas ground: the box outlines, the
@@ -43,9 +43,11 @@ cue next to that text, not a line (the PL fill `#c99a2e` has 2.58:1 on the paper
 frame around the role chips is the decorative `linie`, which carries no contrast claim (guide §3.2).
 A document never carries the notation's values: it serializes only a bounded context's optional
 `fill` / `stroke` override, so a tuned value changes no document.
-[`test/notation-contrast.test.ts`](packages/renderer/test/notation-contrast.test.ts) checks every
-pair of the notation and the palette and legend previews,
-[`test/browser/notation-contrast.test.ts`](packages/renderer/test/browser/notation-contrast.test.ts)
+[`test/relationshipColours.test.ts`](packages/renderer/test/relationshipColours.test.ts),
+[`test/contextColours.test.ts`](packages/renderer/test/contextColours.test.ts) and
+[`test/palette-icons.test.ts`](packages/renderer/test/palette-icons.test.ts) check every pair of
+the notation and the palette and legend previews,
+[`test/browser/ContextMapsRenderer.browser.test.ts`](packages/renderer/test/browser/ContextMapsRenderer.browser.test.ts)
 measures every text and line the canvas draws; it tells the chips apart by their classes
 (`cm-pattern-chip`, `cm-role-chip`, `cm-role-frame`) and counts them. The design system applies to
 everything else (chrome, typography, selection, neutrals, the app icon).
@@ -54,7 +56,7 @@ The renderer's own canvas colours come from `MIRAGON`: an unclassified context i
 `kontur` outline, the team caption and its glyph are `text-leise`, and so is the subdomain badge
 (the type's name and glyph; the box keeps the type's fill and outline as the colour cue). The bare
 glyph without a box (`subdomainIconSvg`) keeps the type's outline colour. The role chips' frame is
-`linie`, and [`test/context-colours.test.ts`](packages/renderer/test/context-colours.test.ts) fails
+`linie`, and [`test/contextColours.test.ts`](packages/renderer/test/contextColours.test.ts) fails
 on a colour literal anywhere else in the renderer's `src/`. On a fill the author set, a context's
 name, team and badge are black or white, whichever has more contrast (guide §10.6,
 `draw/contextColours.ts`). The same rule picks each role chip's text (PL and CF black, OHS and ACL
@@ -101,27 +103,25 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   of the user's input goes on with the map (after a drag's init, start, drop, cancel or cleanup,
   where `interaction.onChange` hears the end, or a command) tears the map down once that handler
   has returned (`tearDownAfterHandler`, #346, #380, #373), one from the selection listener that
-  `elements.reveal` or an import's clear calls once that call has returned (`selectionListeners`,
-  #415), and the selection the cancelled drag brings back reaches no host listener; no delivery
-  calls a listener after `destroy()` or one an earlier listener of it unsubscribed
-  (`destroy-from-listener.test.ts`). A label or description
+  `elements.reveal` or an import's clear calls once that call has returned (the kit's
+  `SelectionListeners` of `@miragon/modeler-diagram-js`, #415), and the selection the cancelled
+  drag brings back reaches no host listener; no delivery calls a listener after `destroy()` or one
+  an earlier listener of it unsubscribed (`CmGestureCancel.browser.test.ts`). A label or description
   commit at a press is such
   a command: the import runs once the press has returned and ends the drag the press started, as
   every accepted import ends a running gesture (contract L1). The import reopens the
   label editor (its element selected again) on the element with the same id, and the imports that
   waited for an action reopen those two menus there; a later import closes them. The `Modeler`'s
   own synchronous `importDocument` leaves the drop to finish instead. Pinned by
-  [`import-cancels-gesture.test.ts`](packages/renderer/test/browser/import-cancels-gesture.test.ts)
-  and
-  [`import-waits-for-user-action.test.ts`](packages/renderer/test/browser/import-waits-for-user-action.test.ts).
+  [`CmGestureCancel.browser.test.ts`](packages/renderer/test/browser/CmGestureCancel.browser.test.ts).
   Both factories expose the 1.5 surfaces: `interaction` (true from a gesture's start, the first
   move past the threshold or a palette create's preview, until its drop or cancel; false for an
   armed tool and a pan; always false on the viewer) and `appearance` (`themes` is
-  `CONTEXT_MAPS_THEMES`, `["light"]`, from `theme/themes.ts`, which both apps and the VS Code
-  theme bridge re-export through their `src/themes.ts`; `set` writes `data-cd-theme` and
+  `CONTEXT_MAPS_THEMES`, `["light"]`, the themes of the notation's descriptor
+  (`contextMapsNotation.themes`), which both apps and the VS Code theme bridge read too; `set` writes `data-cd-theme` and
   `data-cd-kontrast="hoch"` on the diagram's container, which carries `color: var(--cd-ui-text)`
   so no colour of the page shows through). Pinned by
-  [`contract-surfaces.test.ts`](packages/renderer/test/browser/contract-surfaces.test.ts), which
+  [`CollaborativeContextMaps.browser.test.ts`](packages/renderer/test/browser/CollaborativeContextMaps.browser.test.ts), which
   checks them as the kit's 1.5 cases do.
   A host's view change (`setViewState`, a fit) never commits an open editor,
   `elements.bounds(id)` gives an element's live box and `contentBounds()` (also on every
@@ -136,9 +136,10 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   skin, zoom panel and keys, fit, legend slot, problems pill, status box, empty-file hint), the web
   app on the `web` host (the same plus File group, Share, legal line, toasts, problems list, start
   screen and drop zone; `index.html` gets the mode markup of `webHeadMarkup` from the Vite config). Neither app has a
-  stylesheet or chrome markup of its own. `connectDiagramJs(shell, …, { modeler, isEmpty })` fits
-  to the renderer's `contentBounds()`: the webview passes its contract instance, the web app its
-  `Modeler`; neither computes bounds of its own. The renderer **never imports the shell** (ESLint
+  stylesheet or chrome markup of its own. Both fit to the renderer's `contentBounds()`: the
+  webview through `connectDiagramJs(shell, …, { modeler, isEmpty })` with its contract instance,
+  the web app through the shell's `startWebModeler`, whose canvas (`MapCanvas`) hands on its
+  `Modeler`'s; neither computes bounds of its own. The renderer **never imports the shell** (Oxlint
   and dependency-cruiser enforce it); it hands the chrome structurally typed parts: `contextMapMenu`,
   `contextMapShortcuts` (the groups of the "Keyboard shortcuts…" dialog as data),
   `createTitleDialog`, `renderLegend`, the `cmReadOnly` canvas lock,
@@ -146,16 +147,17 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   `cmPalette: { freeArea }`), `fitOnImport` and `undoRedoKeys: false` for hosts that own the
   history. `cmLegendModule` (closed at first on every canvas size; a host's `setOpen()` restores a
   stored state) and the renderer's own palette rules stay for hosts that embed the renderer without
-  the shell. So does `palette/CmPaletteToolbar` (#433, a port of Value Chain's `VcPaletteToolbar`:
+  the shell. So does `palette/CmPaletteToolbar` (#433, the kit's `PaletteToolbar` of
+  `@miragon/modeler-diagram-js`:
   `role="toolbar"`, the roving tab stop and its keys, `aria-pressed`, `aria-keyshortcuts`, the
   palette moved ahead of the canvas `<svg>`, so a test finds the canvas with `:scope > svg`, and
   a `palette.trigger` veto under the `cmReadOnly` lock, #463, with `aria-disabled` while its marks
   show: `setReadOnly(true, { delayMs })` locks at once and shows them after the delay, as the
   shell's does, guide §13.5, #484); it does nothing where `modelerShell` is registered or a chrome
   marks the palette `data-chrome="palette"`
-  (`palette-without-shell.test.ts`), and leaves a key on a hidden or inert palette to the page
-  (`isKeyOnHiddenTarget`, `hidden-chrome-keys.test.ts`). `palette/CmPaletteTooltip` (#457, a port
-  of `VcPaletteTooltip`) is diagram-js's `paletteTooltip` replaced by guide §5.6's, below the
+  (`CmPaletteToolbar.browser.test.ts`), and leaves a key on a hidden or inert palette to the page
+  (`isKeyOnHiddenTarget`, `CmPaletteToolbar.browser.test.ts`). The kit's `PaletteTooltip` (#457) is
+  diagram-js's `paletteTooltip` replaced by guide §5.6's, below the
   island; the shell's `shellModule` replaces it in turn, and a palette another chrome skins keeps
   diagram-js's place right of the entry. `CmPaletteProvider` releases the lasso whenever its
   waiting drag goes, and Enter or Space on the armed lasso puts it down (#458, #462, as Team
@@ -165,7 +167,7 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   `{ fileKeys: true }` (Cmd/Ctrl+O and S). The shell puts its zoom and fit keys at the top of the
   View group and drops the renderer's own View rows for them. A host without a mounted shell shows
   the same groups with the shell's standalone `showShortcutsDialog`: the renderer has no
-  shortcuts dialog of its own since 0.9.0 (#261), which `chrome.test.ts` pins for its exports and
+  shortcuts dialog of its own since 0.9.0 (#261), which `shortcuts.browser.test.ts` pins for its exports and
   its stylesheet.
   Both apps rasterise the renderer's `saveSVG()` with `svgToPng` of
   `@miragon/modeler-shell/export`: 2×, on `MIRAGON.grau` (guide §10.7, `hell['--cd-ui-grund']`;
@@ -173,16 +175,17 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   Geist faces. The webview can't fetch its font files (the CSP has no `connect-src`), so
   `apps/ide-editor/src/io.ts` passes the five Geist subsets as `data:` URLs: esbuild inlines the
   `?dataurl` imports with the plugin in `apps/ide-editor/esbuild.mjs`, the webview test page's Vite config
-  (`e2e/webview/vite.config.ts`) with `?inline`, and `test/webviewBundle.test.ts` counts the five in
+  (`e2e/webview/vite.config.ts`) with `?inline`, and `test/main.test.ts` counts the five in
   the shipped bundle. When Geist can't be embedded the PNG still comes out, in the system font: the
   web app shows a warning toast, the webview sets `fontFallback` on its `export` and `pngResponse`
   messages and the host shows a warning notification (after the export, or after the save of a
   `.cm.png`). The webview's faces are data: URLs, so no request can be blocked to provoke the
   fallback there: the e2e cases break the page's `XMLSerializer` after `saveSVG`
-  (`failFontEmbeddingOfNextExport`), and `apps/ide-editor/test/io.test.ts` and `cmPngEditorProvider.test.ts` pin
+  (`failFontEmbeddingOfNextExport`), and `apps/ide-editor/test/io.test.ts` and `CmPngEditorProvider.test.ts` pin
   the flag and the notices. A rejection shows the app's own text, never the rejection's message (guide §2). The
   `.cm.png` editor's image goes through the same `svgToEmbeddedPng`, which inserts the map's tEXt
-  chunk into the shell's PNG as before (`png.ts`).
+  chunk into the shell's PNG as before (`EMBED_KEYWORD`, `pngInsertText` and `pngExtractText` of
+  the schema model).
 - **Kit.** `e2e/` runs the shell's conformance kit against the real webview in the shell's VS Code
   stub (project `vscode-webview`, served from `e2e/webview/`; the inspector and `canvasMenuAction`
   are absent: VS Code's own File menu opens and saves, and the Model group holds only the "Map
@@ -197,8 +200,10 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   [`mapEditor.ts`](apps/vscode/src/mapEditor.ts) registers it with `registerModelerEditor` of
   `@miragon/modeler-shell/vscode/extension` (sync, echo suppression, minimal line edits, undo
   through the document, "Insert example", the problems pill, a refused edit shown as the document
-  again), handing it `withExampleInserted`, the findings of `problems.ts` (with its scanner for a
-  text too deep for jsonc-parser) as `diagnostics.refresh` and `clear`, the export, and an
+  again), handing it the descriptor's `withExampleInserted`, `MapDiagnostics` (the shell's
+  `NotationDiagnostics` on `contextMapsNotation`, whose findings carry their ranges and codes; the
+  schema model's notation entry scans a text too deep for jsonc-parser) as `diagnostics.refresh`
+  and `clear`, the export, and an
   `onDidOpen` that reports the panel to `ActivePanels`. The `.cm.png` editor
   (`CmPngEditorProvider.ts`, a binary custom document with its own undo, save and backup) stays
   outside the plumbing (#170), reports to the same `ActivePanels` and speaks the same messages.
@@ -244,7 +249,7 @@ VS Code smoke driver; keep `playwright-core` equal to the root `playwright`.
 
 | Package                              | Purpose                                                                      | DOM |
 | ------------------------------------ | ---------------------------------------------------------------------------- | --- |
-| `@miragon/context-maps-schema-model` | Types, the notation spec, Zod validation, migrations, JSON serialization     | no  |
+| `@miragon/context-maps-schema-model` | Types, the notation spec, Zod validation, JSON serialization; `./notation`   | no  |
 | `@miragon/context-maps-cml`          | Context Mapper CML ↔ document (parse and serialize)                          | no  |
 | `@miragon/context-maps-renderer`     | diagram-js viewer/modeler, the collaborative-modeler contract, import/export | yes |
 | `apps/webapp`                        | Vite demo editor on the modeler shell (web host)                             | yes |
@@ -253,8 +258,45 @@ VS Code smoke driver; keep `playwright-core` equal to the root `playwright`.
 
 **P1, the DOM boundary:** the DOM-free packages (`schema-model`, `cml`) must **never** import
 `diagram-js`/DOM libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`). Enforced
-twice, by ESLint (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`, so a
+twice, by Oxlint (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`, so a
 violating import fails `npm run context-maps lint` and `npm run context-maps depcruise`.
+
+## Architecture
+
+The modeler meets every rule of the suite's [architecture rules](../../docs/architecture/rules.md)
+with no exception: keep it that way. What it looks like:
+
+- The schema model's data is read-only; `ContextMap.of(document)` carries the thirteen rules
+  (`validate()`). Every parse issue has a code (`PARSE_ISSUE_CODES`); a rule's finding keeps its
+  rule as its code. An id is checked where a document is parsed (reserved and repeated ids); the
+  renderer's `importDocument` takes any `CmDocument`, parsed or not, so `CmImporter` checks the
+  ids again with `reservedIdProblem` before it clears the canvas.
+- The schema model's `./notation` entry is the `NotationDescriptor` (`contextMapsNotation`): names,
+  the suffixes, the themes, the example, `newModelText`, the merge, the findings with their ranges
+  and the outline. It sits in the schema model, not in the CML package, since a `.cm` file is JSON
+  the schema model reads and writes. Hosts take what they know of the notation from there, never
+  from the renderer. The kit's case that wants an inserted example to start with the text it went
+  into is pinned failing in `test/notation/index.test.ts`: a map is one JSON object.
+- The renderer stands on `@miragon/modeler-diagram-js` (the lock, the toolbar and its tooltip, the
+  free area, the property command, the key scope, the contract adapter's parts). Its folders stand
+  in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs): theme and model ← draw
+  ← the services (io, modeling, rules, …) ← keyboard, legend, chrome and validation ← label editing
+  ← connect handles, context pad and palette ← viewer ← collaborative. A folder is used through its
+  `index.ts`; a new folder needs its place in a layer. Only `CmModeling` writes an element's
+  properties, with one method per intent.
+- The web app is the shell's `startWebModeler` around `MapCanvas` (`apps/webapp/src/map-canvas.ts`,
+  the renderer's `Modeler`): "Import…" reads Context Mapper's `.cml` (`importFileTypes`), the
+  problems list shows what the last import skipped beside the map's live findings, each placed on
+  its relationship's ends (`problems: "import-and-live"`, a finding's `location`), the link keeps
+  its `#d=` LZ form (`MapLinkCodec`, cleared past 30,000 characters with `link.longestHash`), and
+  the browser's copy its key `cm-modeler:document:v1` (`BrowserMapStore`, which keeps a copy it
+  cannot open). The e2e suite reaches the apps through their exports and the shell's shipped-bundle
+  helpers; its webview and Orca test pages are the shell's `VsCodeWebviewTestPage` and
+  `OrcaEditorTestPage` (documents `example`, `empty`, `blank`), which the specs open through the
+  shell's `VsCodeWebviewPage` and `OrcaPage`.
+- Every function has an owner (C11), and no class is a bag of static members, private ones included (`encapsulation/no-static-only-class`): what was a helper next to a class is its `static #` method, a helper several classes share is an instance that holds what its functions had in common, and only an entry, a published export, stands free and delegates. The schema model reads and writes through `DocumentParser` (`new DocumentParser(input).parse()`), `DocumentSerializer` (the document it writes) and `PngFile` (the bytes of one PNG), its notation through `ContextMapMerge` (`new ContextMapMerge(lastSynced, external, draft).merged()`), `ExampleMap` (an instance around the bundled example) and `MapProblems` (`new MapProblems(text).all()`); the CML package through `CmlParser` (the text it reads) and `CmlSerializer` (the document and the CML name of each context). The renderer's draw folder shares `LucideIcon` (`new LucideIcon("x").chrome()`), `MarkupWriter`, the one `CANVAS_TEXT` measure, `ContextLayout` (`new ContextLayout(context).drawnSpan()`, and the static `teamRow`), `EndRoleChips` (the layout of one end, `EndRoleChips.at(…)`), `ContentBounds` and `RelationshipColours` (the colours of one mark, `new RelationshipColours("OHS").markFill()`, with `ContextColours.readableText`), and draws the palette glyphs in `PaletteIcons` (around its markup writer); `CollaborativeMount` mounts the contract and keeps its state in private fields, `ContextMapMenu` (the host's actions) and `ContextMapShortcuts` (the chrome and its keys) build the chrome's parts, and `MapTitleDialog` extends `ModalChromeDialog`, the native dialog with the chrome, its spec and the `<dialog>` it builds; `CmContextPadProvider` hands its popup menus to `PadMenus` and its description card to `PadPrompt`, and `new CanvasFocus(canvas)` and `CmFreeArea` (a `CanvasFreeArea` with the palette's insets) hold what the keyboard and the palette shared. The apps' helpers live in `ContextMapCommands` (`new ContextMapCommands(panels).register()`), `MapExporter` (`new MapExporter(uri).toFile(message)`), `MapEditor` (`new MapEditor(panels, diagnostics).register(context)`), `CmlImport` and `HostRequests` (VS Code), `MapFindings` (`new MapFindings(document).all()`) and `LegendPreference` (web app), `EmbeddedMap` (`new EmbeddedMap(svg, text).toPng()`, IDE editor) and `ContextMapRefusals` (Confluence).
+- The sources stay within complexity 25, 100 lines per function, 500 lines per file and four parameters, with no ceiling; a constructor didi injects by position keeps its parameters behind `// oxlint-disable-next-line max-params`. Comments say why, not what.
+- Every test is named after the file it tests (T1), one unit and one browser test per file: a renderer browser test is `<File>.browser.test.ts` in `test/browser`, the tests of one file merged into it with a `describe` per former test. Drift tests end in `.sync.test.ts` (the format page, the peer dependencies, the manifest's and the bundle's contributions, the third-party notices), and the notation's tests sit in the schema model's `test/notation/`.
 
 ## Commands
 
@@ -263,7 +305,7 @@ violating import fails `npm run context-maps lint` and `npm run context-maps dep
   mode markup and licence comment in the bundle) · `npm run context-maps build:vscode`
 - `npm run context-maps build:orca`: the Orca plugin into `apps/orca/plugin/` (the editor
   definition the VS Code webview mounts too, `createContextMapEditor` in `apps/ide-editor/src/editor.ts`, on
-  `orcaEditorHost` with `mergeContextMapText`, see the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#orca-plugins)) ·
+  `orcaEditorHost` with `contextMapsNotation.merge`, see the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#orca-plugins)) ·
   `npm run context-maps test:orca:docker`: the plugin in a real Orca in a Linux container; the e2e
   project `orca-editor` runs it in the shell's Orca stub
 - `npm run context-maps dev:webapp` (alias: `npm run context-maps dev`) serves the webapp via
@@ -287,12 +329,15 @@ violating import fails `npm run context-maps lint` and `npm run context-maps dep
   [`CONTRIBUTING.md`](CONTRIBUTING.md))
 - `npm run notices -w modelers/context-maps/apps/vscode`: regenerate
   `apps/vscode/THIRD_PARTY_NOTICES.md` (a unit test fails when it is stale)
-- `npm run context-maps typecheck` · `npm run context-maps lint` (ESLint + typecheck)
+- `npm run context-maps typecheck` · `npm run context-maps lint` (Oxlint + typecheck)
 - `npm run context-maps format`: Prettier · `npm run context-maps depcruise`: check the module
   graph
 
-The packages are consumed from **source** (Vite/esbuild/tsconfig aliases), so neither the apps nor
-the tests need a prior package build; `npm run context-maps build` is for publishing the libraries.
+The packages are consumed from **source** (Vite/esbuild/tsconfig aliases), so the apps' bundles
+and the unit and browser tests need no prior package build. Code that Node loads does: the web
+app's Vite config reads the notation's themes from the schema model's `dist`, and the e2e suite the
+renderer's `./shortcuts` entry, so run `npm run context-maps build` before `dev:webapp`,
+`build:webapp` and `test:e2e` (CI and Netlify do).
 How the packages and the extension (`miragon-gmbh.context-maps-modeler`) are released is in the
 suite's [docs/ci-and-releases.md](../../docs/ci-and-releases.md).
 
@@ -306,6 +351,6 @@ suite's [docs/ci-and-releases.md](../../docs/ci-and-releases.md).
   [`.claude/rules/package-json-fixed-versions.md`](.claude/rules/package-json-fixed-versions.md).
   The exception is `peerDependencies`: the libraries a host shares (`zod`, `diagram-js`, `didi`,
   `tiny-svg`) are caret-ranged peers, mirrored by exact devDependencies and pinned exactly by the
-  apps. [`peer-dependencies.test.ts`](packages/renderer/test/peer-dependencies.test.ts) checks that
+  apps. [`peer-dependencies.sync.test.ts`](packages/renderer/test/peer-dependencies.sync.test.ts) checks that
   every range admits its devDependency, the apps' pins and what the other peers require.
 - Contributor notes for this modeler in [`CONTRIBUTING.md`](CONTRIBUTING.md).

@@ -1,3 +1,4 @@
+import { LazyCanvasContext } from "@miragon/modeler-diagram-js";
 import { FONT } from "./styles.js";
 
 /** The average glyph advance as a share of the font size, for an environment without a canvas. */
@@ -9,22 +10,25 @@ export interface TextStyle {
   letterSpacingEm?: number;
 }
 
-let measureContext: CanvasRenderingContext2D | null | undefined;
+const measuringCanvas = new LazyCanvasContext();
 
-/**
- * The advance width of `text` at zoom 1. A canvas measures it, not the SVG: Chromium lays SVG text
- * out at the scaled font size, so a width read from the drawing would change with the zoom.
- */
-export function textWidth(text: string, style: TextStyle): number {
-  if (measureContext === undefined) {
-    measureContext =
-      typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+/** Text in one style, measured as the canvas draws it. */
+export class TextMetrics {
+  constructor(private readonly style: TextStyle) {}
+
+  /**
+   * The advance width of `text` at zoom 1. A canvas measures it, not the SVG: Chromium lays SVG text
+   * out at the scaled font size, so a width read from the drawing would change with the zoom.
+   */
+  width(text: string): number {
+    const style = this.style;
+    const measureContext = measuringCanvas.get();
+    const characterCount = Array.from(text).length;
+    const letterSpacing = (style.letterSpacingEm ?? 0) * style.fontSize * characterCount;
+    if (!measureContext) {
+      return characterCount * style.fontSize * ESTIMATED_CHARACTER_WIDTH + letterSpacing;
+    }
+    measureContext.font = `${style.fontWeight} ${style.fontSize}px ${FONT.family}`;
+    return measureContext.measureText(text).width + letterSpacing;
   }
-  const characterCount = Array.from(text).length;
-  const letterSpacing = (style.letterSpacingEm ?? 0) * style.fontSize * characterCount;
-  if (!measureContext) {
-    return characterCount * style.fontSize * ESTIMATED_CHARACTER_WIDTH + letterSpacing;
-  }
-  measureContext.font = `${style.fontWeight} ${style.fontSize}px ${FONT.family}`;
-  return measureContext.measureText(text).width + letterSpacing;
 }

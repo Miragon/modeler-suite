@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  VSCODE_COLOR_THEMES,
-  WEBVIEW_THEME_BODY_CLASSES,
-  describeAppearance,
-  expectedWebviewAppearance,
-  webviewBodyClasses,
-  workbenchThemeClass,
-} from "./themes.js";
+import { ThemeAppearance, VSCODE_COLOR_THEMES } from "./themes.js";
+import { VsCodeThemeKind, WEBVIEW_THEME_BODY_CLASSES } from "../vscode-theme-kind.js";
 
 describe("VSCODE_COLOR_THEMES", () => {
   it("are VS Code's four default themes, one per color theme kind", () => {
@@ -24,38 +18,40 @@ describe("VSCODE_COLOR_THEMES", () => {
   });
 });
 
-describe("workbenchThemeClass", () => {
+describe("VsCodeThemeKind.workbenchClass", () => {
   it("is the theme type class of .monaco-workbench", () => {
-    expect([1, 2, 3, 4].map((kind) => workbenchThemeClass(kind as 1 | 2 | 3 | 4))).toEqual([
-      "vs",
-      "vs-dark",
-      "hc-black",
-      "hc-light",
-    ]);
+    expect(
+      [1, 2, 3, 4].map((kind) => VsCodeThemeKind.of(kind as 1 | 2 | 3 | 4).workbenchClass()),
+    ).toEqual(["vs", "vs-dark", "hc-black", "hc-light"]);
   });
 });
 
-describe("webviewBodyClasses", () => {
+describe("VsCodeThemeKind.webviewBodyClasses", () => {
   it("gives High Contrast Light both high-contrast classes, as VS Code does for older extensions", () => {
-    expect(webviewBodyClasses(1)).toEqual(["vscode-light"]);
-    expect(webviewBodyClasses(2)).toEqual(["vscode-dark"]);
-    expect(webviewBodyClasses(3)).toEqual(["vscode-high-contrast"]);
-    expect(webviewBodyClasses(4)).toEqual(["vscode-high-contrast", "vscode-high-contrast-light"]);
+    expect(VsCodeThemeKind.of(1).webviewBodyClasses()).toEqual(["vscode-light"]);
+    expect(VsCodeThemeKind.of(2).webviewBodyClasses()).toEqual(["vscode-dark"]);
+    expect(VsCodeThemeKind.of(3).webviewBodyClasses()).toEqual(["vscode-high-contrast"]);
+    expect(VsCodeThemeKind.of(4).webviewBodyClasses()).toEqual([
+      "vscode-high-contrast",
+      "vscode-high-contrast-light",
+    ]);
   });
 
   it("are sorted and among the classes the driver reads", () => {
     for (const kind of [1, 2, 3, 4] as const) {
-      const classes = webviewBodyClasses(kind);
+      const classes = VsCodeThemeKind.of(kind).webviewBodyClasses();
       expect([...classes].sort()).toEqual(classes);
       for (const name of classes) expect(WEBVIEW_THEME_BODY_CLASSES).toContain(name);
     }
   });
 });
 
-describe("expectedWebviewAppearance", () => {
+describe("VsCodeThemeKind.webviewAppearance", () => {
   it("keeps a light-only modeler light and passes high contrast", () => {
     expect(
-      [1, 2, 3, 4].map((kind) => expectedWebviewAppearance(kind as 1 | 2 | 3 | 4, ["light"])),
+      [1, 2, 3, 4].map((kind) =>
+        VsCodeThemeKind.of(kind as 1 | 2 | 3 | 4).webviewAppearance(["light"]),
+      ),
     ).toEqual([
       { theme: "light" },
       { theme: "light" },
@@ -67,7 +63,7 @@ describe("expectedWebviewAppearance", () => {
   it("follows the theme for a dark-capable modeler", () => {
     expect(
       [1, 2, 3, 4].map((kind) =>
-        expectedWebviewAppearance(kind as 1 | 2 | 3 | 4, ["light", "dark"]),
+        VsCodeThemeKind.of(kind as 1 | 2 | 3 | 4).webviewAppearance(["light", "dark"]),
       ),
     ).toEqual([
       { theme: "light" },
@@ -80,8 +76,10 @@ describe("expectedWebviewAppearance", () => {
 
 describe("describeAppearance", () => {
   it("names the theme and the contrast", () => {
-    expect(describeAppearance({ theme: "dark" })).toBe("dark");
-    expect(describeAppearance({ theme: "light", kontrast: "hoch" })).toBe("light, hoch");
-    expect(describeAppearance(undefined)).toBe("no data-cd-theme");
+    expect(new ThemeAppearance({ theme: "dark" }).describe()).toBe("dark");
+    expect(new ThemeAppearance({ theme: "light", kontrast: "hoch" }).describe()).toBe(
+      "light, hoch",
+    );
+    expect(new ThemeAppearance(undefined).describe()).toBe("no data-cd-theme");
   });
 });

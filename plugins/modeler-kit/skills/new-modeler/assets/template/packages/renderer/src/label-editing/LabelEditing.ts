@@ -2,10 +2,10 @@ import type Canvas from 'diagram-js/lib/core/Canvas';
 import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type { Injector } from 'didi';
-import { isNodeShape, type NodeShape } from '../model/di-types.js';
-import type DomainModeling from '../modeling/DomainModeling.js';
-import { FONT } from '../draw/styles.js';
-import { isKeyOnHiddenTarget } from '../keyboard/CanvasKeys.js';
+import { isNodeShape, type NodeShape } from '../model/index.js';
+import type { DomainModeling } from '../modeling/index.js';
+import { FONT } from '../draw/index.js';
+import { isKeyOnHiddenTarget } from '@miragon/modeler-diagram-js';
 
 /** A label edit open right now: the element's id and the text typed so far, not yet committed. */
 export interface OpenLabelEdit {
@@ -34,6 +34,7 @@ export default class LabelEditing {
   private suspended: OpenLabelEdit | undefined;
   private resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     eventBus: EventBus,

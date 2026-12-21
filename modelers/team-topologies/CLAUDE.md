@@ -31,16 +31,18 @@ unlayered.
 `apps/vscode/src/tokens.sync.test.ts` pins the shell's sizes (`SHELL`) to the JSON's `shell` group.
 
 **Chrome:** both apps run on [`@miragon/modeler-shell`](../../packages/shell/README.md):
-the VS Code webview on its IDE host, the web app on its web host. Shared: menu, palette skin, zoom
+the VS Code webview on its IDE host, the web app on the shell's `startWebModeler` (`./web`) around
+a `TopologyCanvas` (`apps/webapp/src/topology-canvas.ts`). Shared: menu, palette skin, zoom
 panel and keys, fit, problems pill, status box, empty-file hint, legend and inspector slots, the
 Keyboard shortcuts dialog, the PNG export,
 `themes: ["light"]` until the shared dark mode (VS Code: theme bridge and the hint's "Insert
 example"; web: the hint after "New diagram" without it, Share as primary action, legal line,
 toasts, problems list, start screen, drop zone and the head markup from `vite.config.ts`). The
-themes are one constant, the renderer's `TEAM_TOPOLOGIES_THEMES` in
-[`packages/renderer/src/theme/themes.ts`](packages/renderer/src/theme/themes.ts), which both apps,
-the extension's theme bridge and the contract's `appearance.themes` read (the extension host and
-the web app's Vite config import the module by its path: it has no runtime imports). The
+themes are one list, `themes` of the notation's descriptor (`teamTopologiesNotation` of
+`@miragon/team-topologies-schema-model/notation`), which both apps, the extension's theme bridge
+and the contract's `appearance.themes` read; the renderer's `TEAM_TOPOLOGIES_THEMES` is that list
+(the web app's Vite config reads the descriptor from the schema model's `dist`, so the web app's
+`build` and `dev:app` build the schema model first). The
 renderer implements the canvas rules it asks for (keyboard creation, the `ttReadOnly` lock, no zoom
 keys, `undoRedoKeys: false` in VS Code) and the `@miragon/modeler-api` contract
 (`createCollaborativeModeler`, with the 1.5 surfaces `interaction` and `appearance`; an `importText`
@@ -50,7 +52,7 @@ append, a keyboard create, a label commit or any other command, or the start of 
 input goes on with the diagram (after a drag's init, start, drop, cancel or cleanup, or a command)
 tears the diagram down once that handler has returned (`tearDownAfterHandler`, #346, #380, #373),
 one from the selection listener that `elements.reveal` or an import's clear calls once that call
-has returned (`selectionListeners`, #415), the selection the cancelled drag brings back reaches no
+has returned (the kit's `SelectionListeners`, #415), the selection the cancelled drag brings back reaches no
 host listener, and no delivery calls a listener after `destroy()` or one an earlier listener of it
 unsubscribed; its
 conformance kit and the 1.5 cases the kit plans run in `npm run team-topologies test:browser`). The
@@ -61,7 +63,8 @@ The text editor's document plumbing is the shell's too:
 [`diagramEditor.ts`](apps/vscode/src/diagramEditor.ts) registers the `.tt`/`.ttm.json` editor with
 `registerModelerEditor` of `@miragon/modeler-shell/vscode/extension` (sync, echo suppression,
 minimal line edits, undo through the document, "Insert example", the problems pill), handing it
-`withExampleInserted`, the Problems view's diagnostics with their errors and warnings, the export
+`withExampleInserted`, the Problems view's diagnostics (the shell's `NotationDiagnostics` on the
+descriptor's findings, errors and warnings with their codes), the export
 and the save participant that has the webview commit a field still being typed in (`flush`, then
 the edits it queued) before VS Code saves. The webview's half is `connectDocumentSync`, which the
 `.tt.png` editor ([`TtPngEditorProvider.ts`](apps/vscode/src/TtPngEditorProvider.ts), a binary
@@ -71,7 +74,7 @@ the two), and sends the Command Palette commands to the focused diagram of eithe
 options that need no `vscode` live in
 [`diagramEditorOptions.ts`](apps/vscode/src/diagramEditorOptions.ts), which the e2e page also
 registers against the shell's host stub (`?host`, `e2e/tests/vscode/document-sync.spec.ts`); the
-unit tests run the extension against the same stub (`apps/vscode/src/vscodeHost.test-support.ts`).
+unit tests run the extension against the same stub (`apps/vscode/src/__mocks__/vscode.ts`).
 A canvas change VS Code refuses (a file opened read-only) goes back on the canvas, and the
 plumbing counts the problems after every change, the canvas's own edits included.
 
@@ -83,18 +86,21 @@ The official strokes below the guide's 3:1 for non-text elements on the canvas g
 accepted exception (decided 2026-10-24 in #94). The guide records it in §10.6 since release
 1.22.0. It also covers the notation's own icons, which
 draw the same strokes on the chrome's surfaces in the palette and the legend.
-[`packages/renderer/src/draw/notation-contrast.test.ts`](packages/renderer/src/draw/notation-contrast.test.ts)
-checks every notation colour pair (label text at least 4.5:1 on its fill, structural strokes at
-least 3:1 on the canvas ground) and lists exactly the exempt official strokes, so a new colour
-cannot slip below unnoticed. Under `data-cd-kontrast="hoch"` each exempt stroke lies on an underlay
-in `--cd-ui-kontur` (decided in #213, guide §10.6 since release 1.27.0): the element's fill carries
-it as a 2px wider stroke with the class `cd-c-unterleger-hoch` of `cd-canvas.css`, and the contour
-is drawn above it ([`draw/underlay.ts`](packages/renderer/src/draw/underlay.ts)), on the canvas and
-in the icons of palette, legend and inspector (`draw/palette-icons.ts`). Without high contrast and
-in the export (which drops every `cd-c-*` class) the underlay is `stroke: none`; a stroke the user
-set gets none. The same test checks that the renderer and the icons underlay exactly the exempt
-strokes and that each reaches 3:1 on its underlay. The design system covers everything else (chrome,
-typography, accent/selection, neutrals, the app icon).
+The notation's contrast tests check every notation colour pair against the vendored tokens: label
+text at least 4.5:1 on its fill in `draw/label-layout.test.ts`, structural strokes at least 3:1 on
+the canvas ground in
+[`packages/renderer/src/draw/underlay.test.ts`](packages/renderer/src/draw/underlay.test.ts), which
+lists exactly the exempt official strokes (`packages/renderer/test/support/notation-contrast.ts`
+keeps them and the tokens for all three tests), so a new colour cannot slip below unnoticed. Under
+`data-cd-kontrast="hoch"` each exempt stroke lies on an underlay in `--cd-ui-kontur` (decided in
+#213, guide §10.6 since release 1.27.0): the element's fill carries it as a 2px wider stroke with
+the class `cd-c-unterleger-hoch` of `cd-canvas.css`, and the contour is drawn above it
+([`draw/underlay.ts`](packages/renderer/src/draw/underlay.ts)), on the canvas and in the icons of
+palette, legend and inspector (`draw/palette-icons.ts`). Without high contrast and in the export
+(which drops every `cd-c-*` class) the underlay is `stroke: none`; a stroke the user set gets none.
+`underlay.test.ts` checks that the renderer underlays exactly the exempt strokes and that each
+reaches 3:1 on its underlay, `draw/palette-icons.test.ts` the same for the icons. The design system
+covers everything else (chrome, typography, accent/selection, neutrals, the app icon).
 
 ## Packages
 
@@ -103,16 +109,16 @@ The workspaces are `packages/*`, `apps/*` and `e2e` of this folder. Internal
 still links them to the local workspace); how a release keeps them in step is in the suite's
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md).
 
-| Package                                 | Purpose                                                                                        | DOM |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------- | --- |
-| `@miragon/team-topologies-schema-model` | Types, the notation spec, Zod validation, migrations, JSON serialization                       | no  |
-| `@miragon/team-topologies-renderer`     | diagram-js bootstrap, renderer, viewer/modeler, import/export, CSS, menu, legend rows, dialogs | yes |
-| `@miragon/team-topologies-ui` (private) | the React inspector for the chrome's inspector slot                                            | yes |
-| `apps/webapp`                           | Vite demo editor on the modeler shell's web host                                               | yes |
-| `apps/vscode`                           | VS Code extension: custom editor for `.tt`/`.ttm.json`                                         | yes |
+| Package                                 | Purpose                                                                                                                               | DOM |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| `@miragon/team-topologies-schema-model` | Types, `Topology`, the notation spec, Zod validation, migrations, JSON serialization, the PNG embedding; `./notation`: the descriptor | no  |
+| `@miragon/team-topologies-renderer`     | diagram-js bootstrap, renderer, viewer/modeler, import/export, CSS, menu, legend rows, dialogs                                        | yes |
+| `@miragon/team-topologies-ui` (private) | the React inspector for the chrome's inspector slot                                                                                   | yes |
+| `apps/webapp`                           | Vite demo editor on the modeler shell's `startWebModeler`                                                                             | yes |
+| `apps/vscode`                           | VS Code extension: custom editor for `.tt`/`.ttm.json`                                                                                | yes |
 
 **P1, the DOM boundary:** the DOM-free package (`schema-model`) must **never** import `diagram-js`/DOM
-libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`). Enforced twice, by ESLint
+libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`). Enforced twice, by Oxlint
 (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`, so a violating import
 fails `npm run team-topologies lint` and `npm run team-topologies depcruise`.
 
@@ -139,8 +145,53 @@ The `ui` package is consumed from source only (no build, not published). It hold
 `@miragon/team-topologies-ui/ui.css` (role aliases, buttons, fields, the inspector's content; where
 it sits is the host's), and must never import from `apps/**`; `schema-model` and `renderer` must
 never import it. No package imports `@miragon/modeler-shell`: only the apps mount it (all enforced
-by `dependency-cruiser`, the shell ban also by ESLint, so the pre-commit hook catches it;
+by `dependency-cruiser`, the shell ban also by Oxlint, so the pre-commit hook catches it;
 `schema-model` takes only types from `@miragon/modeler-api`).
+
+## Architecture
+
+The modeler follows the suite's [architecture rules](../../docs/architecture/rules.md) with no
+exception: every break counts. What it looks like:
+
+- The schema model's data is read-only; `Topology` (`Topology.of(document)`) reads the teams of a
+  type, the teams an interaction lies on and the annotations whose connector the canvas drops,
+  finds the colliding ids and makes a changed diagram. The schema model also holds the PNG
+  embedding of a diagram that the extension host and the IDE editor share.
+- The schema model's `./notation` entry is the `NotationDescriptor` (`teamTopologiesNotation`):
+  names, the suffixes, the themes, the example, `newModelText`, the merge, the findings with their
+  codes and ranges, and the outline. Hosts take what they know of the notation from there, never
+  from the renderer. Its tests run the contract's merge kit and the notation kit but for the case
+  that asks an inserted example to start with the text it went into, which a canonical JSON file
+  cannot do: that case is pinned as failing in `packages/schema-model/test/notation.test.ts`.
+- The renderer builds on `@miragon/modeler-diagram-js` (the edit lock, the palette toolbar and
+  tooltip, the property command, the key scope, the shortcut chips, the contract's plumbing). Its
+  folders stand in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs): theme,
+  model and read-only ← draw ← the services (io, modeling, rules, behaviors, copy-paste, zorder,
+  keyboard, legend, chrome) ← label editing ← context pad and palette ← viewer ← collaborative. A
+  folder is used through its `index.ts`; a new folder needs its place in a layer. Only
+  `TtModeling` writes an element's properties, with one method per intent.
+- No app imports another app's files but the IDE editor's main entry, which sets Zod up for the
+  webview's CSP itself. The extension's diagnostics are the shell's `NotationDiagnostics` on the
+  descriptor; the e2e pages load the apps through their `exports`.
+- The web app is the shell's `startWebModeler` around a `TopologyCanvas` (import and export as the
+  diagram's compact JSON, the file reading and the import warnings, each with its element's label),
+  started by `TopologyWebApp` (`topology-web-app.ts`), which adds what only this app has: the
+  inspector, the title dialog, "Restore previous diagram" and its own keys (`app-keys.ts`: "?",
+  undo and redo from a chrome control, the field Cmd/Ctrl+S left gets the focus back). The shell
+  options keep its behaviour: the `#d=` lz-string link (`LzStringLinkCodec`, `link.longestHash`,
+  `link.keepsBrokenLink`), the browser's copy and the previous diagram under the keys of earlier
+  versions (`BrowserDiagramStore` in `persistence.ts`, which keeps the own diagram while a link
+  shows another until that one is edited), `tabTitle`, `downloadName` (the umlaut-aware
+  `FileName.stem`), `problems: "import-until-removed"` and the app's own words (`texts.ts`).
+- The e2e suite runs on the suite's Playwright preset (`tooling/playwright.mjs`, plus the WebKit
+  project of the webview's focus hand-back cases), its test pages on `VsCodeWebviewTestPage` and
+  `OrcaEditorTestPage`, and its specs reach the hosts through the shell's page objects
+  (`WebAppPage`, `VsCodeWebviewPage`, `OrcaPage`) and kit hooks (`ShortcutsDialog`, `LabelEditor`,
+  `CodeEditor`). What is left in `e2e/tests/support/` is the modeler's own: the diagram's
+  gestures, documents, PNG checks and focus hand-back cases.
+- Every function has an owner (C11): on module level stand only the workspaces' entries (the schema model's factories, `canonicalize`, the PNG embedding; the renderer's `createCollaborativeModeler`, `saveSVG`, the palette icons, the type guards, `diagramMenu`, `createTitleDialog`; `makeRoomForLegend`), which delegate to a class or are a few lines alone, and the ui package's components and hooks. No class is a bag of static methods (`encapsulation/no-static-only-class`, which counts `static #private` members too): each holds what its functions had in common, given to its constructor. The schema model's work is `Topology` (`parse`, `empty`, `text`, `idProblems`) over `new DocumentParser(input).result()` and `new DocumentIdRules(document).problems()`, `new NewTopology(title).text()`, `DocumentCanonicalizer` on a `CanonicalCopier`, `new PngTextChunks(png)` (`withText`, `text`), `new TextProblems(text).all()`, `new ExampleInsertion(text).result()` and `new TopologyMerge(lastSynced, external, draft).result()`. The renderer's draw folder has `Colour` (an opaque hex colour: `Colour.ofHex(text)?.contrastWith(other)`), `new Underlay(templateStroke).carriesContour(ownStroke)`, `new LabelPlacement(element)` (`layout`, `textBox`), `TextMetrics`, a `PalettePreview` of a shape with its paint and `new IconMarkup(icon).svg(options)`; the chrome a `ModalDialog` that is the dialog itself and `DiagramMenuGroups` over the menu's actions; the io folder an `SvgSnapshot` of the canvas; the collaborative folder `CollaborativeMount`, `InteractionTracker` and `UserActions`; a helper of one class is its static method. Other instances in the same way: `new CanvasFocus(canvas).handBack(event)`, `new TextMetrics(style)`, `new Gesture(dragContext)`, the ui's `new ImeKeyPress(event)` and `new SelectionGlide(canvas)`; a factory that kept state in closures is a class (`CollaborativeMount` with the contract's surfaces as its members, `InteractionTracker` and `UserActions` listening from their constructors, `TtKeyboard`'s key handlers as its methods). The web app reads files with `new TopologyFile(file)`, names them with `new FileName(title).stem()` and its tab with `TabTitle`, keeps the legend's state in a `LegendPreference`; the IDE editor embeds the document with `new EmbeddedDocument(svg, text)`; the extension exports with `new ImageExport(uri).save(message)`, its commands are `new TopologyCommands(panels).register()`, its text editor `new TopologyDiagramEditor(context, diagnostics).register()` with a `WebviewFlushes` per webview, and the webview answers the host with `HostAnswers` on the mounted editor and reads the old legend key with `new LegacyWebviewState(api)`.
+- Sizes: the sources stay within complexity 25, 100 lines per function, 500 per file and four parameters without a ceiling. More parameters become one object with `readonly` fields (`GlyphFrame` and `OutlinePaint` in the renderer, `ViewboxFit` in `TtViewport`); the constructors didi injects by position keep theirs behind `oxlint-disable-next-line max-params`.
+- Every test is named after the file it tests (T1), one unit and one browser test per file. The renderer's browser tests sit in `packages/renderer/test/browser/` as `<file>.browser.test.ts` (`Modeler`, `CollaborativeTeamTopologies`, `TtBaseViewer`, `user-actions`, `TtPaletteToolbar`, which also holds diagram-js's hover tooltip that comes with the palette module, …; `conformance.browser.test.ts` is the contract's kit). The notation contrast checks are `draw/label-layout.test.ts`, `draw/underlay.test.ts` and `draw/palette-icons.test.ts`; drift tests end in `.sync.test.ts` (the theme, the tokens, the plugin checker, the release config, the docs' format page, the extension's contributions against what `activate` registers, and third-party notices).
 
 ## Commands
 
@@ -148,8 +199,8 @@ by `dependency-cruiser`, the shell ban also by ESLint, so the pre-commit hook ca
   `npm run team-topologies build:webapp` · `npm run team-topologies build:vscode`
 - `npm run team-topologies build:orca`: the Orca plugin into `apps/orca/plugin/` (the editor
   definition the VS Code webview mounts too, `createDiagramEditor` in the private workspace
-  `apps/ide-editor`, with the examples, the PNG embedding and the shared esbuild options, on
-  `orcaEditorHost` with `mergeTeamTopologiesText`; released in lockstep, see
+  `apps/ide-editor`, with the PNG export and the shared esbuild options, on `orcaEditorHost` with
+  the descriptor's merge; released in lockstep, see
   the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#orca-plugins)) · `npm run team-topologies test:orca:docker`: the
   plugin in a real Orca in a Linux container; the e2e project `orca-editor` runs it in the shell's
   Orca stub
@@ -180,13 +231,11 @@ by `dependency-cruiser`, the shell ban also by ESLint, so the pre-commit hook ca
   `npm run test:vscode:docker -w @miragon/team-topologies-modeler-workspace -- --env VSCODE_VERSION=1.96.0`.
   When CI runs it is in the suite's [docs/ci-and-releases.md](../../docs/ci-and-releases.md); see
   [`CONTRIBUTING.md`](CONTRIBUTING.md).
-- `npm run team-topologies typecheck` · `npm run team-topologies lint` (ESLint + typecheck)
+- `npm run team-topologies typecheck` · `npm run team-topologies lint` (Oxlint + typecheck)
 - `npm run team-topologies format`: Prettier · `npm run team-topologies depcruise`: check the
   module graph
 
-The packages are consumed from **source** (Vite/esbuild/tsconfig aliases), so neither the apps nor
-the tests need a prior package build; `npm run team-topologies build` is for publishing the
-libraries.
+The packages are consumed from **source** (Vite/esbuild/tsconfig aliases), so the tests need no prior package build. The one exception is the web app's `vite.config.ts`, which reads the schema model's `./notation` entry from its `dist`: the web app's `prebuild` and `predev:app` scripts build the schema model first. `npm run team-topologies build` is for publishing the libraries.
 
 ## Releases
 

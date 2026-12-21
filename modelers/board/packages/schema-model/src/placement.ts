@@ -20,10 +20,18 @@ export const NEW_NODE: Readonly<Record<Exclude<NodeType, "image">, Size>> = {
  */
 export const GROUP_PADDING: Readonly<{ side: number; top: number }> = { side: 32, top: 64 };
 
-const centre = (box: Box): { x: number; y: number } => ({
-  x: box.x + box.width / 2,
-  y: box.y + box.height / 2,
-});
+/**
+ * The middle of a box, which the facing sides compare.
+ */
+class BoxCentre {
+  readonly x: number;
+  readonly y: number;
+
+  constructor(box: Box) {
+    this.x = box.x + box.width / 2;
+    this.y = box.y + box.height / 2;
+  }
+}
 
 /**
  * the two sides that face each other, for an arrow nobody drew. The arrow runs along the axis on
@@ -31,7 +39,7 @@ const centre = (box: Box): { x: number; y: number } => ({
  * (below) unless the target's centre lies left of (above) the source's.
  */
 export function facingSides(from: Box, to: Box): { sourceHandle: Side; targetHandle: Side } {
-  const [a, b] = [centre(from), centre(to)];
+  const [a, b] = [new BoxCentre(from), new BoxCentre(to)];
   if (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)) {
     return b.x >= a.x
       ? { sourceHandle: "right", targetHandle: "left" }

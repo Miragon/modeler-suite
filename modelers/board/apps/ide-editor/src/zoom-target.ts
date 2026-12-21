@@ -17,11 +17,81 @@ import {
   type ZoomTarget,
 } from "@miragon/modeler-shell/core";
 
+/**
+ * How much of a node's box a kept view has to show, in px each way: enough to see that the
+ * board is not empty and where the rest of it lies.
+ */
+export const IN_SIGHT_PX = 48;
+
 /** A board's view state: where its origin stands in the box, in px, and the scale. */
-export interface BoardView {
-  x: number;
-  y: number;
-  zoom: number;
+export class BoardView {
+  private constructor(
+    readonly x: number,
+    readonly y: number,
+    readonly zoom: number,
+  ) {}
+
+  /** Throws for a coordinate that is not a finite number and for a zoom that is not above 0. */
+  static of(numbers: { readonly x: number; readonly y: number; readonly zoom: number }) {
+    const view = BoardView.parse(numbers);
+    if (!view) throw new Error(`not a board view: ${JSON.stringify(numbers)}`);
+    return view;
+  }
+
+  /** What a board or a host hands back as a view: undefined for anything else. */
+  static parse(value: unknown): BoardView | undefined {
+    if (value === null || typeof value !== "object") return undefined;
+    const { x, y, zoom } = value as Record<string, unknown>;
+    if (
+      !BoardView.#isNumber(x) ||
+      !BoardView.#isNumber(y) ||
+      !BoardView.#isNumber(zoom) ||
+      zoom <= 0
+    )
+      return undefined;
+    return new BoardView(x, y, zoom);
+  }
+
+  /** A board's view state as numbers; a board without one stands at its origin, at 100 %. */
+  static ofBoard(board: Pick<ViewedBoard, "getViewState">): BoardView {
+    return BoardView.parse(board.getViewState()) ?? BoardView.of({ x: 0, y: 0, zoom: 1 });
+  }
+
+  static #isNumber(value: unknown): value is number {
+    return typeof value === "number" && Number.isFinite(value);
+  }
+
+  equals(other: BoardView): boolean {
+    return this.x === other.x && this.y === other.y && this.zoom === other.zoom;
+  }
+
+  /** The same zoom around the middle of the box: what is there stays there. */
+  zoomedAbout(zoom: number, size: Size): BoardView {
+    const centre = { x: size.width / 2, y: size.height / 2 };
+    const factor = zoom / this.zoom;
+    return new BoardView(
+      centre.x - (centre.x - this.x) * factor,
+      centre.y - (centre.y - this.y) * factor,
+      zoom,
+    );
+  }
+
+  /**
+   * Whether this view shows a box of the board: `IN_SIGHT_PX` of it each way, inside the part of
+   * the slot the shell's chrome leaves free. A box that is smaller than that on screen has to be
+   * in sight whole.
+   */
+  shows(bounds: Bounds, size: Size, insets: Insets): boolean {
+    const left = this.x + bounds.x * this.zoom;
+    const top = this.y + bounds.y * this.zoom;
+    const width = bounds.width * this.zoom;
+    const height = bounds.height * this.zoom;
+    const seenWidth =
+      Math.min(left + width, size.width - insets.right) - Math.max(left, insets.left);
+    const seenHeight =
+      Math.min(top + height, size.height - insets.bottom) - Math.max(top, insets.top);
+    return seenWidth >= Math.min(IN_SIGHT_PX, width) && seenHeight >= Math.min(IN_SIGHT_PX, height);
+  }
 }
 
 /** What the view code needs of a board. A `CollaborativeBoard` fits. */
@@ -38,36 +108,103 @@ export type ViewBox = Pick<HTMLElement, "clientWidth" | "clientHeight">;
 export const BOARD_MIN_ZOOM = 0.1;
 export const BOARD_MAX_ZOOM = 4;
 
-const isNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
+/**
+ * The size of the element a board is attached to.
+ */
+export class SlotSize implements Size {
+  readonly width: number;
+  readonly height: number;
 
-/** A board's view state as numbers; a board without one stands at its origin, at 100 %. */
-export function viewOf(board: Pick<ViewedBoard, "getViewState">): BoardView {
-  const state = board.getViewState();
-  if (state !== null && typeof state === "object") {
-    const { x, y, zoom } = state as Record<string, unknown>;
-    if (isNumber(x) && isNumber(y) && isNumber(zoom) && zoom > 0) return { x, y, zoom };
+  constructor(box: ViewBox) {
+    this.width = box.clientWidth;
+    this.height = box.clientHeight;
   }
-  return { x: 0, y: 0, zoom: 1 };
 }
 
-export const sameView = (a: BoardView, b: BoardView): boolean =>
-  a.x === b.x && a.y === b.y && a.zoom === b.zoom;
+/**
+ * The board's zoom as the shell steps, fits and reads it.
+ */
+export class BoardZoom implements ZoomTarget {
+  /** The next zoom on the shell's raster: from 100 % one step up is 135 %. */
+  static stepOnRaster(zoom: number, direction: 1 | -1): number {
+    const level = Math.round(Math.log10(zoom) / ZOOM_STEP) * ZOOM_STEP + ZOOM_STEP * direction;
+    return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 10 ** level));
+  }
 
-export const sizeOf = (box: ViewBox): Size => ({
-  width: box.clientWidth,
-  height: box.clientHeight,
-});
+  readonly #options: ZoomTargetOptions;
+  readonly #listeners = new Set<() => void>();
+  #stopListening: (() => void) | undefined;
+
+  constructor(options: ZoomTargetOptions) {
+    this.#options = options;
+  }
+
+  readonly #tell = (): void => {
+    for (const listener of [...this.#listeners]) listener();
+  };
+
+  #show(view: BoardView): void {
+    this.#options.modeler.setViewState(view);
+    // the readout follows in this frame, whatever tells of the board's own view changes
+    this.#tell();
+  }
+
+  static #hasExtent(bounds: Bounds | undefined): boolean {
+    return bounds !== undefined && (bounds.width > 0 || bounds.height > 0);
+  }
+
+  readonly zoom = (): number =>
+    Math.round(BoardView.ofBoard(this.#options.modeler).zoom * 1000) / 1000;
+
+  readonly stepZoom = (direction: 1 | -1): void => {
+    const { modeler, slot } = this.#options;
+    const now = BoardView.ofBoard(modeler);
+    // Below the shell's range a step out would be held at 20 %, which zooms in.
+    if (direction < 0 ? !canZoomOut(now.zoom) : !canZoomIn(now.zoom)) return;
+    this.#show(now.zoomedAbout(BoardZoom.stepOnRaster(now.zoom, direction), new SlotSize(slot)));
+  };
+
+  readonly zoomToActual = (): void => {
+    const { modeler, slot } = this.#options;
+    this.#show(BoardView.ofBoard(modeler).zoomedAbout(1, new SlotSize(slot)));
+  };
+
+  readonly fit = (): void => {
+    const options = this.#options;
+    const { modeler, slot } = options;
+    const fitted = fittedView(modeler.contentBounds(), new SlotSize(slot), options.insets());
+    if (fitted) this.#show(fitted);
+  };
+
+  readonly canFit = (): boolean => BoardZoom.#hasExtent(this.#options.modeler.contentBounds());
+
+  readonly onChange = (listener: () => void): (() => void) => {
+    const options = this.#options;
+    const listeners = this.#listeners;
+    listeners.add(listener);
+    if (!this.#stopListening) {
+      const stops = [options.onView(this.#tell), options.onContent(this.#tell)];
+      this.#stopListening = () => stops.forEach((stop) => stop());
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size > 0) return;
+      this.#stopListening?.();
+      this.#stopListening = undefined;
+    };
+  };
+
+  // The pane takes the board's keys. The shell's own search for a canvas would find the svg of
+  // a model's editor, inside a preview that takes no focus.
+  readonly focus = (): void =>
+    this.#options.slot
+      .querySelector<HTMLElement>(".react-flow__pane")
+      ?.focus({ preventScroll: true });
+}
 
 // The raster of diagram-js's ZoomScroll, on which the shell's own viewport steps every other
 // modeler: ten steps over the shell's range, in log space.
 const ZOOM_STEP = Math.log10(ZOOM_MAX / ZOOM_MIN) / 10;
-
-/** The next zoom on the shell's raster: from 100 % one step up is 135 %. */
-export function stepOnRaster(zoom: number, direction: 1 | -1): number {
-  const level = Math.round(Math.log10(zoom) / ZOOM_STEP) * ZOOM_STEP + ZOOM_STEP * direction;
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 10 ** level));
-}
 
 /**
  * The view that shows the content in the middle of the box minus the insets, at the largest
@@ -84,22 +221,11 @@ export function fittedView(
   if (!bounds || !box || !centre) return undefined;
   // content too large for the board's smallest zoom stays centred and is cut at its edges
   const zoom = Math.max(BOARD_MIN_ZOOM, box.scale);
-  return {
+  return BoardView.of({
     x: centre.x - (bounds.x + bounds.width / 2) * zoom,
     y: centre.y - (bounds.y + bounds.height / 2) * zoom,
     zoom,
-  };
-}
-
-/** The same zoom around the middle of the box: what is there stays there. */
-export function zoomedAbout(view: BoardView, zoom: number, size: Size): BoardView {
-  const centre = { x: size.width / 2, y: size.height / 2 };
-  const factor = zoom / view.zoom;
-  return {
-    x: centre.x - (centre.x - view.x) * factor,
-    y: centre.y - (centre.y - view.y) * factor,
-    zoom,
-  };
+  });
 }
 
 export interface ZoomTargetOptions {
@@ -113,52 +239,4 @@ export interface ZoomTargetOptions {
   onView(listener: () => void): () => void;
   /** a change of the content, after which there may be something to fit, or nothing any more */
   onContent(listener: () => void): () => void;
-}
-
-export function boardZoomTarget(options: ZoomTargetOptions): ZoomTarget {
-  const { modeler, slot } = options;
-  const listeners = new Set<() => void>();
-  let stopListening: (() => void) | undefined;
-  const tell = (): void => {
-    for (const listener of [...listeners]) listener();
-  };
-  const show = (view: BoardView): void => {
-    modeler.setViewState(view);
-    // the readout follows in this frame, whatever tells of the board's own view changes
-    tell();
-  };
-  const hasExtent = (bounds: Bounds | undefined): boolean =>
-    bounds !== undefined && (bounds.width > 0 || bounds.height > 0);
-  return {
-    zoom: () => Math.round(viewOf(modeler).zoom * 1000) / 1000,
-    stepZoom(direction) {
-      const now = viewOf(modeler);
-      // Below the shell's range a step out would be held at 20 %, which zooms in.
-      if (direction < 0 ? !canZoomOut(now.zoom) : !canZoomIn(now.zoom)) return;
-      show(zoomedAbout(now, stepOnRaster(now.zoom, direction), sizeOf(slot)));
-    },
-    zoomToActual: () => show(zoomedAbout(viewOf(modeler), 1, sizeOf(slot))),
-    fit() {
-      const fitted = fittedView(modeler.contentBounds(), sizeOf(slot), options.insets());
-      if (fitted) show(fitted);
-    },
-    canFit: () => hasExtent(modeler.contentBounds()),
-    onChange(listener) {
-      listeners.add(listener);
-      if (!stopListening) {
-        const stops = [options.onView(tell), options.onContent(tell)];
-        stopListening = () => stops.forEach((stop) => stop());
-      }
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size > 0) return;
-        stopListening?.();
-        stopListening = undefined;
-      };
-    },
-    // The pane takes the board's keys. The shell's own search for a canvas would find the svg of
-    // a model's editor, inside a preview that takes no focus.
-    focus: () =>
-      slot.querySelector<HTMLElement>(".react-flow__pane")?.focus({ preventScroll: true }),
-  };
 }

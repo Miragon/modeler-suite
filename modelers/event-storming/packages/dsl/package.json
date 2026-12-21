@@ -33,6 +33,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./notation": {
+      "types": "./dist/notation/index.d.ts",
+      "import": "./dist/notation/index.js",
+      "require": "./dist/notation/index.cjs"
     }
   },
   "main": "./dist/index.cjs",
@@ -45,15 +50,16 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsc -p tsconfig.build.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "@miragon/event-storming-schema-model": "0.3.1"
+    "@miragon/event-storming-schema-model": "0.3.1",
+    "@miragon/modeler-api": "2.0.0"
   },
   "devDependencies": {
     "tsup": "9.0.0",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

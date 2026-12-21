@@ -1,9 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { sourceAliases } from "../../apps/editors/build/aliases.mjs";
-import { cssBaseAliases } from "../../apps/editors/build/css-base.mjs";
-import { bpmnSheetScopeVite } from "../../apps/editors/build/css-scope.mjs";
-import { prebundle } from "../../apps/editors/build/prebundle.mjs";
+import { sourceAliases } from "board-suite-editors/build/aliases.mjs";
+import { cssBaseAliases } from "board-suite-editors/build/css-base.mjs";
+import { bpmnSheetScopeVite } from "board-suite-editors/build/css-scope.mjs";
+import { prebundle } from "board-suite-editors/build/prebundle.mjs";
 
 /**
  * The VS Code webview test page: apps/vscode/src/webview/main.ts inside the shell's VS Code

@@ -1,16 +1,8 @@
-import type { ConfluenceNotation } from "@miragon/modeler-confluence/server";
-import { mergeValueChainText } from "@miragon/value-chain-renderer";
-import { EXAMPLE_DOCUMENT } from "value-chain-ide-editor/examples";
-import { ValueChainReading } from "./value-chain-reading.js";
+import { ConfluenceNotation } from "@miragon/modeler-confluence/server";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
 
-/** Value Chain in Confluence: what the shared host, MCP tools and page export need of it. */
-export const confluenceNotation: ConfluenceNotation = {
+/** Value Chain in Confluence: its manifest's module key and the notation's descriptor. */
+export const confluenceNotation = ConfluenceNotation.of({
   moduleKey: "value-chain",
-  name: "Value Chain",
-  collectionName: "Value Chains",
-  fileSuffix: ".vc",
-  exampleText: EXAMPLE_DOCUMENT,
-  merge: mergeValueChainText,
-  findings: (text) => new ValueChainReading(text).findings(),
-  outline: (text) => new ValueChainReading(text).outline(),
-};
+  notation: valueChainNotation,
+});

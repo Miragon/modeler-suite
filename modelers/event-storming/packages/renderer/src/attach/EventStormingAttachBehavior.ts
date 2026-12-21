@@ -2,8 +2,8 @@ import CommandInterceptor from "diagram-js/lib/command/CommandInterceptor";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type { Shape } from "diagram-js/lib/model/Types";
-import { isAttachableKind, isHostKind } from "../model/di-types.js";
-import type { UpdatePropertiesContext } from "../modeling/cmd/UpdatePropertiesHandler.js";
+import { isAttachableKind, isHostKind } from "../model/index.js";
+import { SET_PROPERTIES_COMMAND, type PropertyChange } from "@miragon/modeler-diagram-js";
 
 /**
  * Keeps pinning consistent under RETYPE (`setStickyKind` via the popup): only attachable kinds
@@ -20,7 +20,7 @@ export default class EventStormingAttachBehavior extends CommandInterceptor {
   constructor(eventBus: EventBus, modeling: Modeling) {
     super(eventBus);
 
-    this.preExecute("element.updateProperties", (event: { context: UpdatePropertiesContext }) => {
+    this.preExecute(SET_PROPERTIES_COMMAND, (event: { context: PropertyChange }) => {
       const { element, properties } = event.context;
       const newType = properties["eventStormingType"];
       if (typeof newType !== "string") return;

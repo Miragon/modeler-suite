@@ -20,7 +20,7 @@ Design IQ is a change in Design IQ (a spec with `id`, `pkg`, `canvasClassName`,
   zoom; live after an edit and a peer's re-import; `undefined` only while nothing is drawn. Design
   IQ fits a read-only mount, the viewer, the same way, and the kit checks the viewer's box only
   where it has one, so a test pins both mounts (template:
-  [`content-bounds.browser.test.ts`](../assets/template/packages/renderer/test/browser/content-bounds.browser.test.ts)).
+  [`ContentBounds.browser.test.ts`](../assets/template/packages/renderer/test/browser/ContentBounds.browser.test.ts)).
   A renderer without it (1.2) still binds, but Design IQ then fits diagram-js's box of the
   elements, and whatever the notation draws beyond them ends up under the chrome or out of the
   frame.
@@ -57,7 +57,7 @@ Design IQ is a change in Design IQ (a spec with `id`, `pkg`, `canvasClassName`,
   import, a peer's change re-imported through `importText` included: `import.render.start` (or
   `import.parse.start`) before the import touches the canvas, and `import.done` once it is drawn,
   as the template's [`Importer.ts`](../assets/template/packages/renderer/src/io/Importer.ts) and
-  [`BaseViewer.ts`](../assets/template/packages/renderer/src/BaseViewer.ts) do. Without
+  [`BaseViewer.ts`](../assets/template/packages/renderer/src/viewer/BaseViewer.ts) do. Without
   `import.done` a widget keeps its view after a peer's change; without the start event, whatever the
   renderer writes to the viewbox while it imports counts as the user's move and ends the re-fits.
 - **Tokens in a layer** (see [design system](design-system.md#stylesheet-rules)), so Design IQ's own

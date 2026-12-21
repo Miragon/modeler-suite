@@ -1,22 +1,20 @@
-import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import {
+  WebListingSite,
   LISTING_IMAGE_FILE,
   geistFontUrl,
   LISTING_MARKER,
   START_MARKER,
   parseWebListing,
   webHeadMarkup,
-  webListingFiles,
-  webListingMarkup,
   webStartMarkup,
 } from "@miragon/modeler-shell/core";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+import tokens from "@miragon/event-storming-renderer/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "@miragon/event-storming-modeler-workspace/package.json" with { type: "json" };
 import { defineConfig, type Plugin } from "vite";
-import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
-import workspace from "../../package.json" with { type: "json" };
-import { START_SCREEN, STORED_DOCUMENT_KEYS } from "./src/start-screen.ts";
-// The renderer's DOM-free module, not its entry: the config runs in Node, before any build.
-import { EVENT_STORMING_THEMES } from "../../packages/renderer/src/theme/themes.ts";
 
 const r = (p: string): string => resolve(import.meta.dirname, p);
 const portlessUrl = process.env.PORTLESS_URL || undefined;
@@ -34,16 +32,23 @@ const portlessBanner = (url: string): Plugin => ({
   },
 });
 
-const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
+const resolvePackageFile = createRequire(import.meta.url).resolve;
+const TOKENS_CSS = resolvePackageFile(
+  "@miragon/event-storming-renderer/theme/cd-tokens.generated.css",
+);
+/** The modeler's folder, where the listing's image path starts. */
+const MODELER_FOLDER = dirname(
+  resolvePackageFile("@miragon/event-storming-modeler-workspace/package.json"),
+);
 const modeOptions = {
-  themes: EVENT_STORMING_THEMES,
+  themes: eventStormingNotation.themes,
   themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
 };
 
 /**
  * The web app's mode before the first paint (guide §13.3): a light-only board writes
  * `data-cd-theme="light"` statically in index.html, one theme-color and the contrast line of the
- * guide's script. With the joint dark-mode release EVENT_STORMING_THEMES gains "dark" and the
+ * guide's script. With the joint dark-mode release the notation's themes gain "dark" and the
  * same call writes the whole script with both theme-colors (index.html then says
  * `data-cd-theme="system"`).
  */
@@ -59,38 +64,51 @@ const modeMarkup = (): Plugin => ({
  * preview image and the 404 page.
  */
 const listing = parseWebListing(workspace.modelerSuite.listing);
+
+/**
+ * The start screen's card: written into index.html before the script runs (webStartMarkup) and
+ * defined for the app as `__START_SCREEN__`, the same texts, so the card stays in place when the
+ * shell takes over. Its title is the listing's name, its help line the listing's claim.
+ */
+const START_SCREEN = {
+  title: listing.name,
+  text: listing.claim,
+  komet: "/miragon-komet-blau.svg",
+  // The same types the reject toast names (the accept list's extensions).
+  dropHint: "Or drop a .storm, .json, or .txt file here",
+};
+
 const listingFiles = (): Plugin => ({
   name: "miragon-listing",
   transformIndexHtml: (html) =>
-    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+    html.replace(LISTING_MARKER, WebListingSite.of(listing).headMarkup()).replace(
       START_MARKER,
       webStartMarkup({
         ...START_SCREEN,
-        komet: "/miragon-komet-blau.svg",
         showExample: true,
         dropZone: true,
         openFile: { shortcut: true },
-        storedDocumentKeys: STORED_DOCUMENT_KEYS,
       }),
     ),
   generateBundle(_options, bundle) {
     const notFound = {
       ...modeOptions,
-      tokensCss: readFileSync(new URL(TOKENS_CSS, import.meta.url), "utf8"),
-      komet: "/miragon-komet-blau.svg",
+      tokensCss: readFileSync(TOKENS_CSS, "utf8"),
+      komet: START_SCREEN.komet,
       font: geistFontUrl(Object.keys(bundle)),
     };
-    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+    for (const [fileName, source] of Object.entries(WebListingSite.of(listing).files(notFound))) {
       this.emitFile({ type: "asset", fileName, source });
     }
     if (listing.image !== undefined) {
-      const source = readFileSync(new URL(`../../${listing.image}`, import.meta.url));
+      const source = readFileSync(resolve(MODELER_FOLDER, listing.image));
       this.emitFile({ type: "asset", fileName: LISTING_IMAGE_FILE, source });
     }
   },
 });
 
 export default defineConfig({
+  define: { __START_SCREEN__: JSON.stringify(START_SCREEN) },
   resolve: {
     alias: [
       {
@@ -105,11 +123,11 @@ export default defineConfig({
         find: "@miragon/event-storming-schema-model",
         replacement: r("../../packages/schema-model/src/index.ts"),
       },
-      { find: "@miragon/event-storming-dsl", replacement: r("../../packages/dsl/src/index.ts") },
       {
-        find: "@miragon/event-storming-transforms",
-        replacement: r("../../packages/transforms/src/index.ts"),
+        find: "@miragon/event-storming-dsl/notation",
+        replacement: r("../../packages/dsl/src/notation/index.ts"),
       },
+      { find: "@miragon/event-storming-dsl", replacement: r("../../packages/dsl/src/index.ts") },
     ],
   },
   plugins: [modeMarkup(), listingFiles(), ...(portlessUrl ? [portlessBanner(portlessUrl)] : [])],

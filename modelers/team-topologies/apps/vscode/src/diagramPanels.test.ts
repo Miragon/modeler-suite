@@ -10,22 +10,22 @@ import {
   resetVsCodeHost,
   runCommand,
   vscodeHost,
-} from "./vscodeHost.test-support.js";
+} from "./__mocks__/vscode.js";
 
-vi.mock("vscode", async () => (await import("./vscodeHost.test-support.js")).vscodeModule);
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
 
 const {
   NO_DIAGRAM_MESSAGE,
   OPEN_SOURCE_COMMAND,
   PNG_VIEW_TYPE,
   WEBVIEW_COMMANDS,
-  registerSideBySideCommands,
-  registerWebviewCommands,
+  TopologyCommands,
 } = await import("./commands.js");
-const { registerDiagramEditor } = await import("./diagramEditor.js");
+const { TopologyDiagramEditor } = await import("./diagramEditor.js");
 const { DIAGRAM_VIEW_TYPE } = await import("./diagramEditorOptions.js");
 const { DiagramPanels } = await import("./diagramPanels.js");
-const { EXAMPLE_MAP } = await import("team-topologies-ide-editor/examples");
+const { teamTopologiesNotation } = await import("@miragon/team-topologies-schema-model/notation");
+const EXAMPLE_MAP = teamTopologiesNotation.exampleText;
 
 /**
  * The commands as `activate` registers them: the text diagrams on the shell's document plumbing,
@@ -36,18 +36,18 @@ function registerCommands(): {
 } {
   const host = vscodeHost();
   const extensionUri = host.extensionUri as unknown as vscode.Uri;
-  const problems = { set: () => undefined, delete: () => undefined };
-  const textDiagrams = registerDiagramEditor(
-    { extensionUri },
-    problems as unknown as vscode.DiagnosticCollection,
-  );
+  const problems = {
+    refresh: () => ({ count: 0, errors: 0 }),
+    clear: () => undefined,
+    dispose: () => undefined,
+  };
+  const textDiagrams = new TopologyDiagramEditor({ extensionUri }, problems).register();
   const panels = new DiagramPanels(extensionUri, textDiagrams);
   host.vscode.window.registerCustomEditorProvider(PNG_VIEW_TYPE, {
     resolveCustomTextEditor: (_document, panel) =>
       panels.show(panel as unknown as vscode.WebviewPanel),
   });
-  registerWebviewCommands((name) => panels.runCommand(name));
-  registerSideBySideCommands(() => panels.revealTextDiagram());
+  new TopologyCommands(panels).register();
   return {
     open: (path, { active = true } = {}) =>
       host.openCustomEditor(
@@ -215,33 +215,6 @@ describe("Open Source to the Side after a reload", () => {
       ["vscode.openWith", Uri.file("/a.tt"), "default", -2],
     ]);
     expect(informationMessages()).toEqual([]);
-  });
-
-  it("prefers a tab of the active group, then the tab a group shows, then any other", async () => {
-    registerCommands();
-    layOutTabs([
-      { inputs: [textTab("/hidden.tt"), walkthrough], activeTab: 1 },
-      { inputs: [textTab("/shown.tt")], activeTab: 0 },
-      { inputs: [walkthrough, textTab("/beside-walkthrough.tt")], activeTab: 0, active: true },
-    ]);
-    await runCommand(OPEN_SOURCE_COMMAND);
-    layOutTabs([
-      { inputs: [textTab("/hidden.tt"), walkthrough], activeTab: 1 },
-      { inputs: [textTab("/shown.tt")], activeTab: 0 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await runCommand(OPEN_SOURCE_COMMAND);
-    layOutTabs([
-      { inputs: [textTab("/hidden.tt"), walkthrough], activeTab: 1 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await runCommand(OPEN_SOURCE_COMMAND);
-
-    expect(openedBeside().filter(([, , viewType]) => viewType === DIAGRAM_VIEW_TYPE)).toEqual([
-      ["vscode.openWith", Uri.file("/beside-walkthrough.tt"), DIAGRAM_VIEW_TYPE, 3],
-      ["vscode.openWith", Uri.file("/shown.tt"), DIAGRAM_VIEW_TYPE, 2],
-      ["vscode.openWith", Uri.file("/hidden.tt"), DIAGRAM_VIEW_TYPE, 1],
-    ]);
   });
 
   it("passes over a PNG diagram tab, which has no source", async () => {

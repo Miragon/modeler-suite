@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 import { FileType, type Range, Uri, vscodeMock, workspace } from "./__mocks__/vscode";
-import { registerLinkUpdates, updateMapLinksAfterMove } from "../src/linkUpdates.js";
+import { LinkUpdates } from "../src/linkUpdates.js";
 import { applyRangeEdit, fakeDocument } from "./fakes.js";
 
 const SETTING = "miragon.wardleyMaps.updateLinksOnFileMove.enabled";
@@ -87,12 +87,12 @@ function moveOnDisk(oldPath: string, newPath: string): void {
 
 async function move(...moves: Array<[oldPath: string, newPath: string]>): Promise<void> {
   for (const [oldPath, newPath] of moves) moveOnDisk(oldPath, newPath);
-  await updateMapLinksAfterMove(
+  await new LinkUpdates(
     moves.map(([oldPath, newPath]) => ({
       oldUri: Uri.file(oldPath) as unknown as vscode.Uri,
       newUri: Uri.file(newPath) as unknown as vscode.Uri,
     })),
-  );
+  ).updateMapLinksAfterMove();
 }
 
 /** Each file the applied edits change, with its text once they are applied. */
@@ -354,7 +354,7 @@ describe("miragon.wardleyMaps.updateLinksOnFileMove.enabled", () => {
 
 describe("registerLinkUpdates", () => {
   it("updates the links after VS Code renamed files, and stops once disposed", async () => {
-    const registration = registerLinkUpdates();
+    const registration = LinkUpdates.register();
     moveOnDisk("/workspace/details/payment.wmap", "/workspace/details/billing.wmap");
 
     vscodeMock.fireDidRenameFiles([

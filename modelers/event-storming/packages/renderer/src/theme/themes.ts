@@ -1,8 +1,8 @@
-import type { AppearanceTheme } from "@miragon/modeler-api";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
 
 /**
- * The modes Event Storming draws, the one it falls back to first: light only until the Miragon
- * modelers move to dark together (guide §13.5). The contract's `appearance.themes`, the chrome of
- * both apps and the VS Code theme bridge read this one constant, so they cannot disagree.
+ * The modes Event Storming draws, the one it falls back to first: the notation's own list, so the
+ * contract's `appearance.themes`, the chrome of both apps and the VS Code theme bridge cannot
+ * disagree.
  */
-export const EVENT_STORMING_THEMES: readonly AppearanceTheme[] = Object.freeze(["light"]);
+export const EVENT_STORMING_THEMES = eventStormingNotation.themes;

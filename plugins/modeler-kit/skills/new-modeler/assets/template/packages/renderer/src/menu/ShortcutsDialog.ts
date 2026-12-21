@@ -1,9 +1,5 @@
+import { ShortcutsDialogKey } from '@miragon/modeler-diagram-js';
 import { diagramShortcuts, type ShortcutGroup, type ShortcutsChrome } from './shortcuts.js';
-
-// The rule of the shell's isTextField, which a renderer does not import.
-const TEXT_FIELD =
-  "input, textarea, select, [contenteditable]:not([contenteditable='false']), .monaco-editor";
-const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
 
 /** What the shell's `showShortcutsDialog` hands back: the dialog it opened. */
 export interface ShownShortcutsDialog {
@@ -28,6 +24,8 @@ export interface ShortcutsDialogOptions {
    * the modeler is embedded in keeps its keys.
    */
   readonly shortcutsKey?: string | undefined;
+  /** The web app's file keys, listed in a File group (`diagramShortcuts`). */
+  readonly fileKeys?: boolean | undefined;
 }
 
 export interface ShortcutsDialog {
@@ -35,34 +33,6 @@ export interface ShortcutsDialog {
   isOpen(): boolean;
   close(): void;
   destroy(): void;
-}
-
-function isTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return (
-    (target as HTMLElement).isContentEditable === true ||
-    ((target as { editContext?: unknown }).editContext ?? null) !== null ||
-    target.closest(TEXT_FIELD) !== null
-  );
-}
-
-function isShown(dialog: Element): boolean {
-  if (dialog instanceof HTMLDialogElement) return dialog.open;
-  return (
-    dialog.closest('[hidden]') === null && dialog.checkVisibility({ visibilityProperty: true })
-  );
-}
-
-function opensDialog(event: KeyboardEvent, key: string): boolean {
-  return (
-    event.key === key &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey &&
-    !event.isComposing &&
-    !event.defaultPrevented &&
-    !isTextField(event.target)
-  );
 }
 
 /**
@@ -75,17 +45,18 @@ export function createShortcutsDialog(
   chrome: ShortcutsDialogChrome,
   options: ShortcutsDialogOptions = {},
 ): ShortcutsDialog {
-  const { shortcutsKey } = options;
+  const { shortcutsKey, fileKeys } = options;
   const page = chrome.root.ownerDocument;
   let shown: ShownShortcutsDialog | undefined;
 
   const open = () => {
-    shown = chrome.showShortcutsDialog(diagramShortcuts(chrome, { shortcutsKey }));
+    shown = chrome.showShortcutsDialog(diagramShortcuts(chrome, { shortcutsKey, fileKeys }));
   };
 
+  const dialogKey = shortcutsKey ? new ShortcutsDialogKey(shortcutsKey, page) : undefined;
   const onKey = (event: KeyboardEvent) => {
-    if (!shortcutsKey || !opensDialog(event, shortcutsKey)) return;
-    if (chrome.isEmptyStateShown?.() || [...page.querySelectorAll(DIALOG)].some(isShown)) return;
+    if (!dialogKey?.opens(event)) return;
+    if (chrome.isEmptyStateShown?.() || dialogKey.dialogShown()) return;
     event.preventDefault();
     open();
   };

@@ -12,6 +12,7 @@ const r = (path) => resolve(root, path);
 export const alias = {
   "@miragon/business-model-canvas-renderer": r("packages/renderer/src/index.ts"),
   "@miragon/business-model-canvas-schema-model": r("packages/schema-model/src/index.ts"),
+  "@miragon/business-model-canvas-dsl/notation": r("packages/dsl/src/notation/index.ts"),
   "@miragon/business-model-canvas-dsl": r("packages/dsl/src/index.ts"),
 };
 

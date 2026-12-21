@@ -1,11 +1,6 @@
-/**
- * Serialises the current canvas into a standalone SVG (snapshot / export),
- * fitted to the content bounds and independent of the current zoom / scroll.
- */
-
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
-import { isCmContext } from "../model/di-types.js";
+import { isCmContext } from "../model/index.js";
 
 const MARGIN = 40;
 
@@ -13,12 +8,10 @@ const MARGIN = 40;
 const LIVE_CANVAS_ATTRIBUTES = ["tabindex", "role", "aria-label"];
 
 export function saveSVG(canvas: Canvas, elementRegistry: ElementRegistry): { svg: string } {
-  // The container's own <svg> child: a chrome that moves the palette in front of it (the modeler
-  // shell does) puts the palette's icon <svg>s first in the container.
+  // The shell moves the palette's icon <svg>s in front of the canvas's own.
   const source = canvas.getContainer().querySelector(":scope > svg");
   if (!source) throw new Error("No SVG found in the canvas container.");
 
-  // Content bounds from the context boxes (relationship lines stay within them).
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -50,7 +43,6 @@ export function saveSVG(canvas: Canvas, elementRegistry: ElementRegistry): { svg
   clone.setAttribute("width", String(Math.round(width)));
   clone.setAttribute("height", String(Math.round(height)));
 
-  // Neutralise pan/zoom: let the viewBox (above) drive the geometry.
   const viewport = clone.querySelector<SVGGElement>(".viewport");
   if (viewport) viewport.removeAttribute("transform");
 

@@ -16,47 +16,32 @@ import type {
   Token,
   Trivia,
 } from "../types.js";
-import {
-  isAssignableIdentifier,
-  isCommentLine,
-  isEmptyLine,
-  isInvisibleText,
-  javaTrim,
-} from "./characters.js";
-import {
-  incompatibility,
-  makeDiagnostic,
-  MESSAGES,
-  rejection,
-  type DiagnosticInput,
-} from "./diagnostics.js";
-import { BYTE_ORDER_MARK, LineIndex, indentationAt, splitPhysicalLines } from "./lines.js";
-import { logicalLines, type LogicalLine, type LogicalLineProblem } from "./logicalLines.js";
-import { escapedText, tokenize } from "./tokenizer.js";
-import { measureIndentUnit } from "./walk.js";
+import { Characters } from "./characters.js";
+import { MESSAGES, type DiagnosticInput, SyntaxDiagnostics } from "./diagnostics.js";
+import { BYTE_ORDER_MARK, LineIndex, PhysicalLines } from "./lines.js";
+import { type LogicalLine, type LogicalLineProblem, LogicalLines } from "./logicalLines.js";
+import { Tokenizer } from "./tokenizer.js";
+import { CstWalk } from "./walk.js";
 
-const INLINE_SCRIPT_LANGUAGES = new Set(["javascript", "groovy", "kotlin", "ruby"]);
+const INLINE_SCRIPT_LANGUAGES: ReadonlySet<string> = new Set([
+  "javascript",
+  "groovy",
+  "kotlin",
+  "ruby",
+]);
 
 const PROBLEM_DIAGNOSTICS: Record<
   Exclude<LogicalLineProblem, "ignored-last-line">,
   (range: TextRange) => DiagnosticInput
 > = {
   "unterminated-text-block": (range) =>
-    rejection("unterminated-text-block", MESSAGES.unterminatedTextBlock, range),
-  "empty-text-block": (range) => incompatibility(MESSAGES.emptyTextBlock, range),
-  "marker-without-text-block": (range) => incompatibility(MESSAGES.markerWithoutTextBlock, range),
-  "text-block-line-too-short": (range) => incompatibility(MESSAGES.textBlockLineTooShort, range),
+    SyntaxDiagnostics.rejection("unterminated-text-block", MESSAGES.unterminatedTextBlock, range),
+  "empty-text-block": (range) => SyntaxDiagnostics.incompatibility(MESSAGES.emptyTextBlock, range),
+  "marker-without-text-block": (range) =>
+    SyntaxDiagnostics.incompatibility(MESSAGES.markerWithoutTextBlock, range),
+  "text-block-line-too-short": (range) =>
+    SyntaxDiagnostics.incompatibility(MESSAGES.textBlockLineTooShort, range),
 };
-
-/**
- * Structurizr drops a last line ending in `\`. Only a dropped `}` makes it fail, as its block then
- * stays open; any other dropped line it reads differently without failing.
- */
-function ignoredLastLine(range: TextRange, closedBlock: boolean): DiagnosticInput {
-  return closedBlock
-    ? incompatibility(MESSAGES.ignoredClosingLine, range)
-    : incompatibility(MESSAGES.ignoredLastLine, range, undefined, "warning");
-}
 
 interface OpenBlock {
   readonly line: LogicalLine;
@@ -76,48 +61,9 @@ interface StatementShape {
   readonly trailingComment: TextRange | undefined;
 }
 
-function rangeOf(line: LogicalLine): TextRange {
-  return { start: line.start, end: line.end };
-}
-
-function isInvisibleLine(token: Token): boolean {
-  return !token.quoted && !token.textBlock && isInvisibleText(token.raw);
-}
-
-function startsComment(token: Token): boolean {
-  const text = escapedText(token);
-  return !token.quoted && (text.startsWith("//") || text.startsWith("/*"));
-}
-
-/** Splits a statement line into assignee, keyword and arguments, trailing comment and `{`. */
-function shapeOf(tokens: readonly Token[], assignment: boolean): StatementShape {
-  const assignee = assignment ? tokens[0] : undefined;
-  let rest = assignment ? tokens.slice(2) : tokens;
-  const commentAt = rest.findIndex((token, index) => index >= 1 && startsComment(token));
-  let trailingComment: TextRange | undefined;
-  if (commentAt !== -1) {
-    const first = rest[commentAt];
-    const last = rest[rest.length - 1];
-    trailingComment = { start: first?.range.start ?? 0, end: last?.range.end ?? 0 };
-    rest = rest.slice(0, commentAt);
-  }
-  const last = rest[rest.length - 1];
-  const opens = last !== undefined && last.value === "{";
-  const own = opens ? rest.slice(0, -1) : rest;
-  const first = assignee ?? rest[0];
-  const headEnd = opens ? last.range.end : (own[own.length - 1] ?? first)?.range.end;
-  return {
-    assignee,
-    tokens: own,
-    head: { start: first?.range.start ?? 0, end: headEnd ?? 0 },
-    open: opens ? last.range : undefined,
-    trailingComment,
-  };
-}
-
 class CstBuilder {
-  readonly root: CstNode[] = [];
-  readonly diagnostics: DiagnosticInput[] = [];
+  readonly #root: CstNode[] = [];
+  readonly #diagnostics: DiagnosticInput[] = [];
   private readonly blocks: OpenBlock[] = [];
   private commentDepth = 0;
   private commentStart: LogicalLine | undefined;
@@ -127,8 +73,17 @@ class CstBuilder {
 
   constructor(private readonly text: string) {}
 
+  /** The top-level nodes, in document order. */
+  get root(): readonly CstNode[] {
+    return this.#root;
+  }
+
+  get diagnostics(): readonly DiagnosticInput[] {
+    return this.#diagnostics;
+  }
+
   private get siblings(): CstNode[] {
-    return this.blocks[this.blocks.length - 1]?.children ?? this.root;
+    return this.blocks[this.blocks.length - 1]?.children ?? this.#root;
   }
 
   private trivia(kind: Trivia["kind"], range: TextRange): void {
@@ -142,20 +97,26 @@ class CstBuilder {
       if (problem === "ignored-last-line") {
         ignored = range;
       } else {
-        this.diagnostics.push(PROBLEM_DIAGNOSTICS[problem](range));
+        this.#diagnostics.push(PROBLEM_DIAGNOSTICS[problem](range));
       }
     }
     const closedBefore = this.closedBlocks;
     this.classify(line);
     if (ignored) {
-      this.diagnostics.push(ignoredLastLine(ignored, this.closedBlocks > closedBefore));
+      this.#diagnostics.push(
+        CstBuilder.#ignoredLastLine(ignored, this.closedBlocks > closedBefore),
+      );
     }
   }
 
   private classify(line: LogicalLine): void {
     const { chars } = line;
     if (this.script) {
-      if (!isEmptyLine(chars) && !isCommentLine(chars) && javaTrim(chars) === "}") {
+      if (
+        !new Characters(chars).isEmptyLine() &&
+        !new Characters(chars).isCommentLine() &&
+        new Characters(chars).javaTrim() === "}"
+      ) {
         this.siblings.push({
           kind: "raw",
           directive: "!script",
@@ -166,17 +127,22 @@ class CstBuilder {
       }
       return;
     }
-    if (isEmptyLine(chars) || isCommentLine(chars)) {
+    if (new Characters(chars).isEmptyLine() || new Characters(chars).isCommentLine()) {
       if (this.commentDepth === 0) {
-        this.trivia(isEmptyLine(chars) ? "blank" : "lineComment", rangeOf(line));
+        this.trivia(
+          new Characters(chars).isEmptyLine() ? "blank" : "lineComment",
+          CstBuilder.#rangeOf(line),
+        );
       }
       return;
     }
-    const tokens = tokenize(this.text, line);
+    const tokens = new Tokenizer(this.text, line).tokenize();
     if (tokens.length === 0) {
-      this.diagnostics.push(incompatibility(MESSAGES.invisibleLine, rangeOf(line)));
+      this.#diagnostics.push(
+        SyntaxDiagnostics.incompatibility(MESSAGES.invisibleLine, CstBuilder.#rangeOf(line)),
+      );
       if (this.commentDepth === 0) {
-        this.trivia("blank", rangeOf(line));
+        this.trivia("blank", CstBuilder.#rangeOf(line));
       }
       return;
     }
@@ -186,12 +152,20 @@ class CstBuilder {
   private acceptTokens(line: LogicalLine, tokens: readonly Token[]): void {
     const assignment = tokens.length >= 3 && tokens[1]?.value === "=";
     const keyword = (assignment ? tokens[2] : tokens[0]) as Token;
-    const trimmed = javaTrim(line.chars);
-    const becomesStatement = this.acceptStructure(line, tokens, assignment, keyword, trimmed);
+    const becomesStatement = this.acceptStructure(line, tokens, assignment, keyword);
     const assignee = tokens[0];
-    if (assignment && !becomesStatement && assignee && !isAssignableIdentifier(assignee.value)) {
-      this.diagnostics.push(
-        incompatibility(MESSAGES.invalidIdentifier(assignee.value), assignee.range, rangeOf(line)),
+    if (
+      assignment &&
+      !becomesStatement &&
+      assignee &&
+      !new Characters(assignee.value).isAssignableIdentifier()
+    ) {
+      this.#diagnostics.push(
+        SyntaxDiagnostics.incompatibility(
+          MESSAGES.invalidIdentifier(assignee.value),
+          assignee.range,
+          CstBuilder.#rangeOf(line),
+        ),
       );
     }
   }
@@ -202,11 +176,11 @@ class CstBuilder {
     tokens: readonly Token[],
     assignment: boolean,
     keyword: Token,
-    trimmed: string,
   ): boolean {
+    const trimmed = new Characters(line.chars).javaTrim();
     if (trimmed.startsWith("/*") && trimmed.endsWith("*/")) {
       if (this.commentDepth === 0) {
-        this.trivia("blockComment", rangeOf(line));
+        this.trivia("blockComment", CstBuilder.#rangeOf(line));
       }
     } else if (keyword.value.startsWith("/*")) {
       if (this.commentDepth === 0) {
@@ -226,13 +200,15 @@ class CstBuilder {
       }
     } else if (keyword.value === "}") {
       return this.close(line, tokens, assignment, keyword);
-    } else if (tokens.length === 1 && isInvisibleLine(keyword)) {
+    } else if (tokens.length === 1 && CstBuilder.#isInvisibleLine(keyword)) {
       // No statement takes a lone token of no-break or zero-width spaces, so Structurizr fails
       // on it in every block; read as a statement, it would only be an unknown keyword's warning.
-      this.diagnostics.push(incompatibility(MESSAGES.invisibleLine, rangeOf(line)));
-      this.trivia("blank", rangeOf(line));
+      this.#diagnostics.push(
+        SyntaxDiagnostics.incompatibility(MESSAGES.invisibleLine, CstBuilder.#rangeOf(line)),
+      );
+      this.trivia("blank", CstBuilder.#rangeOf(line));
     } else {
-      return this.statement(line, shapeOf(tokens, assignment));
+      return this.statement(line, CstBuilder.#shapeOf(tokens, assignment));
     }
     return false;
   }
@@ -253,8 +229,12 @@ class CstBuilder {
   /** Returns whether the line became a statement node, not an inline script. */
   private statement(line: LogicalLine, shape: StatementShape): boolean {
     if (shape.trailingComment) {
-      this.diagnostics.push(
-        incompatibility(MESSAGES.trailingComment, shape.trailingComment, rangeOf(line)),
+      this.#diagnostics.push(
+        SyntaxDiagnostics.incompatibility(
+          MESSAGES.trailingComment,
+          shape.trailingComment,
+          CstBuilder.#rangeOf(line),
+        ),
       );
     }
     if (this.isInlineScript(shape)) {
@@ -272,9 +252,9 @@ class CstBuilder {
   private oneLiner(line: LogicalLine, shape: StatementShape): Statement {
     return {
       kind: "statement",
-      range: rangeOf(line),
+      range: CstBuilder.#rangeOf(line),
       head: shape.head,
-      indent: indentationAt(this.text, line.start),
+      indent: new PhysicalLines(this.text).indentationAt(line.start),
       assignee: shape.assignee,
       tokens: shape.tokens,
       continued: line.continued,
@@ -292,15 +272,20 @@ class CstBuilder {
   ): boolean {
     const block = this.blocks.pop();
     if (!block) {
-      this.diagnostics.push(
-        rejection("unexpected-close", MESSAGES.unexpectedClose, brace.range, rangeOf(line)),
+      this.#diagnostics.push(
+        SyntaxDiagnostics.rejection(
+          "unexpected-close",
+          MESSAGES.unexpectedClose,
+          brace.range,
+          CstBuilder.#rangeOf(line),
+        ),
       );
-      this.siblings.push(this.oneLiner(line, shapeOf(tokens, assignment)));
+      this.siblings.push(this.oneLiner(line, CstBuilder.#shapeOf(tokens, assignment)));
       return true;
     }
     this.finishBlock(block, {
-      range: rangeOf(line),
-      indent: indentationAt(this.text, line.start),
+      range: CstBuilder.#rangeOf(line),
+      indent: new PhysicalLines(this.text).indentationAt(line.start),
       trailing: this.text.slice(brace.range.end, line.end),
     });
     this.closedBlocks += 1;
@@ -317,7 +302,7 @@ class CstBuilder {
       kind: "statement",
       range: { start: block.line.start, end },
       head: block.head,
-      indent: indentationAt(this.text, block.line.start),
+      indent: new PhysicalLines(this.text).indentationAt(block.line.start),
       assignee: block.assignee,
       tokens: block.tokens,
       continued: block.line.continued,
@@ -332,7 +317,13 @@ class CstBuilder {
     const end = this.lastEnd;
     if (this.script) {
       const script = this.script;
-      this.diagnostics.push(rejection("unclosed-block", MESSAGES.unclosedBlock, rangeOf(script)));
+      this.#diagnostics.push(
+        SyntaxDiagnostics.rejection(
+          "unclosed-block",
+          MESSAGES.unclosedBlock,
+          CstBuilder.#rangeOf(script),
+        ),
+      );
       this.siblings.push({
         kind: "raw",
         directive: "!script",
@@ -341,62 +332,123 @@ class CstBuilder {
       this.script = undefined;
     }
     if (this.commentDepth > 0 && this.commentStart) {
-      this.diagnostics.push(
-        rejection("unterminated-comment", MESSAGES.unterminatedComment, rangeOf(this.commentStart)),
+      this.#diagnostics.push(
+        SyntaxDiagnostics.rejection(
+          "unterminated-comment",
+          MESSAGES.unterminatedComment,
+          CstBuilder.#rangeOf(this.commentStart),
+        ),
       );
       this.trivia("blockComment", { start: this.commentStart.start, end });
       this.commentDepth = 0;
     }
     for (let block = this.blocks.pop(); block !== undefined; block = this.blocks.pop()) {
-      this.diagnostics.push(
-        rejection("unclosed-block", MESSAGES.unclosedBlock, block.head, rangeOf(block.line)),
+      this.#diagnostics.push(
+        SyntaxDiagnostics.rejection(
+          "unclosed-block",
+          MESSAGES.unclosedBlock,
+          block.head,
+          CstBuilder.#rangeOf(block.line),
+        ),
       );
       const lastChild = block.children[block.children.length - 1];
       const at = lastChild?.range.end ?? block.line.end;
       this.finishBlock(block, { range: { start: at, end: at }, indent: "", trailing: "" });
     }
   }
-}
 
-function majorityLineBreak(text: string): "\n" | "\r\n" {
-  let crlf = 0;
-  let lf = 0;
-  for (
-    let newline = text.indexOf("\n");
-    newline !== -1;
-    newline = text.indexOf("\n", newline + 1)
-  ) {
-    if (newline > 0 && text.charCodeAt(newline - 1) === 0x0d) {
-      crlf += 1;
-    } else {
-      lf += 1;
-    }
+  /**
+   * Structurizr drops a last line ending in `\`. Only a dropped `}` makes it fail, as its block then
+   * stays open; any other dropped line it reads differently without failing.
+   */
+  static #ignoredLastLine(range: TextRange, closedBlock: boolean): DiagnosticInput {
+    return closedBlock
+      ? SyntaxDiagnostics.incompatibility(MESSAGES.ignoredClosingLine, range)
+      : SyntaxDiagnostics.incompatibility(MESSAGES.ignoredLastLine, range, undefined, "warning");
   }
-  return crlf > lf ? "\r\n" : "\n";
-}
 
-function bySourceOrder(left: Diagnostic, right: Diagnostic): number {
-  return left.range.start - right.range.start || left.range.end - right.range.end;
+  static #rangeOf(line: LogicalLine): TextRange {
+    return { start: line.start, end: line.end };
+  }
+
+  static #isInvisibleLine(token: Token): boolean {
+    return !token.quoted && !token.textBlock && new Characters(token.raw).isInvisibleText();
+  }
+
+  static #startsComment(token: Token): boolean {
+    const text = Tokenizer.escapedText(token);
+    return !token.quoted && (text.startsWith("//") || text.startsWith("/*"));
+  }
+
+  /** Splits a statement line into assignee, keyword and arguments, trailing comment and `{`. */
+  static #shapeOf(tokens: readonly Token[], assignment: boolean): StatementShape {
+    const assignee = assignment ? tokens[0] : undefined;
+    let rest = assignment ? tokens.slice(2) : tokens;
+    const commentAt = rest.findIndex(
+      (token, index) => index >= 1 && CstBuilder.#startsComment(token),
+    );
+    let trailingComment: TextRange | undefined;
+    if (commentAt !== -1) {
+      const first = rest[commentAt];
+      const last = rest[rest.length - 1];
+      trailingComment = { start: first?.range.start ?? 0, end: last?.range.end ?? 0 };
+      rest = rest.slice(0, commentAt);
+    }
+    const last = rest[rest.length - 1];
+    const opens = last !== undefined && last.value === "{";
+    const own = opens ? rest.slice(0, -1) : rest;
+    const first = assignee ?? rest[0];
+    const headEnd = opens ? last.range.end : (own[own.length - 1] ?? first)?.range.end;
+    return {
+      assignee,
+      tokens: own,
+      head: { start: first?.range.start ?? 0, end: headEnd ?? 0 },
+      open: opens ? last.range : undefined,
+      trailingComment,
+    };
+  }
+
+  static majorityLineBreak(text: string): "\n" | "\r\n" {
+    let crlf = 0;
+    let lf = 0;
+    for (
+      let newline = text.indexOf("\n");
+      newline !== -1;
+      newline = text.indexOf("\n", newline + 1)
+    ) {
+      if (newline > 0 && text.charCodeAt(newline - 1) === 0x0d) {
+        crlf += 1;
+      } else {
+        lf += 1;
+      }
+    }
+    return crlf > lf ? "\r\n" : "\n";
+  }
+
+  static bySourceOrder(left: Diagnostic, right: Diagnostic): number {
+    return left.range.start - right.range.start || left.range.end - right.range.end;
+  }
 }
 
 /** The lossless syntax tree of R-DSL §2 (SPEC 3.1); total, never throws. */
 export function parseCst(text: string): Cst {
-  const physical = splitPhysicalLines(text);
+  const physical = new PhysicalLines(text).split();
   const builder = new CstBuilder(text);
-  for (const line of logicalLines(text, physical)) {
+  for (const line of new LogicalLines(text, physical).logicalLines()) {
     builder.accept(line);
   }
   builder.finish();
   const index = new LineIndex(text);
+  const diagnostics = new SyntaxDiagnostics(text);
   return {
     text,
     bom: text.startsWith(BYTE_ORDER_MARK),
-    lineBreak: majorityLineBreak(text),
-    indentUnit: measureIndentUnit(text, builder.root),
+    lineBreak: CstBuilder.majorityLineBreak(text),
+    indentUnit: new CstWalk(builder.root).indentUnit(text),
     endsWithLineBreak: text.endsWith("\n"),
     nodes: builder.root,
     syntaxDiagnostics: builder.diagnostics
-      .map((input) => makeDiagnostic(text, index, input))
-      .sort(bySourceOrder),
+      .map((input) => diagnostics.diagnostic(index, input))
+      .sort(CstBuilder.bySourceOrder),
   };
 }

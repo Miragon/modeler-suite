@@ -8,4 +8,4 @@ export const gesturesModule: ModuleDeclaration = {
   gestures: ["type", Gestures],
 };
 
-export { default as Gestures, type GestureListener } from "./Gestures.js";
+export { default as Gestures } from "./Gestures.js";

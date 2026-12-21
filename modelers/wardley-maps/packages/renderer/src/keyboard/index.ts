@@ -6,5 +6,3 @@ export const wardleyKeyboardModule: ModuleDeclaration = {
   __init__: ["wardleyKeyboard"],
   wardleyKeyboard: ["type", WardleyKeyboard],
 };
-
-export { default as WardleyKeyboard } from "./WardleyKeyboard.js";

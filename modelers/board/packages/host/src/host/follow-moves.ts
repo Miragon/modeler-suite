@@ -20,13 +20,6 @@ export interface MovedBoard {
  */
 export function followMoves(board: MovedBoard, files: BoardFiles): () => void {
   return files.onMoved((moves) => {
-    const to = new Map(moves.map((move) => [move.from, move.to]));
-    const { store } = board.board;
-    // read before the first write: a file that moved to where another one was moves once
-    const images = store.getSnapshot().nodes.filter((node) => node.attrs.type === "image");
-    for (const { id, attrs } of images) {
-      const next = attrs.file === undefined ? undefined : to.get(attrs.file);
-      if (next !== undefined) store.amend((tx) => tx.update(id, { file: next }));
-    }
+    board.board.store.relocateImages(new Map(moves.map((move) => [move.from, move.to])));
   });
 }

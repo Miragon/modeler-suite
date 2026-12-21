@@ -1,9 +1,4 @@
-/**
- * Notation colours the renderer draws in place of a translucent template fill. Guide §10.6 draws a
- * notation fill that uses opacity premixed over white and opaque, in both modes, and keeps the
- * premixed values with the notation in the token module. They are not part of the brand ramp in
- * `palette.ts`; `draw/colour.test.ts` recomputes them from `schema-model/notation.ts`.
- */
+/** The translucent template fills premixed over white (guide §10.6); `colour.test.ts` recomputes them. */
 
 import type { InteractionMode } from "@miragon/team-topologies-schema-model";
 

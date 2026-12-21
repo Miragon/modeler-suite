@@ -1,14 +1,10 @@
+import { ShortcutsDialogKey } from "@miragon/modeler-diagram-js";
 import {
   diagramShortcuts,
   type ShortcutGroup,
   type ShortcutHost,
   type ShortcutsChrome,
 } from "./shortcuts.js";
-
-// The rule of the shell's isTextField, which a renderer does not import.
-const TEXT_FIELD =
-  "input, textarea, select, [contenteditable]:not([contenteditable='false']), .monaco-editor";
-const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
 
 /** What the shell's `showShortcutsDialog` hands back: the dialog it opened. */
 export interface ShownShortcutsDialog {
@@ -46,32 +42,50 @@ export interface ShortcutsDialog {
   destroy(): void;
 }
 
-function isTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return (
-    (target as HTMLElement).isContentEditable === true ||
-    ((target as { editContext?: unknown }).editContext ?? null) !== null ||
-    target.closest(TEXT_FIELD) !== null
-  );
-}
+class ShortcutsDialogMount implements ShortcutsDialog {
+  readonly #chrome: ShortcutsDialogChrome;
+  readonly #options: ShortcutsDialogOptions;
+  readonly #page: Document;
+  readonly #dialogKey: ShortcutsDialogKey | undefined;
+  #shown: ShownShortcutsDialog | undefined;
 
-function isShown(dialog: Element): boolean {
-  if (dialog instanceof HTMLDialogElement) return dialog.open;
-  return (
-    dialog.closest("[hidden]") === null && dialog.checkVisibility({ visibilityProperty: true })
-  );
-}
+  constructor(chrome: ShortcutsDialogChrome, options: ShortcutsDialogOptions) {
+    this.#chrome = chrome;
+    this.#options = options;
+    this.#page = chrome.root.ownerDocument;
+    this.#dialogKey = options.shortcutsKey
+      ? new ShortcutsDialogKey(options.shortcutsKey, this.#page)
+      : undefined;
+    // Capture: an open menu consumes printable keys for its type-ahead before they bubble.
+    if (options.shortcutsKey) this.#page.addEventListener("keydown", this.#onKey, true);
+  }
 
-function opensDialog(event: KeyboardEvent, key: string): boolean {
-  return (
-    event.key === key &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey &&
-    !event.isComposing &&
-    !event.defaultPrevented &&
-    !isTextField(event.target)
-  );
+  open(): void {
+    const { shortcutsKey, host, fileKeys } = this.#options;
+    this.#shown = this.#chrome.showShortcutsDialog(
+      diagramShortcuts(this.#chrome, { shortcutsKey, host, fileKeys }),
+    );
+  }
+
+  isOpen(): boolean {
+    return this.#shown?.isOpen() ?? false;
+  }
+
+  close(): void {
+    this.#shown?.close();
+  }
+
+  destroy(): void {
+    this.#page.removeEventListener("keydown", this.#onKey, true);
+  }
+
+  readonly #onKey = (event: KeyboardEvent): void => {
+    const dialogKey = this.#dialogKey;
+    if (!dialogKey?.opens(event)) return;
+    if (this.#chrome.isEmptyStateShown?.() || dialogKey.dialogShown()) return;
+    event.preventDefault();
+    this.open();
+  };
 }
 
 /**
@@ -84,27 +98,12 @@ export function createShortcutsDialog(
   chrome: ShortcutsDialogChrome,
   options: ShortcutsDialogOptions = {},
 ): ShortcutsDialog {
-  const { shortcutsKey, host, fileKeys } = options;
-  const page = chrome.root.ownerDocument;
-  let shown: ShownShortcutsDialog | undefined;
-
-  const open = () => {
-    shown = chrome.showShortcutsDialog(diagramShortcuts(chrome, { shortcutsKey, host, fileKeys }));
-  };
-
-  const onKey = (event: KeyboardEvent) => {
-    if (!shortcutsKey || !opensDialog(event, shortcutsKey)) return;
-    if (chrome.isEmptyStateShown?.() || [...page.querySelectorAll(DIALOG)].some(isShown)) return;
-    event.preventDefault();
-    open();
-  };
-  // Capture: an open menu consumes printable keys for its type-ahead before they bubble.
-  if (shortcutsKey) page.addEventListener("keydown", onKey, true);
-
+  const dialog = new ShortcutsDialogMount(chrome, options);
+  // A plain handle, as before the dialog was a class: its functions work taken off the object.
   return {
-    open,
-    isOpen: () => shown?.isOpen() ?? false,
-    close: () => shown?.close(),
-    destroy: () => page.removeEventListener("keydown", onKey, true),
+    open: () => dialog.open(),
+    isOpen: () => dialog.isOpen(),
+    close: () => dialog.close(),
+    destroy: () => dialog.destroy(),
   };
 }

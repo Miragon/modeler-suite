@@ -8,12 +8,11 @@ import {
   LIKEC4_EXTENSION_ID,
   LIKEC4_LANGUAGE_ID,
   STRUCTURIZR_LANGUAGE_ID,
-  correctedLanguage,
-  isLikeC4Model,
+  LikeC4,
 } from "../src/likeC4.js";
-import { FakeTextDocument, FakeUri, fakeVsCode, vscodeModule } from "./fakeVsCode.js";
+import { FakeTextDocument, FakeUri, fakeVsCode, vscodeModule } from "./__mocks__/vscode.js";
 
-vi.mock("vscode", async () => (await import("./fakeVsCode.js")).vscodeModule);
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
 
 const STRUCTURIZR = 'workspace "Shop" {\n    model {\n        a = person "A"\n    }\n}\n';
 const LIKEC4 =
@@ -67,7 +66,7 @@ describe("the language of a .c4 text document next to LikeC4", () => {
   ])("hands %s to the other language", (_name, text, languageId, installed, expected) => {
     const document = textDocument("/shop/model.c4", text, languageId);
 
-    expect(correctedLanguage(asTextDocument(document), installed)).toBe(expected);
+    expect(new LikeC4(installed).correctedLanguage(asTextDocument(document))).toBe(expected);
   });
 
   it.each([
@@ -86,7 +85,7 @@ describe("the language of a .c4 text document next to LikeC4", () => {
   ])("leaves %s alone", (_name, path, text, languageId, installed) => {
     const document = textDocument(path, text, languageId);
 
-    expect(correctedLanguage(asTextDocument(document), installed)).toBeUndefined();
+    expect(new LikeC4(installed).correctedLanguage(asTextDocument(document))).toBeUndefined();
   });
 
   it("corrects the documents open at activation and every one that opens later", () => {
@@ -163,12 +162,12 @@ describe("a LikeC4 model opened in the C4 Modeler", () => {
     const model = (path: string, text: string) =>
       asTextDocument(textDocument(path, text, STRUCTURIZR_LANGUAGE_ID));
 
-    expect(isLikeC4Model(model("/shop/model.c4", LIKEC4), true)).toBe(true);
-    expect(isLikeC4Model(model("/shop/MODEL.C4", LIKEC4), true)).toBe(true);
-    expect(isLikeC4Model(model("/shop/model.c4", LIKEC4), false)).toBe(false);
-    expect(isLikeC4Model(model("/shop/model.c4", STRUCTURIZR), true)).toBe(false);
-    expect(isLikeC4Model(model("/shop/model.c4", ""), true)).toBe(false);
-    expect(isLikeC4Model(model("/shop/model.dsl", LIKEC4), true)).toBe(false);
+    expect(new LikeC4(true).isModel(model("/shop/model.c4", LIKEC4))).toBe(true);
+    expect(new LikeC4(true).isModel(model("/shop/MODEL.C4", LIKEC4))).toBe(true);
+    expect(new LikeC4(false).isModel(model("/shop/model.c4", LIKEC4))).toBe(false);
+    expect(new LikeC4(true).isModel(model("/shop/model.c4", STRUCTURIZR))).toBe(false);
+    expect(new LikeC4(true).isModel(model("/shop/model.c4", ""))).toBe(false);
+    expect(new LikeC4(true).isModel(model("/shop/model.dsl", LIKEC4))).toBe(false);
   });
 
   // Opening a file never notifies (guide §13.5): the text editor in LikeC4's language is the answer.

@@ -1,5 +1,6 @@
 import type { FreeAreaInsets } from "@miragon/modeler-api";
-import { CHROME_SPACING } from "../theme/palette.js";
+import { CHROME_SPACING } from "../theme/index.js";
+import { randomIdSuffix } from "@miragon/modeler-diagram-js";
 
 /** The list is as wide as the field, and never narrower than this. */
 const MIN_WIDTH = 160;
@@ -10,26 +11,34 @@ const MIN_WIDTH = 160;
  */
 const MIN_ROOM = 36 + 2 * 6 + 2;
 
-let listCount = 0;
-
 /** The vertical band of the container the list may take, in px from the container's top. */
 interface Band {
   top: number;
   bottom: number;
 }
 
+/** What a suggestion list works with: its field, the container it opens in, what it offers. */
+export interface LabelSuggestionListOptions {
+  readonly field: HTMLTextAreaElement;
+  readonly container: HTMLElement;
+  readonly suggest: (typed: string) => readonly string[];
+  readonly onAccept?: (() => void) | undefined;
+  readonly coveredInsets?: (() => FreeAreaInsets | undefined) | undefined;
+}
+
 /**
- * The suggestion list of a sticky's label editor (issue #115): a temporary canvas popup (guide
- * §5.13) beside the field with listbox semantics. The field keeps the focus throughout; the list
- * names its options with `aria-activedescendant`. It opens on typing when the board has names
- * that fit, and closes on accepting one, on Escape, on a press outside it and the field, and when
- * the editor closes. ↑ and ↓ move through the options, Tab takes the active option (else the
- * first) and Enter the active one, so Enter without an active option still breaks the line. A
- * click on an option takes it. The field stays open, so Cmd/Ctrl+Enter or a click outside saves,
- * as without the list. The list sits below the field, or above it where there is more room, never
- * over it, and scrolls when the room on that side is too low for every option.
+ * The suggestion list of a sticky's label editor (issue #115), a canvas popup (guide §5.13) with
+ * listbox semantics; the field keeps the focus. It opens on typing when names fit and closes on a
+ * choice, Escape, a press outside and the editor's close. ↑ and ↓ move, Tab takes the active or
+ * first option, Enter the active one, so Enter without one still breaks the line. It sits below or
+ * above the field, where there is more room, and scrolls when too short.
  */
 export class LabelSuggestionList {
+  private readonly field: HTMLTextAreaElement;
+  private readonly container: HTMLElement;
+  private readonly suggest: (typed: string) => readonly string[];
+  private readonly onAccept: () => void;
+  private readonly coveredInsets: () => FreeAreaInsets | undefined;
   private list: HTMLElement | undefined;
   private options: readonly string[] = [];
   private active = -1;
@@ -46,15 +55,19 @@ export class LabelSuggestionList {
     this.close();
   };
 
-  constructor(
-    private readonly field: HTMLTextAreaElement,
-    private readonly container: HTMLElement,
-    private readonly suggest: (typed: string) => readonly string[],
-    private readonly onAccept: () => void = () => {},
-    private readonly coveredInsets: () => FreeAreaInsets | undefined = () => undefined,
-  ) {
-    listCount += 1;
-    this.listId = `event-storming-label-suggestions-${listCount}`;
+  constructor({
+    field,
+    container,
+    suggest,
+    onAccept = () => {},
+    coveredInsets = () => undefined,
+  }: LabelSuggestionListOptions) {
+    this.field = field;
+    this.container = container;
+    this.suggest = suggest;
+    this.onAccept = onAccept;
+    this.coveredInsets = coveredInsets;
+    this.listId = `event-storming-label-suggestions-${randomIdSuffix()}`;
     field.setAttribute("aria-autocomplete", "list");
     field.setAttribute("aria-haspopup", "listbox");
     field.addEventListener("input", this.onInput);
@@ -154,10 +167,7 @@ export class LabelSuggestionList {
     return list;
   }
 
-  /**
-   * The band the list may take: inside the container's edge and out of the chrome's way (guide
-   * §5.13, nothing on the canvas lies over an island), `rand` from the edge at least.
-   */
+  // Inside the container's edge by `rand` and out of the chrome's way (guide §5.13).
   private freeBand(): Band {
     const { rand } = CHROME_SPACING;
     const covered = this.coveredInsets();
@@ -208,10 +218,7 @@ export class LabelSuggestionList {
     this.reveal(list, active);
   }
 
-  /**
-   * Scrolls the list, and only the list, until `option` shows. `scrollIntoView` would also scroll
-   * diagram-js's container, whose `overflow: hidden` still scrolls, and so shift the whole board.
-   */
+  // `scrollIntoView` would also scroll diagram-js's container, and so the whole board.
   private reveal(list: HTMLElement, option: HTMLElement): void {
     const padding = Number.parseFloat(getComputedStyle(list).paddingTop) || 0;
     const top = option.offsetTop - padding;

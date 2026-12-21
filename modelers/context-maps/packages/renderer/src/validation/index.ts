@@ -8,5 +8,3 @@ export const cmValidationModule: ModuleDeclaration = {
   __init__: ["cmValidationMarkers"],
   cmValidationMarkers: ["type", CmValidationMarkers],
 };
-
-export { default as CmValidationMarkers } from "./CmValidationMarkers.js";

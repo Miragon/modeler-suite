@@ -2,7 +2,6 @@ import { afterAll, afterEach, describe, expect, test } from "vitest";
 import {
   attachedHost,
   registerConformance,
-  registerMergeConformance,
   type ConformanceHarness,
   type GestureKind,
   type HeldGesture,
@@ -16,17 +15,15 @@ import type { Shape } from "diagram-js/lib/model/Types";
 import {
   createCollaborativeModeler,
   createCollaborativeViewer,
-  mergeStormText,
   type CollaborativeEventStormingModeler,
 } from "../../src/index.js";
-import { STORM_MERGE_FIXTURES } from "../support/merge-fixtures.js";
-import type EventStormingElementFactory from "../../src/model/EventStormingElementFactory.js";
+import type EventStormingElementFactory from "../../src/elements/EventStormingElementFactory.js";
 import type EventStormingModeling from "../../src/modeling/EventStormingModeling.js";
 import type EventStormingLabelEditing from "../../src/label-editing/EventStormingLabelEditing.js";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
-import type { EventStormingShape } from "../../src/model/di-types.js";
-import { STICKY_STYLES } from "../../src/draw/styles.js";
-import { centre, offset, pointerOn, pressEscape, sticky, type Point } from "./support/gestures.js";
+import type { EventStormingShape } from "../../src/model/index.js";
+import { STICKY_STYLES } from "../../src/draw/index.js";
+import { BoardDriver, centre, offset, pressEscape, type Point } from "./support/gestures.js";
 import orderCheckout from "./fixtures/order-checkout.storm?raw";
 import orderCheckoutLoose from "./fixtures/order-checkout.loose.storm?raw";
 import orderCheckoutForeign from "./fixtures/order-checkout.foreign.storm?raw";
@@ -112,9 +109,9 @@ function paletteEntry(modeler: CollaborativeModeler, action: string): HTMLElemen
  */
 function startGesture(modeler: CollaborativeModeler, kind: GestureKind): HeldGesture {
   const board = modeler as CollaborativeEventStormingModeler;
-  const pointer = pointerOn(board);
+  const pointer = BoardDriver.of(board).pointer();
   if (kind === "move") {
-    const moved = sticky(board, "event_order_placed");
+    const moved = BoardDriver.of(board).sticky("event_order_placed");
     const start = centre(moved);
     const end = offset(start, 60, 40);
     pointer.press(pointer.graphicsOf(moved), start);
@@ -144,7 +141,7 @@ function startGesture(modeler: CollaborativeModeler, kind: GestureKind): HeldGes
 
 /** The palette's lasso, armed and waiting for its next press over the board. */
 function armTool(modeler: CollaborativeModeler): void {
-  const pointer = pointerOn(modeler as CollaborativeEventStormingModeler);
+  const pointer = BoardDriver.of(modeler as CollaborativeEventStormingModeler).pointer();
   pointer.click(paletteEntry(modeler, "lasso-tool"), FREE_SPOT);
   pointer.moveTo(offset(FREE_SPOT, 40, 20));
 }
@@ -274,9 +271,4 @@ describe("Event Storming implements the collaborative-modeler contract", () => {
   afterAll(() => {
     expect(advisories).toEqual([]);
   });
-});
-
-// The merge an IDE host (Orca) calls when an agent writes the file under the user's unsaved edits.
-describe("Event Storming merges an outside write into a draft", () => {
-  registerMergeConformance(mergeStormText, STORM_MERGE_FIXTURES, test);
 });

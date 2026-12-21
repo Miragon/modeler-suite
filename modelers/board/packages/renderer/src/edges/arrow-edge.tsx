@@ -13,11 +13,10 @@ import type { BoardEdge } from "@miragon/board-schema-model";
 import { EdgeLabelRenderer, type EdgeProps, useReactFlow } from "@xyflow/react";
 import { type PointerEvent, useRef, useState } from "react";
 
-import type { BoardFlowEdge } from "../flow/flow-types.js";
-import { InlineEdit } from "../parts/inline-edit.js";
-import { useBoardContext, useBoardZoom } from "../runtime/board-context.js";
-import { arrowEndAt, reconnectArrow } from "../store/actions.js";
-import { type ArrowPoint, arrowShape, HEAD_LENGTH, OPPOSITE, pointAlong } from "./arrow-shape.js";
+import { type BoardFlowEdge, useBoardContext, useBoardZoom } from "../runtime/index.js";
+import { InlineEdit } from "../parts/index.js";
+import { ArrowGeometry, ArrowPath, type ArrowPoint, HEAD_LENGTH, OPPOSITE } from "./arrow-shape.js";
+import { BoardLayout } from "../store/index.js";
 
 type End = "source" | "target";
 /** the end that is being dragged, and where the pointer has it (board coordinates) */
@@ -45,7 +44,7 @@ export function ArrowEdge(props: EdgeProps<BoardFlowEdge>) {
     moving?.end === "target"
       ? { x: moving.x, y: moving.y, position: OPPOSITE[sourcePosition] }
       : { x: targetX, y: targetY, position: targetPosition };
-  const shape = arrowShape(source, target, HEAD_LENGTH - 1);
+  const shape = new ArrowGeometry(source, target).shape(HEAD_LENGTH - 1);
 
   return (
     <>
@@ -87,9 +86,7 @@ export function ArrowEdge(props: EdgeProps<BoardFlowEdge>) {
               label="Arrow label"
               editing={editing}
               onEditing={setEditing}
-              onCommit={(text) =>
-                store.gesture((tx) => tx.update(id, { label: text === "" ? undefined : text }))
-              }
+              onCommit={(text) => store.writeArrowLabel(id, text)}
             />
           </div>
         ) : null}
@@ -131,7 +128,7 @@ function ArrowGrips({ element, path, onMove }: ArrowGripsProps) {
   const start = useRef<{ end: End; x: number; y: number; dragged: boolean } | null>(null);
 
   const grip = (end: End) => {
-    const at = pointAlong(path, GRIP_OFFSET_PX / zoom, end === "target");
+    const at = new ArrowPath(path).pointAlong(GRIP_OFFSET_PX / zoom, end === "target");
     return (
       <div
         className="board-arrow-grip nodrag nopan"
@@ -160,13 +157,13 @@ function ArrowGrips({ element, path, onMove }: ArrowGripsProps) {
           const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
           // never onto the node at the arrow's other end: an arrow from a node to itself says nothing
           const other = end === "source" ? element.attrs.target : element.attrs.source;
-          const to = arrowEndAt(store.getSnapshot(), point, REACH_PX / zoom, other);
+          const to = BoardLayout.of(store.getSnapshot()).arrowEndAt(point, REACH_PX / zoom, other);
           const [node, side] =
             end === "source"
               ? [element.attrs.source, element.attrs.sourceHandle]
               : [element.attrs.target, element.attrs.targetHandle];
           if (to && (to.node !== node || to.side !== side))
-            reconnectArrow(store, element.id, end, to);
+            store.reconnectArrow(element.id, end, to);
         }}
         onPointerCancel={() => {
           start.current = null;

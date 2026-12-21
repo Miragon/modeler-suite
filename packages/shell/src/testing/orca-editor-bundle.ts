@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { ORCA_FRAME_POLICY } from "./orca-frame.js";
 import type { OrcaEditorStubOptions } from "./orca-stub.js";
-import { distFile } from "./webview-bundle.js";
+import { WebviewBundleHtml } from "./webview-bundle.js";
 import { STUB_OPTIONS_ATTRIBUTE } from "./vscode-stub-script.js";
 
 /*
@@ -45,48 +45,62 @@ export interface OrcaEditorBundleOptions extends OrcaEditorStubOptions {
   stubScript?: string | undefined;
 }
 
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-}
-
-/** Adds `colorScheme` to the class of the `<html>` tag, found without a backtracking pattern. */
-function withModeClass(html: string, colorScheme: string): string {
-  const start = html.search(/<html[\s>]/i);
-  const end = start === -1 ? -1 : html.indexOf(">", start);
-  if (end === -1) return html;
-  const attributes = html.slice(start + "<html".length, end);
-  const tag = /\sclass="/i.test(attributes)
-    ? `<html${attributes.replace(/\sclass="/i, ` class="${colorScheme} `)}>`
-    : `<html${attributes} class="${colorScheme}">`;
-  return html.slice(0, start) + tag + html.slice(end + 1);
-}
-
 /**
  * The entry's document as Orca serves it: its mode class on `<html>`, and ahead of everything in
  * `<head>` the frame's policy and the stub, where Orca puts its frame API script.
  */
 export function orcaEditorHtml(entryHtml: string, stub: OrcaEditorStubOptions): string {
-  const options = escapeAttribute(JSON.stringify(stub));
-  const withMode = withModeClass(entryHtml, stub.colorScheme ?? "light");
-  return withMode.replace(
-    /<head>/i,
-    [
-      "<head>",
-      `<meta http-equiv="Content-Security-Policy" content="${ORCA_FRAME_POLICY}">`,
-      `<script src="${STUB_PATH}" ${STUB_OPTIONS_ATTRIBUTE}="${options}"></script>`,
-    ].join("\n    "),
-  );
+  return new OrcaEditorHtml(entryHtml, stub).render();
 }
 
-async function shippedStub(): Promise<string> {
-  try {
-    return await readFile(SHIPPED_STUB, "utf8");
-  } catch {
-    const where =
-      SHIPPED_STUB.protocol === "file:" ? fileURLToPath(SHIPPED_STUB) : SHIPPED_STUB.href;
-    throw new Error(
-      `@miragon/modeler-shell: openOrcaEditorBundle finds no Orca stub at ${where}; build the package or pass stubScript`,
+/**
+ * The page that serves an Orca editor's bundle with the stub.
+ */
+class OrcaEditorHtml {
+  constructor(
+    private readonly entryHtml: string,
+    private readonly stub: OrcaEditorStubOptions,
+  ) {}
+
+  render(): string {
+    const options = OrcaEditorHtml.#escapeAttribute(JSON.stringify(this.stub));
+    return this.#withModeClass(this.stub.colorScheme ?? "light").replace(
+      /<head>/i,
+      [
+        "<head>",
+        `<meta http-equiv="Content-Security-Policy" content="${ORCA_FRAME_POLICY}">`,
+        `<script src="${STUB_PATH}" ${STUB_OPTIONS_ATTRIBUTE}="${options}"></script>`,
+      ].join("\n    "),
     );
+  }
+
+  /** Adds `colorScheme` to the class of the `<html>` tag, found without a backtracking pattern. */
+  #withModeClass(colorScheme: string): string {
+    const html = this.entryHtml;
+    const start = html.search(/<html[\s>]/i);
+    const end = start === -1 ? -1 : html.indexOf(">", start);
+    if (end === -1) return html;
+    const attributes = html.slice(start + "<html".length, end);
+    const tag = /\sclass="/i.test(attributes)
+      ? `<html${attributes.replace(/\sclass="/i, ` class="${colorScheme} `)}>`
+      : `<html${attributes} class="${colorScheme}">`;
+    return html.slice(0, start) + tag + html.slice(end + 1);
+  }
+
+  static async shippedStub(): Promise<string> {
+    try {
+      return await readFile(SHIPPED_STUB, "utf8");
+    } catch {
+      const where =
+        SHIPPED_STUB.protocol === "file:" ? fileURLToPath(SHIPPED_STUB) : SHIPPED_STUB.href;
+      throw new Error(
+        `@miragon/modeler-shell: openOrcaEditorBundle finds no Orca stub at ${where}; build the package or pass stubScript`,
+      );
+    }
+  }
+
+  static #escapeAttribute(value: string): string {
+    return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   }
 }
 
@@ -100,7 +114,7 @@ export async function openOrcaEditorBundle(
   page: OrcaEditorBundlePage,
   options: OrcaEditorBundleOptions,
 ): Promise<void> {
-  const stubScript = options.stubScript ?? (await shippedStub());
+  const stubScript = options.stubScript ?? (await OrcaEditorHtml.shippedStub());
   const entry = options.entry ?? "editor/index.html";
   const stub: OrcaEditorStubOptions = {
     text: options.text,
@@ -120,7 +134,7 @@ export async function openOrcaEditorBundle(
     if (pathname === STUB_PATH) {
       return route.fulfill({ contentType: "text/javascript", body: stubScript });
     }
-    const file = distFile(options.plugin, pathname);
+    const file = WebviewBundleHtml.distFile(options.plugin, pathname);
     if (!file) {
       return route.fulfill({ status: 404, contentType: "text/plain", body: "not in the plugin" });
     }

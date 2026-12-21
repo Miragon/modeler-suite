@@ -36,7 +36,7 @@
     "package:vscode": "npm run package -w apps/vscode",
     "build:orca": "npm run build -w apps/orca",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/webapp/tsconfig.config.json && npm run typecheck -w apps/ide-editor && npm run typecheck -w apps/vscode && npm run typecheck -w apps/orca && npm run typecheck -w apps/confluence && npm run typecheck -w e2e",
-    "lint": "eslint . && npm run typecheck",
+    "lint": "oxlint --type-aware --deny-warnings && npm run typecheck",
     "format": "prettier --write . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
     "test": "vitest run --project=unit",
@@ -48,6 +48,9 @@
     "test:e2e": "npm run test:e2e -w e2e --",
     "dev:webapp": "npm run dev -w apps/webapp",
     "dev:vscode": "npm run watch -w apps/vscode",
-    "depcruise": "depcruise packages apps --config .dependency-cruiser.cjs"
+    "depcruise": "depcruise packages apps e2e --config .dependency-cruiser.cjs"
+  },
+  "devDependencies": {
+    "@miragon/modeler-shell": "0.18.0"
   }
 }

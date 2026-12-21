@@ -1,6 +1,6 @@
 import { append as svgAppend, attr as svgAttr, create as svgCreate } from "tiny-svg";
 import type { Injector } from "didi";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Dragging from "diagram-js/lib/features/dragging/Dragging";
@@ -12,10 +12,10 @@ import {
   type MapSize,
   type WardleyMap,
 } from "@miragon/wardley-schema-model";
-import { PLOT } from "../draw/styles.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type MapProjection from "./MapProjection.js";
-import type { ProjectionSnapshot } from "./MapProjection.js";
+import { PLOT } from "../draw/index.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { MapProjection } from "../modeling/index.js";
+import type { ProjectionSnapshot } from "../modeling/index.js";
 import { COMMAND_START_EVENTS, PUT_BACK_PRIORITY } from "../live-preview/index.js";
 import { focusCanvasWithoutRing } from "../a11y/index.js";
 
@@ -75,80 +75,6 @@ interface Handle {
   readonly visual: SVGElement;
 }
 
-function round(value: number, step: number): number {
-  return Math.round(value / step) * step;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return value < min ? min : value > max ? max : value;
-}
-
-/**
- * Paint-free presentation attributes: the SVG export clones this layer without the stylesheet,
- * where a bare rect would fill black. Set as attributes (tiny-svg would inline them as style),
- * so the stylesheet still wins and shows the handles on hover.
- */
-function withoutPaint<T extends SVGElement>(element: T): T {
-  element.setAttribute("fill", "none");
-  element.setAttribute("stroke", "none");
-  element.setAttribute("opacity", "0");
-  return element;
-}
-
-/**
- * The size a drag from `start` by (dx, dy) on `axis` asks for: 10px steps with a magnetic pull
- * towards the presets, Shift keeps the start aspect ratio, always whole pixels within the limits.
- */
-export function sizeForDrag(
-  start: MapSize,
-  axis: ResizeAxis,
-  dx: number,
-  dy: number,
-  keys: ModifierKeys = { keepAspectRatio: false, disableSnapping: false },
-): MapSize {
-  let width = axis === "y" ? start.width : start.width + dx;
-  let height = axis === "x" ? start.height : start.height + dy;
-  const step = keys.disableSnapping ? 1 : SNAP_STEP;
-
-  if (keys.keepAspectRatio) {
-    const ratio = start.width / start.height;
-    const widthDrives =
-      axis === "x" ||
-      (axis === "xy" &&
-        Math.abs(width - start.width) / start.width >=
-          Math.abs(height - start.height) / start.height);
-    if (widthDrives) {
-      width = clamp(round(width, step), PLOT_MIN.width, PLOT_MAX.width);
-      height = width / ratio;
-    } else {
-      height = clamp(round(height, step), PLOT_MIN.height, PLOT_MAX.height);
-      width = height * ratio;
-    }
-    return normalizeMapSize(width, height);
-  }
-
-  if (!keys.disableSnapping) {
-    const preset = MAP_SIZE_PRESETS.find(
-      (candidate) =>
-        Math.abs(width - candidate.width) <= PRESET_SNAP_DISTANCE &&
-        Math.abs(height - candidate.height) <= PRESET_SNAP_DISTANCE,
-    );
-    if (preset) return { width: preset.width, height: preset.height };
-  }
-  return normalizeMapSize(
-    axis === "y" ? width : round(width, step),
-    axis === "x" ? height : round(height, step),
-  );
-}
-
-/** "1440 × 900 · Large" — the preset name only when the size matches one exactly. */
-export function sizeLabel(size: MapSize): string {
-  const preset = MAP_SIZE_PRESETS.find(
-    (candidate) => candidate.width === size.width && candidate.height === size.height,
-  );
-  return `${size.width} × ${size.height}${preset ? ` · ${preset.name}` : ""}`;
-}
-
 /**
  * Direct manipulation of the map size: handles on the plot's right edge, bottom edge and
  * bottom-right corner. The drag previews live (grid and shapes re-projected, no command stack);
@@ -171,6 +97,7 @@ export default class MapResizeHandles {
   private badge: HTMLElement | undefined;
   private scale: number | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -190,7 +117,7 @@ export default class MapResizeHandles {
     this.handles.xy.group.addEventListener("dblclick", (event) => {
       event.stopPropagation();
       event.preventDefault();
-      if (isReadOnly(this.injector)) return;
+      if (WardleyReadOnly.isReadOnlyIn(this.injector)) return;
       this.modeling.resizeMap(undefined);
     });
 
@@ -208,7 +135,7 @@ export default class MapResizeHandles {
     // The preview re-projects the map the drag started with and puts it back on release, which
     // would overwrite a command in between (an undo or a delete pressed mid-drag) and leave the
     // history out of step with the document: the drag ends first, without resizing.
-    eventBus.on(COMMAND_START_EVENTS, PUT_BACK_PRIORITY, () => this.cancelPreviewingDrag());
+    eventBus.on([...COMMAND_START_EVENTS], PUT_BACK_PRIORITY, () => this.cancelPreviewingDrag());
     this.render();
   }
 
@@ -224,7 +151,7 @@ export default class MapResizeHandles {
 
   /** Starts a resize drag on `axis` (also usable programmatically, e.g. from tests). */
   start(event: MouseEvent, axis: ResizeAxis): void {
-    if (isReadOnly(this.injector)) return;
+    if (WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     const context: MapResizeContext = { axis, startSize: this.grid.getPlotSize() };
     this.dragging.init(event, MAP_RESIZE_PREFIX, {
       cursor: CURSORS[axis],
@@ -238,10 +165,10 @@ export default class MapResizeHandles {
       class: `wardley-map-resize-handle wardley-map-resize-${axis}`,
       "data-axis": axis,
     }) as SVGGElement;
-    const visual = withoutPaint(
+    const visual = MapResizeHandles.#withoutPaint(
       svgCreate(axis === "xy" ? "rect" : "line", { class: "wardley-map-resize-visual" }),
     );
-    const hit = withoutPaint(
+    const hit = MapResizeHandles.#withoutPaint(
       svgCreate("rect", { class: "wardley-map-resize-hit" }) as SVGRectElement,
     );
     svgAppend(group, visual);
@@ -329,7 +256,7 @@ export default class MapResizeHandles {
   private onMove(event: MapResizeEvent): void {
     const context = event.context;
     if (!context.snapshot || !context.model) return;
-    const size = sizeForDrag(context.startSize, context.axis, event.dx, event.dy, {
+    const size = MapResizeHandles.sizeForDrag(context.startSize, context.axis, event, {
       keepAspectRatio: event.originalEvent?.shiftKey === true,
       disableSnapping: event.originalEvent?.altKey === true,
     });
@@ -373,7 +300,7 @@ export default class MapResizeHandles {
       this.badge.setAttribute("role", "status");
       container.appendChild(this.badge);
     }
-    this.badge.textContent = sizeLabel(size);
+    this.badge.textContent = MapResizeHandles.sizeLabel(size);
     this.badge.hidden = false;
     if (originalEvent) {
       const bounds = container.getBoundingClientRect();
@@ -384,5 +311,86 @@ export default class MapResizeHandles {
 
   private hideBadge(): void {
     if (this.badge) this.badge.hidden = true;
+  }
+
+  static #round(value: number, step: number): number {
+    return Math.round(value / step) * step;
+  }
+
+  static #clamp(value: number, min: number, max: number): number {
+    return value < min ? min : value > max ? max : value;
+  }
+
+  /**
+   * Paint-free presentation attributes: the SVG export clones this layer without the stylesheet,
+   * where a bare rect would fill black. Set as attributes (tiny-svg would inline them as style),
+   * so the stylesheet still wins and shows the handles on hover.
+   */
+  static #withoutPaint<T extends SVGElement>(element: T): T {
+    element.setAttribute("fill", "none");
+    element.setAttribute("stroke", "none");
+    element.setAttribute("opacity", "0");
+    return element;
+  }
+
+  /**
+   * The size a drag from `start` by `delta` on `axis` asks for: 10px steps with a magnetic pull
+   * towards the presets, Shift keeps the start aspect ratio, always whole pixels within the limits.
+   */
+  static sizeForDrag(
+    start: MapSize,
+    axis: ResizeAxis,
+    { dx, dy }: { readonly dx: number; readonly dy: number },
+    keys: ModifierKeys = { keepAspectRatio: false, disableSnapping: false },
+  ): MapSize {
+    let width = axis === "y" ? start.width : start.width + dx;
+    let height = axis === "x" ? start.height : start.height + dy;
+    const step = keys.disableSnapping ? 1 : SNAP_STEP;
+
+    if (keys.keepAspectRatio) {
+      const ratio = start.width / start.height;
+      const widthDrives =
+        axis === "x" ||
+        (axis === "xy" &&
+          Math.abs(width - start.width) / start.width >=
+            Math.abs(height - start.height) / start.height);
+      if (widthDrives) {
+        width = MapResizeHandles.#clamp(
+          MapResizeHandles.#round(width, step),
+          PLOT_MIN.width,
+          PLOT_MAX.width,
+        );
+        height = width / ratio;
+      } else {
+        height = MapResizeHandles.#clamp(
+          MapResizeHandles.#round(height, step),
+          PLOT_MIN.height,
+          PLOT_MAX.height,
+        );
+        width = height * ratio;
+      }
+      return normalizeMapSize(width, height);
+    }
+
+    if (!keys.disableSnapping) {
+      const preset = MAP_SIZE_PRESETS.find(
+        (candidate) =>
+          Math.abs(width - candidate.width) <= PRESET_SNAP_DISTANCE &&
+          Math.abs(height - candidate.height) <= PRESET_SNAP_DISTANCE,
+      );
+      if (preset) return { width: preset.width, height: preset.height };
+    }
+    return normalizeMapSize(
+      axis === "y" ? width : MapResizeHandles.#round(width, step),
+      axis === "x" ? height : MapResizeHandles.#round(height, step),
+    );
+  }
+
+  /** "1440 × 900 · Large" — the preset name only when the size matches one exactly. */
+  static sizeLabel(size: MapSize): string {
+    const preset = MAP_SIZE_PRESETS.find(
+      (candidate) => candidate.width === size.width && candidate.height === size.height,
+    );
+    return `${size.width} × ${size.height}${preset ? ` · ${preset.name}` : ""}`;
   }
 }

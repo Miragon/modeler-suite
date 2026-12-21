@@ -9,25 +9,14 @@ export interface AppearanceMessage {
   appearance: Appearance;
 }
 
-/** A plain, JSON-safe message (no `kontrast: undefined` key). */
-export function appearanceMessage(appearance: Appearance): AppearanceMessage {
-  return {
-    type: APPEARANCE_MESSAGE_TYPE,
-    appearance: appearance.kontrast
-      ? { theme: appearance.theme, kontrast: appearance.kontrast }
-      : { theme: appearance.theme },
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Type guard for `MessageEvent.data` in the webview. */
 export function isAppearanceMessage(value: unknown): value is AppearanceMessage {
-  if (!isRecord(value) || value.type !== APPEARANCE_MESSAGE_TYPE || !isRecord(value.appearance))
+  if (!isTypedMessage(value) || value.type !== APPEARANCE_MESSAGE_TYPE) return false;
+  const { appearance } = value;
+  if (typeof appearance !== "object" || appearance === null || Array.isArray(appearance)) {
     return false;
-  const { theme, kontrast } = value.appearance;
+  }
+  const { theme, kontrast } = appearance as Record<string, unknown>;
   return (theme === "light" || theme === "dark") && (kontrast === undefined || kontrast === "hoch");
 }
 
@@ -73,5 +62,10 @@ export interface TypedMessage {
 
 /** Type guard for a message from the other side, which nothing types at runtime. */
 export function isTypedMessage(value: unknown): value is TypedMessage {
-  return isRecord(value) && typeof value.type === "string";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof (value as { type?: unknown }).type === "string"
+  );
 }

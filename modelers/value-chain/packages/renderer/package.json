@@ -35,13 +35,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./diagram-menu": {
+      "types": "./dist/diagram-menu/index.d.ts",
+      "import": "./dist/diagram-menu.js"
+    },
     "./assets/value-chain.css": "./dist/value-chain.css",
+    "./theme/cd-tokens.generated.css": "./src/theme/cd-tokens.generated.css",
+    "./theme/cd-tokens.generated.json": "./src/theme/cd-tokens.generated.json",
     "./package.json": "./package.json"
   },
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "src/theme/cd-tokens.generated.css",
+    "src/theme/cd-tokens.generated.json"
   ],
   "publishConfig": {
     "access": "public"
@@ -53,6 +61,7 @@
   },
   "dependencies": {
     "@miragon/modeler-api": "2.0.0",
+    "@miragon/modeler-diagram-js": "0.0.0",
     "@miragon/value-chain-schema-model": "0.8.0",
     "diagram-js-direct-editing": "3.6.0"
   },
@@ -67,7 +76,7 @@
     "didi": "12.0.0",
     "jsdom": "31.0.0",
     "tiny-svg": "4.1.4",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vite": "8.4.1",
     "vite-plugin-dts": "5.1.2",
     "vitest": "5.1.2",

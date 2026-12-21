@@ -87,10 +87,6 @@ const host = vi.hoisted(() => {
 });
 
 vi.mock("vscode", () => host.vscodeStub);
-vi.mock("./diagnostics.js", () => ({
-  documentDiagnostics: () => [],
-  problemCounts: () => ({ count: 0, errors: 0 }),
-}));
 
 const { TtPngEditorProvider } = await import("./TtPngEditorProvider.js");
 

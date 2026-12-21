@@ -7,9 +7,9 @@ import {
   MemoryUri,
   type MemoryDocument,
   type MemoryVsCode,
-} from "../src/files/memory-vscode.js";
+} from "./__mocks__/memory-vscode.js";
 import type { SavableDocumentLike, WillSaveEventLike } from "../src/files/vscode-like.js";
-import { saveModelsWithBoard } from "../src/saveModels.js";
+import { ModelSaving } from "../src/saveModels.js";
 
 /**
  * "Save the models with the board" against the fake VS Code: which save of a board saves its
@@ -49,7 +49,7 @@ async function saving(written: readonly string[] = [TEA, TEAM]): Promise<Saving>
   workspace.onDidSaveTextDocument((document) => saves.push(`did ${document.uri.path}`));
   const setting = { on: true };
   const shared = new Set<string>();
-  const saver = saveModelsWithBoard(memory.vscode, {
+  const saver = new ModelSaving(memory.vscode, {
     board: MemoryUri.file(BOARD),
     enabled: () => setting.on,
     unsaved: () =>
@@ -58,7 +58,7 @@ async function saving(written: readonly string[] = [TEA, TEAM]): Promise<Saving>
         return document?.isDirty ? [document] : [];
       }),
     saving: shared,
-  });
+  }).listen();
   return { memory, setting, saves, saving: shared, dispose: () => saver.dispose() };
 }
 
@@ -153,12 +153,12 @@ describe("saving the models with their board", () => {
       save: () => Promise.reject(new Error("the extension host is busy")),
     };
     const shared = new Set<string>();
-    saveModelsWithBoard(memory.vscode, {
+    new ModelSaving(memory.vscode, {
       board: MemoryUri.file(BOARD),
       enabled: () => true,
       unsaved: () => [broken, team as MemoryDocument],
       saving: shared,
-    });
+    }).listen();
     memory.save(BOARD);
     await settled();
     expect(memory.document(TEAM)).toMatchObject({ isDirty: false });
@@ -171,7 +171,7 @@ describe("saving the models with their board", () => {
     for (const path of [BOARD, TEA, TEAM]) await workspace.openTextDocument(MemoryUri.file(path));
     for (const path of [TEA, TEAM]) memory.type(path, "edited\n");
     const asked: string[] = [];
-    saveModelsWithBoard(memory.vscode, {
+    new ModelSaving(memory.vscode, {
       board: MemoryUri.file(BOARD),
       enabled: () => true,
       unsaved: () => [memory.document(TEA), memory.document(TEAM)].flatMap((one) => one ?? []),
@@ -180,7 +180,7 @@ describe("saving the models with their board", () => {
         asked.push(String(document.uri.path));
         return Promise.resolve(document.uri.path !== TEA);
       },
-    });
+    }).listen();
     memory.save(BOARD);
     await settled();
     expect(asked).toEqual([TEA, TEAM]);
@@ -232,7 +232,7 @@ describe("a did-save that no will-save came before", () => {
     let willSave = (_event: WillSaveEventLike): unknown => undefined;
     let didSave = (_document: TextDocumentLike): unknown => undefined;
     let asked = 0;
-    saveModelsWithBoard(
+    new ModelSaving(
       {
         workspace: {
           onWillSaveTextDocument(listener) {
@@ -254,7 +254,7 @@ describe("a did-save that no will-save came before", () => {
         },
         saving: new Set(),
       },
-    );
+    ).listen();
     willSave({ document: board, reason: 1 });
     didSave(board);
     expect(asked).toBe(1);
@@ -270,7 +270,7 @@ describe("a did-save that no will-save came before", () => {
     let willSave = (_event: WillSaveEventLike): unknown => undefined;
     let didSave = (_document: TextDocumentLike): unknown => undefined;
     let asked = 0;
-    saveModelsWithBoard(
+    new ModelSaving(
       {
         workspace: {
           onWillSaveTextDocument(listener) {
@@ -292,7 +292,7 @@ describe("a did-save that no will-save came before", () => {
         },
         saving: new Set(),
       },
-    );
+    ).listen();
     // auto save of the board, and a person's save of a model in between
     willSave({ document: board, reason: AFTER_DELAY_SAVE });
     willSave({ document: model, reason: 1 });
@@ -329,12 +329,12 @@ describe("a save the extension itself makes", () => {
       [BOARD, second],
       [second, TEA],
     ] as const) {
-      saveModelsWithBoard(memory.vscode, {
+      new ModelSaving(memory.vscode, {
         board: MemoryUri.file(board),
         enabled: () => true,
         unsaved: () => dirty(wrote),
         saving: shared,
-      });
+      }).listen();
     }
     return { memory, second, shared };
   }

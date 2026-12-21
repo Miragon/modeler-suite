@@ -5,6 +5,10 @@
   "description": "The __DISPLAY_NAME__ Modeler as an Orca custom editor for .__EXT__ files.",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./editor": "./src/main.ts",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json"
@@ -12,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
+    "@miragon/__NOTATION__-dsl": "0.0.0",
     "@miragon/__NOTATION__-ide-editor": "0.0.0",
     "@miragon/__NOTATION__-renderer": "0.0.0",
     "@miragon/modeler-shell": "0.18.0",

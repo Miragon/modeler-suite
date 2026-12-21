@@ -1,6 +1,5 @@
 import type { ModelerEditorOptions } from '@miragon/modeler-shell/vscode/extension';
-import { THEMES } from '@miragon/__NOTATION__-renderer/themes';
-import { withExampleInserted } from '@miragon/__NOTATION__-ide-editor/examples';
+import { diagramNotation } from '@miragon/__NOTATION__-dsl/notation';
 
 export const DIAGRAM_VIEW_TYPE = '__NOTATION__.editor';
 
@@ -11,6 +10,6 @@ export const DIAGRAM_VIEW_TYPE = '__NOTATION__.editor';
 export const DIAGRAM_EDITOR_OPTIONS = {
   viewType: DIAGRAM_VIEW_TYPE,
   title: '__DISPLAY_NAME__',
-  themes: THEMES,
-  insertExample: withExampleInserted,
+  themes: diagramNotation.themes,
+  insertExample: diagramNotation.withExampleInserted,
 } satisfies ModelerEditorOptions;

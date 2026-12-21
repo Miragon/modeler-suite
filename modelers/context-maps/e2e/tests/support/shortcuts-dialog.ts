@@ -4,7 +4,7 @@ import type { ShortcutsDialogHooks } from "@miragon/modeler-shell/testing";
 import {
   contextMapShortcuts,
   type ContextMapShortcutOptions,
-} from "../../../packages/renderer/src/chrome/shortcuts.js";
+} from "@miragon/context-maps-renderer/shortcuts";
 
 /** Where the page keeps its shell: the web app's handle, or the webview test page's `window.shell`. */
 export type ShellPage = "webapp" | "webview";

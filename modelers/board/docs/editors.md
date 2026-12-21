@@ -37,7 +37,7 @@ contract (`src/bpmn`).
     engine (`detectEngine` of the text, Camunda 7 for a text without platform metadata and for a
     blank one), so the modeler is made in the first `importText` and kept: a later text of
     another engine is shown by the first engine's modeler. Before that `diagram` is undefined, and
-    `embedModeler` asks for the canvas when it fits or focuses, not after `attachTo`.
+    `EmbeddedModeler` asks for the canvas when it fits or focuses, not after `attachTo`.
   - **The file's own text until the first edit.** `exportText()` answers the text imported last,
     byte for byte, so opening a file never rewrites it and L2 holds for every text; after an edit
     it is what bpmn-js's `saveXML({ format: true })` writes. That is written when it is asked
@@ -58,7 +58,7 @@ contract (`src/bpmn`).
     pan), `contentBounds()` from the model, `undoRedoKeys: false` (the keys pass unprevented),
     and a `destroy()` from a listener waits for the delivery. Not there: a viewer mount, the
     `appearance` surface, and the gesture, pan and label-editor hooks of the kit's harness
-    (`test/browser/bpmn-conformance.browser.test.ts` pins the ten skips that leaves).
+    (`test/browser/collaborative-bpmn.browser.test.ts` pins the ten skips that leaves).
   - The text rules (`src/bpmn/text-rules.ts`, apart from the notation module, which loads the
     modeler, so that a test in Node reads them): what the modeler exports, and a text that differs
     in its line endings or the space around it is the canvas's.
@@ -70,7 +70,7 @@ contract (`src/bpmn`).
 - **The BPMN sheet (`build/css-scope.mjs`).** The modeler's sheet is one bundle (596 KB) with its
   own copy of diagram-js's sheet in it, which the base-once helpers cannot empty. Loaded after the
   seven, that copy would override their own rules at equal weight. The build holds the whole sheet
-  to `[data-notation="bpmn"]` (the element `embedModeler` writes the notation on) and to
+  to `[data-notation="bpmn"]` (the element `EmbeddedModeler` writes the notation on) and to
   `.am-overlay-root` (the append menu, which the modeler puts on the body) with one `@scope`:
   `@font-face` and `@keyframes` stay in front of it, `:root` is read as `:scope`, and inside the
   BPMN editors a scoped rule wins over an unscoped one of equal weight. `bpmnSheetScopeVite` is a
@@ -126,7 +126,7 @@ contract (`src/bpmn`).
   modeler's own bundle and in strict mode, as the modules they are in the browser tests. With a
   `tsconfigRaw` the same build came out with 788 fewer `"use strict"` directives and otherwise the
   same bytes, and Team Topologies and Context Maps would be compiled under another
-  `verbatimModuleSyntax` than their own. `test/webview-bundle.test.ts` builds a page that loads the
+  `verbatimModuleSyntax` than their own. `test/esbuild.test.ts` builds a page that loads the
   fonts, the board and the eight notations through the registry in memory, and holds: one script
   without a dynamic import left, one sheet with diagram-js's base rule and the canvas mapping once
   and before every renderer's own rules, the BPMN sheet with its own copy inside its `@scope`, the
@@ -225,20 +225,21 @@ contract (`src/bpmn`).
 The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
-  - `apps/editors/test` (10 files, 158 tests): `suffixes.sync` (the table against the manifests,
+  - `apps/editors/test` (13 files, 158 tests): `suffixes.sync` (the table against the manifests,
     the registry against the table and against `index.d.ts`), `aliases.sync`, `base.sync`,
-    `text-rules`, `zod-jitless`, `build-helpers` (two of its tests are Vite builds in memory),
-    `css-scope` (the BPMN sheet held to its editors, on the installed sheet),
-    `webview-bundle` (one esbuild build in memory), `cruise-rules` and `notices` (59 tests: the
+    `text-rules`, `zod-jitless`, `build-helpers.sync` (the three build helpers against the
+    suite's packages, modules and sheets), `aliases`, `prebundle` and `css-base` (each helper on
+    its own; two of the tests of `css-base` are Vite builds in memory), `css-scope` (the BPMN
+    sheet held to its editors, on the installed sheet), `esbuild` (one esbuild build in memory), `cruise-rules.sync` and `notices` (59 tests: the
     generator on trees the test writes, on a real page of the board with the eight notations built
     in memory with esbuild, on a build on disk and in two Vite builds; the check's three reasons,
     a copied work among them, also one that a source names only in a plain comment).
     The notices tests write their trees into the OS temp folder and remove them.
 - `npm run board test:browser`, the browser project:
-  - `apps/editors/test/browser` (5 files, 107 tests): `real-editors` (67, the battery under
+  - `apps/editors/test/browser` (5 files, 107 tests): `registry` (67, the battery under
     [Real editors, as measured](renderer.md#real-editors-as-measured), with BPMN as its eighth
-    notation on `test/fixtures/order-to-cash.bpmn`), `bpmn-conformance` (36, the contract's kit
-    on the BPMN adapter with its ten pinned skips), the two sheet files and `page-errors` (the
+    notation on `test/fixtures/order-to-cash.bpmn`), `collaborative-bpmn` (36, the contract's kit
+    on the BPMN adapter with its ten pinned skips), the two sheet files (`base` and `context-maps`, one per load order) and `page-errors` (the
     watch itself). Nine of the battery's tests came with the fourth increment,
     under "seven model nodes whose folder is renamed": one folder move takes all seven along,
     each keeps its modeler, its view and its text in the element the board made for the new path
@@ -246,5 +247,6 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     while armed, stays armed and takes the next drag. Its `support/` folder has `mountBoard` (a
     board on a memory backend with the registry, whose `files` is the port the board's host
     stands on and whose `engine(nodeId)` finds a node's element again after a move),
-    `mountAlone`, `shownChrome`, `shownView` and `watchPageErrors`, which a later browser test
-    may import by relative path.
+    `mountAlone`, `shownChrome` and `shownView`. `watchPageErrors` is the workspace's export
+    `board-suite-editors/testing` (`src/testing`), which the browser test of `apps/ide-editor`
+    imports by that name.

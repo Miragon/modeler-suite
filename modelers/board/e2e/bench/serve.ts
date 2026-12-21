@@ -10,7 +10,7 @@ import {
   WEBVIEW_BUNDLE_ORIGIN,
   type WebviewBundleRoute,
 } from "@miragon/modeler-shell/testing/webview-bundle";
-import { boardEditorOptions } from "../../apps/vscode/src/boardEditorOptions.js";
+import { boardEditorOptions } from "board-modeler/board-editor-options";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -30,6 +30,21 @@ const TYPES: Readonly<Record<string, string>> = {
 export interface Served {
   readonly origin: string;
   close(): Promise<void>;
+}
+
+/** A build served for the length of one bench file: opened before its first test, closed after its last. */
+export class BenchServer {
+  #served: Served | undefined;
+
+  constructor(private readonly serve: () => Promise<Served>) {}
+
+  async open(): Promise<void> {
+    this.#served = await this.serve();
+  }
+
+  async close(): Promise<void> {
+    await this.#served?.close();
+  }
 }
 
 interface Answer {

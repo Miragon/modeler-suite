@@ -1,15 +1,19 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Selection from "diagram-js/lib/features/selection/Selection";
-import { BLOCK_TITLES, findSticky, type Note } from "@miragon/business-model-canvas-schema-model";
-import { element } from "../dialogs/form.js";
-import { CHROME_ICON, lucideIcon } from "../draw/lucide.js";
-import { isStickyShape } from "../model/di-types.js";
-import type CanvasModeling from "../modeling/CanvasModeling.js";
-import type ReadOnly from "../read-only/ReadOnly.js";
+import {
+  BLOCK_TITLES,
+  type Note,
+  type NotesScope,
+} from "@miragon/business-model-canvas-schema-model";
+import { ChromeElement, LucideSvg } from "@miragon/modeler-diagram-js";
+import { LucideIcon } from "../draw/index.js";
+import { isStickyShape } from "../model/index.js";
+import type { CanvasModeling } from "../modeling/index.js";
+import type { ReadOnly } from "../read-only/index.js";
 import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
-import { notesOf, sameScope, type NotesScope } from "./notesScope.js";
-import { NOTE_DOT } from "./glyph.js";
+import { NotesPlace } from "./notesScope.js";
+import { NOTE_DOT } from "../draw/index.js";
 
 interface ServiceSource {
   get<T>(name: string, strict?: boolean): T;
@@ -46,40 +50,12 @@ interface RenderOptions {
   focusKey?: string | undefined;
 }
 
-function iconButton(icon: "trash" | "x", label: string): HTMLButtonElement {
-  const button = element("button", "bmc-dialog-icon-button");
-  button.type = "button";
-  button.innerHTML = lucideIcon(icon, CHROME_ICON);
-  button.setAttribute("aria-label", label);
-  button.title = label;
-  return button;
-}
-
-function noteText(value: string): HTMLTextAreaElement {
-  const text = element("textarea", "bmc-panel-text");
-  text.rows = 1;
-  text.value = value;
-  text.placeholder = "Write a note";
-  text.setAttribute("aria-label", "Note");
-  const grow = () => {
-    text.style.height = "auto";
-    text.style.height = `${text.scrollHeight}px`;
-  };
-  text.addEventListener("input", grow);
-  requestAnimationFrame(grow);
-  return text;
-}
-
-function keyOf(target: EventTarget | null): string | undefined {
-  return target instanceof HTMLElement ? target.dataset.key : undefined;
-}
-
 /**
  * The notes of one place in the shell's inspector: the whole canvas, a block or a sticky. No
  * Apply: a text is written when the field is left or on Enter, each change one undo
  * step. A text cleared and left goes back to what it was; only the bin removes a note.
  */
-class NotesPanelView implements NotesPanel {
+export class NotesPanelView implements NotesPanel {
   private readonly modeling: CanvasModeling;
   private readonly selection: Selection;
   private readonly canvas: Canvas;
@@ -90,7 +66,7 @@ class NotesPanelView implements NotesPanel {
   private stale = false;
   private readonly listeners: (() => void)[] = [];
 
-  constructor(
+  private constructor(
     private readonly slot: InspectorSlot,
     diagram: ServiceSource,
   ) {
@@ -119,7 +95,7 @@ class NotesPanelView implements NotesPanel {
       (isStickyShape(selected) && more.length === 0
         ? { kind: "sticky", id: selected.id }
         : { kind: "canvas" });
-    if (this.draft && !sameScope(this.draft.scope, this.scope)) this.draft = undefined;
+    if (this.draft && !new NotesPlace(this.draft.scope).equals(this.scope)) this.draft = undefined;
     this.slot.open();
     this.render({ focusDraft: addNote });
     this.changed();
@@ -168,7 +144,7 @@ class NotesPanelView implements NotesPanel {
     const [sticky, ...more] = selected;
     if (!isStickyShape(sticky) || more.length > 0) return;
     const next: NotesScope = { kind: "sticky", id: sticky.id };
-    if (sameScope(next, this.scope)) return;
+    if (new NotesPlace(next).equals(this.scope)) return;
     this.scope = next;
     this.draft = undefined;
     this.render();
@@ -178,12 +154,12 @@ class NotesPanelView implements NotesPanel {
   private titleOf(place: NotesScope): string {
     if (place.kind === "canvas") return "Whole canvas";
     if (place.kind === "block") return BLOCK_TITLES[place.blockId];
-    const found = findSticky(this.modeling.document(), place.id);
+    const found = this.modeling.canvas().sticky(place.id);
     return found ? `Sticky: ${found.sticky.text}` : "Sticky";
   }
 
   private current(): Note[] {
-    return [...notesOf(this.modeling.document(), this.scope)];
+    return [...this.modeling.canvas().notesAt(this.scope)];
   }
 
   private write(notes: Note[]): void {
@@ -198,7 +174,7 @@ class NotesPanelView implements NotesPanel {
 
   private render({ focusDraft = false, focusKey }: RenderOptions = {}): void {
     const locked = this.locked();
-    if (this.scope.kind === "sticky" && !findSticky(this.modeling.document(), this.scope.id)) {
+    if (this.scope.kind === "sticky" && !this.modeling.canvas().sticky(this.scope.id)) {
       this.scope = { kind: "canvas" };
     }
     if (locked) this.draft = undefined;
@@ -225,29 +201,29 @@ class NotesPanelView implements NotesPanel {
   }
 
   private head(): HTMLElement {
-    const head = element("div", "bmc-panel-head");
-    const close = iconButton("x", "Close notes");
+    const head = ChromeElement.of("div", "bmc-panel-head");
+    const close = NotesPanelView.#iconButton("x", "Close notes");
     close.addEventListener("click", () => {
       this.hide();
       this.canvas.focus();
     });
-    const titles = element("div", "bmc-panel-titles");
+    const titles = ChromeElement.of("div", "bmc-panel-titles");
     titles.append(
-      element("h2", "bmc-panel-title", "Notes"),
-      element("p", "bmc-panel-place", this.titleOf(this.scope)),
+      ChromeElement.of("h2", "bmc-panel-title", "Notes"),
+      ChromeElement.of("p", "bmc-panel-place", this.titleOf(this.scope)),
     );
     head.append(titles, close);
     return head;
   }
 
   private list(locked: boolean): { list: HTMLElement; draftText: HTMLTextAreaElement | undefined } {
-    const list = element("div", "bmc-panel-list");
-    const notes = notesOf(this.modeling.document(), this.scope);
+    const list = ChromeElement.of("div", "bmc-panel-list");
+    const notes = this.modeling.canvas().notesAt(this.scope);
     notes.forEach((note, index) =>
       list.append(locked ? this.readRow(note) : this.savedRow(index, note)),
     );
     let draftText: HTMLTextAreaElement | undefined;
-    if (this.draft && sameScope(this.draft.scope, this.scope)) {
+    if (this.draft && new NotesPlace(this.draft.scope).equals(this.scope)) {
       const { row, text } = this.draftRow(this.draft);
       list.append(row);
       draftText = text;
@@ -255,33 +231,37 @@ class NotesPanelView implements NotesPanel {
     if (notes.length === 0 && !draftText) {
       const place = this.scope.kind === "sticky" ? "this sticky" : this.titleOf(this.scope);
       list.append(
-        element("p", "bmc-panel-empty", locked ? "No notes here." : `No notes on ${place} yet.`),
+        ChromeElement.of(
+          "p",
+          "bmc-panel-empty",
+          locked ? "No notes here." : `No notes on ${place} yet.`,
+        ),
       );
     }
     return { list, draftText };
   }
 
   private addButton(): HTMLButtonElement {
-    const add = element("button", "bmc-dialog-button bmc-panel-add");
+    const add = ChromeElement.of("button", "bmc-dialog-button bmc-panel-add");
     add.type = "button";
     add.dataset.variant = "secondary";
     add.dataset.key = "add";
-    add.innerHTML = `${lucideIcon("plus", CHROME_ICON)}<span>Add note</span>`;
+    add.innerHTML = `${new LucideIcon("plus").svg(LucideSvg.CHROME)}<span>Add note</span>`;
     add.addEventListener("click", () => this.render({ focusDraft: true }));
     return add;
   }
 
   private readRow(note: Note): HTMLElement {
-    const row = element("div", "bmc-panel-note");
+    const row = ChromeElement.of("div", "bmc-panel-note");
     row.insertAdjacentHTML("beforeend", NOTE_DOT);
-    row.append(element("div", "bmc-panel-note-read", note.text));
+    row.append(ChromeElement.of("div", "bmc-panel-note-read", note.text));
     return row;
   }
 
   private savedRow(index: number, note: Note): HTMLElement {
-    const row = element("div", "bmc-panel-note");
-    const remove = iconButton("trash", "Delete note");
-    const text = noteText(note.text);
+    const row = ChromeElement.of("div", "bmc-panel-note");
+    const remove = NotesPanelView.#iconButton("trash", "Delete note");
+    const text = NotesPanelView.#noteText(note.text);
     remove.dataset.key = `remove-${index}`;
     text.dataset.key = `text-${index}`;
     text.addEventListener("blur", () => this.commitText(index, text));
@@ -319,14 +299,14 @@ class NotesPanelView implements NotesPanel {
   }
 
   private draftRow(open: Draft): { row: HTMLElement; text: HTMLTextAreaElement } {
-    const row = element("div", "bmc-panel-note bmc-panel-note-draft");
-    const remove = iconButton("trash", "Discard note");
-    const text = noteText(open.text);
+    const row = ChromeElement.of("div", "bmc-panel-note bmc-panel-note-draft");
+    const remove = NotesPanelView.#iconButton("trash", "Discard note");
+    const text = NotesPanelView.#noteText(open.text);
     text.addEventListener("input", () => (open.text = text.value));
     text.addEventListener("blur", (event) => {
       const next = event.relatedTarget;
       if (next instanceof Node && row.contains(next)) return;
-      if (this.saveDraft(open)) this.render({ focusKey: keyOf(next) });
+      if (this.saveDraft(open)) this.render({ focusKey: NotesPanelView.#keyOf(next) });
     });
     text.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey) {
@@ -355,8 +335,36 @@ class NotesPanelView implements NotesPanel {
     this.write([...this.current(), { text: written, attributes: [] }]);
     return true;
   }
-}
 
-export function mountNotesPanel(slot: InspectorSlot, diagram: ServiceSource): NotesPanel {
-  return new NotesPanelView(slot, diagram);
+  static #iconButton(icon: "trash" | "x", label: string): HTMLButtonElement {
+    const button = ChromeElement.of("button", "bmc-dialog-icon-button");
+    button.type = "button";
+    button.innerHTML = new LucideIcon(icon).svg(LucideSvg.CHROME);
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    return button;
+  }
+
+  static #noteText(value: string): HTMLTextAreaElement {
+    const text = ChromeElement.of("textarea", "bmc-panel-text");
+    text.rows = 1;
+    text.value = value;
+    text.placeholder = "Write a note";
+    text.setAttribute("aria-label", "Note");
+    const grow = () => {
+      text.style.height = "auto";
+      text.style.height = `${text.scrollHeight}px`;
+    };
+    text.addEventListener("input", grow);
+    requestAnimationFrame(grow);
+    return text;
+  }
+
+  static #keyOf(target: EventTarget | null): string | undefined {
+    return target instanceof HTMLElement ? target.dataset.key : undefined;
+  }
+
+  static mount(slot: InspectorSlot, diagram: ServiceSource): NotesPanel {
+    return new NotesPanelView(slot, diagram);
+  }
 }

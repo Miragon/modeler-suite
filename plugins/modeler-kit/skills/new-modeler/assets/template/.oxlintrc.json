@@ -1,0 +1,250 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "es2022": true
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/*.tsbuildinfo",
+    "apps/orca/plugin/**",
+    "**/*.config.{js,ts,mjs,cjs}",
+    ".dependency-cruiser.cjs"
+  ],
+  "rules": {
+    "no-array-constructor": "error",
+    "no-case-declarations": "error",
+    "no-empty": "error",
+    "no-fallthrough": "error",
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-useless-assignment": "error",
+    "no-var": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "preserve-caught-error": "error",
+    "prefer-const": [
+      "error",
+      {
+        "ignoreReadBeforeAssign": true
+      }
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "inline-type-imports"
+      }
+    ],
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "unicorn/no-useless-spread": "off",
+    "typescript/unbound-method": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "typescript/no-misused-spread": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/require-array-sort-compare": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/no-implied-eval": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-redundant-type-constituents": "off"
+  },
+  "overrides": [
+    {
+      "files": ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts"],
+      "excludeFiles": ["**/*.{test,spec}.ts"],
+      "rules": {
+        "complexity": ["error", 25],
+        "max-depth": ["error", 6],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 100,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-lines": [
+          "error",
+          {
+            "max": 500,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-params": ["error", 4],
+        "unicorn/no-static-only-class": "error"
+      }
+    },
+    {
+      "files": ["apps/*/*.mjs", "apps/*/scripts/**/*.mjs", "**/*.{test,spec}.ts"],
+      "env": {
+        "node": true
+      }
+    },
+    {
+      "files": ["packages/renderer/**/*.ts", "apps/**/*.ts", "e2e/**/*.ts"],
+      "env": {
+        "browser": true
+      }
+    },
+    {
+      "files": ["packages/renderer/src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@miragon/modeler-shell",
+                "message": "Renderers never import the shell."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@miragon/modeler-shell/**"],
+                "message": "Renderers never import the shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/schema-model/**/*.ts", "packages/dsl/**/*.ts"],
+      "env": {
+        "node": true
+      },
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "diagram-js",
+                "message": "DOM-free packages must not import diagram-js (P1)."
+              },
+              {
+                "name": "tiny-svg",
+                "message": "DOM-free packages must not import tiny-svg (P1)."
+              },
+              {
+                "name": "min-dom",
+                "message": "DOM-free packages must not import min-dom (P1)."
+              },
+              {
+                "name": "@miragon/modeler-shell",
+                "message": "Only the apps mount the shell."
+              },
+              {
+                "name": "@miragon/modeler-api",
+                "allowTypeImports": true,
+                "message": "DOM-free packages take only types from the contract."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["diagram-js/**"],
+                "message": "DOM-free packages must not import diagram-js (P1)."
+              },
+              {
+                "group": ["@miragon/modeler-shell/**"],
+                "message": "Only the apps mount the shell."
+              },
+              {
+                "group": ["@miragon/modeler-api/**"],
+                "allowTypeImports": true,
+                "message": "DOM-free packages take only types from the contract."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "window",
+            "message": "DOM-free package: no window (P1)."
+          },
+          {
+            "name": "document",
+            "message": "DOM-free package: no document (P1)."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/dsl/src/notation/**/*.ts",
+        "packages/schema-model/test/**/*.ts",
+        "packages/dsl/test/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "diagram-js",
+                "message": "DOM-free packages must not import diagram-js (P1)."
+              },
+              {
+                "name": "tiny-svg",
+                "message": "DOM-free packages must not import tiny-svg (P1)."
+              },
+              {
+                "name": "min-dom",
+                "message": "DOM-free packages must not import min-dom (P1)."
+              },
+              {
+                "name": "@miragon/modeler-shell",
+                "message": "Only the apps mount the shell."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["diagram-js/**"],
+                "message": "DOM-free packages must not import diagram-js (P1)."
+              },
+              {
+                "group": ["@miragon/modeler-shell/**"],
+                "message": "Only the apps mount the shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/dsl/src/**/*.ts", "packages/schema-model/src/**/*.ts"],
+      "rules": {
+        "import/extensions": [
+          "error",
+          "always",
+          {
+            "ignorePackages": true,
+            "checkTypeImports": true
+          }
+        ]
+      }
+    }
+  ]
+}

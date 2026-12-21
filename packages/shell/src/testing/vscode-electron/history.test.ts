@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  checkHistory,
-  replacedEveryId,
-  sameView,
-  selectionChange,
-  type HistoryCheckOptions,
-  type HistorySession,
-} from "./history.js";
+import { HistoryCheck, type HistoryCheckOptions, type HistorySession } from "./history.js";
 import { platformKeys } from "./launch.js";
 import type { CanvasFacts, ViewFacts } from "./webview.js";
+import { ViewSnapshot } from "./view-snapshot.js";
 
 const ORIGINAL: CanvasFacts = { shapes: 3, connections: 2, positions: ["0,0", "100,0", "200,0"] };
 const EDITED: CanvasFacts = {
@@ -176,21 +170,26 @@ function fakeVsCode(options: FakeVsCodeOptions = {}) {
   return { session, pressed };
 }
 
-describe("sameView", () => {
+describe("ViewSnapshot.same", () => {
   it("allows the rounding of a zoom and of a restored viewbox, no more", () => {
-    expect(sameView(view(), view({ scale: 1.0004, translateX: 0.9, translateY: -0.9 }))).toBe(true);
-    expect(sameView(view(), view({ scale: 1.002 }))).toBe(false);
-    expect(sameView(view(), view({ translateX: 1.5 }))).toBe(false);
-    expect(sameView(view(), view({ translateY: -2 }))).toBe(false);
+    expect(
+      ViewSnapshot.of(view()).same(view({ scale: 1.0004, translateX: 0.9, translateY: -0.9 })),
+    ).toBe(true);
+    expect(ViewSnapshot.of(view()).same(view({ scale: 1.002 }))).toBe(false);
+    expect(ViewSnapshot.of(view()).same(view({ translateX: 1.5 }))).toBe(false);
+    expect(ViewSnapshot.of(view()).same(view({ translateY: -2 }))).toBe(false);
   });
 });
 
-describe("selectionChange", () => {
+describe("ViewSnapshot.selectionChangeTo", () => {
   it("names what a re-import deselected and what it selected", () => {
     const before = view({ selected: ["shape-a", "shape-b", "shape-d"] });
     const after = view({ selected: ["shape-a", "shape-c"] });
 
-    expect(selectionChange(before, after)).toEqual({ lost: ["shape-b"], gained: ["shape-c"] });
+    expect(ViewSnapshot.of(before).selectionChangeTo(after)).toEqual({
+      lost: ["shape-b"],
+      gained: ["shape-c"],
+    });
   });
 
   it("does not count an element the import took away", () => {
@@ -200,28 +199,32 @@ describe("selectionChange", () => {
     });
     const after = view({ selected: ["shape-a"] });
 
-    expect(selectionChange(before, after)).toEqual({ lost: [], gained: [] });
+    expect(ViewSnapshot.of(before).selectionChangeTo(after)).toEqual({ lost: [], gained: [] });
   });
 });
 
-describe("replacedEveryId", () => {
+describe("ViewSnapshot.replacedEveryId", () => {
   it("is true when something was selected and none of it is drawn any more", () => {
     const before = view({ selected: ["shape-a", "shape-b"] });
 
-    expect(replacedEveryId(before, view({ elements: ["shape-a#1", "shape-b#1"] }))).toBe(true);
-    expect(replacedEveryId(before, view({ elements: ["shape-b", "shape-d"] }))).toBe(false);
+    expect(
+      ViewSnapshot.of(before).replacedEveryId(view({ elements: ["shape-a#1", "shape-b#1"] })),
+    ).toBe(true);
+    expect(
+      ViewSnapshot.of(before).replacedEveryId(view({ elements: ["shape-b", "shape-d"] })),
+    ).toBe(false);
   });
 
   it("is false for an empty selection, which has no id to follow", () => {
-    expect(replacedEveryId(view(), view({ elements: ["shape-a#1"] }))).toBe(false);
+    expect(ViewSnapshot.of(view()).replacedEveryId(view({ elements: ["shape-a#1"] }))).toBe(false);
   });
 });
 
-describe("checkHistory", () => {
+describe("HistoryCheck.run", () => {
   it("passes a webview that keeps the view and the selection across the redo and the undo", async () => {
     const { session, pressed } = fakeVsCode();
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([]);
     expect(pressed).toEqual(["Control+Equal", "Control+KeyA", "Control+y", "Control+z"]);
@@ -235,7 +238,7 @@ describe("checkHistory", () => {
   it("presses the redo and the undo key once per document edit of the edit", async () => {
     const { session, pressed } = fakeVsCode({ steps: 3 });
 
-    const { failures } = await checkHistory(session, { ...OPTIONS, steps: 3 });
+    const { failures } = await HistoryCheck.run(session, { ...OPTIONS, steps: 3 });
 
     expect(failures).toEqual([]);
     expect(pressed.slice(2)).toEqual([
@@ -251,7 +254,7 @@ describe("checkHistory", () => {
   it("zooms out where the canvas does not zoom in any further", async () => {
     const { session, pressed } = fakeVsCode({ maxScale: 0.62 });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([]);
     expect(pressed.slice(0, 2)).toEqual(["Control+Equal", "Control+Minus"]);
@@ -261,7 +264,7 @@ describe("checkHistory", () => {
   it("takes a redo that places the new element a pixel off, as a document round trip may", async () => {
     const { session } = fakeVsCode({ placesNewElementOffBy: 1 });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([]);
   });
@@ -270,10 +273,10 @@ describe("checkHistory", () => {
     const nudged: CanvasFacts = { ...ORIGINAL, positions: ["0,0", "100,0", "201,0"] };
     const options = { ...OPTIONS, edited: nudged };
 
-    const passing = await checkHistory(fakeVsCode({ editedCanvas: nudged }).session, options);
+    const passing = await HistoryCheck.run(fakeVsCode({ editedCanvas: nudged }).session, options);
     expect(passing.failures).toEqual([]);
 
-    const ignored = await checkHistory(
+    const ignored = await HistoryCheck.run(
       fakeVsCode({ editedCanvas: nudged, ignored: ["Control+y"] }).session,
       options,
     );
@@ -285,7 +288,7 @@ describe("checkHistory", () => {
   it("waits for a modeler that restores the view and the selection a moment after the import", async () => {
     const { session } = fakeVsCode({ restoresAfterReads: 2 });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([]);
   });
@@ -293,7 +296,7 @@ describe("checkHistory", () => {
   it("fails a redo that refits the view", async () => {
     const { session } = fakeVsCode({ refitsAfter: "redo" });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+y moved the view: zoom 84% at 12, -8 before, zoom 62% at 0, 0 after",
@@ -304,7 +307,7 @@ describe("checkHistory", () => {
   it("fails a refit that follows the import after the view matched once", async () => {
     const { session } = fakeVsCode({ refitsAfter: "redo", refitsAfterReads: 1 });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+y moved the view: zoom 84% at 12, -8 before, zoom 62% at 0, 0 after",
@@ -314,7 +317,7 @@ describe("checkHistory", () => {
   it("fails an undo that refits the view after it matched once", async () => {
     const { session } = fakeVsCode({ refitsAfter: "undo", refitsAfterReads: 1 });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+z moved the view: zoom 84% at 12, -8 before, zoom 62% at 0, 0 after",
@@ -324,7 +327,7 @@ describe("checkHistory", () => {
   it("fails an undo that refits the view", async () => {
     const { session } = fakeVsCode({ refitsAfter: "undo" });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+z moved the view: zoom 84% at 12, -8 before, zoom 62% at 0, 0 after",
@@ -334,7 +337,7 @@ describe("checkHistory", () => {
   it("fails an import that drops the selection, naming what stayed on the canvas", async () => {
     const { session } = fakeVsCode({ dropsSelectionAfter: "redo" });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+y dropped the selection of conn-1, conn-2, shape-a and 2 more, which are still on the canvas",
@@ -345,7 +348,7 @@ describe("checkHistory", () => {
   it("fails an import that gives every element a new id, which leaves no selection to follow", async () => {
     const { session } = fakeVsCode({ replacesIds: true });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+y gave every selected element a new id (conn-1, conn-2, shape-a and 2 more are not on the canvas any more), so the selection cannot be followed",
@@ -355,7 +358,7 @@ describe("checkHistory", () => {
   it("fails a redo that selects the element it brings back, and does not blame the undo for taking it away", async () => {
     const { session } = fakeVsCode({ selectsNewElement: true });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual(["Control+y selected shape-d, which was not selected before"]);
     expect(result.afterRedo?.selected).toBe(6);
@@ -365,7 +368,7 @@ describe("checkHistory", () => {
   it("names a redo that brought the edit back to no canvas, and still presses the undo", async () => {
     const { session, pressed } = fakeVsCode({ ignored: ["Control+y"] });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+y did not bring the edit back: the canvas shows 3 shapes and 2 connections, after the edit 4 shapes and 2 connections",
@@ -377,10 +380,10 @@ describe("checkHistory", () => {
   it("shows the redo reached the document where the edit left the canvas as it was", async () => {
     const options = { ...OPTIONS, edited: ORIGINAL };
 
-    const working = await checkHistory(fakeVsCode({ editedCanvas: ORIGINAL }).session, options);
+    const working = await HistoryCheck.run(fakeVsCode({ editedCanvas: ORIGINAL }).session, options);
     expect(working.failures).toEqual([]);
 
-    const ignored = await checkHistory(
+    const ignored = await HistoryCheck.run(
       fakeVsCode({ editedCanvas: ORIGINAL, ignored: ["Control+y"] }).session,
       options,
     );
@@ -392,7 +395,7 @@ describe("checkHistory", () => {
   it("names an undo that left the edit on the canvas", async () => {
     const { session } = fakeVsCode({ ignored: ["Control+z"] });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+z after the redo did not bring the canvas back: it shows 4 shapes and 2 connections, before the edit 3 shapes and 2 connections",
@@ -403,7 +406,7 @@ describe("checkHistory", () => {
   it("reports a zoom key that did nothing, since the view would be the fit a refit restores", async () => {
     const { session } = fakeVsCode({ ignored: ["Control+Equal", "Control+Minus"] });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+Equal and Control+Minus left the zoom at 62%, so the view the history has to keep is the one a refit would restore",
@@ -413,7 +416,7 @@ describe("checkHistory", () => {
   it("reports a select all that selected nothing, since the selection would be empty", async () => {
     const { session } = fakeVsCode({ ignored: ["Control+KeyA"] });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+KeyA selected no element of the canvas, so the history has no selection to keep",
@@ -423,7 +426,7 @@ describe("checkHistory", () => {
   it("saves a document VS Code still calls changed after the undo", async () => {
     const { session, pressed } = fakeVsCode({ staysDirtyAfterUndo: true });
 
-    const { failures } = await checkHistory(session, OPTIONS);
+    const { failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual([]);
     expect(pressed.at(-1)).toBe("Control+s");
@@ -432,7 +435,7 @@ describe("checkHistory", () => {
   it("leaves a document that is clean after the undo alone", async () => {
     const { session, pressed } = fakeVsCode();
 
-    await checkHistory(session, OPTIONS);
+    await HistoryCheck.run(session, OPTIONS);
 
     expect(pressed).not.toContain("Control+s");
   });
@@ -440,7 +443,7 @@ describe("checkHistory", () => {
   it("ends at once when the canvas takes no focus", async () => {
     const { session, pressed } = fakeVsCode({ canvasRefusesFocus: true });
 
-    const { result, failures } = await checkHistory(session, OPTIONS);
+    const { result, failures } = await HistoryCheck.run(session, OPTIONS);
 
     expect(failures).toEqual(["the canvas <svg> did not take the focus"]);
     expect(pressed).toEqual([]);

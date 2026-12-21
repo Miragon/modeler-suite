@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultMessages, type AppearanceChoice } from "../../core/index.js";
-import { createMenu } from "../menu.js";
-import { createTooltip } from "../tooltip.js";
+import { ShellMenu } from "../menu.js";
+import { ShellTooltip } from "../tooltip.js";
 import type { AppearanceHandle, MenuEntry, MenuRadioGroup } from "../types.js";
-import { appearanceMenuEntries, fileMenuEntries } from "./menu-groups.js";
+import { WebMenuGroups } from "./menu-groups.js";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -21,15 +21,12 @@ function summary(entries: readonly MenuEntry[]) {
 
 describe("File group (guide §5.4, §2)", () => {
   it("builds New diagram, Open…, Show example and Import… in this order", () => {
-    const entries = fileMenuEntries(
-      {
-        import: { onSelect() {} },
-        showExample: { onSelect() {} },
-        open: { onSelect() {} },
-        newDiagram: { onSelect() {} },
-      },
-      defaultMessages,
-    );
+    const entries = new WebMenuGroups(defaultMessages).fileMenuEntries({
+      import: { onSelect() {} },
+      showExample: { onSelect() {} },
+      open: { onSelect() {} },
+      newDiagram: { onSelect() {} },
+    });
     expect(summary(entries)).toEqual([
       { kind: "action", id: "new-diagram", label: "New diagram", icon: "file-plus" },
       { kind: "action", id: "open", label: "Open…", icon: "folder-open" },
@@ -39,25 +36,21 @@ describe("File group (guide §5.4, §2)", () => {
   });
 
   it("has only the entries the modeler gives", () => {
-    expect(fileMenuEntries({}, defaultMessages)).toEqual([]);
+    expect(new WebMenuGroups(defaultMessages).fileMenuEntries({})).toEqual([]);
     expect(
-      fileMenuEntries(
-        { open: { onSelect() {} }, showExample: { onSelect() {} } },
-        defaultMessages,
-      ).map((entry) => entry.id),
+      new WebMenuGroups(defaultMessages)
+        .fileMenuEntries({ open: { onSelect() {} }, showExample: { onSelect() {} } })
+        .map((entry) => entry.id),
     ).toEqual(["open", "show-example"]);
   });
 
   it("passes shortcut, disabled and the dialog kind through", () => {
     const disabled = () => true;
     const onImport = vi.fn();
-    const [open, importEntry] = fileMenuEntries(
-      {
-        open: { onSelect() {}, shortcut: "⌘O", disabled },
-        import: { onSelect: onImport, dialog: true, shortcut: "⌘I" },
-      },
-      defaultMessages,
-    );
+    const [open, importEntry] = new WebMenuGroups(defaultMessages).fileMenuEntries({
+      open: { onSelect() {}, shortcut: "⌘O", disabled },
+      import: { onSelect: onImport, dialog: true, shortcut: "⌘I" },
+    });
     expect(open).toMatchObject({ kind: "action", shortcut: "⌘O", disabled });
     expect(importEntry).toMatchObject({ kind: "dialog", id: "import", shortcut: "⌘I" });
     expect(
@@ -73,16 +66,16 @@ describe("File group (guide §5.4, §2)", () => {
     const layer = document.createElement("div");
     root.append(layer);
     document.body.append(root);
-    const file = fileMenuEntries(
-      { newDiagram: { onSelect() {} }, open: { onSelect() {}, dialog: true } },
-      defaultMessages,
-    );
-    const menu = createMenu({
+    const file = new WebMenuGroups(defaultMessages).fileMenuEntries({
+      newDiagram: { onSelect() {} },
+      open: { onSelect() {}, dialog: true },
+    });
+    const menu = new ShellMenu({
       root,
       layer,
       id: "menu",
       messages: defaultMessages,
-      tooltip: createTooltip({ root, layer, id: "tooltip" }),
+      tooltip: new ShellTooltip({ root, layer, id: "tooltip" }),
       groups: {},
       shellEntries: (group) => (group === "file" ? file : []),
       isReadOnly: () => true,
@@ -109,7 +102,7 @@ describe("Appearance group (guide §5.4, §13.3)", () => {
   }
 
   it("is one radio group System, Light, Dark", () => {
-    const entries = appearanceMenuEntries(handle(), defaultMessages);
+    const entries = new WebMenuGroups(defaultMessages).appearanceMenuEntries(handle());
     expect(entries).toHaveLength(1);
     const group = entries[0] as MenuRadioGroup;
     expect(group.kind).toBe("radio");
@@ -125,7 +118,9 @@ describe("Appearance group (guide §5.4, §13.3)", () => {
 
   it("reads and writes the choice through the AppearanceHandle", () => {
     const appearance = handle("dark");
-    const group = appearanceMenuEntries(appearance, defaultMessages)[0] as MenuRadioGroup;
+    const group = new WebMenuGroups(defaultMessages).appearanceMenuEntries(
+      appearance,
+    )[0] as MenuRadioGroup;
     expect(group.value()).toBe("dark");
     group.onSelect("light");
     expect(appearance.setChoice).toHaveBeenLastCalledWith("light");

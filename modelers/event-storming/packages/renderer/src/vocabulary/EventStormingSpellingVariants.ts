@@ -8,12 +8,13 @@ import {
   spellingVariants,
   type VocabularyTerm,
 } from "@miragon/event-storming-schema-model";
-import { focusCanvasWithoutRing } from "../keyboard/index.js";
-import { isEventStormingShape, type EventStormingShape } from "../model/di-types.js";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
+import { focusCanvasWithoutRing } from "@miragon/modeler-diagram-js";
+import { randomIdSuffix } from "@miragon/modeler-diagram-js";
+import { isEventStormingShape, type EventStormingShape } from "../model/index.js";
+import type { EventStormingModeling } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT, type EventStormingReadOnly } from "../read-only/index.js";
-import { CHROME_SPACING } from "../theme/palette.js";
-import { boardStickies } from "./board-stickies.js";
+import { CHROME_SPACING } from "../theme/index.js";
+import { BoardStickies } from "./board-stickies.js";
 
 /** The diagram-js overlay type of the dots. */
 export const SPELLING_VARIANT_OVERLAY = "event-storming-spelling-variant";
@@ -24,22 +25,6 @@ const TOOLTIP_DELAY_MS = 300;
 /** The tooltip's gap to the dot and its least distance to the container edge (guide §5.6). */
 const { luecke: TOOLTIP_GAP, rand: TOOLTIP_EDGE } = CHROME_SPACING;
 
-let tooltipCount = 0;
-
-/** A spelling as the tooltip quotes it, a line break shown as ↵ so it stays visible. */
-function quoted(label: string): string {
-  return `“${label.replace(/\r?\n/g, "↵")}”`;
-}
-
-/** The tooltip of `shape`, one of the stickies of `term`. */
-export function spellingVariantText(shape: EventStormingShape, term: VocabularyTerm): string {
-  const others = term.spellings
-    .filter((spelling) => spelling.label !== shape.eventStormingLabel)
-    .map((spelling) => quoted(spelling.label));
-  const list = new Intl.ListFormat("en", { type: "conjunction" }).format(others);
-  return `Also spelled ${list} on this board. Unify spelling from the context pad.`;
-}
-
 interface ShownDot {
   overlayId: string;
   text: string;
@@ -47,13 +32,9 @@ interface ShownDot {
 
 /**
  * Spelling variants on the canvas (issue #115): a sticky whose name the board also writes another
- * way (`Order`, `order`, `Orders`, see `normalizeLabel`) gets a dot in `--cd-ui-warning` on its
- * top right corner, with a tooltip that names the other spellings. The dot is an HTML overlay, so
- * no export carries it, and it never reaches the problems of a host: different names stay legal,
- * since a real language conflict is what a workshop wants to see. `unify` rewrites every other
- * spelling to the sticky's own in one command, so one undo takes it back. The dots hide while the
- * read-only lock shows (guide §8), so with the lock's `delayMs` they stay through the invalid
- * imports of someone typing (guide §13.5).
+ * way gets a warning dot with a tooltip naming the other spellings. The dot is an overlay, so no
+ * export carries it, and no host problem: a language conflict is what a workshop wants to see.
+ * `unify` rewrites the other spellings in one command. The dots hide under the read-only lock.
  */
 export default class EventStormingSpellingVariants {
   static $inject = [
@@ -77,6 +58,7 @@ export default class EventStormingSpellingVariants {
     if (event.key === "Escape") this.hideTooltip();
   };
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -90,8 +72,7 @@ export default class EventStormingSpellingVariants {
     eventBus.on(["canvas.viewbox.changing", "drag.init", "element.mousedown"], () =>
       this.hideTooltip(),
     );
-    // diagram-js drops the overlays of a removed shape itself, an import's clear included. The
-    // dot is forgotten with it, so the next refresh draws it again for a sticky of the same id.
+    // diagram-js drops a removed shape's overlays itself; the dot is forgotten with it.
     eventBus.on("shape.remove", (event: { element?: { id?: string } }) => {
       const id = event.element?.id;
       if (id !== undefined) this.forget(id);
@@ -104,7 +85,7 @@ export default class EventStormingSpellingVariants {
 
   /** The spelling variants on the board: the terms it writes in more than one way. */
   variants(): VocabularyTerm[] {
-    return spellingVariants(collectVocabulary(boardStickies(this.elementRegistry)));
+    return spellingVariants(collectVocabulary(new BoardStickies(this.elementRegistry).labelled()));
   }
 
   /** The term of `shape` when the board writes it in more than one way. */
@@ -115,8 +96,7 @@ export default class EventStormingSpellingVariants {
   }
 
   /**
-   * Gives every sticky of `shape`'s term the spelling of `shape`, as one command. `false` when the
-   * board writes that term one way only.
+   * Gives every sticky of `shape`'s term its spelling in one command; false for a term with one.
    */
   unify(shape: EventStormingShape): boolean {
     const term = this.variantOf(shape);
@@ -142,7 +122,8 @@ export default class EventStormingSpellingVariants {
       for (const term of this.variants()) {
         for (const id of term.spellings.flatMap((spelling) => spelling.elementIds)) {
           const shape = this.elementRegistry.get(id);
-          if (isEventStormingShape(shape)) wanted.set(id, spellingVariantText(shape, term));
+          if (isEventStormingShape(shape))
+            wanted.set(id, EventStormingSpellingVariants.spellingVariantText(shape, term));
         }
       }
     }
@@ -190,8 +171,7 @@ export default class EventStormingSpellingVariants {
     this.hideTooltip();
     this.tooltipElementId = elementId;
     this.tooltipAnchor = dot;
-    // Escape hides the tooltip without moving the pointer (guide §5.6, WCAG 1.4.13). The key is
-    // not consumed, so the canvas still gets its own Escape.
+    // Escape hides the tooltip (guide §5.6, WCAG 1.4.13) and still reaches the canvas.
     dot.ownerDocument.addEventListener("keydown", this.onKeyDown, true);
     this.tooltipTimer = setTimeout(() => this.showTooltip(dot, elementId, text), TOOLTIP_DELAY_MS);
   }
@@ -203,9 +183,8 @@ export default class EventStormingSpellingVariants {
       return;
     }
     const container = this.canvas.getContainer();
-    tooltipCount += 1;
     const tooltip = document.createElement("div");
-    tooltip.id = `event-storming-spelling-tooltip-${tooltipCount}`;
+    tooltip.id = `event-storming-spelling-tooltip-${randomIdSuffix()}`;
     tooltip.className = "event-storming-spelling-tooltip";
     tooltip.setAttribute("role", "tooltip");
     tooltip.dataset["elementId"] = elementId;
@@ -237,5 +216,19 @@ export default class EventStormingSpellingVariants {
     anchor?.removeAttribute("aria-describedby");
     this.tooltip.remove();
     this.tooltip = undefined;
+  }
+
+  /** A spelling as the tooltip quotes it, a line break shown as ↵ so it stays visible. */
+  private static quoted(label: string): string {
+    return `“${label.replace(/\r?\n/g, "↵")}”`;
+  }
+
+  /** The tooltip of `shape`, one of the stickies of `term`. */
+  static spellingVariantText(shape: EventStormingShape, term: VocabularyTerm): string {
+    const others = term.spellings
+      .filter((spelling) => spelling.label !== shape.eventStormingLabel)
+      .map((spelling) => EventStormingSpellingVariants.quoted(spelling.label));
+    const list = new Intl.ListFormat("en", { type: "conjunction" }).format(others);
+    return `Also spelled ${list} on this board. Unify spelling from the context pad.`;
   }
 }

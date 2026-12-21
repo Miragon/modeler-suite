@@ -15,8 +15,8 @@
  */
 import type { Bounds, Insets } from "@miragon/modeler-shell/core";
 
-import { keptViewFor } from "./kept-view.js";
-import { fittedView, sizeOf, type ViewBox, type ViewedBoard } from "./zoom-target.js";
+import { KeptView } from "./kept-view.js";
+import { fittedView, SlotSize, type ViewBox, type ViewedBoard } from "./zoom-target.js";
 
 /** Calls `onSize` whenever the element's size changed; returns the stop function. */
 export type SizeWatch = (element: Element, onSize: () => void) => () => void;
@@ -24,16 +24,67 @@ export type SizeWatch = (element: Element, onSize: () => void) => () => void;
 /** Runs `run` in the next animation frame of the page; returns the function that gives it up. */
 export type NextFrame = (run: () => void) => () => void;
 
-const animationFrame: NextFrame = (run) => {
-  const frame = requestAnimationFrame(run);
-  return () => cancelAnimationFrame(frame);
-};
+/**
+ * The first view of a board: restored where a kept one shows it, fitted otherwise.
+ */
+export class FirstFits {
+  constructor(
+    private readonly modeler: ViewedBoard,
+    private readonly slot: ViewBox & Element,
+    private readonly insets: () => Insets,
+    private readonly options: FirstFitOptions = {},
+  ) {}
 
-const observedSize: SizeWatch = (element, onSize) => {
-  const observer = new ResizeObserver(onSize);
-  observer.observe(element);
-  return () => observer.disconnect();
-};
+  static #animationFrame(run: () => void): () => void {
+    const frame = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(frame);
+  }
+
+  static #observedSize(element: Element, onSize: () => void): () => void {
+    const observer = new ResizeObserver(onSize);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }
+
+  create(): FirstFit {
+    const { modeler, slot, insets, options } = this;
+    const watchSize = options.watchSize ?? FirstFits.#observedSize;
+    const nextFrame = options.nextFrame ?? FirstFits.#animationFrame;
+    let started = false;
+    let stopWaiting: (() => void) | undefined;
+    const stop = (): void => {
+      stopWaiting?.();
+      stopWaiting = undefined;
+    };
+    /** true once the slot has a size, with or without anything to show */
+    const showNow = (): boolean => {
+      const size = new SlotSize(slot);
+      if (!(size.width > 0 && size.height > 0)) return false;
+      const bounds = modeler.contentBounds();
+      const boxes = options.boxes?.() ?? (bounds ? [bounds] : []);
+      const first =
+        KeptView.showing(options.kept?.(), boxes, size, insets()) ??
+        fittedView(bounds, size, insets());
+      if (first) modeler.setViewState(first);
+      options.shown?.();
+      return true;
+    };
+    return {
+      imported() {
+        if (started) return;
+        started = true;
+        stopWaiting = nextFrame(() => {
+          stopWaiting = undefined;
+          if (showNow()) return;
+          stopWaiting = watchSize(slot, () => {
+            if (showNow()) stop();
+          });
+        });
+      },
+      stop,
+    };
+  }
+}
 
 export interface FirstFitOptions {
   /** What the host kept as this board's view, asked when the first view is set. */
@@ -56,46 +107,4 @@ export interface FirstFit {
   imported(): void;
   /** Gives up a first view that still waits for a frame, or for the slot to get a size. */
   stop(): void;
-}
-
-export function createFirstFit(
-  modeler: ViewedBoard,
-  slot: ViewBox & Element,
-  insets: () => Insets,
-  options: FirstFitOptions = {},
-): FirstFit {
-  const watchSize = options.watchSize ?? observedSize;
-  const nextFrame = options.nextFrame ?? animationFrame;
-  let started = false;
-  let stopWaiting: (() => void) | undefined;
-  const stop = (): void => {
-    stopWaiting?.();
-    stopWaiting = undefined;
-  };
-  /** true once the slot has a size, with or without anything to show */
-  const showNow = (): boolean => {
-    const size = sizeOf(slot);
-    if (!(size.width > 0 && size.height > 0)) return false;
-    const bounds = modeler.contentBounds();
-    const boxes = options.boxes?.() ?? (bounds ? [bounds] : []);
-    const first =
-      keptViewFor(options.kept?.(), boxes, size, insets()) ?? fittedView(bounds, size, insets());
-    if (first) modeler.setViewState(first);
-    options.shown?.();
-    return true;
-  };
-  return {
-    imported() {
-      if (started) return;
-      started = true;
-      stopWaiting = nextFrame(() => {
-        stopWaiting = undefined;
-        if (showNow()) return;
-        stopWaiting = watchSize(slot, () => {
-          if (showNow()) stop();
-        });
-      });
-    },
-    stop,
-  };
 }

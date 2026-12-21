@@ -2,7 +2,7 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type EditorActions from "diagram-js/lib/features/editor-actions/EditorActions";
 import type { Injector } from "didi";
 import type { Element } from "diagram-js/lib/model/Types";
-import { isVcElement } from "../model/di-types.js";
+import { isVcElement } from "../model/index.js";
 
 /** Runs before KeyboardBindings' listener (priority 500) checks registered actions. */
 const HIGH_PRIORITY = 1500;
@@ -15,11 +15,7 @@ interface EditLock {
   isReadOnly(): boolean;
 }
 
-/**
- * Registers the tool, editing and selection actions the keyboard bindings and hosts rely on.
- * Under the edit lock (`vcReadOnly`) the space tool, the connect tool and the label editor stay
- * shut; the hand, the lasso and select all keep working.
- */
+/** The tool, editing and selection actions; under the edit lock only hand, lasso and select all. */
 export default class VcEditorActions {
   static $inject = ["eventBus", "injector"];
 

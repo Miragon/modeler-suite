@@ -1,20 +1,11 @@
 import BaseElementFactory from "diagram-js/lib/core/ElementFactory";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type { Connection, Label, Root, Shape } from "diagram-js/lib/model/Types";
-
-const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
-const ID_LENGTH = 8;
-
-function randomSuffix(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH));
-  return Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join("");
-}
+import { randomIdSuffix } from "@miragon/modeler-diagram-js";
 
 /**
- * Replaces diagram-js's elementFactory: an element created on the canvas gets a random id such as
- * `sticky_k3x9q2mf`. Two peers editing one document never allocate the same id for different
- * elements, which a per-instance counter (`shape_1` on both sides) would (contract RECOMMENDATION,
- * checked by the kit's collision advisory).
+ * A random id such as `sticky_k3x9q2mf` for every new element: two peers never allocate the same
+ * one, as a per-instance counter would (the kit's collision advisory).
  */
 export default class ElementFactory extends BaseElementFactory {
   static $inject = ["elementRegistry"];
@@ -49,7 +40,7 @@ export default class ElementFactory extends BaseElementFactory {
     const prefix = typeof kind === "string" ? kind : "element";
     let id: string;
     do {
-      id = `${prefix}_${randomSuffix()}`;
+      id = `${prefix}_${randomIdSuffix()}`;
     } while (this.elementRegistry.get(id));
     return id;
   }

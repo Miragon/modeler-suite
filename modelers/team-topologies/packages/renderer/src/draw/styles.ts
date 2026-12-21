@@ -1,8 +1,4 @@
-/**
- * Shared rendering constants (typography, accent, priorities) — Miragon corporate identity.
- *  Colours are derived from the single source of truth in `theme/palette.ts` (`MIRAGON`), which
- *  mirrors the vendored `--cd-*` brand tokens.
- */
+/** The drawing's typography, accent and priorities; colours from `theme/palette.ts`. */
 
 import { MIRAGON } from "../theme/index.js";
 
@@ -16,14 +12,7 @@ export const INK_MUTED = MIRAGON.textLeise;
 export const STROKE_MUTED = MIRAGON.kontur;
 
 export const FONT = {
-  /**
-   * Set directly as the `font-family` attribute on every SVG <text> (canvas
-   * labels and therefore the SVG export too) — not inherited from a CSS
-   * container. Prefers the self-hosted Miragon typeface Geist (registered as
-   * 'Geist Variable' by @fontsource-variable/geist, with 'Geist' as a fallback
-   * name), and falls back to a system sans when the host hasn't loaded it (e.g.
-   * an exported SVG opened standalone).
-   */
+  /** An attribute of every `<text>`, so the exported SVG keeps it; a system sans without Geist. */
   family:
     "'Geist Variable', 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
   label: 13.5,

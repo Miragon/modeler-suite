@@ -3,20 +3,12 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type InteractionEvents from "diagram-js/lib/features/interaction-events/InteractionEvents";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
-import { c4ReferenceOf } from "../scene/types.js";
-import {
-  boundaryTextLayout,
-  elementTextLayout,
-  relationshipLabelLayout,
-} from "../text/elementTextLayout.js";
-import type { TextBands } from "../text/types.js";
-import { BOUNDARY_CAPTION } from "../text/typography.js";
-import { DRILL_CLASS, drillBadgeLayout } from "./drillBadge.js";
+import { c4ReferenceOf } from "../model/index.js";
+import { TextLayout } from "./elementTextLayout.js";
+import type { TextBands } from "./textTypes.js";
+import { BOUNDARY_CAPTION } from "./typography.js";
+import { DRILL_CLASS, DrillBadgeLayout } from "./drillBadge.js";
 import type SceneLookup from "./SceneLookup.js";
-
-function isShape(element: Element): element is Shape {
-  return "width" in element && "height" in element && "x" in element && "y" in element;
-}
 
 interface HitEvent {
   readonly element?: Element;
@@ -63,29 +55,40 @@ export default class C4HitProvider {
       const labelGfx = this.labelGraphics(element) ?? gfx;
       if (labelGfx !== gfx) interactionEvents.removeHits(labelGfx);
       const relationship = this.lookup.relationship(element);
-      const label = relationship && relationshipLabelLayout(relationship);
+      const label = relationship && TextLayout.ofRelationshipLabel(relationship);
       if (label?.backing) interactionEvents.createBoxHit(labelGfx, "all", { ...label.backing });
-      if (label) cutBandHits(interactionEvents, labelGfx, label, { x: 0, y: 0 });
+      if (label) C4HitProvider.cutBandHits(interactionEvents, labelGfx, label, { x: 0, y: 0 });
       return false;
     }
-    if (!isShape(element)) return undefined;
+    if (!C4HitProvider.isShape(element)) return undefined;
     const { width, height } = element;
     if (reference.role === "boundary") {
       interactionEvents.createBoxHit(gfx, "stroke", { width, height });
       const boundary = this.lookup.boundary(element);
       const band = boundary
-        ? boundaryTextLayout(boundary).area.height
+        ? TextLayout.ofBoundary(boundary).area.height
         : Math.min(BOUNDARY_CAPTION.band, height);
       interactionEvents.createBoxHit(gfx, "all", { y: height - band, width, height: band });
-      if (boundary) cutBandHits(interactionEvents, gfx, boundaryTextLayout(boundary), boundary.box);
+      if (boundary)
+        C4HitProvider.cutBandHits(
+          interactionEvents,
+          gfx,
+          TextLayout.ofBoundary(boundary),
+          boundary.box,
+        );
       return false;
     }
     interactionEvents.createBoxHit(gfx, "all", { width, height });
     const sceneElement = reference.role === "element" ? this.lookup.element(element) : undefined;
     if (sceneElement) {
-      cutBandHits(interactionEvents, gfx, elementTextLayout(sceneElement), sceneElement.box);
+      C4HitProvider.cutBandHits(
+        interactionEvents,
+        gfx,
+        TextLayout.ofElement(sceneElement),
+        sceneElement.box,
+      );
     }
-    const badge = sceneElement && drillBadgeLayout(sceneElement);
+    const badge = sceneElement && DrillBadgeLayout.of(sceneElement);
     if (sceneElement && badge) {
       const hit = interactionEvents.createBoxHit(gfx, "all", {
         x: badge.box.x - sceneElement.box.x,
@@ -105,29 +108,33 @@ export default class C4HitProvider {
   private labelGraphics(element: Element): SVGElement | undefined {
     return (this.elementRegistry.getGraphics(element, true) as SVGElement | undefined) ?? undefined;
   }
+
+  private static isShape(element: Element): element is Shape {
+    return "width" in element && "height" in element && "x" in element && "y" in element;
+  }
+
+  /** One titled hit per band of `layout` that was cut short; `origin` is the gfx's corner. */
+  private static cutBandHits(
+    interactionEvents: InteractionEvents,
+    gfx: SVGElement,
+    layout: TextBands,
+    origin: { readonly x: number; readonly y: number },
+  ): void {
+    for (const band of layout.bands) {
+      if (band.fullText === undefined) continue;
+      const hit = interactionEvents.createBoxHit(gfx, "all", {
+        x: band.box.x - origin.x,
+        y: band.box.y - origin.y,
+        width: band.box.width,
+        height: band.box.height,
+      });
+      hit.classList.add(CUT_BAND_CLASS);
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      title.textContent = band.fullText;
+      hit.appendChild(title);
+    }
+  }
 }
 
 /** A band's tooltip carries the class that tells it from the element's own hit. */
-export const CUT_BAND_CLASS = "c4-cut-band";
-
-/** One titled hit per band of `layout` that was cut short; `origin` is the gfx's corner. */
-function cutBandHits(
-  interactionEvents: InteractionEvents,
-  gfx: SVGElement,
-  layout: TextBands,
-  origin: { readonly x: number; readonly y: number },
-): void {
-  for (const band of layout.bands) {
-    if (band.fullText === undefined) continue;
-    const hit = interactionEvents.createBoxHit(gfx, "all", {
-      x: band.box.x - origin.x,
-      y: band.box.y - origin.y,
-      width: band.box.width,
-      height: band.box.height,
-    });
-    hit.classList.add(CUT_BAND_CLASS);
-    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-    title.textContent = band.fullText;
-    hit.appendChild(title);
-  }
-}
+const CUT_BAND_CLASS = "c4-cut-band";

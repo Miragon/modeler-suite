@@ -1,5 +1,5 @@
 /** One error the extension's webview reported. */
-export interface WebviewError {
+interface WebviewError {
   /** The message with its stack, as Chromium reports it. */
   text: string;
   /** `performance.now()` when the driver got it. */
@@ -7,7 +7,7 @@ export interface WebviewError {
 }
 
 /** The errors of one kind: how many came and the first `WEBVIEW_ERRORS_SHOWN`. */
-export interface WebviewErrorKind {
+interface WebviewErrorKind {
   count: number;
   first: WebviewError[];
 }
@@ -50,154 +50,176 @@ const RESOURCE_HOST_SUFFIX = ".vscode-resource.vscode-cdn.net";
 const STACK_LINE = /^\s+at /;
 const URL_IN_LINE = /[a-z][a-z\d+.-]*:\/\/[^\s()]+/i;
 
-// VS Code's URIs write a Windows drive as `/c:/…`, Node as `C:\…`.
-function comparablePath(path: string): string {
-  return path
-    .replace(/\\/g, "/")
-    .replace(/^\/(?=[a-z]:)/i, "")
-    .replace(/\/+$/, "")
-    .toLowerCase();
-}
-
 /**
- * Whether `url` belongs to the extension's webview: one of its documents
- * (`vscode-webview://<origin>/index.html?…&extensionId=<id>&…`, the extension id compared
- * case-insensitively) or a file of its folder that the webview loaded
- * (`https://file+.vscode-resource.vscode-cdn.net/<folder>/dist/webview.js`).
+ * Watches the webview's uncaught errors: one watch of one page, which holds the errors it counted.
  */
-export function isOwnWebviewUrl(url: string, owner: WebviewOwner): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
+export class WebviewErrors {
+  readonly #page: WebviewErrorEvents;
+  readonly #owner: WebviewOwner;
+  readonly #uncaught: WebviewErrorKind = { count: 0, first: [] };
+  readonly #console: WebviewErrorKind = { count: 0, first: [] };
+
+  private constructor(page: WebviewErrorEvents, owner: WebviewOwner) {
+    this.#page = page;
+    this.#owner = owner;
   }
-  if (parsed.protocol === "vscode-webview:") {
-    const id = parsed.searchParams.get("extensionId");
-    return (
-      id !== null &&
-      owner.extensionId !== undefined &&
-      id.toLowerCase() === owner.extensionId.toLowerCase()
-    );
+
+  // VS Code's URIs write a Windows drive as `/c:/…`, Node as `C:\…`.
+  static #comparablePath(path: string): string {
+    return path
+      .replace(/\\/g, "/")
+      .replace(/^\/(?=[a-z]:)/i, "")
+      .replace(/\/+$/, "")
+      .toLowerCase();
   }
-  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(RESOURCE_HOST_SUFFIX)) return false;
-  let path: string;
-  try {
-    path = comparablePath(decodeURIComponent(parsed.pathname));
-  } catch {
-    return false;
+
+  /**
+   * Whether `url` belongs to the extension's webview: one of its documents
+   * (`vscode-webview://<origin>/index.html?…&extensionId=<id>&…`, the extension id compared
+   * case-insensitively) or a file of its folder that the webview loaded
+   * (`https://file+.vscode-resource.vscode-cdn.net/<folder>/dist/webview.js`).
+   */
+  static isOwnWebviewUrl(url: string, owner: WebviewOwner): boolean {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return false;
+    }
+    if (parsed.protocol === "vscode-webview:") {
+      const id = parsed.searchParams.get("extensionId");
+      return (
+        id !== null &&
+        owner.extensionId !== undefined &&
+        id.toLowerCase() === owner.extensionId.toLowerCase()
+      );
+    }
+    if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(RESOURCE_HOST_SUFFIX))
+      return false;
+    let path: string;
+    try {
+      path = WebviewErrors.#comparablePath(decodeURIComponent(parsed.pathname));
+    } catch {
+      return false;
+    }
+    return owner.extensionFolders.some((folder) => {
+      const prefix = WebviewErrors.#comparablePath(folder);
+      return path === prefix || path.startsWith(`${prefix}/`);
+    });
   }
-  return owner.extensionFolders.some((folder) => {
-    const prefix = comparablePath(folder);
-    return path === prefix || path.startsWith(`${prefix}/`);
-  });
-}
 
-/** The URL of a stack's topmost frame without line and column; undefined when it has none. */
-export function topStackUrl(stack: string): string | undefined {
-  for (const line of stack.split("\n")) {
-    if (!STACK_LINE.test(line)) continue;
-    const url = URL_IN_LINE.exec(line)?.[0];
-    if (url) return url.replace(/(?::\d+){1,2}$/, "");
+  /** The URL of a stack's topmost frame without line and column; undefined when it has none. */
+  static topStackUrl(stack: string): string | undefined {
+    for (const line of stack.split("\n")) {
+      if (!STACK_LINE.test(line)) continue;
+      const url = URL_IN_LINE.exec(line)?.[0];
+      if (url) return url.replace(/(?::\d+){1,2}$/, "");
+    }
+    return undefined;
   }
-  return undefined;
-}
 
-function hasStack(text: string): boolean {
-  return text.split("\n").some((line) => STACK_LINE.test(line));
-}
+  static #hasStack(text: string): boolean {
+    return text.split("\n").some((line) => STACK_LINE.test(line));
+  }
 
-function uncaughtText(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  if (error.stack?.trim()) return error.stack;
-  return [error.name, error.message].filter(Boolean).join(": ");
-}
+  static #uncaughtText(error: unknown): string {
+    if (!(error instanceof Error)) return String(error);
+    if (error.stack?.trim()) return error.stack;
+    return [error.name, error.message].filter(Boolean).join(": ");
+  }
 
-function record(kind: WebviewErrorKind, text: string): void {
-  kind.count++;
-  if (kind.first.length < WEBVIEW_ERRORS_SHOWN) kind.first.push({ text, at: performance.now() });
-}
+  static #record(kind: WebviewErrorKind, text: string): void {
+    kind.count++;
+    if (kind.first.length < WEBVIEW_ERRORS_SHOWN) kind.first.push({ text, at: performance.now() });
+  }
 
-/**
- * Collects what the extension's webview reports on `page` until `stop`: Playwright reports the
- * `console` messages and the `pageerror`s of every frame on the page, VS Code's webview frames
- * included. A console error counts when its location is the extension's (`isOwnWebviewUrl`), an
- * uncaught error when the topmost frame of its stack is; the workbench's own errors and those of
- * other extensions' webviews do not.
- */
-export function watchWebviewErrors(
-  page: WebviewErrorEvents,
-  owner: WebviewOwner,
-): WebviewErrorWatch {
-  const watch: WebviewErrorWatch = {
-    uncaught: { count: 0, first: [] },
-    console: { count: 0, first: [] },
-    stop() {
-      page.off("console", onConsole);
-      page.off("pageerror", onPageError);
-    },
-  };
-  function onConsole(message: WebviewConsoleMessage): void {
+  /**
+   * Collects what the extension's webview reports on `page` until `stop`: Playwright reports the
+   * `console` messages and the `pageerror`s of every frame on the page, VS Code's webview frames
+   * included. A console error counts when its location is the extension's (`isOwnWebviewUrl`), an
+   * uncaught error when the topmost frame of its stack is; the workbench's own errors and those of
+   * other extensions' webviews do not.
+   */
+  static watchWebviewErrors(page: WebviewErrorEvents, owner: WebviewOwner): WebviewErrorWatch {
+    return new WebviewErrors(page, owner).#start();
+  }
+
+  #start(): WebviewErrorWatch {
+    const page = this.#page;
+    const onConsole = (message: WebviewConsoleMessage) => this.#onConsole(message);
+    const onPageError = (error: unknown) => this.#onPageError(error);
+    page.on("console", onConsole);
+    page.on("pageerror", onPageError);
+    return {
+      uncaught: this.#uncaught,
+      console: this.#console,
+      stop() {
+        page.off("console", onConsole);
+        page.off("pageerror", onPageError);
+      },
+    };
+  }
+
+  #onConsole(message: WebviewConsoleMessage): void {
     if (message.type() !== "error") return;
     const { url, lineNumber, columnNumber } = message.location();
-    if (!isOwnWebviewUrl(url, owner)) return;
+    if (!WebviewErrors.isOwnWebviewUrl(url, this.#owner)) return;
     const text = message.text();
     // A resource that failed to load has no stack: its location is all that names it.
-    record(
-      watch.console,
-      hasStack(text) ? text : `${text}\n    at ${url}:${lineNumber + 1}:${columnNumber + 1}`,
+    WebviewErrors.#record(
+      this.#console,
+      WebviewErrors.#hasStack(text)
+        ? text
+        : `${text}\n    at ${url}:${lineNumber + 1}:${columnNumber + 1}`,
     );
   }
-  function onPageError(error: unknown): void {
-    const text = uncaughtText(error);
-    const url = topStackUrl(text);
-    if (url !== undefined && isOwnWebviewUrl(url, owner)) record(watch.uncaught, text);
+
+  #onPageError(error: unknown): void {
+    const text = WebviewErrors.#uncaughtText(error);
+    const url = WebviewErrors.topStackUrl(text);
+    if (url !== undefined && WebviewErrors.isOwnWebviewUrl(url, this.#owner))
+      WebviewErrors.#record(this.#uncaught, text);
   }
-  page.on("console", onConsole);
-  page.on("pageerror", onPageError);
-  return watch;
-}
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
+  static #plural(count: number, noun: string): string {
+    return `${count} ${noun}${count === 1 ? "" : "s"}`;
+  }
 
-function clip(line: string): string {
-  return line.length > CHARACTERS_PER_LINE ? `${line.slice(0, CHARACTERS_PER_LINE)} …` : line;
-}
+  private static clip(line: string): string {
+    return line.length > CHARACTERS_PER_LINE ? `${line.slice(0, CHARACTERS_PER_LINE)} …` : line;
+  }
 
-function describeError(label: string, text: string): string {
-  const lines = text.split(/\r?\n/);
-  const shown = lines.slice(0, LINES_PER_ERROR).map(clip);
-  if (lines.length > LINES_PER_ERROR) shown.push("…");
-  return shown
-    .map((line, index) => (index === 0 ? `    ${label} ${line}` : `    ${line}`))
-    .join("\n");
-}
+  static #describeError(label: string, text: string): string {
+    const lines = text.split(/\r?\n/);
+    const shown = lines.slice(0, LINES_PER_ERROR).map(WebviewErrors.clip);
+    if (lines.length > LINES_PER_ERROR) shown.push("…");
+    return shown
+      .map((line, index) => (index === 0 ? `    ${label} ${line}` : `    ${line}`))
+      .join("\n");
+  }
 
-/**
- * The webview's errors for a failure message, one indented block per error with its stack: the
- * uncaught ones first, then the console errors, `WEBVIEW_ERRORS_SHOWN` in all, each kind in the
- * order it came; an empty string when there were none.
- */
-export function describeWebviewErrors(
-  watch: Pick<WebviewErrorWatch, "uncaught" | "console">,
-): string {
-  const { uncaught, console: logged } = watch;
-  const total = uncaught.count + logged.count;
-  if (total === 0) return "";
-  const counts = [
-    uncaught.count > 0 ? plural(uncaught.count, "uncaught error") : "",
-    logged.count > 0 ? plural(logged.count, "console error") : "",
-  ].filter(Boolean);
-  const blocks = [
-    ...uncaught.first.map((error) => describeError("uncaught", error.text)),
-    ...logged.first.map((error) => describeError("console.error:", error.text)),
-  ].slice(0, WEBVIEW_ERRORS_SHOWN);
-  const more = total - blocks.length;
-  return [
-    `the webview reported ${counts.join(" and ")}:`,
-    ...blocks,
-    ...(more > 0 ? [`    and ${more} more`] : []),
-  ].join("\n");
+  /**
+   * The webview's errors for a failure message, one indented block per error with its stack: the
+   * uncaught ones first, then the console errors, `WEBVIEW_ERRORS_SHOWN` in all, each kind in the
+   * order it came; an empty string when there were none.
+   */
+  static describeWebviewErrors(watch: Pick<WebviewErrorWatch, "uncaught" | "console">): string {
+    const { uncaught, console: logged } = watch;
+    const total = uncaught.count + logged.count;
+    if (total === 0) return "";
+    const counts = [
+      uncaught.count > 0 ? WebviewErrors.#plural(uncaught.count, "uncaught error") : "",
+      logged.count > 0 ? WebviewErrors.#plural(logged.count, "console error") : "",
+    ].filter(Boolean);
+    const blocks = [
+      ...uncaught.first.map((error) => WebviewErrors.#describeError("uncaught", error.text)),
+      ...logged.first.map((error) => WebviewErrors.#describeError("console.error:", error.text)),
+    ].slice(0, WEBVIEW_ERRORS_SHOWN);
+    const more = total - blocks.length;
+    return [
+      `the webview reported ${counts.join(" and ")}:`,
+      ...blocks,
+      ...(more > 0 ? [`    and ${more} more`] : []),
+    ].join("\n");
+  }
 }

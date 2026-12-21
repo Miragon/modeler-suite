@@ -1,6 +1,6 @@
 import { ariaKeyShortcutsFromLabel, commandKeyLabel } from "../keymap.js";
 import { resolveMessages, type ShellMessageOverrides } from "../messages.js";
-import { escapeHtml } from "./listing.js";
+import { ListingMarkup } from "./listing.js";
 
 /** The marker in `index.html`'s `#app` that the static start screen of `webStartMarkup` replaces. */
 export const START_MARKER = "<!-- miragon-start -->";
@@ -46,28 +46,30 @@ export function webStartMarkup(options: WebStartOptions): string {
   const messages = resolveMessages(options.messages);
   const titleId = "cd-shell-prerendered-title";
   const button = (variant: "primary" | "ghost", label: string): string =>
-    `<button type="button" class="cd-shell-button" data-variant="${variant}">${escapeHtml(label)}</button>`;
+    `<button type="button" class="cd-shell-button" data-variant="${variant}">${ListingMarkup.escapeHtml(label)}</button>`;
   const otherKey = commandKeyLabel("O", "other", messages.keyNames);
   const macKey = commandKeyLabel("O", "mac", messages.keyNames);
   const withShortcut = options.openFile?.shortcut === true;
   const keyAttributes = withShortcut
-    ? ` aria-keyshortcuts="${escapeHtml(ariaKeyShortcutsFromLabel(otherKey) ?? "")}" data-mac-keyshortcuts="${escapeHtml(ariaKeyShortcutsFromLabel(macKey) ?? "")}"`
+    ? ` aria-keyshortcuts="${ListingMarkup.escapeHtml(ariaKeyShortcutsFromLabel(otherKey) ?? "")}" data-mac-keyshortcuts="${ListingMarkup.escapeHtml(ariaKeyShortcutsFromLabel(macKey) ?? "")}"`
     : "";
   const chip = withShortcut
-    ? ` <kbd class="cd-shell-empty-state-key" aria-hidden="true" data-mac="${escapeHtml(macKey)}">${escapeHtml(otherKey)}</kbd>`
+    ? ` <kbd class="cd-shell-empty-state-key" aria-hidden="true" data-mac="${ListingMarkup.escapeHtml(macKey)}">${ListingMarkup.escapeHtml(otherKey)}</kbd>`
     : "";
   const openItem = options.openFile
-    ? `<span class="cd-shell-empty-state-open-item"><button type="button" class="cd-shell-empty-state-open"${keyAttributes}>${escapeHtml(messages.openFileLink)}</button>${chip}</span>`
+    ? `<span class="cd-shell-empty-state-open-item"><button type="button" class="cd-shell-empty-state-open"${keyAttributes}>${ListingMarkup.escapeHtml(messages.openFileLink)}</button>${chip}</span>`
     : "";
-  const dropHint = options.dropZone ? escapeHtml(options.dropHint ?? messages.dropHint) : "";
+  const dropHint = options.dropZone
+    ? ListingMarkup.escapeHtml(options.dropHint ?? messages.dropHint)
+    : "";
   const separator = dropHint && openItem ? ` <span aria-hidden="true">·</span> ` : "";
   const hint = `${dropHint}${separator}${openItem}`;
   return [
     `<div class="cd-shell" data-cd-shell-host="web" ${PRERENDERED_ATTRIBUTE}>`,
     `<section class="cd-shell-empty-state" data-chrome="empty-state" aria-labelledby="${titleId}">`,
-    `<img class="cd-shell-empty-state-mark" src="${escapeHtml(options.komet)}" width="64" height="64" alt="" draggable="false">`,
-    `<h1 class="cd-shell-empty-state-title" id="${titleId}">${escapeHtml(options.title)}</h1>`,
-    `<p class="cd-shell-empty-state-text">${escapeHtml(options.text)}</p>`,
+    `<img class="cd-shell-empty-state-mark" src="${ListingMarkup.escapeHtml(options.komet)}" width="64" height="64" alt="" draggable="false">`,
+    `<h1 class="cd-shell-empty-state-title" id="${titleId}">${ListingMarkup.escapeHtml(options.title)}</h1>`,
+    `<p class="cd-shell-empty-state-text">${ListingMarkup.escapeHtml(options.text)}</p>`,
     `<div class="cd-shell-empty-state-actions">${button("primary", messages.newDiagram)}${options.showExample ? button("ghost", messages.showExample) : ""}</div>`,
     ...(hint ? [`<p class="cd-shell-empty-state-hint">${hint}</p>`] : []),
     `</section>`,

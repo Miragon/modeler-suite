@@ -40,6 +40,13 @@
     "dsl"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/diagramEditorOptions.ts",
+    "./save-flush": "./src/saveFlush.ts",
+    "./protocol": "./src/protocol.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:c4.editor",
@@ -311,7 +318,6 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/c4-dsl": "0.2.0",
-    "@miragon/c4-layout": "0.1.1",
     "@miragon/c4-renderer": "0.2.3",
     "@miragon/c4-schema-model": "0.1.0",
     "@miragon/modeler-shell": "0.18.0",
@@ -326,6 +332,6 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

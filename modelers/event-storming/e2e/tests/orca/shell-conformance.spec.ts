@@ -1,9 +1,11 @@
 import { test, type Page } from "@playwright/test";
-import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { EVENT_STORMING_THEMES } from "../../../packages/renderer/src/theme/themes.js";
-import { typeIntoStickyLabel } from "../support/shell-kit.js";
+import { OrcaPage, registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
+import { domainEventLabelEditor } from "../support/shell-kit.js";
 import { boardShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { openOrcaEditor, openShippedOrcaEditor, orcaTab } from "./support/orca.js";
+import { shippedOrcaEditor } from "./support/orca.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+const EVENT_STORMING_THEMES = eventStormingNotation.themes;
 
 /**
  * The shell's conformance kit against the Orca editor (apps/orca/src/main.ts inside the Orca
@@ -22,49 +24,17 @@ test.describe("Orca editor: shell conformance", () => {
       host: "ide",
       ideHost: "orca",
       themes: EVENT_STORMING_THEMES,
-      csp: { open: openShippedOrcaEditor },
-      async open(page, { size, requested, document: documentKey }) {
-        // Orca has no high-contrast theme: the editor follows the system's prefers-contrast.
-        await page.emulateMedia({ contrast: requested.kontrast ? "more" : "no-preference" });
-        await openOrcaEditor(page, {
-          size,
-          theme: requested.theme,
-          ...(documentKey ? { board: documentKey } : {}),
-        });
-      },
+      csp: { open: (page, context) => shippedOrcaEditor.open(page, context) },
+      open: (page, context) => new OrcaPage(page).openFor(context),
       documents: ["empty", "blank"],
-      async destroy(page) {
-        await page.evaluate(() => {
-          window.connection?.destroy();
-          window.modeler?.destroy();
-          window.shell?.destroy();
-        });
-      },
+      destroy: (page) => new OrcaPage(page).destroy(),
       absent: ["problems", "legend", "inspector", "canvasMenuAction"],
-      documentState: async (page) => String((await orcaTab(page)).edits),
-      labelEditor: { open: typeIntoStickyLabel },
+      documentState: async (page) => String((await new OrcaPage(page).tab()).edits),
+      labelEditor: domainEventLabelEditor(),
       show: {
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.shell!;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Event Storming board"),
-            });
-          });
-        },
+        status: (page) => new OrcaPage(page).showInvalidFileStatus("Event Storming board"),
         // The DSL reads every text, so the hook makes the import of an outside write fail.
-        async invalid(page) {
-          await page.evaluate(() => {
-            const modeler = window.modeler!;
-            const importText = modeler.importText.bind(modeler);
-            modeler.importText = () => {
-              modeler.importText = importText;
-              return Promise.reject(new Error("not importable"));
-            };
-            window.__modelerShellOrcaStub!.replace("title Broken\n");
-          });
-        },
+        invalid: (page) => new OrcaPage(page).failNextImport("title Broken\n"),
       },
       shortcutsDialog: boardShortcutsDialog("webview"),
     },

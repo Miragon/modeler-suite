@@ -28,6 +28,7 @@ export function defaultTerminology(): Terminology {
  * as Structurizr's `getMetadataForElement`: a custom element without metadata has no type line.
  */
 export function typeLine(element: ModelElement, terminology: Terminology): string {
+  const technologyLine = new TypeLine(terminology.metadataSymbols);
   const [open, close] = SYMBOLS[terminology.metadataSymbols];
   switch (element.kind) {
     case "person":
@@ -35,14 +36,21 @@ export function typeLine(element: ModelElement, terminology: Terminology): strin
     case "softwareSystem":
       return `${open}${terminology.softwareSystem}${close}`;
     case "container":
-      return withTechnology(open, terminology.container, element.technology, close);
+      return technologyLine.withTechnology(terminology.container, element.technology);
     case "component":
-      return withTechnology(open, terminology.component, element.technology, close);
+      return technologyLine.withTechnology(terminology.component, element.technology);
     case "custom":
       return element.metadata.length > 0 ? `${open}${element.metadata}${close}` : "";
   }
 }
 
-function withTechnology(open: string, word: string, technology: string, close: string): string {
-  return technology.length > 0 ? `${open}${word}: ${technology}${close}` : `${open}${word}${close}`;
+class TypeLine {
+  constructor(private readonly symbols: MetadataSymbols) {}
+
+  withTechnology(word: string, technology: string): string {
+    const [open, close] = SYMBOLS[this.symbols];
+    return technology.length > 0
+      ? `${open}${word}: ${technology}${close}`
+      : `${open}${word}${close}`;
+  }
 }

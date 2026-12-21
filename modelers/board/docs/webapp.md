@@ -17,7 +17,7 @@ panel, as in VS Code
 ([Three deviations under the shell](ide-editor.md#three-deviations-under-the-shell-each-with-an-end)). There is
 no drop zone: the board takes a dropped picture itself.
 
-- **`startApp(root, { storage, search, komet })`** (`src/app.ts`; `src/main.ts` calls it with
+- **`new BoardApp(root, { storage, search, komet })`** (`src/app.ts`; `src/main.ts` calls it with
   `window.localStorage`, or a store in memory where the browser blocks its own, `location.search`
   and the address of `public/miragon-komet-blau.svg`, and publishes the app as
   `globalThis.__boardApp`, for the console and the e2e suite). It returns
@@ -30,7 +30,7 @@ no drop zone: the board takes a dropped picture itself.
   same element, one thing after another on a queue. `destroy()` returns a promise and ends the same
   way, so an editor's last write is kept before its files go; it takes the page's file input and
   listeners away and puts the page's title back.
-- **The parts.** `web-host.ts` (`webEditorHost(document, column, state?)`: the members
+- **The parts.** `web-host.ts` (`new WebEditorHost(document, column).host(state?)`: the members
   `mountBoardEditor` asks of a host. `state` is the place the page keeps the board's view in,
   handed on as it is given and absent where the page gives none. `canvasOwnsHistory` is true.
   `mountShell` mounts the shell
@@ -38,13 +38,13 @@ no drop zone: the board takes a dropped picture itself.
   Export entries. `connectDocument` hands over the page's one text at the mount and tells every
   change of the board back as its text; a text the board refuses is replaced by `fallback` where
   the page gives one, as the example does, and stays refused and locked where not). `column.ts`
-  (`webColumn`: what goes into the shell's web column). `session.ts` (`mountExample`, `mountBoard`:
+  (`WebColumns`, its `create`: what goes into the shell's web column). `session.ts` (`AppSessions`, its `mountExample` and `mountBoard`:
   one open document with its editor, its files and its line for the status box). `actions.ts` (the
   start, New, Open, Show example, Reset the example, the download). `page.ts` (the hidden file
   input `input[data-board-app="open"]`, the two file keys, the model picker). `board-file.ts` (the
-  download's name, a file as a board text, `holdsNothing`, `namesFiles`). `no-repository.ts` (the
+  download's name, a file as a board text, `BoardFile`, its `holdsNothing` and `namesFiles`). `no-repository.ts` (the
   files of a board without a repository). `storage.ts`, `keeping.ts`, `reach.ts` and `example.ts`
-  are as the first increment built them, with `createOpenStorage`, `snapshot()` and `restore()`
+  are as the first increment built them, with `Storages`' `open`, `snapshot()` and `restore()`
   added to the storage.
 - **The start.** The document of the last visit is opened again without a word (key
   `miragon-board:open`: `{ kind: "example" }` or `{ kind: "board", name?, text }`, outside the
@@ -93,7 +93,7 @@ no drop zone: the board takes a dropped picture itself.
   changes stay in the browser. "Reset the example" offers what was kept of the example back the
   same way ("Example reset", Undo; `AppStorage.snapshot()` and `restore()`).
 - **A board without a repository** (made new, or opened from a file). Its files are
-  `connectBackend(noRepository(), REACH)`: the list is empty, a text is refused with the page's
+  `connectBackend(new NoRepository(), REACH)`: the list is empty, a text is refused with the page's
   sentence, bytes are not there, a new file is refused. A model node reads, through the host
   package's state for a file that could not be opened, "This file could not be opened. This board
   was opened as a single file. Its models are files of the repository it came from, and this page
@@ -134,14 +134,14 @@ no drop zone: the board takes a dropped picture itself.
 - **The sheets** are imported by name in `src/app.ts`, in this order:
   `@miragon/modeler-shell/shell.css`, `@miragon/board-renderer/assets/board.css`,
   `board-suite-editors/base` (diagram-js's sheet and the canvas mapping once, then the host
-  package's `embed.css`), `board-ide-editor/app.css`. The fonts are imported in `main.ts`, and each
+  package's `embed.css`), `@miragon/board-host/assets/under-shell.css`. The fonts are imported in `main.ts`, and each
   renderer's own sheet comes with the chunk of its notation. The app has no sheet of its own: the
   shell's own-document rules size the page. `index.html` has `class="cd-shell-document"` and
   `data-cd-theme="light"` on `<html>`, links `public/favicon.svg` (the official Miragon icon, the
   bytes Business Model Canvas's web app links, until the board has a modeler icon of its own) and
   carries the marker `<!-- miragon-mode -->`, which `vite.config.ts` replaces with the shell's
   `webHeadMarkup`: one theme-color from the renderer's vendored tokens and the contrast line. The
-  marker `<!-- miragon-listing -->` takes the head the shell's `webListingMarkup` writes from the
+  marker `<!-- miragon-listing -->` takes the head the shell's `WebListingSite.headMarkup` writes from the
   board's listing (`modelerSuite.listing` in `modelers/board/package.json`): description, Open
   Graph and Twitter tags and `SoftwareApplication` JSON-LD, with no canonical link, since the board
   has no address yet. The build writes `robots.txt` and a `404.html` beside it. The marker
@@ -163,7 +163,7 @@ no drop zone: the board takes a dropped picture itself.
 - **Pictures and the room of the storage.** A picture is kept when it is stored, and its node may
   go a moment later. Within one life of the page an undo brings the node back, so the bytes stay;
   when the example is next mounted the app forgets every kept picture that no image node of the
-  kept board shows (`picturesOf`, `forgetPictures`; a kept text that is no board forgets nothing).
+  kept board shows (`BoardFile`'s `pictures`, `forgetPictures`; a kept text that is no board forgets nothing).
   A storage that throws never stops the app: the save answers false and the status box says so for
   the rest of the page's life, whatever a later save does. A picture the browser had no room for is
   drawn until the page goes; after a reload its node shows the missing-file figure and the status
@@ -209,7 +209,7 @@ no drop zone: the board takes a dropped picture itself.
   the maps name, Lucide and Material Icons, against the 51 sections of the file. Tried on the real
   `dist`, each once: without the notices file, without the licence file, with the section of `yjs`
   or of Lucide cut out and with `react-dom` relabelled GPL-3.0-only the check exits 1 and names
-  it. `test/build-config.test.ts` loads the Vite config and holds the three
+  it. `test/build-config.sync.test.ts` loads the Vite config and holds the three
   things this rests on: the plugin, in a build only; the source maps, which are the check's
   evidence; and the legal comments kept. Maps name scripts only, so the two Geist packages, which
   bring a sheet and fonts, and Tailwind's preflight, which is copied into a sheet, are held when
@@ -279,7 +279,7 @@ no drop zone: the board takes a dropped picture itself.
   a host's words there. The line of a model on such a board stands on the danger ground of a failed
   file, though a board without a repository is no failure: the host package has no state of its own
   for it. The renderer shows the name of a lazy part as text while it loads (`.board-slot`, the
-  word "Toolbar"); behind the start screen a rule of `app.css` hides it, elsewhere it shows for a
+  word "Toolbar"); behind the start screen a rule of `under-shell.css` hides it, elsewhere it shows for a
   moment at the first load. The board's toolbar fits a window from 400 px: its box is 335 px wide
   from x 64 at 400, 360 and 320 px alike, so at 360 px the model picker is cut by 39 px and at
   320 px by 79 px, with no horizontal scroll (measured by the review of the third increment and
@@ -302,21 +302,22 @@ no drop zone: the board takes a dropped picture itself.
 The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
-  - `apps/webapp/test` (9 files, 145 tests): `storage` (what is kept, what is left out, a storage
+  - `apps/webapp/test` (10 files, 145 tests): `storage` (what is kept, what is left out, a storage
     that refuses, the reset and the way back from it, the open document, what its editor keeps of
-    it by key, the pictures a board shows and the kept ones it does not), `keeping` (the
+    it by key, the kept pictures a board does not show), `keeping` (the
     repository in memory with its writes kept),
     `example` (the board is canonical, one model per notation, every named file is in the folder,
-    the app reads the folder's bytes, the page's rule reaches every file of it), `check-build` (a
+    the app reads the folder's bytes, the page's rule reaches every file of it), `build-problems` (a
     whole build and one build per missing marker), `board-file` (the download's name, a file as a
-    board text, a board that holds nothing, a board that names files), `column` (the shell's web
+    board text, a board that holds nothing, a board that names files, the pictures a board shows),
+    `page-address` (the `?reset` in the address), `column` (the shell's web
     column for the example and for a board), `no-repository` (the backend alone and behind the
     port, with the page's sentences), `web-host` (the document a web app hands the editor: once,
     every change, a refused text with and without a fallback; the place for the view handed on,
-    and none where the page gives none) and `build-config` (the Vite config:
+    and none where the page gives none) and `build-config.sync` (the Vite config:
     the notices plugin in a build only, the source maps, the legal comments).
 - `npm run board test:browser`, the browser project:
-  - `apps/webapp/test/browser/app.browser.test.ts` (40 tests): `startApp` on a store of the test's
+  - `apps/webapp/test/browser/app.browser.test.ts` (40 tests): `BoardApp` on a store of the test's
     own. The start screen; a board without a repository (a file handed to the page's input, the keys
     without a click, the picker, a refused picture, a file that is no board, the offer and its end,
     and the reset in the address over a kept board, which offers that board back and has nothing to

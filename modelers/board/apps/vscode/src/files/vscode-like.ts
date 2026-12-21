@@ -72,7 +72,7 @@ export interface FileWatcherLike<Uri> extends DisposableLike {
 }
 
 /** `vscode.workspace` as far as the files need it, beside the edit the shell's writer applies */
-export interface BoardWorkspaceLike<Uri> {
+interface BoardWorkspaceLike<Uri> {
   /** the workspace folder a file is in, the innermost one */
   getWorkspaceFolder(uri: Uri): { readonly uri: Uri } | undefined;
   onDidChangeWorkspaceFolders(listener: () => unknown): DisposableLike;

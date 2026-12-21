@@ -10,6 +10,7 @@ const r = (path) => resolve(root, path);
 
 /** Package aliases pointing at the TS source (mirrors apps/webapp/vite.config.ts). */
 export const alias = {
+  "@miragon/value-chain-schema-model/notation": r("packages/schema-model/src/notation/index.ts"),
   "@miragon/value-chain-renderer": r("packages/renderer/src/index.ts"),
   "@miragon/value-chain-schema-model": r("packages/schema-model/src/index.ts"),
 };

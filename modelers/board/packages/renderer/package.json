@@ -34,13 +34,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    },
     "./assets/board.css": "./dist/board.css",
+    "./theme/cd-tokens.generated.css": "./src/theme/cd-tokens.generated.css",
+    "./theme/cd-tokens.generated.json": "./src/theme/cd-tokens.generated.json",
     "./package.json": "./package.json"
   },
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "src/theme/cd-tokens.generated.css",
+    "src/theme/cd-tokens.generated.json"
   ],
   "publishConfig": {
     "access": "public"
@@ -65,10 +73,11 @@
     "yjs": "^13.6.0"
   },
   "devDependencies": {
+    "@miragon/board-modeler-workspace": "0.0.0",
     "@xyflow/react": "12.12.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vite-plugin-dts": "5.1.2",
     "yjs": "13.6.33"
   }

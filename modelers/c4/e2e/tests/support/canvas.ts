@@ -17,7 +17,7 @@ export async function centreOf(locator: Locator): Promise<Point> {
 }
 
 /** Somewhere in the upper half of an element's shape: on its name, away from the drill badge. */
-export async function nameSpotOf(page: Page, id: string): Promise<Point> {
+async function nameSpotOf(page: Page, id: string): Promise<Point> {
   const box = await shape(page, id).boundingBox();
   if (!box) throw new Error(`the shape ${id} has no bounding box`);
   return { x: box.x + box.width / 2, y: box.y + box.height * 0.3 };

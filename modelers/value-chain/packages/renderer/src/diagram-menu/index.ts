@@ -9,11 +9,11 @@ export type {
   DiagramMenuIcon,
 } from "./menu.js";
 export { diagramShortcuts } from "./shortcuts.js";
+export type { DiagramShortcutOptions } from "./shortcuts.js";
 export type {
-  DiagramShortcutOptions,
   ShortcutGroup,
   ShortcutKeyNames,
   ShortcutPlatform,
   ShortcutRow,
   ShortcutsChrome,
-} from "./shortcuts.js";
+} from "@miragon/modeler-diagram-js/shortcuts";

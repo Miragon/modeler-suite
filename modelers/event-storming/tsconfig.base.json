@@ -6,7 +6,6 @@
     "lib": ["ES2022"],
     "moduleResolution": "bundler",
     "moduleDetection": "force",
-    "ignoreDeprecations": "6.0",
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "resolveJsonModule": true,

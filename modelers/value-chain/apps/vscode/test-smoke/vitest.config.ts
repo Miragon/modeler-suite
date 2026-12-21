@@ -6,6 +6,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@miragon/value-chain-schema-model/notation": fileURLToPath(
+        new URL("../../../packages/schema-model/src/notation/index.ts", import.meta.url),
+      ),
       "@miragon/value-chain-schema-model": fileURLToPath(
         new URL("../../../packages/schema-model/src/index.ts", import.meta.url),
       ),

@@ -11,7 +11,7 @@
  * javascript:, vbscript:, file: and data: links; DOMPurify then holds the result to the tags a
  * note can produce, so a slip of the renderer never reaches the page as a script or a handler.
  */
-export type RenderNote = (markdown: string) => DocumentFragment;
+type RenderNote = (markdown: string) => DocumentFragment;
 
 const TAGS = [
   ...["p", "br", "strong", "em", "s", "code", "pre", "blockquote", "hr", "a"],
@@ -19,38 +19,46 @@ const TAGS = [
   ...["table", "thead", "tbody", "tr", "th", "td"],
 ];
 
-let loaded: RenderNote | undefined;
-let loading: Promise<RenderNote> | undefined;
+/** markdown-it and DOMPurify once they are loaded: one engine for every note of the page */
+class LazyNoteRenderer {
+  #loaded: RenderNote | undefined;
+  #loading: Promise<RenderNote> | undefined;
 
-/** the renderer once it is there: a note that mounts later renders at once */
-export const noteRenderer = (): RenderNote | undefined => loaded;
+  /** the renderer once it is there: a note that mounts later renders at once */
+  current(): RenderNote | undefined {
+    return this.#loaded;
+  }
 
-export function loadNoteRenderer(): Promise<RenderNote> {
-  loading ??= Promise.all([import("markdown-it"), import("dompurify")]).then(
-    ([{ default: MarkdownIt }, { default: DOMPurify }]) => {
-      const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true }).disable(
-        "image",
-      );
-      // an instance of its own: the hook below must not reach any other user of DOMPurify
-      const purify = DOMPurify(window);
-      purify.addHook("afterSanitizeAttributes", (node) => {
-        if (node.tagName !== "A") return;
-        // a link leaves the board in a new tab, without an opener; anything but a web or mail
-        // address would lead nowhere from here and stays text
-        if (/^(https?:|mailto:)/i.test(node.getAttribute("href") ?? "")) {
-          node.setAttribute("target", "_blank");
-          node.setAttribute("rel", "noopener noreferrer");
-        } else node.removeAttribute("href");
-      });
-      loaded = (text) =>
-        purify.sanitize(markdown.render(text), {
-          ALLOWED_TAGS: TAGS,
-          ALLOWED_ATTR: ["href", "start"],
-          ALLOW_DATA_ATTR: false,
-          RETURN_DOM_FRAGMENT: true,
-        }) ?? new DocumentFragment();
-      return loaded;
-    },
-  );
-  return loading;
+  load(): Promise<RenderNote> {
+    this.#loading ??= Promise.all([import("markdown-it"), import("dompurify")]).then(
+      ([{ default: MarkdownIt }, { default: DOMPurify }]) => {
+        const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true }).disable(
+          "image",
+        );
+        // an instance of its own: the hook below must not reach any other user of DOMPurify
+        const purify = DOMPurify(window);
+        purify.addHook("afterSanitizeAttributes", (node) => {
+          if (node.tagName !== "A") return;
+          // a link leaves the board in a new tab, without an opener; anything but a web or mail
+          // address would lead nowhere from here and stays text
+          if (/^(https?:|mailto:)/i.test(node.getAttribute("href") ?? "")) {
+            node.setAttribute("target", "_blank");
+            node.setAttribute("rel", "noopener noreferrer");
+          } else node.removeAttribute("href");
+        });
+        const loaded: RenderNote = (text) =>
+          purify.sanitize(markdown.render(text), {
+            ALLOWED_TAGS: TAGS,
+            ALLOWED_ATTR: ["href", "start"],
+            ALLOW_DATA_ATTR: false,
+            RETURN_DOM_FRAGMENT: true,
+          }) ?? new DocumentFragment();
+        this.#loaded = loaded;
+        return loaded;
+      },
+    );
+    return this.#loading;
+  }
 }
+
+export const noteRendering = new LazyNoteRenderer();

@@ -4,10 +4,10 @@ import {
   type ModelerEditor,
   type ModelerEditorRegistration,
 } from "@miragon/modeler-shell/vscode/extension";
-import { documentDiagnostics, problemCounts } from "./diagnostics.js";
+import type { TopologyDiagnosticsLike } from "./diagnostics.js";
 import { DIAGRAM_EDITOR_OPTIONS } from "./diagramEditorOptions.js";
-import { withExampleInserted } from "team-topologies-ide-editor/examples";
-import { exportImage } from "./exportImage.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+import { ImageExport } from "./exportImage.js";
 import type { HostToWebview, WebviewToHost } from "./protocol.js";
 
 /** The open text diagrams: the focused one, the one focused last, and their Command Palette commands. */
@@ -24,92 +24,98 @@ export const INSERT_EXAMPLE_FAILED =
  */
 export const FLUSH_TIMEOUT_MS = 1000;
 
-/** The `flush` round trips of one editor's webview. */
-interface WebviewFlushes {
-  /** Resolves once the webview committed its draft (or did not answer in time) and its edit landed. */
-  request(): Promise<void>;
-  answered(id: number): void;
-  /** The editor closed: no answer comes any more. */
-  dispose(): void;
-}
+/** The webview's answers to the flushes a save asks of it, one webview each. */
+class WebviewFlushes {
+  readonly #editor: DiagramEditor;
+  readonly #pending = new Map<number, () => void>();
+  #nextId = 1;
 
-function webviewFlushes(editor: DiagramEditor): WebviewFlushes {
-  const pending = new Map<number, () => void>();
-  let nextId = 1;
-  return {
-    request: () =>
-      new Promise<void>((resolve) => {
-        const id = nextId++;
-        const finish = (): void => {
-          clearTimeout(timer);
-          pending.delete(id);
-          resolve();
-        };
-        const timer = setTimeout(finish, FLUSH_TIMEOUT_MS);
-        pending.set(id, finish);
-        editor.post({ type: "flush", id } satisfies HostToWebview).then((delivered) => {
-          if (!delivered) finish();
-        }, finish);
-      }).then(() => editor.written()),
-    answered: (id) => pending.get(id)?.(),
-    dispose: () => {
-      for (const finish of [...pending.values()]) finish();
-    },
-  };
+  constructor(editor: DiagramEditor) {
+    this.#editor = editor;
+  }
+
+  /** Resolves once the webview committed its draft (or did not answer in time) and its edit landed. */
+  request(): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const id = this.#nextId++;
+      const finish = (): void => {
+        clearTimeout(timer);
+        this.#pending.delete(id);
+        resolve();
+      };
+      const timer = setTimeout(finish, FLUSH_TIMEOUT_MS);
+      this.#pending.set(id, finish);
+      this.#editor.post({ type: "flush", id } satisfies HostToWebview).then((delivered) => {
+        if (!delivered) finish();
+      }, finish);
+    }).then(() => this.#editor.written());
+  }
+
+  answered(id: number): void {
+    this.#pending.get(id)?.();
+  }
+
+  dispose(): void {
+    for (const finish of [...this.#pending.values()]) finish();
+  }
 }
 
 /**
- * The custom editor for `.tt`/`.ttm.json`, on the shell's document plumbing: the native JSON stays
- * the document, so VS Code keeps dirty state, saving, Git, diff and undo, and every change on the
- * canvas comes back as a minimal line edit. The document's problems go to the Problems view and the
- * pill, and a save first commits a field still being typed in.
+ * The custom editor for `.tt`/`.ttm.json` on the shell's document plumbing; a save first commits a
+ * field still being typed in.
  */
-export function registerDiagramEditor(
-  context: Pick<vscode.ExtensionContext, "extensionUri">,
-  diagnostics: vscode.DiagnosticCollection,
-): DiagramEditors {
-  const flushes = new WeakMap<DiagramEditor, WebviewFlushes>();
-  return registerModelerEditor<vscode.TextDocument, WebviewToHost>(vscode, context, {
-    ...DIAGRAM_EDITOR_OPTIONS,
-    insertExample: (text) => {
-      const withExample = withExampleInserted(text);
-      if (withExample === undefined) void vscode.window.showErrorMessage(INSERT_EXAMPLE_FAILED);
-      return withExample;
-    },
-    diagnostics: {
-      refresh: (document) => {
-        const found = documentDiagnostics(document.getText(), document);
-        diagnostics.set(document.uri, found);
-        return problemCounts(found);
+export class TopologyDiagramEditor {
+  readonly #context: Pick<vscode.ExtensionContext, "extensionUri">;
+  readonly #diagnostics: TopologyDiagnosticsLike;
+  readonly #flushes = new WeakMap<DiagramEditor, WebviewFlushes>();
+
+  constructor(
+    context: Pick<vscode.ExtensionContext, "extensionUri">,
+    diagnostics: TopologyDiagnosticsLike,
+  ) {
+    this.#context = context;
+    this.#diagnostics = diagnostics;
+  }
+
+  register(): DiagramEditors {
+    return registerModelerEditor<vscode.TextDocument, WebviewToHost>(vscode, this.#context, {
+      ...DIAGRAM_EDITOR_OPTIONS,
+      insertExample: (text) => {
+        const withExample = teamTopologiesNotation.withExampleInserted(text);
+        if (withExample !== text) return withExample;
+        void vscode.window.showErrorMessage(INSERT_EXAMPLE_FAILED);
+        return undefined;
       },
-      clear: (document) => diagnostics.delete(document.uri),
-    },
-    onDidOpen: (editor) => {
-      const flush = webviewFlushes(editor);
-      flushes.set(editor, flush);
-      // An inspector field commits on blur or Enter, and Ctrl/Cmd+S keeps the focus where it is. An
-      // autosave after a delay is left alone: it would commit, and add an undo step, mid-typing.
-      const willSave = vscode.workspace.onWillSaveTextDocument((event) => {
-        if (event.document.uri.toString() !== editor.document.uri.toString()) return;
-        if (event.reason === vscode.TextDocumentSaveReason.AfterDelay) return;
-        event.waitUntil(flush.request());
-      });
-      return {
-        dispose: () => {
-          willSave.dispose();
-          flush.dispose();
-        },
-      };
-    },
-    onMessage: (message, editor) => {
-      switch (message.type) {
-        case "flushed":
-          return flushes.get(editor)?.answered(message.id);
-        case "export":
-          return exportImage(editor.document.uri, message);
-        default:
-          return undefined;
-      }
-    },
-  });
+      diagnostics: this.#diagnostics,
+      onDidOpen: (editor) => this.#watchSaves(editor),
+      onMessage: (message, editor) => {
+        switch (message.type) {
+          case "flushed":
+            return this.#flushes.get(editor)?.answered(message.id);
+          case "export":
+            return new ImageExport(editor.document.uri).save(message);
+          default:
+            return undefined;
+        }
+      },
+    });
+  }
+
+  #watchSaves(editor: DiagramEditor): vscode.Disposable {
+    const flush = new WebviewFlushes(editor);
+    this.#flushes.set(editor, flush);
+    // An inspector field commits on blur or Enter, and Ctrl/Cmd+S keeps the focus where it is. An
+    // autosave after a delay is left alone: it would commit, and add an undo step, mid-typing.
+    const willSave = vscode.workspace.onWillSaveTextDocument((event) => {
+      if (event.document.uri.toString() !== editor.document.uri.toString()) return;
+      if (event.reason === vscode.TextDocumentSaveReason.AfterDelay) return;
+      event.waitUntil(flush.request());
+    });
+    return {
+      dispose: () => {
+        willSave.dispose();
+        flush.dispose();
+      },
+    };
+  }
 }

@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
-  createFirstFit,
+  FirstFits,
   type FirstFitOptions,
   type NextFrame,
   type SizeWatch,
 } from "../src/first-fit.js";
-import type { BoardView, ViewedBoard } from "../src/zoom-target.js";
+import type { Viewport } from "@miragon/board-renderer";
+import type { ViewedBoard } from "../src/zoom-target.js";
 
 const INSETS = { top: 88, right: 24, bottom: 64, left: 24 };
 const CONTENT = { x: 0, y: 0, width: 1200, height: 540 };
 const FITTED = { x: 40, y: 142, zoom: 1 };
 
 function fakeBoard(content: typeof CONTENT | "empty" = CONTENT) {
-  const sets: BoardView[] = [];
+  const sets: Viewport[] = [];
   let bounds = content === "empty" ? undefined : content;
   const board: ViewedBoard = {
     getViewState: () => sets.at(-1) ?? { x: 0, y: 0, zoom: 1 },
-    setViewState: (state) => void sets.push(state as BoardView),
+    setViewState: (state) => void sets.push(state as Viewport),
     contentBounds: () => bounds,
   };
   return { board, sets, setContent: (next: typeof CONTENT | undefined) => void (bounds = next) };
@@ -68,11 +69,11 @@ const firstFitOf = (
   page: Page,
   options: Pick<FirstFitOptions, "kept" | "shown" | "boxes"> = {},
 ) =>
-  createFirstFit(fake.board, page.slot, () => INSETS, {
+  new FirstFits(fake.board, page.slot, () => INSETS, {
     ...options,
     watchSize: page.watchSize,
     nextFrame: page.nextFrame,
-  });
+  }).create();
 
 describe("the first view of a board under the shell", () => {
   it("is fitted in the frame after the first accepted text, and never again", () => {

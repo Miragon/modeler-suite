@@ -1,11 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { EXAMPLE_MAP } from "../../apps/webapp/src/example.js";
-import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
 import { FIT_TOLERANCE, LONG_NAME_DRAWING, LONG_NAME_MAP, overhang } from "./support/fit.js";
 import {
   canvasSlot,
-  closeDialog,
   createComponentAt,
   exportDSL,
   exportMap,
@@ -14,13 +13,15 @@ import {
   openMenu,
   selectShape,
   startNewMap,
-  startScreen,
-  waitForViewer,
+  webApp,
 } from "./support/viewer.js";
 import { codeEditors, pressIn } from "./support/code-editors.js";
 import { contrast, drawnRightOf, focusChosenColour, ringsOf } from "./support/colour-picker.js";
 import { PAPER_BACKGROUND, PLOT_BACKGROUND, cornerPixel } from "./support/png.js";
 import { recordWindowOpens, recordedWindowOpens } from "./support/window-open.js";
+
+/** The web app's share link: the map compressed in the address's hash. */
+const shareLink = new DeflateLinkCodec();
 
 /**
  * The web app's side of the shell's web chrome: what it hands the shell (menu groups, primary
@@ -41,11 +42,11 @@ test.beforeEach(({ page }) => {
 
 async function openApp(page: Page, hash = ""): Promise<void> {
   await page.goto(`/${hash}`);
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
 }
 
 async function openLink(page: Page, dsl: string): Promise<void> {
-  await openApp(page, `#mz=${await encodeMapCompressed(dsl)}`);
+  await openApp(page, await shareLink.hashOf(dsl));
 }
 
 async function importText(page: Page, text: string): Promise<void> {
@@ -126,11 +127,13 @@ test.describe("the start screen", () => {
   }) => {
     await openApp(page);
 
-    await expect(startScreen(page)).toBeVisible();
-    await expect(startScreen(page).getByRole("heading", { level: 1 })).toHaveText(
+    await expect(webApp(page).startScreen()).toBeVisible();
+    await expect(webApp(page).startScreen().getByRole("heading", { level: 1 })).toHaveText(
       "Wardley Maps Modeler",
     );
-    await expect(startScreen(page)).toContainText("Or drop a .wmap, .owm, or .json file here");
+    await expect(webApp(page).startScreen()).toContainText(
+      "Or drop a .wmap, .owm, or .json file here",
+    );
     await expect(page).toHaveTitle("Wardley Maps Modeler");
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeHidden();
@@ -139,8 +142,8 @@ test.describe("the start screen", () => {
     const plot = page.locator(".wardley-container .djs-container > svg");
     await expect(plot).toHaveCSS("visibility", "hidden");
 
-    await startScreen(page).getByRole("button", { name: "New diagram" }).click();
-    await expect(startScreen(page)).toBeHidden();
+    await webApp(page).startScreen().getByRole("button", { name: "New diagram" }).click();
+    await expect(webApp(page).startScreen()).toBeHidden();
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeVisible();
     }
@@ -149,9 +152,9 @@ test.describe("the start screen", () => {
   });
 
   test("a shared link opens its map at once, named in the tab", async ({ page }) => {
-    await openLink(page, EXAMPLE_MAP);
+    await openLink(page, wardleyNotation.exampleText);
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     expect((await exportMap(page)).config.title).toBe("Tea Shop");
     await expect(page).toHaveTitle("Tea Shop · Wardley Maps Modeler");
   });
@@ -164,30 +167,34 @@ test.describe("the start screen", () => {
       "danger",
     );
     expect(new URL(page.url()).hash).toBe("#mz=bZA7D4-truncated");
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
   });
 
   test("opens a file from its hint, without the hidden menu", async ({ page }) => {
     await openApp(page);
-    const open = startScreen(page).getByRole("button", { name: "Open a file…" });
+    const open = webApp(page).startScreen().getByRole("button", { name: "Open a file…" });
     await expect(open).toHaveAttribute("aria-keyshortcuts", /^(Meta|Control)\+O$/);
 
     const chooser = page.waitForEvent("filechooser");
     await open.click();
     await (
       await chooser
-    ).setFiles({ name: "tea.wmap", mimeType: "", buffer: Buffer.from(EXAMPLE_MAP) });
+    ).setFiles({
+      name: "tea.wmap",
+      mimeType: "",
+      buffer: Buffer.from(wardleyNotation.exampleText),
+    });
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await expect.poll(async () => (await exportMap(page)).config.title).toBe("Tea Shop");
   });
 
   test("a .wmap file dropped on it opens", async ({ page }) => {
     await openApp(page);
 
-    await dropFile(page, "tea-shop.wmap", EXAMPLE_MAP);
+    await dropFile(page, "tea-shop.wmap", wardleyNotation.exampleText);
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await expect.poll(async () => (await exportMap(page)).config.title).toBe("Tea Shop");
     await expect(page.locator('[data-chrome="palette"]')).toBeVisible();
   });
@@ -273,7 +280,7 @@ test.describe("replacing the map", () => {
     await menuEntry(page, "new-diagram");
     await expect.poll(async () => (await exportMap(page)).elements.length).toBe(0);
     // The session already started: no start card over the cleared canvas.
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await toast(page, "Map replaced").getByRole("button", { name: "Undo" }).click();
     await expect.poll(async () => (await exportMap(page)).elements.length).toBe(2);
   });
@@ -352,7 +359,7 @@ test.describe("replacing the map", () => {
     await openLink(page, MY_MAP);
     const before = await exportDSL(page);
     const link = new URL(
-      `#mz=${await encodeMapCompressed("title Linked\ncomponent Gamma [0.4, 0.4]")}`,
+      `${await shareLink.hashOf("title Linked\ncomponent Gamma [0.4, 0.4]")}`,
       page.url(),
     ).href;
 
@@ -373,9 +380,9 @@ test.describe("replacing the map", () => {
     await openLink(page, MY_MAP);
     const before = await exportDSL(page);
 
-    const other = await encodeMapCompressed("title Pasted\ncomponent Gamma [0.4, 0.4]");
-    await page.evaluate((payload) => {
-      location.hash = `mz=${payload}`;
+    const other = await shareLink.hashOf("title Pasted\ncomponent Gamma [0.4, 0.4]");
+    await page.evaluate((hash) => {
+      location.hash = hash;
     }, other);
 
     await expect.poll(async () => (await exportMap(page)).config.title).toBe("Pasted");
@@ -437,7 +444,7 @@ test.describe("files", () => {
     expect(await prevented).toBe(true);
     await page.waitForTimeout(300);
     expect(downloads).toEqual([]);
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
   });
 
   test("a file that is no map shows a danger toast and keeps the map", async ({ page }) => {
@@ -671,7 +678,7 @@ test.describe("the map as text", () => {
     await dialog.getByRole("button", { name: "Close" }).click();
 
     await page.reload();
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await expect.poll(async () => (await exportMap(page)).elements.length).toBe(2);
     await menuEntry(page, "edit-dsl");
     await expect(textDialog(page, "dsl").locator("textarea")).toHaveValue(before);
@@ -752,7 +759,7 @@ test.describe("title, map size and axis labels", () => {
 
     await menuEntry(page, "map-title");
     await field.fill("Discarded");
-    await closeDialog(dialog, () => field.press("Escape"));
+    await webApp(page).closeDialog(dialog, () => field.press("Escape"));
     expect((await exportMap(page)).config.title).toBe("Payments Platform");
 
     await canvasSlot(page).locator('svg[role="application"]').focus();
@@ -1103,7 +1110,7 @@ test.describe("share", () => {
 
     const shared = await context.newPage();
     await shared.goto(copied);
-    await waitForViewer(shared);
+    await webApp(shared).waitUntilReady();
     expect(await exportDSL(shared)).toBe(await exportDSL(page));
   });
 
@@ -1156,7 +1163,7 @@ component Docs [0.3, 0.7] url(Docs URL)`;
     expect(await recordedWindowOpens(page)).toEqual([]);
     expect(page.url()).toBe(url);
     expect(await exportDSL(page)).toBe(map);
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
   });
 
   test("an https link opens in a new tab, without a message", async ({ page }) => {

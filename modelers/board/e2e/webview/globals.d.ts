@@ -7,7 +7,7 @@ import type {
   VsCodeWebviewStub,
 } from "@miragon/modeler-shell/testing/vscode-stub";
 import type { BoardEditor } from "board-ide-editor";
-import type { BoardWebview } from "../../apps/vscode/src/webview/main.js";
+import type { BoardWebview } from "board-modeler/webview";
 
 /* What the webview test page publishes on window for the tests (never the shipped bundle). */
 declare global {

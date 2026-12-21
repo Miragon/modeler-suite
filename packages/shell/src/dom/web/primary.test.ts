@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultMessages } from "../../core/index.js";
-import { createTooltip } from "../tooltip.js";
+import { ShellTooltip } from "../tooltip.js";
 import type { PrimaryActionOptions } from "../types.js";
-import { createPrimaryAction } from "./primary.js";
+import { WebPrimaryAction } from "./primary.js";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -17,10 +17,10 @@ function setup(options: Partial<PrimaryActionOptions> = {}) {
   const layer = document.createElement("div");
   root.append(layer);
   document.body.append(root);
-  const tooltip = createTooltip({ root, layer, id: "tooltip" });
+  const tooltip = new ShellTooltip({ root, layer, id: "tooltip" });
   const onSelect = vi.fn();
   const focusCanvas = vi.fn();
-  const primary = createPrimaryAction({
+  const primary = new WebPrimaryAction({
     ownerDocument: document,
     messages: defaultMessages,
     tooltip,

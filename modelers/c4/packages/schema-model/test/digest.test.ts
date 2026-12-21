@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameDigest, semanticDigest } from "../src/digest.js";
+import { C4Workspace, sameDigest } from "../src/index.js";
 import type { ModelElement, Workspace } from "../src/types.js";
 import { BANK_ELEMENTS, BANK_RELATIONSHIPS, bank } from "./support/bank.js";
 import { relationship, system, view, workspace } from "./support/model.js";
@@ -14,7 +14,7 @@ const VIEWS = [
 
 const base = () => bank(VIEWS);
 const same = (left: Workspace, right: Workspace) =>
-  sameDigest(semanticDigest(left), semanticDigest(right));
+  sameDigest(C4Workspace.of(left).digest(), C4Workspace.of(right).digest());
 
 function withElement(model: Workspace, id: string, change: Partial<ModelElement>): Workspace {
   return {
@@ -29,11 +29,11 @@ describe("semanticDigest (SPEC 3.4 step 4)", () => {
   it("is stable: the same model gives the same digest, also built twice", () => {
     expect(same(base(), base())).toBe(true);
     const model = base();
-    expect(sameDigest(semanticDigest(model), semanticDigest(model))).toBe(true);
+    expect(sameDigest(C4Workspace.of(model).digest(), C4Workspace.of(model).digest())).toBe(true);
   });
 
   it("keys elements by id and holds only explicit relationships and written views", () => {
-    const digest = semanticDigest(base());
+    const digest = C4Workspace.of(base()).digest();
     expect([...digest.elements.keys()]).toEqual(BANK_ELEMENTS.map((element) => element.id));
     expect(digest.relationships).toHaveLength(BANK_RELATIONSHIPS.length);
     expect([...digest.views.keys()]).toEqual(["Landscape", "Containers"]);
@@ -177,9 +177,9 @@ describe("semanticDigest (SPEC 3.4 step 4)", () => {
   it("lets an edit state its expected digest as a transformation of the one before", () => {
     const before = workspace({ elements: [system("a")] });
     const after = workspace({ elements: [system("a", { name: "Renamed" })] });
-    const expected = semanticDigest(before);
+    const expected = C4Workspace.of(before).digest();
     const elements = new Map(expected.elements);
     elements.set("a", { ...elements.get("a")!, name: "Renamed" });
-    expect(sameDigest({ ...expected, elements }, semanticDigest(after))).toBe(true);
+    expect(sameDigest({ ...expected, elements }, C4Workspace.of(after).digest())).toBe(true);
   });
 });

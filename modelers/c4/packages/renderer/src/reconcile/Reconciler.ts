@@ -5,34 +5,22 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Connection, Element, Root, Shape } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { IdChange } from "@miragon/c4-dsl";
-import type { Box, ElementId, Point, RelationshipKey } from "@miragon/c4-schema-model";
-import { shapeOutline } from "../draw/drawItems.js";
-import { drawSignature } from "../draw/signature.js";
-import { ROOT_ID } from "../io/types.js";
-import { boxOf, type default as C4Layouter } from "../modeling/C4Layouter.js";
-import { sameBox, samePoints, type DockTarget } from "../modeling/geometry.js";
+import type { Box, Point, RelationshipKey } from "@miragon/c4-schema-model";
+import { ShapeGeometry } from "../draw/index.js";
+import { DrawSignature } from "../draw/index.js";
+import { ROOT_ID, boundaryCanvasId, relationshipCanvasId } from "../model/index.js";
+import { C4Layouter } from "../geometry/index.js";
+import { Rectangle, Waypoints, type DockTarget } from "../geometry/index.js";
 import {
   c4ReferenceOf,
   type C4ElementReference,
   type C4RelationshipReference,
   type Scene,
   type SceneElement,
-} from "../scene/types.js";
-
-const BOUNDARY_PREFIX = "boundary:";
-const RELATIONSHIP_PREFIX = "rel:";
-
-/** Identifiers cannot contain `:`, so the three kinds of canvas ids never collide (SPEC 1.5). */
-export function boundaryCanvasId(id: ElementId): string {
-  return `${BOUNDARY_PREFIX}${id}`;
-}
-
-export function relationshipCanvasId(canvasKey: string): string {
-  return `${RELATIONSHIP_PREFIX}${canvasKey}`;
-}
+} from "../model/index.js";
 
 /** The group frames and the title block, drawn outside diagram-js's elements (SPEC 1.5 step 6). */
-export interface SceneLayers {
+interface SceneLayers {
   sync(scene: Scene): unknown;
 }
 
@@ -76,6 +64,7 @@ export default class Reconciler {
 
   private readonly signatures = new WeakMap<Element, string>();
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,
@@ -89,8 +78,8 @@ export default class Reconciler {
   sync(scene: Scene, idChanges: readonly IdChange[] = []): Element[] {
     const root = this.root();
     this.migrate(idChanges);
-    const shapes = desiredShapes(scene);
-    const connections = desiredConnections(scene);
+    const shapes = Reconciler.desiredShapes(scene);
+    const connections = Reconciler.desiredConnections(scene);
     this.removeAllBut(new Set([...shapes, ...connections].map(({ canvasId }) => canvasId)));
     const changed: Element[] = [];
     this.syncShapes(root, shapes, changed);
@@ -159,10 +148,10 @@ export default class Reconciler {
       return reference !== undefined && reference.role !== "preview" && !wanted.has(element.id);
     }) as Element[];
     for (const element of unwanted) {
-      if (isConnection(element)) this.removeConnection(element);
+      if (Reconciler.isConnection(element)) this.removeConnection(element);
     }
     for (const element of unwanted) {
-      if (!isConnection(element)) this.canvas.removeShape(element as Shape);
+      if (!Reconciler.isConnection(element)) this.canvas.removeShape(element as Shape);
     }
   }
 
@@ -204,11 +193,11 @@ export default class Reconciler {
     let insertAt = 0;
     for (const item of shapes) {
       const existing = this.registered(item.canvasId);
-      if (existing && !isConnection(existing)) {
+      if (existing && !Reconciler.isConnection(existing)) {
         const shape = existing as ShapeWithReference;
         let dirty = false;
-        if (!sameBox(shape, item.box)) {
-          Object.assign(shape, boxOf(item.box));
+        if (!Rectangle.of(shape).equals(item.box)) {
+          Object.assign(shape, C4Layouter.boxOf(item.box));
           dirty = true;
         }
         if (shape.c4.role !== item.reference.role || shape.c4.id !== item.reference.id) {
@@ -226,7 +215,7 @@ export default class Reconciler {
       if (existing) this.removeConnection(existing as Connection);
       const shape = this.elementFactory.createShape({
         id: item.canvasId,
-        ...boxOf(item.box),
+        ...C4Layouter.boxOf(item.box),
         c4: { ...item.reference },
       } as Partial<Shape>);
       this.canvas.addShape(shape, root, Math.min(insertAt, root.children.length));
@@ -248,11 +237,11 @@ export default class Reconciler {
       if (!source || !target) continue;
       const waypoints = this.layouter.waypoints(item.source, item.target, item.vertices);
       const existing = this.registered(item.canvasId);
-      if (existing && isConnection(existing)) {
+      if (existing && Reconciler.isConnection(existing)) {
         const connection = existing as ConnectionWithReference;
         if (connection.source === source && connection.target === target) {
           let dirty = false;
-          if (!samePoints(connection.waypoints, waypoints)) {
+          if (!new Waypoints(connection.waypoints).equals(waypoints)) {
             connection.waypoints = waypoints;
             dirty = true;
           }
@@ -286,56 +275,59 @@ export default class Reconciler {
       changed.push(connection);
     }
   }
-}
 
-function isConnection(element: Element): element is Connection {
-  return Array.isArray((element as { waypoints?: unknown }).waypoints);
-}
+  private static isConnection(element: Element): element is Connection {
+    return Array.isArray((element as { waypoints?: unknown }).waypoints);
+  }
 
-/** Boundaries by depth (outer first), then in document order; then the elements. */
-function desiredShapes(scene: Scene): DesiredShape[] {
-  const boundaries = [...scene.boundaries].sort((left, right) => left.depth - right.depth);
-  return [
-    ...boundaries.map((boundary): DesiredShape => ({
-      canvasId: boundaryCanvasId(boundary.id),
-      reference: { role: "boundary", id: boundary.id },
-      box: boundary.box,
-      signature: drawSignature(boundary),
-    })),
-    ...scene.elements.map((element): DesiredShape => ({
-      canvasId: element.id,
-      reference: { role: "element", id: element.id },
-      box: element.box,
-      signature: drawSignature(element),
-    })),
-  ];
-}
-
-function desiredConnections(scene: Scene): DesiredConnection[] {
-  const elements = new Map(scene.elements.map((element) => [element.id, element]));
-  return scene.relationships.flatMap((relationship): DesiredConnection[] => {
-    const source = elements.get(relationship.sourceId);
-    const target = elements.get(relationship.destinationId);
-    if (!source || !target) return [];
+  /** Boundaries by depth (outer first), then in document order; then the elements. */
+  private static desiredShapes(scene: Scene): DesiredShape[] {
+    const boundaries = [...scene.boundaries].sort((left, right) => left.depth - right.depth);
     return [
-      {
-        canvasId: relationshipCanvasId(relationship.canvasKey),
-        reference: {
-          role: "relationship",
-          key: relationship.canvasKey as RelationshipKey,
-          implied: relationship.implied,
-        },
-        sourceId: relationship.sourceId,
-        targetId: relationship.destinationId,
-        source: dockTargetOf(source),
-        target: dockTargetOf(target),
-        vertices: relationship.route,
-        signature: drawSignature(relationship),
-      },
+      ...boundaries.map((boundary): DesiredShape => ({
+        canvasId: boundaryCanvasId(boundary.id),
+        reference: { role: "boundary", id: boundary.id },
+        box: boundary.box,
+        signature: new DrawSignature(boundary).toString(),
+      })),
+      ...scene.elements.map((element): DesiredShape => ({
+        canvasId: element.id,
+        reference: { role: "element", id: element.id },
+        box: element.box,
+        signature: new DrawSignature(element).toString(),
+      })),
     ];
-  });
-}
+  }
 
-function dockTargetOf(element: SceneElement): DockTarget {
-  return { box: element.box, outline: shapeOutline(element) };
+  private static desiredConnections(scene: Scene): DesiredConnection[] {
+    const elements = new Map(scene.elements.map((element) => [element.id, element]));
+    return scene.relationships.flatMap((relationship): DesiredConnection[] => {
+      const source = elements.get(relationship.sourceId);
+      const target = elements.get(relationship.destinationId);
+      if (!source || !target) return [];
+      return [
+        {
+          canvasId: relationshipCanvasId(relationship.canvasKey),
+          reference: {
+            role: "relationship",
+            key: relationship.canvasKey as RelationshipKey,
+            implied: relationship.implied,
+          },
+          sourceId: relationship.sourceId,
+          targetId: relationship.destinationId,
+          source: Reconciler.dockTargetOf(source),
+          target: Reconciler.dockTargetOf(target),
+          vertices: relationship.route,
+          signature: new DrawSignature(relationship).toString(),
+        },
+      ];
+    });
+  }
+
+  private static dockTargetOf(element: SceneElement): DockTarget {
+    return {
+      box: element.box,
+      outline: ShapeGeometry.ofShape(element.shape).outlinePath(element.box),
+    };
+  }
 }

@@ -1,7 +1,7 @@
 import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type { Element } from 'diagram-js/lib/model/Types';
 import { getBBox } from 'diagram-js/lib/util/Elements';
-import { isNodeShape } from '../model/di-types.js';
+import { isNodeShape } from '../model/index.js';
 import type { Bounds } from './types.js';
 
 /** The extent of the content: one source for the import's fit, the SVG export and a host's fit. */

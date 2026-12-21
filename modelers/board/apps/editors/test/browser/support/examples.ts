@@ -2,13 +2,13 @@
  * The example file of each of the seven modelers, as its own modeler ships it, and a BPMN process
  * of the board's own fixtures, under the path a board's model node would name.
  */
-import businessModelCanvas from "../../../../../../business-model-canvas/example/miragon.bmc?raw";
-import c4 from "../../../../../../c4/example/bookshop.c4?raw";
-import contextMaps from "../../../../../../context-maps/example/sample.cm?raw";
-import eventStorming from "../../../../../../event-storming/example/order-checkout.storm?raw";
-import teamTopologies from "../../../../../../team-topologies/example/sample.tt?raw";
-import valueChain from "../../../../../../value-chain/example/porter.vc.json?raw";
-import wardley from "../../../../../../wardley-maps/example/tea.owm?raw";
+import businessModelCanvas from "@miragon/business-model-canvas-modeler-workspace/example/miragon.bmc?raw";
+import c4 from "@miragon/c4-modeler-workspace/example/bookshop.c4?raw";
+import contextMaps from "@miragon/context-maps-modeler-workspace/example/sample.cm?raw";
+import eventStorming from "@miragon/event-storming-modeler-workspace/example/order-checkout.storm?raw";
+import teamTopologies from "@miragon/team-topologies-modeler-workspace/example/sample.tt?raw";
+import valueChain from "@miragon/value-chain-modeler-workspace/example/porter.vc.json?raw";
+import wardley from "@miragon/wardley-maps-modeler-workspace/example/tea.owm?raw";
 import bpmn from "../../fixtures/order-to-cash.bpmn?raw";
 
 export interface Example {

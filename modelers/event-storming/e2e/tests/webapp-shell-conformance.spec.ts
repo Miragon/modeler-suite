@@ -2,12 +2,17 @@ import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { EXAMPLE_BOARD } from "../../apps/webapp/src/example.js";
-import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
-import { EVENT_STORMING_THEMES } from "../../packages/renderer/src/theme/themes.js";
-import { typeIntoStickyLabel } from "./support/shell-kit.js";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
+import { domainEventLabelEditor } from "./support/shell-kit.js";
 import { boardShortcutsDialog } from "./support/shortcuts-dialog.js";
-import { exportDSL, waitForViewer } from "./support/viewer.js";
+import { exportDSL, webApp } from "./support/viewer.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+/** The web app's share link: the board compressed in the address's hash. */
+const shareLink = new DeflateLinkCodec();
+
+const EXAMPLE_BOARD = eventStormingNotation.exampleText;
+const EVENT_STORMING_THEMES = eventStormingNotation.themes;
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
 const listing = parseWebListing(
@@ -41,9 +46,8 @@ const freshPages = new WeakSet<Page>();
 async function openNewDiagram(page: Page): Promise<void> {
   await page.goto("about:blank");
   await page.goto("/");
-  await waitForViewer(page);
-  await page.getByRole("button", { name: "New diagram" }).click();
-  await page.locator('[data-chrome="empty-state"]').waitFor({ state: "hidden" });
+  await webApp(page).waitUntilReady();
+  await webApp(page).startNewDiagram();
 }
 
 test.describe("web app: shell conformance", () => {
@@ -58,26 +62,18 @@ test.describe("web app: shell conformance", () => {
       async open(page, { size, document: documentKey }) {
         if (!freshPages.has(page)) {
           freshPages.add(page);
-          await page.addInitScript(() => {
-            try {
-              localStorage.clear();
-            } catch {
-              // A blocked storage holds no preference either.
-            }
-          });
+          await webApp(page).forgetStoredPreferences();
         }
         await page.setViewportSize(size);
         if (documentKey === "empty") {
           await openNewDiagram(page);
           return;
         }
-        await page.goto(`/#mz=${await encodeMapCompressed(EXAMPLE_BOARD)}`);
-        await waitForViewer(page);
+        await page.goto(`/${await shareLink.hashOf(EXAMPLE_BOARD)}`);
+        await webApp(page).waitUntilReady();
       },
       documents: ["empty"],
-      async destroy(page) {
-        await page.evaluate(() => window.__eventStormingApp?.destroy());
-      },
+      destroy: (page) => webApp(page).destroy(),
       // The web app's problems come from the parser and name lines, never elements (a JSON board
       // with a dangling pin is refused before the import), so no row of its list selects.
       absent: ["legend", "inspector", "invalid", "problemSelection"],
@@ -85,40 +81,21 @@ test.describe("web app: shell conformance", () => {
         // A link to a board with findings, loaded fresh: the import the user started reports them
         // to the pill and its list, as the app's real path does.
         async problems(page) {
-          await page.goto(`/?problems#mz=${await encodeMapCompressed(BOARD_WITH_FINDINGS)}`);
-          await waitForViewer(page);
+          await page.goto(`/?problems${await shareLink.hashOf(BOARD_WITH_FINDINGS)}`);
+          await webApp(page).waitUntilReady();
         },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.__eventStormingApp!.shell;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Event Storming board"),
-            });
-          });
-        },
+        status: (page) => webApp(page).showInvalidFileStatus("Event Storming board"),
         // A fresh visit: the page without a board in its link.
         async emptyState(page) {
           await page.goto("/");
-          await waitForViewer(page);
+          await webApp(page).waitUntilReady();
         },
-        async toast(page, { status, text, actionLabel }) {
-          await page.evaluate(
-            ({ status, text, actionLabel }) => {
-              window.__eventStormingApp?.shell.toast({
-                status,
-                text,
-                ...(actionLabel ? { action: { label: actionLabel, onSelect() {} } } : {}),
-              });
-            },
-            { status, text, actionLabel },
-          );
-        },
+        toast: (page, fixture) => webApp(page).toast(fixture),
       },
       // A sticky's label editor over the chrome's zoom, fit and refit (contract L5): the board
       // text is what Export as .storm and Share would carry.
       documentState: exportDSL,
-      labelEditor: { open: typeIntoStickyLabel },
+      labelEditor: domainEventLabelEditor(),
       drop: {
         // A .storm file has no MIME type the browser knows; a picture is refused already while
         // it is dragged and, dropped all the same, opens nothing.

@@ -27,7 +27,8 @@ consumer is the Event Storming modeler, in VS Code (0.1, on the document plumbin
   React, not even for types: diagram-js services are typed structurally, the `vscode` namespace and
   Playwright's `page`/`test` are passed in. The one exception is `./testing/vscode-electron`, which
   starts VS Code itself: it loads `playwright-core` and `@vscode/test-electron`, two optional peer
-  dependencies nobody installs who does not use that entry. Its command `modeler-shell-vscode-docker`
+  dependencies nobody installs who does not use that entry. The page objects of `./testing` (0.18)
+  take Playwright's `Page` and `Locator` types from `playwright-core`, types only. Its command `modeler-shell-vscode-docker`
   (0.3.1) needs neither on the host, only Node and Docker.
 - **Tokens are the consumer's.** The modeler vendors `cd-tokens.generated.css` unchanged; the shell
   CSS reads only `var(--cd-ui-*)` roles, `var(--cd-shell-*)` sizes and the mode-independent
@@ -49,10 +50,11 @@ consumer is the Event Storming modeler, in VS Code (0.1, on the document plumbin
 | `@miragon/modeler-shell/core`                       | fit math, keymap, zoom readout, appearance, sizes, messages, shortcut groups, the web host's decisions and head script | no                             |
 | `@miragon/modeler-shell/diagram-js`                 | `shellModule`, viewport, `connectDiagramJs`                                                                            | yes                            |
 | `@miragon/modeler-shell/ide`                        | one editor definition for every IDE host: `IdeEditorDefinition`, `IdeEditorHost`, `mountIdeEditor` (0.11)              | yes                            |
-| `@miragon/modeler-shell/vscode/extension`           | webview HTML, nonce, theme bridge, the document plumbing (0.8), the file commands (0.9) (extension host)               | no                             |
+| `@miragon/modeler-shell/vscode/extension`           | webview HTML, nonce, theme bridge, document plumbing (0.8), file commands (0.9), command targets (0.18)                | no                             |
 | `@miragon/modeler-shell/vscode/webview`             | `mountVsCodeShell`, appearance handler, webview state, the document sync (0.8), `vsCodeEditorHost` (0.11)              | yes                            |
 | `@miragon/modeler-shell/orca/webview`               | an Orca custom editor frame: `mountOrcaShell`, the document sync with `merge`, `saveExport`, `orcaEditorHost` (0.11)   | yes                            |
 | `@miragon/modeler-shell/export`                     | the PNG export: `svgToPng` with Geist inside the SVG (0.7)                                                             | yes (at call time)             |
+| `@miragon/modeler-shell/web`                        | a modeler's whole web app around its diagram-js canvas: `startWebModeler`, the share link's `DeflateLinkCodec`         | yes (at call time)             |
 | `@miragon/modeler-shell/testing`                    | Playwright-driven shell conformance kit                                                                                | runs in Node, drives a browser |
 | `@miragon/modeler-shell/testing/vscode-stub`        | a stand-in for VS Code around a webview test page and (0.8) for the extension host's documents                         | yes (in the test page)         |
 | `@miragon/modeler-shell/testing/orca-stub`          | a stand-in for Orca's editor tab and frame around an editor test page (0.11)                                           | yes (in the test page)         |
@@ -305,8 +307,6 @@ interface KeyLike {
   altKey: boolean;
   isComposing?: boolean;
 }
-function matchChromeKey(event: KeyLike): ChromeKey | undefined;
-function isUndoRedoKey(event: KeyLike): boolean;
 const TEXT_FIELD_SELECTOR =
   "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 function isTextField(target: unknown): boolean; // 0.6: a key's target, see below
@@ -326,7 +326,13 @@ interface KeyDecision {
   preventDefault: boolean;
   stopPropagation: boolean;
 }
-function decideKey(event: KeyLike, context: KeyContext): KeyDecision;
+class KeyPress {
+  // 0.18: one key event as the keymap reads it; replaces matchChromeKey, isUndoRedoKey and decideKey
+  static of(event: KeyLike): KeyPress;
+  chromeKey(): ChromeKey | undefined;
+  isUndoRedo(): boolean;
+  decide(context: KeyContext): KeyDecision;
+}
 
 type Platform = "mac" | "other";
 interface NavigatorLike {
@@ -346,7 +352,7 @@ function shortcutKeyKind(label: string): ShortcutKeyKind | undefined; // 0.6: ho
 function commandKeyLabel(key: string, platform: Platform, keyNames: { ctrl: string }): string; // "⌘O", "Ctrl+O"
 ```
 
-`matchChromeKey` (§5.8) reads Cmd/Ctrl as `metaKey || ctrlKey` on every platform and matches nothing
+`KeyPress.chromeKey` (§5.8) reads Cmd/Ctrl as `metaKey || ctrlKey` on every platform and matches nothing
 with `altKey` (AltGr):
 
 | Chrome key     | Matches                                                                    |
@@ -356,7 +362,7 @@ with `altKey` (AltGr):
 | `zoomToActual` | Cmd/Ctrl + `key` `0`, or `code` `Numpad0` (also with NumLock off)          |
 | `fit`          | `code` `Digit1` with Shift, without Cmd, Ctrl and Alt (every layout)       |
 
-`decideKey` holds every key rule of §5.8 and §13.5; the shell's one `keydown` listener only applies
+`KeyPress.decide` holds every key rule of §5.8 and §13.5; the shell's one `keydown` listener only applies
 it. `stopPropagation` is only ever `true` in the `ide` host.
 
 | Case                                                      | Action      | preventDefault | stopPropagation (`ide`) |
@@ -414,7 +420,7 @@ it. `stopPropagation` is only ever `true` in the `ide` host.
   as the modeler-kit template's shortcuts dialog does.
 - Zoom keys act whatever `defaultPrevented` says (diagram-js's keyboard prevents every key a listener
   answered, the shell's own guard included); a blocked Shift+1 is never stopped.
-- `isUndoRedoKey` (Cmd/Ctrl + Z, Shift+Z, Y) decides by the typed character when it is ASCII, so
+- `KeyPress.isUndoRedo` (Cmd/Ctrl + Z, Shift+Z, Y) decides by the typed character when it is ASCII, so
   QWERTZ and Dvorak work, and falls back to `code` `KeyZ`/`KeyY` only for non-ASCII layouts
   (Cyrillic, Greek). Cmd/Ctrl+Shift+Y is not redo: VS Code toggles its Debug Console with it.
 
@@ -466,7 +472,15 @@ interface AppearanceAttributes {
   "data-cd-theme": Theme;
   "data-cd-kontrast"?: Kontrast;
 }
-function appearanceAttributes(appearance: Appearance): AppearanceAttributes;
+class ShellAppearance {
+  // 0.18: an appearance as the shell writes it; replaces appearanceAttributes and appearanceMessage
+  static of(appearance: Appearance): ShellAppearance; // only kontrast "hoch" passes
+  readonly theme: Theme;
+  readonly kontrast: Kontrast | undefined;
+  plain(): Appearance; // JSON-safe, no kontrast key without high contrast
+  attributes(): AppearanceAttributes; // for <html> or the modeler container
+  equals(other: Appearance | undefined): boolean; // both attributes
+}
 ```
 
 - `resolveAppearance` is the one decision of §13.5: a theme outside `themes` becomes `themes[0]`, so
@@ -1703,43 +1717,45 @@ const LISTING_IMAGE_FILE = "preview.png"; // where the build serves the image
 const LISTING_MARKER = "<!-- miragon-listing -->";
 const NOT_FOUND_FILE = "404.html";
 function parseWebListing(input: unknown): WebListing; // throws an Error naming the field
-function webListingMarkup(listing: WebListing): string; // the head's metas and JSON-LD
-function softwareApplication(listing: WebListing): Record<string, unknown>; // the JSON-LD
-function listingImageUrl(listing: WebListing): string | undefined;
-function robotsTxt(listing: WebListing): string;
-function sitemapXml(listing: WebListing): string | undefined; // undefined without url
 interface NotFoundPageOptions extends WebModeScriptOptions {
   tokensCss: string; // the vendored cd-tokens.generated.css, inlined
   komet: string; // the address of the official Miragon icon
   font?: string; // the build's Geist file for Latin; without it the system sans
 }
 function geistFontUrl(fileNames: readonly string[]): string | undefined; // "/assets/geist-latin-wght-normal-<hash>.woff2"
-function webNotFoundPage(listing: WebListing, options: NotFoundPageOptions): string;
-function webListingFiles(
-  listing: WebListing,
-  notFound: NotFoundPageOptions,
-): Readonly<Record<string, string>>; // robots.txt, sitemap.xml with url, 404.html
+class WebListingSite {
+  // 0.18: what the build writes from a listing; replaces webListingMarkup, softwareApplication,
+  // listingImageUrl, robotsTxt, sitemapXml, webNotFoundPage and webListingFiles
+  static of(listing: WebListing): WebListingSite;
+  headMarkup(): string; // the head's metas and JSON-LD
+  softwareApplication(): Record<string, unknown>; // the JSON-LD
+  imageUrl(): string | undefined;
+  robotsTxt(): string;
+  sitemapXml(): string | undefined; // undefined without url
+  notFoundPage(options: NotFoundPageOptions): string;
+  files(notFound: NotFoundPageOptions): Readonly<Record<string, string>>; // robots.txt, sitemap.xml with url, 404.html
+}
 function webListingBuildProblems(html: string, files: readonly string[]): string[];
 ```
 
 - A modeler keeps its listing in `modelerSuite.listing` of its `package.json`. The
   web app's Vite config parses it once and, in a plugin `miragon-listing` beside `miragon-mode`,
-  replaces `LISTING_MARKER` in `index.html` with `webListingMarkup` (description, canonical link,
-  Open Graph and Twitter tags, `SoftwareApplication` JSON-LD) and emits the files of
-  `webListingFiles` and the image as `LISTING_IMAGE_FILE` in `generateBundle`:
+  replaces `LISTING_MARKER` in `index.html` with `headMarkup()` (description, canonical link,
+  Open Graph and Twitter tags, `SoftwareApplication` JSON-LD) and emits the files of `files()`
+  and the image as `LISTING_IMAGE_FILE` in `generateBundle`:
 
   ```ts
   // apps/webapp/vite.config.ts
   import workspace from "../../package.json" with { type: "json" };
 
-  const listing = parseWebListing(workspace.modelerSuite.listing);
+  const listing = WebListingSite.of(parseWebListing(workspace.modelerSuite.listing));
   const listingFiles = (): Plugin => ({
     name: "miragon-listing",
-    transformIndexHtml: (html) => html.replace(LISTING_MARKER, webListingMarkup(listing)),
+    transformIndexHtml: (html) => html.replace(LISTING_MARKER, listing.headMarkup()),
     generateBundle(_options, bundle) {
       const font = geistFontUrl(Object.keys(bundle));
       const notFound = { ...modeOptions, tokensCss, komet: "/miragon-komet-blau.svg", font };
-      for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+      for (const [fileName, source] of Object.entries(listing.files(notFound))) {
         this.emitFile({ type: "asset", fileName, source });
       }
     },
@@ -2166,12 +2182,12 @@ registers one internal didi service named `modelerShell` (a modeler does not reu
   vetoed `dragstart` is `preventDefault`-ed) and marked `aria-disabled` once the shell shows the
   read-only state; an entry's own `aria-disabled` comes back afterwards. Without an entry element
   in the event only group `tools` passes.
-- Keyboard: `keyboard.addListener(2000, …)` returns `true` for every `matchChromeKey` hit, so
+- Keyboard: `keyboard.addListener(2000, …)` returns `true` for every `KeyPress.chromeKey` hit, so
   `KeyboardBindings` and the modeler's keyboard modules (priority 1000) never act on them; the
   shell's `keydown` listener executes them exactly once. It returns `false` (stops them without
   `preventDefault`) for a chrome key from a text field inside the `<svg>`, which stays the field's,
   for a chrome key while the web app's start screen shows (the browser zooms the page), and, while
-  the attached shell's host is `ide`, for undo and redo (`isUndoRedoKey`): the canvas
+  the attached shell's host is `ide`, for undo and redo (`KeyPress.isUndoRedo`): the canvas
   `commandStack` never takes them, VS Code undoes the document (§13.5). A modeler's own DOM undo
   binding must go in the IDE host as well; the kit's `keys` case checks it.
 - Keys the canvas uses beyond the chrome keys are the modeler's (§13.5). Cmd/Ctrl+A on the focused
@@ -2314,7 +2330,7 @@ custom editor; each entry is the definition on its host:
 // apps/vscode/src/webview/main.ts
 mountIdeEditor(vsCodeEditorHost(), boardEditor);
 // apps/orca/src/main.ts
-mountIdeEditor(orcaEditorHost({ merge: mergeStormText }), boardEditor);
+mountIdeEditor(orcaEditorHost({ merge: eventStormingNotation.merge }), boardEditor);
 ```
 
 ```ts
@@ -2480,7 +2496,6 @@ interface AppearanceMessage {
   type: typeof APPEARANCE_MESSAGE_TYPE;
   appearance: Appearance;
 }
-function appearanceMessage(appearance: Appearance): AppearanceMessage;
 function isAppearanceMessage(value: unknown): value is AppearanceMessage;
 ```
 
@@ -2512,7 +2527,7 @@ function isAppearanceMessage(value: unknown): value is AppearanceMessage;
 - `currentAppearance` resolves `requestedAppearance(kind, setting)` against `themes`; a setting value
   outside `automatic | light | dark` counts as `automatic`.
 - `connectThemeBridge` posts nothing on connect (the HTML carries the appearance) and then
-  `appearanceMessage(currentAppearance(…))` on `onDidChangeActiveColorTheme`, on
+  `{ type: APPEARANCE_MESSAGE_TYPE, appearance: ShellAppearance.of(currentAppearance(…)).plain() }` on `onDidChangeActiveColorTheme`, on
   `onDidChangeConfiguration` affecting `settingKey` (no configuration listener without one), and on
   `onDidChangeViewState` when the panel goes from hidden to visible (not on active or column
   changes). It disposes itself with the panel (`onDidDispose`) and throws for empty `themes`. The
@@ -2641,6 +2656,36 @@ interface ModelerEditorOptions<
 interface ModelerEditorDiagnostics<Document extends TextDocumentLike = TextDocumentLike> {
   refresh(document: Document): ProblemCounts;
   clear?(document: Document): void;
+}
+// The findings of a notation's descriptor (@miragon/modeler-api's NotationDescriptor) as such
+// diagnostics, one collection named `source`: a finding without a range marks its line from its
+// first non-blank character, one with a range (column, endLine, endColumn, counted from 1) marks
+// that range; its code is the diagnostic's code, its severity the diagnostic's.
+class NotationDiagnostics<Uri, Range, Diagnostic> implements DisposableLike {
+  constructor(
+    vscode: VsCodeDiagnosticsLike<Uri, Range, Diagnostic>, // `vscode` itself
+    notation: NotationFindingsLike, // { findings(text): readonly NotationFindingLike[] }
+    source: string, // the collection's name and each diagnostic's source
+    options?: NotationDiagnosticsOptions<Uri>,
+  );
+  refresh(document: NotationDocumentLike<Uri>): ProblemCounts; // { count, errors }
+  clear(document: NotationDocumentLike<Uri>): void;
+  dispose(): void;
+}
+interface NotationDiagnosticsOptions<Uri> {
+  codePrefix?: string; // before each finding's code: "c4." gives "c4.name-duplicate"
+  // Listed as information (a finding without its severity), left out of the pill's counts:
+  informationFindings?: (text: string) => readonly NotationInformationLike[];
+  // Also the findings of every open text document `isChecked` accepts, from open to close, read
+  // again 200 ms after typing pauses; a document an editor refreshed counts until it clears it:
+  checkOpenDocuments?: OpenDocumentsCheck<Uri>;
+  // The host's own findings after the notation's, in the same collection: what the text alone
+  // can't tell, such as a link to a file the workspace does not hold.
+  hostFindings?(document: NotationDocumentLike<Uri>): readonly NotationFindingLike[];
+}
+interface OpenDocumentsCheck<Uri> {
+  workspace: OpenTextDocumentsLike<Uri>; // `vscode.workspace`
+  isChecked(document: NotationDocumentLike<Uri>): boolean; // one of the notation's documents
 }
 interface ModelerEditor<Document extends TextDocumentLike = TextDocumentLike> {
   readonly document: Document;
@@ -2910,10 +2955,6 @@ interface NewDocumentOptions {
   readonly targetPath?: ((chosenPath: string) => string) | undefined; // default: the chosen path
   readonly messages?: FileCommandMessageOverrides | undefined;
 }
-function createNewDocument<Uri extends FileUriLike>(
-  vscode: VsCodeFilesLike<Uri>,
-  options: NewDocumentOptions,
-): Promise<Uri | undefined>;
 function registerNewDocumentCommand<Uri extends FileUriLike>(
   vscode: VsCodeFilesLike<Uri>,
   command: string, // contributes.commands
@@ -2963,7 +3004,7 @@ the modeler still names its kinds, its commands and its example.
   apps: `png` (`.png`), `svg` (`.svg`) and `png-transparent` (`-transparent@4x.png`). A modeler
   adds its own kinds next to them, such as Event Storming's JSON or Context Maps' CML. The dialog
   gets copies of the filters, so VS Code never holds the modeler's constants.
-- **`createNewDocument`** opens the save dialog with the modeler's `title`, `saveLabel` and
+- **`registerNewDocumentCommand`** registers `command`; when it runs, it opens the save dialog with the modeler's `title`, `saveLabel` and
   `filters`, suggests `defaultFileName` in the first workspace folder (without a folder nothing),
   writes `text` as UTF-8 and opens the file with `vscode.openWith` in `viewType`. A new diagram is
   a real file, never an untitled document, which a custom text editor handles most robustly.
@@ -2974,9 +3015,8 @@ the modeler still names its kinds, its commands and its example.
   guide §9); anything but "Replace" writes and opens nothing. A file it cannot write is an error
   notification ("Couldn't create chain.vc.json. Try again, or choose another folder."), logged
   with its cause, and nothing opens. It resolves to the new file, or to `undefined` when the dialog
-  was dismissed, a replace declined or the write failed.
-- **`registerNewDocumentCommand`** registers `command` to run `createNewDocument`; the extension
-  registers it once with the empty document and once with the example, and pushes both
+  was dismissed, a replace declined or the write failed. Since 0.18 that is the only way in:
+  `createNewDocument` is no longer exported. The extension registers the command once with the empty document and once with the example, and pushes both
   disposables into `context.subscriptions`. The commands' titles and their `file/newFile` entries
   stay in the modeler's `package.json`.
 - **Texts.** Every text that is not the modeler's own comes from `FileCommandMessages`, English by
@@ -3016,6 +3056,77 @@ onMessage: (message, editor) =>
     : undefined,
 ```
 
+### The command targets (0.18)
+
+```ts
+interface CustomTabInputLike<Uri> {
+  readonly uri: Uri;
+  readonly viewType: string;
+}
+interface TabLike {
+  readonly input: unknown;
+  readonly group: { readonly viewColumn: number };
+}
+interface TabGroupLike {
+  readonly tabs: readonly TabLike[];
+  readonly activeTab: TabLike | undefined;
+}
+// a class of the vscode namespace as instanceof needs it; its constructor is VS Code's own
+interface VsCodeClassLike<Instance> {
+  readonly prototype: Instance;
+  [Symbol.hasInstance](value: unknown): boolean;
+}
+interface VsCodeCommandTargetsLike<Uri> {
+  readonly window: {
+    readonly tabGroups: {
+      readonly activeTabGroup: TabGroupLike;
+      readonly all: readonly TabGroupLike[];
+    };
+  };
+  readonly commands: {
+    executeCommand(command: string, ...rest: unknown[]): PromiseLike<unknown>;
+  };
+  readonly Uri: VsCodeClassLike<Uri>;
+  readonly TabInputCustom: VsCodeClassLike<CustomTabInputLike<Uri>>;
+}
+
+class EditorCommandTargets<Uri> {
+  constructor(vscode: VsCodeCommandTargetsLike<Uri>);
+  resourceOf(argument: unknown): Uri | undefined;
+  revealRestoredTab(...viewTypes: readonly string[]): Promise<Uri | undefined>;
+}
+```
+
+The document a command of the modeler means, such as "Open Source to the Side" (guide §13.5):
+
+- **`resourceOf(argument)`** is the command's argument when it is a `vscode.Uri`, as an editor
+  title button or the explorer's context menu passes it; the Command Palette, a keybinding and a
+  walkthrough link pass none, and anything else is `undefined` as well.
+- **`revealRestoredTab(...viewTypes)`** finds a tab of one of the custom editors `viewTypes` that
+  VS Code restored after a reload: VS Code resolves such a tab only once it is shown, so until then
+  `registerModelerEditor` knows no panel of it and `revealActiveDocument()` returns `undefined`.
+  It looks in the active group first (the walkthrough is restored in front of it), then at the tab
+  each group shows, then at every other tab, shows the first it finds with `vscode.openWith` in its
+  own view type and group, and resolves to its document; without such a tab to `undefined`.
+
+```ts
+// apps/vscode/src/commands.ts
+const targets = new EditorCommandTargets(vscode);
+vscode.commands.registerCommand("eventStorming.openSource", async (argument?: unknown) => {
+  const uri =
+    targets.resourceOf(argument) ??
+    editors.revealActiveDocument() ??
+    (await targets.revealRestoredTab(BOARD_VIEW_TYPE));
+  if (!uri) return void vscode.window.showInformationMessage(NO_BOARD_MESSAGE);
+  return vscode.commands.executeCommand(
+    "vscode.openWith",
+    uri,
+    "default",
+    vscode.ViewColumn.Beside,
+  );
+});
+```
+
 ## `./vscode/webview`
 
 ```ts
@@ -3039,8 +3150,6 @@ interface ShellWebviewState {
   view?: ViewportState;
 }
 const SHELL_STATE_KEY = "modelerShell";
-function readShellState(api: WebviewStateApi): ShellWebviewState;
-function writeShellState(api: WebviewStateApi, patch: ShellWebviewState): void;
 interface PersistableView {
   onChange(listener: () => void): () => void;
   getState(): ViewportState | undefined;
@@ -3048,14 +3157,23 @@ interface PersistableView {
 interface PersistViewOptions {
   delayMs?: number; // default 250
 }
-function persistView(
-  api: WebviewStateApi,
-  viewport: PersistableView,
-  options?: PersistViewOptions,
-): () => void;
+class ShellStateStore {
+  // 0.18: the shell's part of the webview state; replaces readShellState, writeShellState and
+  // persistView
+  static of(api: WebviewStateApi): ShellStateStore;
+  read(): ShellWebviewState;
+  write(patch: ShellWebviewState): void;
+  persistView(viewport: PersistableView, options?: PersistViewOptions): () => void;
+}
+
+class ExportedBlob {
+  // 0.18: a picture as the `export` message carries it
+  constructor(blob: Blob);
+  base64(): Promise<string>; // without a data-URL prefix; rejects when the blob cannot be read
+}
 
 // re-exported from the shared protocol, as in ./vscode/extension:
-// APPEARANCE_MESSAGE_TYPE, AppearanceMessage, appearanceMessage, isAppearanceMessage
+// APPEARANCE_MESSAGE_TYPE, AppearanceMessage, isAppearanceMessage
 ```
 
 - `applyAppearance` sets `data-cd-theme` and `data-cd-kontrast` in one task, with
@@ -3079,18 +3197,22 @@ function persistView(
   that passes every member through and whose `destroy()` disconnects both too. This wires the IDE
   key interception: handled keys are stopped on `document`, before VS Code's listener on `window`
   forwards them to the workbench.
-- `readShellState`/`writeShellState` keep the shell's part (legend state, view) under
-  `SHELL_STATE_KEY` of `vscode.getState()`. `readShellState` returns `{}` for a missing or malformed
+- `ShellStateStore` keeps the shell's part (legend state, view) under `SHELL_STATE_KEY` of
+  `vscode.getState()`. `read()` returns `{}` for a missing or malformed
   part and only valid fields (a view with finite `x`/`y`, positive width and height and a boolean
-  `userMoved`), as copies. `writeShellState` merges: every other top-level key and unknown keys in its
+  `userMoved`), as copies. `write(patch)` merges: every other top-level key and unknown keys in its
   own part stay, an `undefined` or malformed value leaves the stored one alone (so
   `{ view: viewport.getState() }` before the first import erases nothing), and nothing is written
   when nothing changed. The modeler owns `acquireVsCodeApi()` (callable once) and passes its API
   object.
-- `persistView(api, viewport)` writes `{ view: viewport.getState() }` once the view has rested for
+- `persistView(viewport)` writes `{ view: viewport.getState() }` once the view has rested for
   `delayMs` (trailing), instead of one `vscode.setState` IPC message per frame of a pan, a wheel zoom
   or a fit animation; the returned stop function writes a pending change at once. The legend state
   is written from `legend.onToggle` (see the usage below).
+- `ExportedBlob` (0.18) gives a picture's bytes in Base64, as the extension's `export` message
+  and a PNG editor's answer carry it (the webview's messages are JSON). `vsCodeEditorHost`'s
+  `saveExport` uses it; a webview that posts its export itself, such as C4's, or answers a PNG
+  editor, such as Context Maps' and Team Topologies', calls it directly.
 - The custom editor is registered with `webviewOptions: { retainContextWhenHidden: true }`: a hidden
   tab keeps document, view and selection, and while its container reports 0 × 0 the shell neither
   fits nor measures. With another editor in front of it, VS Code 1.96 and 1.144 keep the
@@ -3299,6 +3421,146 @@ not parse or a file cannot be read. The tests (`npm run test:browser:shared`) me
 PNG against the page's own drawing in Geist and in Geist Mono, the fallback the test SVG brings, in
 Chromium and WebKit.
 
+## `./web`: a modeler's web app
+
+Everything a modeler's web app does that is not about its notation, in one call. `startWebModeler`
+builds the canvas, mounts the shell on the `web` host around it (primary action "Share", legal line,
+File group, start screen, drop zone, problems pill and list), connects it with `connectDiagramJs`
+and opens the first document. It layers on `./diagram-js` and `./export` and never imports a
+renderer: the notation comes in as its descriptor, the canvas as a small adapter.
+
+```ts
+function startWebModeler<C extends WebCanvas>(
+  root: HTMLElement,
+  options: WebModelerOptions<C>,
+): Promise<WebModelerApp<C>>;
+```
+
+The promise resolves once the first document is in place: the link's (`#mz=`, see below), else
+the one `store` kept, else an empty one under the start screen (a link that cannot be read adds
+the danger toast `brokenLink`, also over the kept document). A link that holds the kept document
+is a reload: it restores that document without the problems toast. A canvas may refuse a text
+(`importText` throws, before it touches anything): a refused link toasts `linkNotOpened(error)` and
+leaves the kept document or the start screen, at the start and when it is pasted into the open tab;
+a refused kept document toasts `storedUnreadable` over the start screen and stays in the store until
+the next document or edit. Then the app runs:
+
+- **Documents.** "New diagram" (`notation.newModelText(newTitle)`), "Show example"
+  (`notation.exampleText`), Open… (Cmd/Ctrl+O, a hidden file input with `fileTypes`), a dropped file
+  and a link pasted into the open tab each replace the document. A file is read before the canvas
+  is touched (`canvas.readFile`, by default a picture is refused and any other file is the
+  notation's text); a document that fails keeps the previous one, its view and, where the canvas
+  was not touched, its history (danger toast `openFailed`); with `texts.opened` a file that opened
+  without another toast gets the success toast `opened(fileName)`. A replacement offers the previous
+  document back instead of asking first (guide §9): the info toast "Board replaced · Undo", and
+  Cmd/Ctrl+Z while the canvas has nothing to undo; an edit withdraws the offer. Every new document
+  opens like the first (`viewport.newDocument()` / `afterImport()`, guide §5.9).
+  `importFileTypes` (such as Context Mapper's `[".cml"]`) adds "Import…" to the end of the File
+  group: the same file input, opened for those types, and the drop zone takes them beside
+  `fileTypes`; `canvas.readFile` reads both kinds.
+- **The link.** The address follows the document (`link.following`: after `"every-change"`, the
+  default, or `"until-change"`, where only Share and an opened link write it), at once or
+  `link.delayMs` after the last change (flushed on `pagehide`); an empty document drops the hash.
+  With `link.keepsBrokenLink` a link that could not be read stays in the address under the start
+  screen until the first document opens.
+  `link.leastIntervalMs` spaces the writes of an address that follows at once: a burst of changes
+  writes its last one after the interval, as WebKit refuses a burst of history writes. A write
+  the browser refuses is tried again a second later, and one a later write overtook is dropped.
+  Share copies the link (with the page's query where `link.shareWithQuery` is set) inside the
+  click (a `ClipboardItem` whose value is a promise, as Safari keeps the gesture only there) and
+  confirms with "Link copied", or points at the address bar. A link whose hash is longer than
+  `link.longestHash` stays out of the address; Share then warns with `texts.linkCopiedTooLong`. A
+  link that can't be made says `texts.linkNotCreated` (default: the refused copy's
+  `linkNotCopied`); `link.copyRefusedAction` (`{ label, onSelect(link) }`) gives the refused
+  copy's toast an action that gets the link, such as "Show link" to copy it by hand.
+  `DeflateLinkCodec` writes `#mz=` (UTF-8, deflate-raw, URL-safe Base64, at most 5 MiB inflated)
+  and reads the older `#m=`; `link.codec` takes another `ShareLinkCodec`.
+- **Exports.** `app.exportPicture("png" | "png-transparent" | "svg")`: the selection cleared, the PNG
+  2× on `pictureBackground`, the transparent one 4×, Geist inside (`svgToPng`), "Exported
+  <file>." or the system-font warning, and the app's own words on a failure. With
+  `texts.exportingPicture(kind)` an export that takes longer than 300 ms shows that info toast
+  until it ends.
+  `app.exportText(format?)`: a `TextExport` (suffix, MIME type, text), by default the notation's
+  text under its first suffix, which Cmd/Ctrl+S saves too (not on the start screen; a label being
+  typed is committed first). File names are the title as an ASCII slug, else `fileBase`;
+  `canvas.downloadName(ending)` names the whole file instead (C4: the view in a picture's name,
+  `workspace.dsl`; Team Topologies: its own slug of the title). Since 0.18 that is the one way:
+  the option `downloadName(documentTitle)` is gone.
+- **Problems.** What an import found (`canvas.importText` resolves to `WebFinding`s) goes to the
+  pill and its list, "Line 12 · <text>" below each message (`location` for one without a line, such
+  as a relationship's ends); a toast points at them after an import the user started
+  (`texts.importedWithProblems(count, pillLabel, { errors, warnings })`, counting only what the
+  import found). `problems: "import-until-removed"` keeps each until an edit removes the element
+  it is about (an undo brings it back); `problems: "live"` takes `notation.findings(text)` after
+  every change instead; `problems: "import-and-live"` keeps what the last import found (the
+  statements of an imported file it skipped) until the next import, followed by
+  `notation.findings(text)` after every change, and a replacement's undo brings the previous
+  import's findings back.
+  A click on a row selects the element and scrolls it into view (`canvas.revealElement`); a row is
+  a button where the canvas has the element, or where `canvas.canRevealElement(id)` says it can
+  reveal it (an element of another view).
+- **Views.** A canvas whose document has several views (C4's workspace) gives `shownView()` and
+  `showView(view)`, and calls `chrome.viewShown()` after it shows another one. The link then names
+  the view after the document, `#mz=…&v=<view>` (URI-encoded); a link opens on it
+  (`canvas.importText(text, view)`), a pasted link to the same document shows it, the store keeps
+  it (`write(text, { view })`, `readView()`), Share copies it and the replacement's undo brings the
+  previous document back on the view it showed. After `viewShown()` the menu, the link, the store
+  and the live problems follow, as after an edit.
+- **The tab** names the document, "<title> · <startScreen.title>", unless its title is `newTitle`
+  or one of `placeholderTitles`. `tabTitle(documentTitle)` gives a modeler's own title instead; it
+  gets the document's title as the canvas has it, undefined on the start screen.
+- **The menu**: `menu(app)` builds the Model, Export and Help groups, again after every import and
+  command (an entry may come and go with the document).
+- **Teardown**: `app.destroy()` removes the keys, the listeners and the file input, disconnects the
+  chrome, destroys the canvas (`canvas.destroy()`) and the shell.
+
+The canvas adapter, typed structurally; the shell reads the diagram's `elementRegistry`,
+`selection`, `canvas`, `commandStack` and `eventBus` itself:
+
+```ts
+interface WebCanvas {
+  readonly container: HTMLElement; // the diagram's element
+  readonly diagram: InjectorLike; // built with shellModule
+  contentBounds(): Bounds | undefined;
+  fitInsets?(chromeInsets: Insets): Insets; // room for what it draws over its edge
+  isEmpty?(): boolean; // the empty-file hint; default: no content bounds
+  isBlank(): boolean; // nothing worth an undo offer
+  title(): string | undefined;
+  importText(text: string, view?: string): Promise<readonly WebFinding[]>;
+  exportText(): string;
+  exportSvg(): Promise<string>;
+  readFile?(file: File): Promise<WebDocumentLoad>;
+  revealElement?(elementId: string): void;
+  canRevealElement?(elementId: string): boolean; // default: the canvas has it
+  downloadName?(ending: string): string; // default: the title as a slug, else fileBase
+  keepsUndoKey?(): boolean; // Cmd/Ctrl+Z stays with it: no replaced document comes back
+  commitPendingEdits?(): void; // before Cmd/Ctrl+S, which then leaves the focus to it
+  readonly fileKeysBeforeCanvas?: boolean; // Cmd/Ctrl+O and S in the capture phase
+  showStartScreen?(shown: boolean): void;
+  shownView?(): string | undefined; // a document of several views: the one shown
+  showView?(view: string): boolean; // a pasted link to another view of the same document
+  destroy(): void;
+}
+```
+
+`options.canvas(chrome)` builds it before the shell mounts, so a modeler keyboard on `document`
+runs before the shell's key listener; `chrome.fitInsets()` is the shell's once it mounted (a
+renderer's `freeArea.insets`). The options besides: `notation` (the `NotationDescriptor` of the
+format package's `./notation` entry, as it is), `startScreen` (`title`, `text`, `komet`,
+`dropHint`), `documentNoun` ("board": the texts' word), `newTitle`, `placeholderTitles`,
+`tabTitle`, `fileTypes`, `importFileTypes`, `fileBase`, `pictureBackground`, `legal`, `menu`, `saveAs`, `link`, `store` (a
+`WebDocumentStore` that keeps the document between visits: read at the start, written after every
+change, with `{ fromLink }` that marks the change that opened a link, so a store may keep its own
+document until the linked one is edited; a link it displaces comes back with the replacement's
+undo), `problems`, `texts` (the app's
+own words over the defaults, which `documentNoun` and `notation.name` shape) and `chrome` (the
+legend, inspector, empty-file hint, messages, appearance and full screen, passed to `mountShell`).
+
+`WebModelerApp` holds `ready`, `shell`, `connection`, `canvas` and `saveShortcut` (the chip of
+Cmd/Ctrl+S for the menu entry), and `newDiagram`, `showExample`, `openText` (a text the modeler
+kept itself, replaced as a file without a name; rejects when the canvas refuses it), `pickFile`,
+`openFile`, `share`, `exportPicture`, `exportText` and `destroy`.
+
 ## `./testing`
 
 ```ts
@@ -3444,10 +3706,12 @@ function registerShellConformance<P extends PageLike>(
   options?: RegisterShellConformanceOptions,
 ): void;
 // "theme=dark&kontrast=hoch[&colorTheme=…][&reduceMotion]" for a page with the VS Code stub
-function vsCodeStubSearch(
-  requested: Appearance,
-  extra?: { colorTheme?: ColorThemeSetting; reduceMotion?: boolean },
-): string;
+function vsCodeStubSearch(stub: {
+  // 0.18: the stub's options in one object, as stubOptionsFromSearch reads them back
+  requested: Appearance;
+  colorTheme?: ColorThemeSetting;
+  reduceMotion?: boolean;
+}): string;
 
 const GEOMETRY_TOLERANCE_PX = 1;
 interface IslandBox {
@@ -3503,7 +3767,7 @@ Cases (each named `shell conformance: <name>`; failures throw plain `Error`s lis
 | `cleanup`    | with a tooltip timer pending: after `destroy` and 800ms, a resize and chrome keys that must arrive unprevented, no `cd-shell*` class or element, no `data-chrome`, no root state attribute (embedded: also no `data-cd-theme`/`data-cd-kontrast`) and no page error is left; skips with `hook: "destroy"` without a `destroy`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **0.2, the web column.** The 0.1 cases learn the web host's islands, and five cases join them after
-`cleanup` (`createWebCases` in `src/testing/web-cases.ts`). Each runs in every host; outside the
+`cleanup` (`WEB_CASES` in `src/testing/web-cases.ts`). Each runs in every host; outside the
 hosts it applies to it asserts that nothing of it shows and passes.
 
 | Case / extension        | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -3517,15 +3781,15 @@ hosts it applies to it asserts that nothing of it shows and passes.
 | `problemsList`          | web (embedded when the pill opens it): after `show.problems`, a click on the pill opens `role="dialog"` titled "Problems" with the rows, Escape returns the focus to the pill, an outside click closes without moving it; Enter on the pill and then ↓ to the last row, Home and End reach every row, text rows included, each scrolled into the list (WCAG 2.1.1); a row with an element closes it and focuses the canvas (skipped with `hook: "problems"` when no item has an `elementId`, unless `absent` lists `"problemSelection"`); geometry left 12, 8px above the pill, at most 320 wide and high                                                                                                                                                                                                                                                                                                                                                                            |
 | `dropZone`              | web with `harness.drop`: synthetic file drags (a `DataTransfer` built in the page) show `data-drop="over"` with the §9 colours and the 12px inset; two files (unless `drop.multiple`) and a modal stand-in show `forbidden`; a drag without files changes nothing; dropping `accepted` on the start screen opens it, `rejected` opens nothing and shows a danger toast; skips with `hook: "drop"` without the fixtures unless `absent` lists `"drop"`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-**The listing.** One case joins after `dropZone` (`createWebCases`); outside the web host it passes
+**The listing.** One case joins after `dropZone` (`WEB_CASES`); outside the web host it passes
 with nothing to verify. It needs `listing` in the harness, the modeler's
 `parseWebListing(modelerSuite.listing)`, and is skipped with `hook: "listing"` without it.
 
-| Case              | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `discoverability` | web, on a fresh visit (`show.emptyState`, else the default document) at the first size: a title of at most 60 characters; one description equal to the listing's and within 160; one each of `og:type`, `og:site_name`, `og:title`, `og:description` and the Twitter tags with the listing's values; one canonical link and `og:url` exactly where the listing has `url`, the image tags exactly where it has `image`; one JSON-LD equal to `softwareApplication(listing)` |
+| Case              | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `discoverability` | web, on a fresh visit (`show.emptyState`, else the default document) at the first size: a title of at most 60 characters; one description equal to the listing's and within 160; one each of `og:type`, `og:site_name`, `og:title`, `og:description` and the Twitter tags with the listing's values; one canonical link and `og:url` exactly where the listing has `url`, the image tags exactly where it has `image`; one JSON-LD equal to `WebListingSite.of(listing).softwareApplication()` |
 
-**The static start screen.** One case joins after `discoverability` (`createWebCases`); outside the
+**The static start screen.** One case joins after `discoverability` (`WEB_CASES`); outside the
 web host, or with `emptyState` absent, it passes with nothing to verify, and it is skipped with
 `hook: "emptyState"` without `show.emptyState`.
 
@@ -3636,7 +3900,7 @@ they need content to act on. One case joins after `create` and runs in every hos
 - The second-row tooltip of the `geometry` case stands centred on its entry, like in the top row,
   at `top: 112px`; one centred in the container fails (guide §5.15, settled in design system 1.15.0,
   Miragon/corporate-identity#37).
-- The kit never imports Playwright; a modeler's suite passes its `page` and `test`
+- The kit never imports Playwright at runtime; a modeler's suite passes its `page` and `test`
   (`registerShellConformance(harness, test)` from `@playwright/test`). It installs one page global,
   `__modelerShellConformance`, with `keydown` recorders on `window` and `document`, and briefly
   injects stand-ins marked `data-modeler-shell-conformance` (an input, a textarea, an editable label,
@@ -3657,11 +3921,174 @@ they need content to act on. One case joins after `create` and runs in every hos
   }
   ```
 
+### Page objects and fixtures (0.18)
+
+What every modeler's e2e suite needs besides the kit, as classes: page objects for the chrome in
+each host, the kit's hooks that are the same in every modeler, and the fixtures a spec sets up.
+They run in Node next to Playwright and take its `Page` and `Locator` types from
+`playwright-core`, types only, so a suite passes its own `page`.
+
+```ts
+interface PagePoint {
+  readonly x: number;
+  readonly y: number;
+}
+// the chrome the shell mounts, the same in every host; shellPath is where the page keeps the
+// shell's handle, a property path from window
+abstract class ShellPage {
+  protected constructor(page: Page, shellPath: string);
+  openMenu(): Promise<Locator>; // clicks the menu trigger, resolves with the visible dropdown
+  closeDialog(dialog: Locator, close: () => Promise<void>): Promise<void>; // until its close event
+  canvasPoint(fractionX: number, fractionY: number): Promise<PagePoint>; // in the canvas slot
+  showInvalidFileStatus(documentName: string): Promise<void>; // the kit's show.status
+  toast(fixture: ToastFixture): Promise<void>; // the kit's show.toast
+  abstract destroy(): Promise<void>; // the kit's destroy
+}
+class WebAppPage extends ShellPage {
+  // appHandle: the window property the web app publishes { ready, shell, destroy() } on
+  constructor(page: Page, options: { readonly appHandle: string });
+  waitUntilReady(): Promise<void>; // the app's first document is in place
+  startScreen(): Locator; // the empty-state card
+  startNewDiagram(): Promise<void>; // the card's "New diagram", until the card is gone
+  forgetStoredPreferences(): Promise<void>; // every later load starts with an empty localStorage
+  destroy(): Promise<void>; // the app's destroy()
+}
+// a modeler's editor on a test page of an IDE host, its parts on window (see VsCodeWebviewTestPage)
+abstract class IdeEditorPage extends ShellPage {
+  destroy(): Promise<void>; // window.connection, .modeler, .shell
+  // the kit's show.invalid for a reader that takes every text: the next import fails, then the host
+  // hands the editor text as an outside change
+  failNextImport(text: string): Promise<void>;
+}
+interface VsCodeWebviewOpenOptions {
+  size?: Size; // default 1280 × 900
+  requested?: Appearance; // VS Code's color theme, default light
+  document?: string; // one of the test page's documents by name, default its example
+  text?: string; // a text of the test's own instead
+  host?: boolean; // the extension's document plumbing runs in the page too
+  state?: unknown; // what getState() returns at first
+}
+interface PostedMessage {
+  readonly type: string;
+  readonly [key: string]: unknown;
+}
+class VsCodeWebviewPage extends IdeEditorPage {
+  constructor(page: Page, options?: { readonly path?: string }); // default "/webview-test.html"
+  open(options?: VsCodeWebviewOpenOptions): Promise<void>; // until the first import settled
+  openFor(context: OpenContext): Promise<void>; // the kit's open
+  posted(): Promise<PostedMessage[]>; // what the webview posted so far
+  waitForPosted(type: string): Promise<PostedMessage>; // the last one of type
+  postFromHost(message: PostedMessage): Promise<void>; // a message event, as VS Code delivers it
+  showProblems(count: number, errors: number): Promise<void>; // the kit's show.problems
+}
+interface OrcaOpenOptions {
+  size?: Size; // default 1280 × 900
+  theme?: "light" | "dark"; // Orca's mode, default light
+  document?: string;
+  text?: string;
+  readOnly?: boolean;
+}
+interface OrcaTab {
+  readonly text: string;
+  readonly disk: string;
+  readonly dirty: boolean;
+  readonly banner: boolean;
+  readonly edits: number;
+}
+class OrcaPage extends IdeEditorPage {
+  constructor(page: Page, options?: { readonly path?: string }); // default "/orca-test.html"
+  open(options?: OrcaOpenOptions): Promise<void>; // until the first import settled
+  openFor(context: OpenContext): Promise<void>; // the kit's open, prefers-contrast emulated
+  tab(): Promise<OrcaTab>; // after the session sent what it held back
+  replace(text: string): Promise<void>; // an outside change Orca hands a clean tab
+}
+
+// the kit's shortcutsDialog hook: shell.showShortcutsDialog with the modeler's own groups
+interface ShortcutsChrome {
+  readonly platform: Platform;
+  readonly lang: string;
+  readonly messages: ShellMessages; // defaultMessages
+}
+class ShortcutsDialog implements ShortcutsDialogHooks {
+  constructor(options: {
+    readonly shellAt: string; // "shell" on a test page, "__eventStormingApp.shell" in a web app
+    groups(chrome: ShortcutsChrome): readonly ShortcutGroup[]; // as the Help entry builds them
+  });
+  show(page: PageLike): Promise<void>;
+}
+// the kit's labelEditor hooks: a double-click on the first element a pointer reaches, then a draft
+// typed without a commit; every opening types another draft
+class LabelEditor implements LabelEditorHooks<Page> {
+  constructor(options: {
+    readonly elements?: string; // CSS, default every diagram-js shape
+    readonly editor: string; // CSS of the editor that takes the focus
+    readonly draft?: (opening: number) => string; // default `Edited${opening}`
+  });
+  open(page: Page): Promise<string>;
+}
+// guide §5.8: stand-ins for the code editors a page embeds next to the modeler
+type KeyReach = "free" | "prevented" | "stopped";
+class CodeEditor {
+  static addTo(page: Page): Promise<CodeEditor[]>; // EditContext (where the browser has it), Monaco
+  press(key: string): Promise<KeyReach>; // where the key's keydown ended
+}
+// a spec that runs in Chromium and in WebKit; browserName is Playwright's fixture
+class BrowserEngine {
+  constructor(page: Page, browserName: string);
+  clickButtonsLikeSafari(): Promise<void>; // a clicked button takes no focus, as in Safari on macOS
+  allowClipboardWrite(): Promise<void>; // the permission Chromium asks for; WebKit has none
+}
+```
+
+A suite builds a page object for its `page` where it needs one; it holds no state but its options,
+so a hook may build a new one on every call:
+
+```ts
+registerShellConformance<Page>(
+  {
+    host: "ide",
+    themes: eventStormingNotation.themes,
+    csp: { open: (page, context) => shippedWebview.open(page, context) },
+    open: (page, context) => new VsCodeWebviewPage(page).openFor(context),
+    documents: ["empty", "blank"],
+    destroy: (page) => new VsCodeWebviewPage(page).destroy(),
+    labelEditor: new LabelEditor({ editor: "textarea.event-storming-label-textarea" }),
+    show: {
+      problems: (page) => new VsCodeWebviewPage(page).showProblems(2, 1),
+      status: (page) => new VsCodeWebviewPage(page).showInvalidFileStatus("Event Storming board"),
+    },
+    shortcutsDialog: new ShortcutsDialog({
+      shellAt: "shell",
+      groups: (chrome) => boardShortcuts(chrome),
+    }),
+  },
+  test,
+);
+```
+
+The test page's search parameters (`document`, `text`, `host`, `state`, `readOnly`, `theme`) and its
+`window` globals (`shell`, `modeler`, `connection`, `vscodeHost`, the flags `webviewReady` and
+`editorReady`) are the shell's, written by these page objects and read by the page fixtures
+`VsCodeWebviewTestPage` and `OrcaEditorTestPage` below. A suite declares the globals' types for its
+own modeler. `ShellPage` needs a diagram-js canvas for nothing but `canvasPoint` (the shell's
+`.cd-shell-canvas`); the defaults of `LabelEditor`, `ShippedWebview` and `ShippedOrcaEditor` name
+diagram-js classes, which a modeler on another canvas replaces.
+
 ### `./testing/vscode-stub`: the `ide` host without VS Code
 
 ```ts
 type ColorThemeKind = 1 | 2 | 3 | 4;
-function colorThemeKindOf(appearance: Appearance): ColorThemeKind;
+class VsCodeThemeKind {
+  // 0.18: a color theme kind and what VS Code shows under it; replaces colorThemeKindOf,
+  // expectedWebviewAppearance, workbenchThemeClass and webviewBodyClasses
+  static of(kind: ColorThemeKind): VsCodeThemeKind;
+  static requesting(appearance: Appearance): VsCodeThemeKind; // the kind that requests it
+  readonly kind: ColorThemeKind;
+  workbenchClass(): string; // vs, vs-dark, hc-black, hc-light
+  webviewBodyClasses(): readonly string[]; // sorted; kind 4 has both high-contrast classes
+  hostPageBodyClasses(): readonly string[]; // the same, in the order VS Code's host page adds them
+  webviewAppearance(themes: readonly Theme[]): Appearance; // what the theme bridge shows
+}
 const STUB_SETTING_KEY = "miragon.modeler.colorTheme";
 interface VsCodeWebviewStubOptions {
   requested: Appearance; // VS Code's color theme
@@ -3715,7 +4142,8 @@ on `window`, capturing), every unhandled rejection and every `console.error` cal
 passes on. Installed from `<head>`, before the parser reached `<body>`, it sets the body classes
 once `<body>` exists, before the first script there runs. The stub is also
 `window.__modelerShellVsCodeStub`, so a Playwright suite switches the color theme or the setting at
-runtime and reads what it recorded.
+runtime and reads what it recorded. Since the release after 0.14.2 the stub is a class instance:
+call its methods on it (`stub.posted`, `stub.errors()`), not taken off it or spread.
 
 A modeler's e2e suite serves `e2e/webview/` as the root of a Vite server, with the test page
 `e2e/webview/webview-test.html` (`<div id="app">` and `<script type="module" src="./webview-test.ts">`)
@@ -3742,7 +4170,7 @@ void webview.ready.then(() => (window.webviewReady = true)); // the first import
 window.postMessage({ type: "init", text: EXAMPLE_BOARD }, "*");
 ```
 
-The harness opens it with ``page.goto(`/webview-test.html?${vsCodeStubSearch(requested)}`)`` and waits
+The harness opens it with ``page.goto(`/webview-test.html?${vsCodeStubSearch({ requested })}`)`` and waits
 for `window.webviewReady`. `ready`, `webviewReady` and the window globals are the modeler's, not the
 shell's: its webview module exports `ready`, resolved once the first `init` import settled, and the
 test page turns it into the flag (the Event Storming `main.ts` below exports it).
@@ -3839,6 +4267,48 @@ await import("../../apps/vscode/src/webview/main.js"); // posts ready, gets init
 A test then moves an element and reads the document (`document.getText()`, `host.appliedEdits`),
 or changes the document (`host.replaceText`, `host.undo`) and reads the canvas.
 
+#### The test page (0.18)
+
+```ts
+type TestDocuments = Readonly<Record<string, string>> & { readonly example: string };
+interface PublishedEditor {
+  readonly shell: unknown;
+  readonly modeler: unknown;
+  readonly connection: unknown;
+  readonly ready: Promise<unknown>; // the first import settled, valid or not
+}
+interface VsCodeWebviewTestPageOptions<Message extends TypedMessage = TypedMessage> {
+  readonly documents: TestDocuments; // by name, ?document=<name>; example without one
+  readonly themes: readonly Theme[]; // what the extension passes the theme bridge
+  readonly editor: {
+    readonly options: ModelerEditorOptions<StubTextDocument, Message>; // for ?host
+    readonly path: string; // the document's path in the host stub
+  };
+  loadWebview(): Promise<PublishedEditor>; // imports the webview once the stub is in place
+}
+class VsCodeWebviewTestPage<Message extends TypedMessage = TypedMessage> {
+  constructor(options: VsCodeWebviewTestPageOptions<Message>, search?: string); // location.search
+  start(): Promise<void>;
+}
+```
+
+The page script of a webview test page, everything above in one: `start` reads the search that
+`VsCodeWebviewPage.open` of `./testing` writes (`?document`, `?text`, `?host`, `?state` and the
+stub's own), with `host` registers the extension's editor against `createVsCodeHostStub` and opens
+the document at `editor.path` (`window.vscodeHost = { host, document, panel }`), installs the stub,
+loads the webview, publishes its parts as `window.shell`, `window.modeler` and `window.connection`,
+sets `window.webviewReady` once `ready` settled and, without `host`, posts `init` with the text:
+
+```ts
+// e2e/webview/webview-test.ts
+await new VsCodeWebviewTestPage({
+  documents: { example: EXAMPLE_BOARD, empty: EMPTY_BOARD, blank: "" },
+  themes: eventStormingNotation.themes,
+  editor: { options: BOARD_EDITOR_OPTIONS, path: "/checkout.storm" },
+  loadWebview: async () => (await import("event-storming-modeler/webview")).webview,
+}).start();
+```
+
 ### `./testing/webview-bundle`: the production bundle under the webview CSP (0.6)
 
 ```ts
@@ -3920,6 +4390,30 @@ Pass what the extension passes `renderWebviewHtml` (`title`, `body`, `styles`, `
 the page runs under the policy the extension ships. The stub's script is an IIFE in `dist` next to
 this entry; `stubScript` replaces it, as the shell's own e2e suite does with a build from source.
 
+Since 0.18 the entry holds the whole `csp.open` as a class:
+
+```ts
+interface ShippedWebviewOptions extends Omit<WebviewBundleOptions, "dist" | "requested"> {
+  readonly app: string; // the extension's folder; its build lands in app/dist
+  readonly build: readonly string[]; // the Node arguments of its production build, run in app
+  readonly text: string; // the document the extension hands over through init
+  readonly drawn?: string; // CSS of what the canvas draws then; default ".cd-shell-canvas .djs-shape"
+}
+class ShippedWebview {
+  constructor(options: ShippedWebviewOptions);
+  open(page: Page, context: OpenContext): Promise<void>; // the kit's csp.open
+}
+
+// e2e/tests/vscode/support/webview.ts: one per worker, so the build runs once
+export const shippedWebview = new ShippedWebview({
+  app: extensionFolder,
+  build: ["esbuild.config.mjs", "--production"],
+  title: "Event Storming Board",
+  themes: eventStormingNotation.themes,
+  text: eventStormingNotation.exampleText,
+});
+```
+
 ### `./testing/orca-stub` and `./testing/orca-editor-bundle`: the `ide` host without Orca (0.11)
 
 ```ts
@@ -3957,7 +4451,8 @@ function openOrcaEditorBundle(
 const ORCA_FRAME_POLICY: string; // from ./testing
 ```
 
-`installOrcaEditorStub` stands in for Orca around an editor test page: `window.orca` with
+`installOrcaEditorStub` (a class instance since the release after 0.14.2: call its methods on it)
+stands in for Orca around an editor test page: `window.orca` with
 `document.session()`, `files.saveAs` and `on("theme")`, Orca's mode class on `<html>`, and an editor
 tab that keeps buffer, disk and banner. Its session follows the rules of Orca's own (one edit in
 flight, a baseline that moves only on an accepted edit, `merge` on a refused edit and on a disk
@@ -3970,6 +4465,33 @@ the entry with `ORCA_FRAME_POLICY` (header and `<meta>`), the stub first in `<he
 request a file of the plugin (a 404 outside it). A harness with `host: "ide"` and `ideHost: "orca"`
 passes it as `csp.open`: the `csp` case then checks Orca's frame policy and the Orca stub's
 records, and the `reducedMotion` case skips VS Code's own reduce-motion setting.
+
+Since 0.18 the Orca test page and the kit's `csp.open` come as classes too:
+
+```ts
+// ./testing/orca-stub: the page script of e2e/webview/orca-test.ts
+interface OrcaEditorTestPageOptions {
+  readonly documents: TestDocuments; // by name, ?document=<name>; example without one
+  loadEditor(): Promise<PublishedEditor>; // imports the editor once the stub is in place
+}
+class OrcaEditorTestPage {
+  constructor(options: OrcaEditorTestPageOptions, search?: string); // location.search
+  // the stub with the text, ?theme and ?readOnly that OrcaPage.open writes, then the editor, its
+  // parts on window and window.editorReady once its first import settled
+  start(): Promise<void>;
+}
+
+// ./testing/orca-editor-bundle
+interface ShippedOrcaEditorOptions extends Omit<OrcaEditorBundleOptions, "plugin" | "colorScheme"> {
+  readonly app: string; // the Orca app's folder; its build lands in app/plugin
+  readonly build: readonly string[]; // the Node arguments of its build, run in app
+  readonly drawn?: string; // default ".cd-shell-canvas .djs-shape"
+}
+class ShippedOrcaEditor {
+  constructor(options: ShippedOrcaEditorOptions);
+  open(page: Page, context: OpenContext): Promise<void>; // the kit's csp.open, built once
+}
+```
 
 ### `./testing/vscode-electron`: smoke tests in a real VS Code (0.3)
 
@@ -4055,9 +4577,7 @@ interface VsCodeColorTheme {
 }
 // Default Light Modern, Default Dark Modern, Default High Contrast, Default High Contrast Light
 const VSCODE_COLOR_THEMES: readonly VsCodeColorTheme[];
-function expectedWebviewAppearance(kind: ColorThemeKind, themes: readonly Theme[]): Appearance;
-function workbenchThemeClass(kind: ColorThemeKind): string; // vs, vs-dark, hc-black, hc-light
-function webviewBodyClasses(kind: ColorThemeKind): readonly string[]; // sorted; kind 4 has both high-contrast classes
+// VsCodeThemeKind and ColorThemeKind, as in ./testing/vscode-stub
 
 const VSCODE_SMOKE_STEPS: readonly [
   "resolve",
@@ -4202,7 +4722,7 @@ A run takes these steps, each timed; a failed step skips what depends on it, nev
 1. **resolve**: `downloadAndUnzipVSCode` (cached in `cachePath`, by default in the OS's cache
    directory, outside the repository and shared by every modeler on the machine; without
    `vscodeVersion` the newest stable release that satisfies the extension's `engines.vscode`). A
-   `cachePath` inside the repository needs entries in `.gitignore` and in ESLint's `ignores`.
+   `cachePath` inside the repository needs an entry in `.gitignore`.
    Concurrent runs share the cache (0.3.3): `downloadAndUnzipVSCode` gets a private folder
    `.download-<random>` inside `cachePath` with a link to every install there, finds a cached
    version through its link and unpacks a new one into the private folder, from where the driver
@@ -4289,7 +4809,7 @@ A run takes these steps, each timed; a failed step skips what depends on it, nev
 7. **themes**: per color theme, the driver writes `workbench.colorTheme` into the settings file
    (VS Code watches it, as for a user's change), waits for `.monaco-workbench` to carry the theme's
    class, for the webview's `<body>` classes and for `<html>` to show
-   `expectedWebviewAppearance(kind, themes)` without the shell's transition stop, then checks the
+   `VsCodeThemeKind.of(kind).webviewAppearance(themes)` without the shell's transition stop, then checks the
    chrome and takes the screenshot (CSS pixels, so the same size on every machine). Before the first
    theme it blurs the webview, so the canvas's focus ring of the keyboard edit is not in the
    pictures. Now and then VS Code does not switch on such a write and keeps the previous theme
@@ -4829,13 +5349,13 @@ import { connectDiagramJs, shellModule } from "@miragon/modeler-shell/diagram-js
 import {
   connectDocumentSync,
   mountVsCodeShell,
-  persistView,
-  readShellState,
+  ShellStateStore,
   type DocumentImportContext,
 } from "@miragon/modeler-shell/vscode/webview";
 
 const vscode = acquireVsCodeApi();
-const stored = readShellState(vscode);
+const shellState = ShellStateStore.of(vscode);
+const stored = shellState.read();
 
 // 1. The diagram first: Event Storming's keyboard listens on document and must run before the
 //    shell's, and the renderer builds its diagram lazily, so get() a service. width/height: the
@@ -4899,7 +5419,7 @@ modeler.on("commandStack.changed", refreshMenu);
 const isEmpty = () => !registry.getAll().some((element) => element.parent && !element.waypoints); // §13.5
 const connection = connectDiagramJs(shell, modeler, { modeler: collaborative, isEmpty });
 const { viewport } = connection;
-persistView(vscode, viewport); // vscode.setState once the view rested, not on every frame
+shellState.persistView(viewport); // vscode.setState once the view rested, not on every frame
 
 // 4. Every import from the document: init, then the text editor, Git, undo and redo. The sync
 //    runs them one at a time; true when the canvas shows the text, false when it refused it.
@@ -4974,10 +5494,10 @@ export const webview = { shell, modeler: collaborative, connection, ready: sync.
 
 `zod-jitless.ts` is one line, `config({ jitless: true })` from `zod`, in a module of its own so that
 it runs before any module that builds a schema. `state.ts` keeps the type captions in the webview
-state beside the shell's part, merging into `vscode.getState()` as `writeShellState` does.
+state beside the shell's part, merging into `vscode.getState()` as `ShellStateStore.write` does.
 
 A modeler with a legend persists it the same way: `legend: { render, open: stored.legendOpen,
-onToggle: (open) => writeShellState(vscode, { legendOpen: open }) }`.
+onToggle: (open) => shellState.write({ legendOpen: open }) }`.
 
 What the Event Storming renderer changes for the shell (the kit's `aria`, `keys`, `create` and
 `readOnly` cases check each one):
@@ -5030,201 +5550,45 @@ dark-mode release, so its `index.html` is static and its head carries the contra
 </html>
 ```
 
-`src/main.ts`, shortened to what touches the shell (the real file is
-`modelers/event-storming/apps/webapp/src/main.ts` in Miragon/modeler-suite):
+`src/main.ts` (shortened; the real file is `modelers/event-storming/apps/webapp/src/main.ts` in
+Miragon/modeler-suite) starts the app on `./web`, with the board's menu entries and its own
+`WebCanvas`, a class around the renderer's `Modeler` (`src/board-canvas.ts`):
 
 ```ts
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
 import "@miragon/event-storming-renderer/assets/event-storming.css"; // the tokens, diagram-js.css
 import "@miragon/modeler-shell/shell.css"; // last
-import {
-  Modeler,
-  boardMenu,
-  boardShortcuts,
-  importWarningText,
-  type ImportWarning,
-} from "@miragon/event-storming-renderer";
-import {
-  commandKeyLabel,
-  defaultMessages,
-  detectPlatform,
-  mountShell,
-  problemSummary,
-} from "@miragon/modeler-shell";
-import { connectDiagramJs, shellModule } from "@miragon/modeler-shell/diagram-js";
-import { copyTextWhenReady } from "./clipboard"; // ClipboardItem with a promise: Safari keeps the gesture
-import { hashHoldsBoard, readHashMap, shareUrl, writeHashMap } from "./share";
-import { THEMES } from "./themes"; // ["light"]
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+import { startWebModeler } from "@miragon/modeler-shell/web";
+import { BoardCanvas, PICTURE_BACKGROUND } from "./board-canvas.js";
 
-// 1. The diagram first (its keyboard listens on document); the web app keeps the canvas undo keys.
-const modeler = new Modeler({
-  width: "100%",
-  height: "100%",
-  additionalModules: [shellModule],
-  freeArea: { insets: () => shell.fitInsets() }, // keyboard creation lands in the free rectangle
-});
-modeler.get("canvas");
-const platform = detectPlatform(navigator);
-const openKey = commandKeyLabel("O", platform, defaultMessages.keyNames); // "⌘O" / "Ctrl+O"
-const saveKey = commandKeyLabel("S", platform, defaultMessages.keyNames);
-
-// 2. The chrome, the whole web column.
-const shell = mountShell(document.getElementById("app")!, {
-  host: "web",
-  canvas: modeler.container,
-  lang: "en",
-  platform,
-  themes: THEMES,
-  messages: { canvas: "Event Storming board" },
-  primary: { onSelect: () => share() }, // "Share", share-2
-  legal: {
-    links: [
-      {
-        label: "GitHub",
-        href: "https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming",
-      },
-    ],
-  },
-  file: {
-    newDiagram: { onSelect: () => void newDiagram() },
-    open: { onSelect: () => pickFile(), shortcut: openKey }, // also the start screen's "Open a file…"
-    showExample: { onSelect: () => void showExample() },
-  },
-  // Model (level, type captions), Export and Help: the same entries the VS Code webview shows.
-  menu: boardMenu({
-    levels,
-    typeCaptions,
-    exports: {
-      png: { onSelect: () => void exportPicture("png") },
-      svg: { onSelect: () => void exportPicture("svg") },
-      transparentPng: { onSelect: () => void exportPicture("png-transparent") },
-      json: { onSelect: () => exportBoardText("json") },
-      storm: { onSelect: () => exportBoardText("storm"), shortcut: saveKey },
-    },
-    // the board's groups with the web app's File keys; the shell adds the chrome's keys
-    showKeyboardShortcuts: () =>
-      shell.showShortcutsDialog(boardShortcuts(shell, { fileKeys: true })),
-  }),
-  problems: { onSelectItem: (item) => selectElement(item.elementId) },
-  emptyState: {
+const app = await startWebModeler(document.getElementById("app")!, {
+  notation: eventStormingNotation,
+  canvas: (chrome) => new BoardCanvas(chrome), // new Modeler({ additionalModules: [shellModule], freeArea: { insets: chrome.fitInsets } })
+  startScreen: {
     title: "Event Storming Modeler",
-    text: "Start a new diagram, or explore the example.",
-    komet: "/miragon-komet-blau.svg", // vendored unchanged from corporate-identity
-    onNewDiagram: () => void newDiagram(),
-    onShowExample: () => void showExample(),
-    dropHint: "Or drop a .storm, .json, or .txt file here", // the types the reject toast names
+    text: "Map how your business really flows.",
+    komet: "/miragon-komet-blau.svg",
   },
-  dropZone: {
-    accept: [".storm", ".json", ".txt", "application/json", "text/plain"],
-    onDrop: ([file]) => file && void openBoardFile(file),
-  },
-});
-
-// 3. Viewport, palette, keys.
-const { viewport } = connectDiagramJs(shell, modeler, {
-  isEmpty,
-  contentBounds: () => (isEmpty() ? undefined : boardBounds.contentBounds(0)),
-});
-
-// 4. Every new document opens like the first (§5.9); the start screen goes with it.
-async function openDocument(load: () => Promise<readonly ImportWarning[]>, announce: boolean) {
-  viewport.newDocument();
-  let warnings: readonly ImportWarning[];
-  try {
-    warnings = await load();
-  } finally {
-    viewport.afterImport();
-  }
-  shell.setEmptyState(false);
-  shell.menu.refresh();
-  updateDocumentTitle(); // "Order Checkout · Event Storming Modeler" (§5.4)
-  // The parser names lines: "Line 4 · A -> Nowhere" below the message, no element to select.
-  shell.setProblems(problemSummary(problemItems(warnings)));
-  for (const warning of warnings) console.warn(importWarningText(warning));
-  // A toast only after an import the user started, with the count (§9), never on a restore.
-  if (announce && warnings.length > 0) {
-    const pill = shell.messages.problems(warnings.length, String(warnings.length));
-    shell.toast({
-      status: "warning",
-      text: `Imported with ${warnings.length} warnings. Details under “${pill}” bottom left.`,
-    });
-  }
-}
-
-// Replacing a board clears the canvas history, so instead of confirm() it offers the board back
-// (§9 asks for a confirmation; the undo toast is the open guide question): "Board replaced · Undo",
-// also on Cmd/Ctrl+Z while the canvas has nothing else to undo. An edit withdraws the offer.
-async function replaceBoard(load: () => Promise<readonly ImportWarning[]>) {
-  const previous = boardIsEmpty() ? undefined : modeler.exportDSL();
-  await openDocument(load, true);
-  withdrawReplaceUndo();
-  if (previous === undefined || previous === modeler.exportDSL()) return;
-  const undo = () =>
-    void openDocument(async () => (await modeler.importDSL(previous)).warnings, false);
-  replaceUndo = {
-    toast: shell.toast({
-      status: "info",
-      text: "Board replaced",
-      action: { label: "Undo", onSelect: undo },
+  documentNoun: "board",
+  newTitle: "New board",
+  fileTypes: [".storm", ".json", ".txt", "application/json", "text/plain"],
+  fileBase: "event-storming-board",
+  pictureBackground: PICTURE_BACKGROUND, // guide §10.7
+  legal: { links: [{ label: "GitHub", href: "https://github.com/Miragon/modeler-suite" }] },
+  menu: (app) =>
+    boardMenu({
+      /* level, type captions, "Aggregates…", app.exportPicture, app.exportText, the shortcuts dialog */
     }),
-    undo,
-  };
-}
-
-// Copy inside the click: Safari drops the user activation at the first await before writeText.
-function share(): void {
-  const dsl = modeler.exportDSL();
-  const copied = copyTextWhenReady(shareUrl(dsl));
-  void (async () => {
-    try {
-      await writeHashMap(dsl);
-      await copied;
-      shell.toast({ status: "success", text: "Link copied" });
-    } catch {
-      shell.toast({
-        status: "danger",
-        text: "Couldn't copy the link. Copy it from the address bar instead.",
-      });
-    }
-  })();
-}
-
-// The app's own keys: Cmd/Ctrl+O opens a file, Cmd/Ctrl+S exports the .storm file (never the
-// browser's dialogs, also not over a modal dialog; on the start screen there is nothing to save).
-window.addEventListener("keydown", onAppKey);
-
-modeler.on("commandStack.changed", (event: { trigger?: string }) => {
-  if (event.trigger !== "clear") {
-    shell.setEmptyState(false); // the first edit is a start as well
-    withdrawReplaceUndo(); // an edit makes the undo offer stale
-  }
-  shell.menu.refresh(); // the level is undoable
-  updateDocumentTitle();
+  chrome: { emptyHint: {} },
 });
-
-// 5. Start: the board from the link, else the start screen on an empty board.
-const linked = await readHashMap();
-if (linked !== null)
-  await openDocument(async () => (await modeler.importDSL(linked)).warnings, true);
-else {
-  await modeler.importMap(createEmptyBoard("New board"));
-  viewport.afterImport(); // an empty board at 100 %
-  shell.setEmptyState(true);
-  if (hashHoldsBoard())
-    shell.toast({
-      status: "danger",
-      text: "Couldn't read the board in this link. Check that you copied the whole link.",
-    });
-}
 ```
 
-`openBoardFile(file)` reads the file before the canvas is touched and then runs `replaceBoard`; a
-parse error shows the danger toast "Couldn't read “name”. Check that it contains a valid Event
-Storming board." and keeps the board. `pickFile` opens the hidden file input with the same
-`accept`. The JSON export writes `JSON.stringify(modeler.exportMap(), null, 2)`, the board's own
-element order (the importer stacks overlapping stickies by it). The web app's own `style.css`,
-`toast.ts` and the hand-written menu, zoom, fit and legal markup go away.
+`BoardCanvas.readFile` checks a `.json` board before the canvas is touched and reads any other file
+as board text; the JSON export is `app.exportText({ suffix: ".json", mimeType: "application/json",
+text: () => JSON.stringify(modeler.exportMap(), null, 2) })`, the board's own element order (the
+importer stacks overlapping stickies by it).
 
 ## Out of scope for 0.9
 
@@ -5237,8 +5601,7 @@ Later candidates unless noted:
   suite's only editors that stay outside the plumbing. The modelers keep their own code for these.
 - An ES-module webview bundle (`renderWebviewHtml` writes a classic script; a `scriptType` option).
 - **More of the web column**: further top-right actions left of the primary action (§5.7), the
-  loading state (§9 "Laden": spinner or skeleton during asynchronous work), share-link helpers
-  (each modeler with a share link keeps its own hash encoding; the board has none), the legend's
+  loading state (§9 "Laden": spinner or skeleton during asynchronous work), the legend's
   state across sessions (a modeler persists it from `legend.onToggle` in `localStorage`, §5.10).
 - **More on the dialog of 0.7** (see [Dialogs](#dialogs-07)): a footer with the buttons of §8
   (36px, the secondary action left of the primary), the confirmation of §9 "Destruktiv" where an

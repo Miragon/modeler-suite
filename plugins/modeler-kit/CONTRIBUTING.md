@@ -14,7 +14,7 @@ warns about the missing version; that is intended.
 
 ## Pins
 
-- The template's `@miragon/modeler-api` and `@miragon/modeler-shell` pins follow the releases: the
+- The template's `@miragon/modeler-api`, `@miragon/modeler-shell` and `@miragon/modeler-diagram-js` pins follow the releases: the
   shared packages' `extra-files` in the release configuration rewrite them. A new pin needs a new
   entry there.
 - Third-party pins and actions move with Dependabot, whose suite entries also list the template's

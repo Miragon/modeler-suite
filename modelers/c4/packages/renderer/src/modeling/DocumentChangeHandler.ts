@@ -4,15 +4,15 @@ import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { C4Edit, IdChange, ParseResult, TextEdit } from "@miragon/c4-dsl";
 import type { ElementId, ViewKey } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { hashText } from "../document/hash.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import { reveal, select } from "../navigation/reveal.js";
-import type Reconciler from "../reconcile/Reconciler.js";
-import type SceneService from "../scene/SceneService.js";
-import { VIEW_CHANGED_EVENT, type ViewChangeCause, type ViewChangedEvent } from "../services.js";
-import type ViewService from "../views/ViewService.js";
-import { changedItems } from "./changedItems.js";
+import type { DocumentStore } from "../document/index.js";
+import { hashText } from "../document/index.js";
+import type { C4Engine } from "../engine/index.js";
+import { CanvasReveal } from "../views/index.js";
+import type { Reconciler } from "../reconcile/index.js";
+import type { SceneService } from "../scene/index.js";
+import { VIEW_CHANGED_EVENT, type ViewChangeCause, type ViewChangedEvent } from "../model/index.js";
+import type { ViewService } from "../views/index.js";
+import { SceneChange } from "./sceneChange.js";
 import { C4HistoryMismatchError } from "./errors.js";
 
 /** After the hosts' own listeners (1000), which restore or fit the view's place first. */
@@ -41,6 +41,19 @@ export interface DocumentChangeContext {
   readonly idChanges: readonly IdChange[];
 }
 
+/** A patch from the text of hash `from` to the one of `to`, and the view and ids after it. */
+interface PatchApplication {
+  readonly patch: readonly TextEdit[];
+  readonly from: string;
+  readonly to: string;
+  readonly view: ViewKey;
+  readonly fresh: ReadonlySet<ElementId>;
+  readonly idChanges: readonly IdChange[];
+  readonly cause: ViewChangeCause;
+  /** The switch keeps the view, only its key changes; by default for a re-key. */
+  readonly sameView?: boolean;
+}
+
 /**
  * The command's handler: applies a patch to the store, then syncs the canvas in place. An undo or
  * redo that switches views selects what it changed there, so the switch points at its reason.
@@ -59,6 +72,7 @@ export default class DocumentChangeHandler {
   /** What the last switching undo or redo selected, revealed once the view's place is set. */
   private toReveal: readonly string[] = [];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly store: DocumentStore,
     private readonly engine: C4Engine,
@@ -76,7 +90,7 @@ export default class DocumentChangeHandler {
       const shapes = ids
         .map((id) => registry.get(id) as Element | undefined)
         .filter((shape): shape is Element => shape !== undefined);
-      reveal(this.injector, shapes);
+      new CanvasReveal(this.injector).reveal(shapes);
     });
   }
 
@@ -85,43 +99,38 @@ export default class DocumentChangeHandler {
     const shown = this.store.current().view;
     const cause: ViewChangeCause =
       shown === context.viewBefore ? (context.viewCause ?? "user") : "redo";
-    return this.apply(
-      context.edits,
-      context.beforeHash,
-      context.afterHash,
-      context.viewAfter,
-      context.freshAfter,
-      context.idChanges,
+    return this.apply({
+      patch: context.edits,
+      from: context.beforeHash,
+      to: context.afterHash,
+      view: context.viewAfter,
+      fresh: context.freshAfter,
+      idChanges: context.idChanges,
       cause,
-    );
+    });
   }
 
   revert(context: DocumentChangeContext): Element[] {
     // Undoing a re-key in the view it re-keyed gives the view its old key back: no other view.
     const sameView =
       context.viewCause === "rekey" && this.store.current().view === context.viewAfter;
-    return this.apply(
-      context.inverse,
-      context.afterHash,
-      context.beforeHash,
-      context.viewBefore,
-      context.freshBefore,
-      [...context.idChanges].reverse().map(({ kind, from, to }) => ({ kind, from: to, to: from })),
-      "undo",
+    return this.apply({
+      patch: context.inverse,
+      from: context.afterHash,
+      to: context.beforeHash,
+      view: context.viewBefore,
+      fresh: context.freshBefore,
+      idChanges: [...context.idChanges]
+        .reverse()
+        .map(({ kind, from, to }) => ({ kind, from: to, to: from })),
+      cause: "undo",
       sameView,
-    );
+    });
   }
 
-  private apply(
-    patch: readonly TextEdit[],
-    from: string,
-    to: string,
-    view: ViewKey,
-    fresh: ReadonlySet<ElementId>,
-    idChanges: readonly IdChange[],
-    cause: ViewChangeCause,
-    sameView = cause === "rekey",
-  ): Element[] {
+  private apply(application: PatchApplication): Element[] {
+    const { patch, from, to, view, fresh, idChanges, cause } = application;
+    const sameView = application.sameView ?? cause === "rekey";
     const current = this.store.textHash();
     if (current !== from) throw new C4HistoryMismatchError(from, current);
     const before = this.store.current();
@@ -144,12 +153,11 @@ export default class DocumentChangeHandler {
     view: ViewKey,
     idChanges: readonly IdChange[],
   ): void {
-    const changed = changedItems(
+    const changed = new SceneChange(
       this.scenes.ofParse(parseBefore, view),
       this.scenes.current(),
-      idChanges,
-    );
+    ).changedItems(idChanges);
     this.toReveal = changed;
-    select(this.injector, changed);
+    new CanvasReveal(this.injector).select(changed);
   }
 }

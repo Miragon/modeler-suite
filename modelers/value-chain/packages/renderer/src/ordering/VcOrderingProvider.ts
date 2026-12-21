@@ -1,7 +1,7 @@
 import OrderingProvider from "diagram-js/lib/features/ordering/OrderingProvider";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
-import { isVcConnection } from "../model/di-types.js";
+import { isVcConnection } from "../model/index.js";
 
 /** Keeps connections behind steps during interactive edits (mirrors the import order). */
 export default class VcOrderingProvider extends OrderingProvider {

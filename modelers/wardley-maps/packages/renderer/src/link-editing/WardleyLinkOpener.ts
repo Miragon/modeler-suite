@@ -1,6 +1,6 @@
-import type { WardleyShape } from "../model/di-types.js";
+import type { WardleyShape } from "../model/index.js";
 import { canHaveLink, linkOf } from "./WardleyLinkEditing.js";
-import { isRelativeLink, safeLinkUrl, type WardleyLinksConfig } from "./link-url.js";
+import { LinkUrl, type WardleyLinksConfig } from "./link-url.js";
 
 /**
  * Which links of the map this editor can open, and how. The context pad offers "Open link" and the
@@ -19,9 +19,9 @@ export default class WardleyLinkOpener {
    */
   openableLink(shape: WardleyShape): string | undefined {
     if (!canHaveLink(shape)) return undefined;
-    const address = safeLinkUrl(linkOf(shape));
+    const address = new LinkUrl(linkOf(shape) ?? "").safe;
     if (address === undefined) return undefined;
-    return isRelativeLink(address) && !this.config?.openRelative ? undefined : address;
+    return LinkUrl.isRelative(address) && !this.config?.openRelative ? undefined : address;
   }
 
   /**
@@ -29,7 +29,7 @@ export default class WardleyLinkOpener {
    * tab unless the host opens it itself.
    */
   open(address: string): void {
-    if (isRelativeLink(address)) {
+    if (LinkUrl.isRelative(address)) {
       this.config?.openRelative?.(address);
     } else if (this.config?.openExternal) {
       this.config.openExternal(address);

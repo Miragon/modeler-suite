@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_NESTING_DEPTH,
-  SAMPLE_DOCUMENT,
   serializeDocumentText,
+  parseDocumentText,
 } from "@miragon/context-maps-schema-model";
 import { ActivePanels } from "../src/commands.js";
-import { EMPTY_MAP, withExampleInserted } from "context-maps-ide-editor/examples";
-import { registerMapEditor } from "../src/mapEditor.js";
+import { MapDiagnostics } from "../src/diagnostics.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+import { NEW_MAP_TEXT } from "../src/mapEditorOptions.js";
+import { MapEditor } from "../src/mapEditor.js";
 import { MAP_VIEW_TYPE } from "../src/mapEditorOptions.js";
 import type { HostToWebview, WebviewToHost } from "../src/protocol.js";
 import {
   DiagnosticSeverity,
   Disposable,
-  MockDiagnosticCollection,
+  type MockDiagnosticCollection,
   Range,
   Uri,
   vscodeMock,
@@ -20,6 +22,11 @@ import {
   WorkspaceEdit,
   type MockTextDocument,
 } from "./__mocks__/vscode.js";
+
+/** The bundled example, as a host reads it from the notation. */
+const sampleReading = parseDocumentText(contextMapsNotation.exampleText);
+if (!sampleReading.ok) throw new Error(sampleReading.error);
+const SAMPLE_DOCUMENT = sampleReading.document;
 
 beforeEach(() => vscodeMock.reset());
 
@@ -82,12 +89,10 @@ interface OpenMap {
 
 /** Registers the `.cm` editor as `activate` does and opens `text` in it. */
 async function openMap(text: string, path = "/shop.cm"): Promise<OpenMap> {
-  const diagnostics = new MockDiagnosticCollection("context-maps");
-  registerMapEditor(
-    { extensionUri: Uri.file("/extension") } as never,
-    new ActivePanels(),
-    diagnostics as never,
-  );
+  new MapEditor(new ActivePanels(), new MapDiagnostics()).register({
+    extensionUri: Uri.file("/extension"),
+  } as never);
+  const diagnostics = vscodeMock.diagnosticCollections().at(-1)!;
   const provider = vscodeMock.customEditorProvider(MAP_VIEW_TYPE) as {
     resolveCustomTextEditor(document: unknown, panel: unknown, token: unknown): unknown;
   };
@@ -218,12 +223,12 @@ describe("the .cm editor on the shell's document plumbing", () => {
   });
 
   it("writes Insert example as one edit, which the canvas imports as an update", async () => {
-    const { document, editor } = await openMap(EMPTY_MAP);
+    const { document, editor } = await openMap(NEW_MAP_TEXT);
     await editor.receive({ type: "ready" });
 
     await editor.receive({ type: "insertExample" });
 
-    const example = withExampleInserted(EMPTY_MAP)!;
+    const example = contextMapsNotation.withExampleInserted(NEW_MAP_TEXT);
     expect(document.getText()).toBe(example);
     expect(vscodeMock.appliedEdits()).toHaveLength(1);
     expect(updates(editor)).toEqual([example]);

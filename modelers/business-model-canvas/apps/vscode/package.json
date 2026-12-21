@@ -39,6 +39,11 @@
     "startup"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/diagramEditorOptions.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:businessModelCanvas.canvasEditor"
@@ -244,14 +249,8 @@
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/business-model-canvas-dsl": "0.4.0",
     "@miragon/business-model-canvas-renderer": "0.3.1",
-    "@miragon/business-model-canvas-schema-model": "0.2.0",
     "@miragon/modeler-shell": "0.18.0",
-    "business-model-canvas-ide-editor": "0.1.7",
-    "diagram-js": "15.30.1",
-    "didi": "12.0.0",
-    "tiny-svg": "4.1.4",
-    "yaml": "2.9.1",
-    "zod": "4.6.7"
+    "business-model-canvas-ide-editor": "0.1.7"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
@@ -260,6 +259,6 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

@@ -67,14 +67,8 @@ export {
 export { impliedRelationships } from "./implied.js";
 export { resolveBoundaryStyle, resolveElementStyle, resolveRelationshipStyle } from "./styles.js";
 export { defaultTerminology, typeLine } from "./terminology.js";
-export { sameDigest, semanticDigest } from "./digest.js";
-export { groupKey, viewMembers } from "./views/membership.js";
-export {
-  childElements,
-  endsWithChildren,
-  hiddenScopeRelationships,
-  type RelationshipEnd,
-} from "./views/hiddenRelationships.js";
+export { C4Workspace, type RelationshipEnd } from "./c4Workspace.js";
+export { sameDigest } from "./digest.js";
+export { groupKey } from "./views/membership.js";
 export { parseExpression } from "./views/expressions.js";
-export { viewCatalog } from "./views/catalog.js";
 export { draftKey, generateViewKey } from "./views/viewKeys.js";

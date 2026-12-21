@@ -1,23 +1,15 @@
 import "./assets/event-storming.css";
 
-export { Viewer } from "./Viewer.js";
-export { NavigatedViewer } from "./NavigatedViewer.js";
-export { Modeler } from "./Modeler.js";
-export { EventStormingBaseViewer } from "./EventStormingBaseViewer.js";
-export type { EventStormingViewerOptions, EventCallback } from "./EventStormingBaseViewer.js";
-export {
-  EVENT_STORMING_NOTATION,
-  createCollaborativeModeler,
-  createCollaborativeViewer,
-  mergeStormText,
-} from "./collaborative/index.js";
+export { Viewer, NavigatedViewer, Modeler, EventStormingBaseViewer } from "./viewer/index.js";
+export type { EventStormingViewerOptions, EventCallback } from "./viewer/index.js";
+export { createCollaborativeModeler, createCollaborativeViewer } from "./collaborative/index.js";
 export type {
   CollaborativeEventStormingModeler,
   CollaborativeEventStormingOptions,
   EventStormingElementsSurface,
 } from "./collaborative/index.js";
 
-export { eventStormingModelModule, EventStormingElementFactory } from "./model/index.js";
+export { eventStormingModelModule, EventStormingElementFactory } from "./elements/index.js";
 export { boardBoundsModule, BoardBounds } from "./board-bounds/index.js";
 export { eventStormingDrawModule, EventStormingRenderer } from "./draw/index.js";
 export {
@@ -45,14 +37,8 @@ export {
   EventStormingSpellingVariants,
   SPELLING_VARIANT_OVERLAY,
 } from "./vocabulary/index.js";
-/* The board's aggregates with their commands and events (issue #116): the grouping of the schema
-   model, the dialog's rows as data, the table, and the service behind "Aggregates…". */
-export {
-  groupByAggregate,
-  type AggregateGroup,
-  type CommandEventPair,
-  type NamedStickies,
-} from "@miragon/event-storming-schema-model";
+/* The board's aggregates with their commands and events (issue #116): the dialog's rows as data,
+   the table, and the service behind "Aggregates…"; the grouping itself is the schema model's. */
 export {
   eventStormingAggregatesModule,
   EventStormingAggregates,
@@ -98,13 +84,7 @@ export type { FreeArea, FreeRectInsets } from "./palette/EventStormingPalettePro
 
 /* The board's menu entries and keyboard shortcuts for the chrome around it (guide §5.4), typed
    structurally so a host hands them to @miragon/modeler-shell without the renderer importing it. */
-export {
-  boardMenu,
-  BOARD_LEVELS,
-  STORM_EXPORT_LABEL,
-  boardShortcuts,
-  commandKeyLabel,
-} from "./board-menu/index.js";
+export { boardMenu, BOARD_LEVELS, STORM_EXPORT_LABEL, boardShortcuts } from "./board-menu/index.js";
 export type {
   BoardAggregates,
   BoardExport,
@@ -137,13 +117,13 @@ export {
   isAttachableSticky,
   isHostSticky,
   STICKY_KINDS,
-} from "./model/di-types.js";
+} from "./model/index.js";
 export type {
   EventStormingShape,
   EventStormingConnection,
   EventStormingShapeType,
   EventStormingConnectionType,
   StickyKind,
-} from "./model/di-types.js";
+} from "./model/index.js";
 export type { ImportWarning, RootBusinessObject } from "./io/index.js";
 export { importWarningText } from "./io/index.js";

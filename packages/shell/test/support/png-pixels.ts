@@ -23,7 +23,7 @@ export function pixelAt(pixels: ImageData, x: number, y: number): number[] {
 }
 
 /** The width of the dark pixels: a label's ink, from its first glyph's left edge to its last's right. */
-export function inkWidth(pixels: ImageData): number {
+function inkWidth(pixels: ImageData): number {
   let left = Infinity;
   let right = -Infinity;
   for (let y = 0; y < pixels.height; y++) {
@@ -60,17 +60,17 @@ export const LABEL = { x: 8, baseline: 34, fontSize: 24, width: 480, height: 48 
  */
 export const FALLBACK_FAMILY = "'Geist Mono Variable'";
 
-let fallbackFaces: Promise<string> | undefined;
-
-function fallbackFontFaces(): Promise<string> {
-  fallbackFaces ??= Promise.all([fileAsDataUrl(monoLatinExtUrl), fileAsDataUrl(monoLatinUrl)]).then(
-    ([latinExt, latin]) =>
-      `@font-face{font-family:${FALLBACK_FAMILY};font-weight:100 900;src:url("${latinExt}");` +
-      `unicode-range:${GEIST_UNICODE_RANGES.latinExt}}` +
-      `@font-face{font-family:${FALLBACK_FAMILY};font-weight:100 900;src:url("${latin}");` +
-      `unicode-range:${GEIST_UNICODE_RANGES.latin}}`,
+async function fallbackFontFaces(): Promise<string> {
+  const [latinExt, latin] = await Promise.all([
+    fileAsDataUrl(monoLatinExtUrl),
+    fileAsDataUrl(monoLatinUrl),
+  ]);
+  return (
+    `@font-face{font-family:${FALLBACK_FAMILY};font-weight:100 900;src:url("${latinExt}");` +
+    `unicode-range:${GEIST_UNICODE_RANGES.latinExt}}` +
+    `@font-face{font-family:${FALLBACK_FAMILY};font-weight:100 900;src:url("${latin}");` +
+    `unicode-range:${GEIST_UNICODE_RANGES.latin}}`
   );
-  return fallbackFaces;
 }
 
 /** A test label's CSS `font-style`: upright, or italic as Wardley Maps' notes and axis captions. */
@@ -79,7 +79,7 @@ export type LabelStyle = "normal" | "italic";
 /**
  * One label in 'Geist Variable', without 'Geist' (a local install must not stand in), falling back
  * to Geist Mono, whose subsets hidden texts load up front as embedGeist does for Geist. Build it
- * before a test stubs `fetch`: the first call reads the fallback's files.
+ * before a test stubs `fetch`: each call reads the fallback's files.
  */
 export async function labelSvg(label: string, style: LabelStyle = "normal"): Promise<string> {
   const preload = ["ł", "A"]

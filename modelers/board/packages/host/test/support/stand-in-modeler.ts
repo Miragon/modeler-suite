@@ -27,11 +27,11 @@ import type {
 
 export const STAND_IN = "stand-in";
 /** every item is drawn as a box of this size, in diagram units */
-export const ITEM = { width: 100, height: 60 };
+export const ITEM = { width: 100, height: 60 } as const;
 const DRAG_THRESHOLD_PX = 4;
 const SVG = "http://www.w3.org/2000/svg";
 
-export interface Item {
+interface Item {
   id: string;
   x: number;
   y: number;
@@ -49,7 +49,7 @@ function parseLine(line: string, number: number): Item {
 }
 
 /** throws for a text that is no list of items; nothing is read of such a text */
-export function parseItems(text: string): Item[] {
+function parseItems(text: string): Item[] {
   const items: Item[] = [];
   text.split("\n").forEach((line, index) => {
     if (isComment(line)) return;
@@ -63,11 +63,11 @@ export function parseItems(text: string): Item[] {
 }
 
 /** the canonical text: the items in their order, without a comment */
-export const writeItems = (items: readonly Item[]): string =>
+const writeItems = (items: readonly Item[]): string =>
   items.map((item) => `${lineOf(item)}\n`).join("");
 
 /** the items written into `reconciled`: its comments and its order stay, a new item goes last */
-export function patchItems(reconciled: string, items: readonly Item[]): string {
+function patchItems(reconciled: string, items: readonly Item[]): string {
   const rest = new Map(items.map((item) => [item.id, item]));
   const lines: string[] = [];
   for (const line of reconciled.replace(/\n$/, "").split("\n")) {
@@ -84,7 +84,7 @@ export function patchItems(reconciled: string, items: readonly Item[]): string {
   return lines.map((line) => `${line}\n`).join("");
 }
 
-export interface StandInRecord {
+interface StandInRecord {
   /** what `create()` was given */
   options: CollaborativeModelerOptions;
   /** every text `importText` accepted, in order */

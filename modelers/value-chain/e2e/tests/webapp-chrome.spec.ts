@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fitViewbox, sameView } from "@miragon/modeler-shell/core";
-import { EXAMPLE_DOCUMENT } from "../../apps/webapp/src/example.js";
+import { CodeEditor } from "@miragon/modeler-shell/testing";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
 import {
   exportDocument,
   exportText,
@@ -8,13 +9,13 @@ import {
   linkTo,
   openApp,
   openExample,
-  openMenu,
   readDownload,
-  startScreen,
   toast,
+  webApp,
 } from "./support/webapp.js";
-import { codeEditors, pressIn } from "./support/code-editors.js";
 import { PNG_GROUND, downloadBytes, pixelOf } from "./support/png.js";
+
+const EXAMPLE_DOCUMENT = valueChainNotation.exampleText;
 
 /**
  * The web app's side of the shell's web chrome: what it hands the shell (menu groups, primary
@@ -55,7 +56,7 @@ const ROUND_TRIP_DOCUMENT = JSON.stringify({
 });
 
 async function menuLayout(page: Page): Promise<Array<string | null>> {
-  const dropdown = await openMenu(page);
+  const dropdown = await webApp(page).openMenu();
   return dropdown.evaluate((menu) =>
     [...menu.children].map((child) =>
       child.getAttribute("role") === "separator" ? "|" : child.getAttribute("data-menu-id"),
@@ -90,12 +91,12 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("a fresh visit shows the start screen, which hides the work chrome", async ({ page }) => {
     await openApp(page);
 
-    await expect(startScreen(page)).toBeVisible();
-    await expect(startScreen(page).getByRole("heading", { level: 1 })).toHaveText(
+    await expect(webApp(page).startScreen()).toBeVisible();
+    await expect(webApp(page).startScreen().getByRole("heading", { level: 1 })).toHaveText(
       "Value Chain Modeler",
     );
-    await expect(startScreen(page)).toContainText("Or drop a .vc or .json file here");
-    await expect(startScreen(page).locator("img")).toHaveAttribute(
+    await expect(webApp(page).startScreen()).toContainText("Or drop a .vc or .json file here");
+    await expect(webApp(page).startScreen().locator("img")).toHaveAttribute(
       "src",
       "/miragon-komet-blau.svg",
     );
@@ -105,8 +106,8 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     }
     await expect(page.locator('[data-chrome="legal"]')).toBeVisible();
 
-    await startScreen(page).getByRole("button", { name: "New diagram" }).click();
-    await expect(startScreen(page)).toBeHidden();
+    await webApp(page).startScreen().getByRole("button", { name: "New diagram" }).click();
+    await expect(webApp(page).startScreen()).toBeHidden();
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeVisible();
     }
@@ -193,7 +194,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await openApp(page);
     await openExample(page);
-    await (await openMenu(page)).locator('[data-menu-id="keyboard-shortcuts"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="keyboard-shortcuts"]').click();
 
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(dialog).toBeVisible();
@@ -259,15 +260,15 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     const edited = await exportText(page);
 
     await page.reload();
-    await page.waitForFunction(() => window.__valueChainApp?.ready === true);
-    await expect(startScreen(page)).toBeHidden();
+    await webApp(page).waitUntilReady();
+    await expect(webApp(page).startScreen()).toBeHidden();
     expect(await exportText(page)).toBe(edited);
 
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect.poll(async () => (await exportDocument(page)).elements.length).toBe(0);
     await page.reload();
-    await page.waitForFunction(() => window.__valueChainApp?.ready === true);
-    await expect(startScreen(page)).toBeVisible();
+    await webApp(page).waitUntilReady();
+    await expect(webApp(page).startScreen()).toBeVisible();
   });
 
   test("an autosave that no longer reads gives the start screen and says so", async ({ page }) => {
@@ -276,10 +277,14 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     );
     await openApp(page);
 
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
     await expect(toast(page, "Couldn't restore the diagram of your last visit.")).toHaveAttribute(
       "data-status",
       "danger",
+    );
+    // Kept for a rescue until the next document or edit.
+    expect(await page.evaluate(() => localStorage.getItem("value-chain-modeler.document"))).toBe(
+      '{ "elements": ',
     );
   });
 
@@ -293,7 +298,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     );
     await openApp(page, await linkTo(refused));
 
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
     await expect(toast(page, "Couldn't restore the diagram of your last visit.")).toBeVisible();
     await expect(toast(page, "Check that you copied the whole link.")).toHaveAttribute(
       "data-status",
@@ -370,8 +375,8 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     // Another browser opens the link as the same diagram.
     const shared = await (await context.browser()!.newContext()).newPage();
     await shared.goto(copied);
-    await shared.waitForFunction(() => window.__valueChainApp?.ready === true);
-    await expect(startScreen(shared)).toBeHidden();
+    await webApp(shared).waitUntilReady();
+    await expect(webApp(shared).startScreen()).toBeHidden();
     expect(await exportText(shared)).toBe(await exportText(page));
     await shared.context().close();
 
@@ -400,15 +405,15 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await openApp(page, await linkTo(ROUND_TRIP_DOCUMENT));
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     const kept = await exportText(page);
 
     await page.goto("/");
-    await page.waitForFunction(() => window.__valueChainApp?.ready === true);
+    await webApp(page).waitUntilReady();
     expect(await exportText(page)).toBe(kept);
 
     await page.goto(await linkTo(EXAMPLE_DOCUMENT));
-    await page.waitForFunction(() => window.__valueChainApp?.ready === true);
+    await webApp(page).waitUntilReady();
     expect(await exportText(page)).toBe(EXAMPLE_DOCUMENT);
     const offer = toast(page, "Diagram replaced");
     await offer.getByRole("button", { name: "Undo" }).click();
@@ -436,7 +441,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await openApp(page, "/#mz=!!!not-a-diagram");
 
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
     await expect(toast(page, "Check that you copied the whole link.")).toHaveAttribute(
       "data-status",
       "danger",
@@ -452,7 +457,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await openApp(page);
     await openExample(page);
 
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect.poll(async () => (await exportDocument(page)).elements.length).toBe(0);
 
     const offer = toast(page, "Diagram replaced");
@@ -468,7 +473,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await openApp(page);
     await openExample(page);
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect(toast(page, "Diagram replaced")).toBeVisible();
 
     await page.locator(".djs-container > svg").focus();
@@ -483,11 +488,11 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await openApp(page);
     await openExample(page);
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect(toast(page, "Diagram replaced")).toBeVisible();
 
-    for (const editor of await codeEditors(page)) {
-      expect(await pressIn(editor, "ControlOrMeta+Z")).toBe("free");
+    for (const editor of await CodeEditor.addTo(page)) {
+      expect(await editor.press("ControlOrMeta+Z")).toBe("free");
     }
 
     await expect(toast(page, "Diagram replaced")).toBeVisible();
@@ -499,7 +504,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await openApp(page);
     await openExample(page);
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect(toast(page, "Diagram replaced")).toBeVisible();
 
     await createStep(page);
@@ -535,7 +540,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
     await dropFile(page, "round-trip.vc", "", ROUND_TRIP_DOCUMENT);
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await expect.poll(async () => (await exportDocument(page)).meta.name).toBe("Round Trip");
     await expect(page.locator('[data-chrome="palette"]')).toBeVisible();
   });
@@ -552,11 +557,33 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
       ["export-json", "porter-value-chain.vc.json"],
     ];
     for (const [id, fileName] of expected) {
-      const dropdown = await openMenu(page);
+      const dropdown = await webApp(page).openMenu();
       const download = page.waitForEvent("download");
       await dropdown.locator(`[data-menu-id="${id}"]`).click();
       expect((await download).suggestedFilename()).toBe(fileName);
       await expect(toast(page, `Exported ${fileName}.`)).toHaveAttribute("data-status", "success");
+    }
+  });
+
+  test("a download is named in ASCII after the diagram, and generically after a name the app gave", async ({
+    page,
+  }) => {
+    const expected: ReadonlyArray<[name: string, menuId: string, fileName: string]> = [
+      ["Größe & Übergabe", "export-png", "grosse-ubergabe.png"],
+      ["a".repeat(80), "export-png", `${"a".repeat(60)}.png`],
+      ["New value chain", "export-json", "value-chain.vc.json"],
+      [" New Value Chain ", "export-json", "value-chain.vc.json"],
+      ["Untitled value chain", "export-png", "value-chain.png"],
+      ["  ", "export-svg", "value-chain.svg"],
+      ["!!!", "export-svg", "value-chain.svg"],
+    ];
+    for (const [name, menuId, fileName] of expected) {
+      const document = { ...JSON.parse(ROUND_TRIP_DOCUMENT), meta: { name } };
+      await openApp(page, await linkTo(JSON.stringify(document)));
+      const dropdown = await webApp(page).openMenu();
+      const download = page.waitForEvent("download");
+      await dropdown.locator(`[data-menu-id="${menuId}"]`).click();
+      expect((await download).suggestedFilename(), name).toBe(fileName);
     }
   });
 
@@ -565,7 +592,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await openExample(page);
 
     const download = page.waitForEvent("download");
-    await (await openMenu(page)).locator('[data-menu-id="export-png"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-png"]').click();
     const png = await downloadBytes(download);
 
     expect(await pixelOf(page, png)).toEqual(PNG_GROUND);
@@ -583,7 +610,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await openExample(page);
 
     const download = page.waitForEvent("download");
-    await (await openMenu(page)).locator('[data-menu-id="export-png"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-png"]').click();
     const png = await downloadBytes(download);
 
     expect(await pixelOf(page, png)).toEqual(PNG_GROUND);
@@ -602,7 +629,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
       HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
     });
 
-    await (await openMenu(page)).locator('[data-menu-id="export-png"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-png"]').click();
 
     await expect(
       toast(page, "Couldn't export the diagram as PNG. Try again, or export it as SVG."),
@@ -619,7 +646,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     const edited = await exportText(page);
 
     const download = page.waitForEvent("download");
-    await (await openMenu(page)).locator('[data-menu-id="export-json"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-json"]').click();
     const json = await readDownload(download);
     expect(json).toBe(edited);
 
@@ -639,7 +666,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await openExample(page);
 
     const download = page.waitForEvent("download");
-    await (await openMenu(page)).locator('[data-menu-id="export-svg"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-svg"]').click();
     const svg = await readDownload(download);
     expect(svg).toContain("<svg");
     expect(svg).toContain("Operations");
@@ -684,12 +711,12 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await page.waitForTimeout(300);
     expect(downloads).toEqual([]);
     await expect(page.locator('[data-chrome="toasts"] .cd-shell-toast')).toHaveCount(0);
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
   });
 
   test("the start screen opens a file from its hint, without the hidden menu", async ({ page }) => {
     await openApp(page);
-    const open = startScreen(page).getByRole("button", { name: "Open a file…" });
+    const open = webApp(page).startScreen().getByRole("button", { name: "Open a file…" });
     await expect(open).toHaveAttribute("aria-keyshortcuts", /^(Meta|Control)\+O$/);
 
     const chooser = page.waitForEvent("filechooser");
@@ -702,7 +729,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
       buffer: Buffer.from(EXAMPLE_DOCUMENT),
     });
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await expect.poll(() => exportText(page)).toBe(EXAMPLE_DOCUMENT);
   });
 });

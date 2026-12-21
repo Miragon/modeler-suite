@@ -266,50 +266,54 @@ fine; opening alone changes nothing, and the first canvas edit writes it in the 
 
 ## Diagnostics
 
-The parser reports each finding with the place it is about: a path into the file, shown as
+The parser reports each finding with a code, the place it is about and a message. The code
+(`<subject>-<problem>`, such as `item-id-duplicate`) stays from release to release, so a program
+can switch on it; the message may be reworded. The place is a path into the file, shown as
 `channels.items[2].id: Duplicate sticky id "shop", also at channels.items[0].`, and the range of
 the text it covers. VS Code's Problems view marks that range. A finding about the text as a whole
 (a syntax error, a comment) has no path.
 
 Errors (the text does not open):
 
-| Where                 | Message                                                                                   |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| the text              | `The text is no YAML: …` (a bad indent, a tab, an open `[` or quote)                      |
-| the text              | `The key "<key>" is written twice.`                                                       |
-| the text              | `A canvas text is at most 1,048,576 characters.`                                          |
-| the text              | `Nests deeper than 32 levels.` (flow lists or maps, before anything is read)              |
-| the text              | `A canvas is a YAML map: version: 1, canvas: { … }, then the building blocks.`            |
-| the text              | `Anchors such as &<name> are no part of the format.` (also `Aliases such as *<name>`)     |
-| the text              | `Tags such as <tag> are no part of the format.` (`!x` as `!x`, `!!str` in full)           |
-| the text              | `A key is a word, not a list or a map.`                                                   |
-|                       | Of repeated keys, list or map keys, anchors, aliases and tags only one is reported, of    |
-|                       | syntax errors only the first.                                                             |
-| `version`             | `The modeler reads version: 1, not <value>.`                                              |
-| `canvas`              | `A map of text fields, such as title: Shop.`                                              |
-| `canvas.title`        | `Text: title: ….` (a title that is no text)                                               |
-| `canvas.columns`      | `2, 3 or 4 stickies side by side: columns: 3.`                                            |
-| `<block>`             | `A block is a map: { items: [{ id: shop, text: Shop }] }.`                                |
-| `<block>.items`       | `A list of items: [{ id: shop, text: Shop }].`                                            |
-| `<block>.items[n]`    | `An item is a map: { id: shop, text: Shop }.`                                             |
-| `<block>.items[n]`    | `An item needs an id as text: id: shop.`                                                  |
-| `<block>.items[n]`    | `An item needs a text: text: ….`                                                          |
-| `<block>.items[n].id` | `"<id>" is no usable id: letters, digits, - and _.`                                       |
-| `<block>.items[n].id` | `Duplicate sticky id "<id>", also at <block>.items[m].`                                   |
-| `….notes`             | `A list of notes: [{ text: … }].`                                                         |
-|                       | (`canvas.notes`, `<block>.notes` or `<block>.items[n].notes`)                             |
-| `….notes[n]`          | `A note is { text: … }.`                                                                  |
-| a field kept unread   | `A number the canvas cannot keep, such as .inf or .nan.` / `Nests deeper than 32 levels.` |
+| Code                     | Where                 | Message                                                                                |
+| ------------------------ | --------------------- | -------------------------------------------------------------------------------------- |
+| `yaml-unreadable`        | the text              | `The text is no YAML: …` (a bad indent, a tab, an open `[` or quote)                   |
+| `key-duplicate`          | the text              | `The key "<key>" is written twice.`                                                    |
+| `text-outside-limits`    | the text              | `A canvas text is at most 1,048,576 characters.`                                       |
+| `nesting-outside-limits` | the text              | `Nests deeper than 32 levels.` (flow lists or maps, before anything is read)           |
+| `canvas-unreadable`      | the text              | `A canvas is a YAML map: version: 1, canvas: { … }, then the building blocks.`         |
+| `anchor-not-allowed`     | the text              | `Anchors such as &<name> are no part of the format.`                                   |
+| `alias-not-allowed`      | the text              | `Aliases such as *<name> are no part of the format.`                                   |
+| `tag-not-allowed`        | the text              | `Tags such as <tag> are no part of the format.` (`!x` as `!x`, `!!str` in full)        |
+| `key-unreadable`         | the text              | `A key is a word, not a list or a map.`                                                |
+|                          |                       | Of repeated keys, list or map keys, anchors, aliases and tags only one is reported, of |
+|                          |                       | syntax errors only the first.                                                          |
+| `version-unknown`        | `version`             | `The modeler reads version: 1, not <value>.`                                           |
+| `canvas-unreadable`      | `canvas`              | `A map with the canvas's title and notes, such as title: Shop.`                        |
+| `title-unreadable`       | `canvas.title`        | `Text: title: ….` (a title that is no text)                                            |
+| `columns-unknown`        | `canvas.columns`      | `2, 3 or 4 stickies side by side: columns: 3.`                                         |
+| `block-unreadable`       | `<block>`             | `A block is a map: { items: [{ id: shop, text: Shop }] }.`                             |
+| `items-unreadable`       | `<block>.items`       | `A list of items: [{ id: shop, text: Shop }].`                                         |
+| `item-unreadable`        | `<block>.items[n]`    | `An item is a map: { id: shop, text: Shop }.`                                          |
+| `item-id-missing`        | `<block>.items[n]`    | `An item needs an id as text: id: shop.`                                               |
+| `item-text-missing`      | `<block>.items[n]`    | `An item needs a text: text: ….`                                                       |
+| `item-id-unreadable`     | `<block>.items[n].id` | `"<id>" is no usable id: letters, digits, - and _.`                                    |
+| `item-id-duplicate`      | `<block>.items[n].id` | `Duplicate sticky id "<id>", also at <block>.items[m].`                                |
+| `notes-unreadable`       | `….notes`             | `A list of notes: [{ text: … }].`                                                      |
+|                          |                       | (`canvas.notes`, `<block>.notes` or `<block>.items[n].notes`)                          |
+| `note-unreadable`        | `….notes[n]`          | `A note is { text: … }.`                                                               |
+| `number-unreadable`      | a field kept unread   | `A number the canvas cannot keep, such as .inf or .nan.`                               |
+| `nesting-outside-limits` | a field kept unread   | `Nests deeper than 32 levels.`                                                         |
 
 Warnings (kept as they are):
 
-| Where                    | Message                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| the text                 | `Comments are not kept when the canvas saves; write a note instead.`               |
-| `<field>`                | `No building block of the canvas; kept as it is.`                                  |
-| `<block>.<field>`        | `No field of a block (items, notes); kept as it is.`                               |
-| `<block>.items[n].color` | `<value> is no palette colour, #RGB or #RRGGBB; kept as it is.` (a text in quotes) |
-| `<block>.items[n].color` | `No colour. A hex colour needs quotes, # starts a comment: color: "#RRGGBB".`      |
+| Code                  | Where                    | Message                                                                            |
+| --------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| `comment-ignored`     | the text                 | `Comments are not kept when the canvas saves; write a note instead.`               |
+| `block-unknown`       | `<field>`                | `No building block of the canvas; kept as it is.`                                  |
+| `block-field-unknown` | `<block>.<field>`        | `No field of a block (items, notes); kept as it is.`                               |
+| `item-color-unknown`  | `<block>.items[n].color` | `<value> is no palette colour, #RGB or #RRGGBB; kept as it is.` (a text in quotes) |
+| `item-color-empty`    | `<block>.items[n].color` | `No colour. A hex colour needs quotes, # starts a comment: color: "#RRGGBB".`      |
 
 Fields the canvas does not know inside `canvas`, an item or a note stay without a warning.
 

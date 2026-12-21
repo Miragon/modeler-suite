@@ -9,20 +9,14 @@ import {
   isWardleyShape,
   type WardleyConnection,
   type WardleyShape,
-} from "../model/di-types.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
-import { FONT, NOTE_LINE_HEIGHT } from "../draw/styles.js";
-import { nameLineGrowth, type LineGrowth } from "../draw/index.js";
-import { createFieldError, FIELD_TO_CAPTION_GAP } from "./fieldError.js";
-import { isImeCompositionKey } from "./imeComposition.js";
-import { isReadOnly } from "../read-only/index.js";
-import {
-  focusCanvasWithoutRing,
-  isKeyOnHiddenTarget,
-  lastInteractionWasPointer,
-  trackInputModality,
-} from "../a11y/index.js";
+} from "../model/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
+import type { WardleyElementFactory } from "../elements/index.js";
+import { FieldErrorCaption } from "./fieldError.js";
+import { NameField } from "./NameField.js";
+import { WardleyReadOnly } from "../read-only/index.js";
+import { focusCanvasWithoutRing, InputModality, isKeyOnHiddenTarget } from "../a11y/index.js";
+import { isImeCompositionKey, LazyCanvasContext } from "@miragon/modeler-diagram-js";
 
 /** How an edit ends: Enter/Cmd+Enter (can be refused) or focus leaving the field (cannot). */
 type CommitTrigger = "enter" | "outside";
@@ -62,26 +56,6 @@ export interface ActivateOptions {
   selection?: FieldSelection;
 }
 
-/**
- * A field the user opens selects its whole text; a field reopened by a re-import keeps the caret
- * and selection the user had, so the next key does not replace what was typed.
- */
-export function focusField(
-  field: HTMLInputElement | HTMLTextAreaElement,
-  options: ActivateOptions,
-): void {
-  field.focus();
-  if (options.selection) {
-    const length = field.value.length;
-    field.setSelectionRange(
-      Math.min(options.selection.start, length),
-      Math.min(options.selection.end, length),
-    );
-  } else {
-    field.select();
-  }
-}
-
 /** Fired when a name was changed to a free variant because the requested one is taken. */
 export interface LabelDeduplicatedEvent {
   element: WardleyShape;
@@ -89,8 +63,6 @@ export interface LabelDeduplicatedEvent {
   applied: string;
 }
 
-/** Contract with the renderer: the element's primary name <text> carries this class. */
-const NAME_LABEL_CLASS = "wardley-name-label";
 /** Canvas marker while editing — CSS hides the name label so the field replaces it. */
 const EDITING_MARKER = "wardley-label-editing";
 
@@ -100,66 +72,10 @@ const NOT_EDITABLE: ReadonlySet<string> = new Set(["attitude", "drawing"]);
 /** Below diagram-js's own `shape.changed` listener, which redraws the element. */
 const AFTER_REDRAW_PRIORITY = 500;
 
-const FIELD_PADDING_X = 6;
-const FIELD_PADDING_Y = 2;
-const FIELD_BORDER = 1.5;
-const FIELD_LINE_HEIGHT = 1.25;
-const MIN_FONT_SIZE = 11;
-const BETWEEN_CAPTIONS_GAP = 4;
-const CARET_ROOM = 2;
-
-export const NOTE_EDIT_HINT = "Cmd/Ctrl+Enter to save · Esc to cancel";
-
-export function duplicateNameMessage(name: string): string {
-  return `“${name}” already exists. Names must be unique because links refer to them.`;
-}
+const NOTE_EDIT_HINT = "Cmd/Ctrl+Enter to save · Esc to cancel";
 
 /** U+2216, the look-alike of `\`, as U+2215 is the DSL's look-alike of `/`. */
 const SET_MINUS = "∖";
-
-/**
- * Defuses DSL metacharacters in labels: in the OWM DSL, names double as references —
- * `->`, `;` and square brackets would corrupt edge/coordinate lines on re-import. Line breaks stay
- * (the DSL writes them as `\n`); leading and trailing ones go with the other whitespace. A name's
- * backslash before "n" (`C:\new`) would read back as a line break and could then collide with a
- * name that holds a real one, so it becomes a look-alike. Notes and annotations keep it: nothing
- * refers to them, so a break there only changes how they look.
- */
-function sanitizeLabel(raw: string, isName: boolean): string {
-  const label = raw
-    .replace(/\r\n?/g, "\n")
-    .replace(/->/g, "→") // -> would be the edge operator
-    .replace(/;/g, ",") // ; separates link annotations
-    .replace(/\[/g, "(") // [..] would be a coordinate tuple
-    .replace(/\]/g, ")")
-    .trim();
-  return isName ? label.replace(/\\(?=n)/g, SET_MINUS) : label;
-}
-
-let measureContext: CanvasRenderingContext2D | null | undefined;
-
-function measureTextWidth(text: string, font: string, fontSizePx: number): number {
-  if (measureContext === undefined)
-    measureContext = document.createElement("canvas").getContext("2d");
-  if (!measureContext) return text.length * fontSizePx * 0.6;
-  measureContext.font = font;
-  return measureContext.measureText(text).width;
-}
-
-/** Screen geometry of the label being replaced, relative to the canvas container. */
-interface LabelGeometry {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  centered: boolean;
-  /** Lines the label is drawn with. */
-  lineCount: number;
-  fontSize: number;
-  fontWeight: string;
-  fontStyle: string;
-  fontFamily: string;
-}
 
 /**
  * Custom inline label editing as an HTML overlay (deliberately not diagram-js direct-editing, §8.5).
@@ -184,7 +100,10 @@ export default class WardleyLabelEditing {
   private readonly contextPad: ContextPad | null;
   private readonly selection: Selection | null;
   private readonly locked: () => boolean;
+  private readonly lastInteractionWasPointer: () => boolean;
+  private readonly measureContext = new LazyCanvasContext();
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -193,10 +112,12 @@ export default class WardleyLabelEditing {
     private readonly factory: WardleyElementFactory,
     injector: Injector,
   ) {
-    trackInputModality();
+    const inputModality = new InputModality(document);
+    this.lastInteractionWasPointer = () => inputModality.lastWasPointer();
+    eventBus.on("diagram.destroy", () => inputModality.dispose());
     this.contextPad = injector.get<ContextPad | null>("contextPad", false) ?? null;
     this.selection = injector.get<Selection | null>("selection", false) ?? null;
-    this.locked = () => isReadOnly(injector);
+    this.locked = () => WardleyReadOnly.isReadOnlyIn(injector);
 
     eventBus.on("element.dblclick", (event: { element?: unknown }) => {
       if (isWardleyShape(event.element)) this.activate(event.element);
@@ -240,56 +161,27 @@ export default class WardleyLabelEditing {
 
     const container = this.canvas.getContainer();
     const isNote = element.wardleyType === "note";
-    const openedByPointer = lastInteractionWasPointer();
+    const openedByPointer = this.lastInteractionWasPointer();
     const requiresUniqueName = this.factory.isLinkable(element.wardleyType);
-    const labels = this.nameLabelElements(element);
-    const classedByFallback = [...labels.classedByFallback];
-    let geometry = this.labelGeometry(element, labels.labelElements);
-    const growthOf = (): LineGrowth =>
-      isNote ? "centered" : nameLineGrowth(element, this.elementRegistry);
-    let growth = growthOf();
-
-    const lineHeightOf = (fontSize: number) =>
-      Math.max(fontSize * FIELD_LINE_HEIGHT, isNote ? NOTE_LINE_HEIGHT * this.canvas.zoom() : 0);
-    let lineHeight = lineHeightOf(geometry.fontSize);
-    const field = createNameField(
-      isNote,
+    const nameField = new NameField(
+      {
+        element,
+        canvas: this.canvas,
+        elementRegistry: this.elementRegistry,
+        measureContext: this.measureContext,
+      },
       options.value ?? element.wardleyLabel ?? "",
-      geometry,
-      lineHeight,
     );
-    const hint = isNote ? createCaption("wardley-label-hint", NOTE_EDIT_HINT) : undefined;
-
-    const layout = () => {
-      const { left, top, width, height } = fieldBox(
-        field.value,
-        geometry,
-        lineHeight,
-        isNote,
-        growth,
-      );
-      Object.assign(field.style, {
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-        height: `${height}px`,
-      });
-      // A new line made the field scroll to the caret before it grew to hold it.
-      field.scrollTop = 0;
-      let captionTop = top + height + FIELD_TO_CAPTION_GAP;
-      for (const caption of [error.caption, hint]) {
-        if (!caption) continue;
-        caption.style.left = `${left}px`;
-        caption.style.top = `${captionTop}px`;
-        captionTop += caption.offsetHeight + BETWEEN_CAPTIONS_GAP;
-      }
-    };
-
-    const error = createFieldError(container, field, `wardley-label-error-${element.id}`, () =>
+    const { field } = nameField;
+    const hint = isNote
+      ? WardleyLabelEditing.#createCaption("wardley-label-hint", NOTE_EDIT_HINT)
+      : undefined;
+    const layout = () => nameField.layout([error.caption, hint]);
+    const error = new FieldErrorCaption(container, field, `wardley-label-error-${element.id}`, () =>
       layout(),
     );
     const showDuplicateError = (requested: string) => {
-      error.show(duplicateNameMessage(requested));
+      error.show(WardleyLabelEditing.#duplicateNameMessage(requested));
       field.select();
     };
     const clearError = () => error.clear();
@@ -299,7 +191,7 @@ export default class WardleyLabelEditing {
     container.appendChild(field);
     if (hint) container.appendChild(hint);
     layout();
-    focusField(field, options);
+    WardleyLabelEditing.focusField(field, options);
 
     let done = false;
     const cleanup = () => {
@@ -312,17 +204,14 @@ export default class WardleyLabelEditing {
       hint?.remove();
       error.clear();
       this.canvas.removeMarker(element, EDITING_MARKER);
-      for (const text of classedByFallback) {
-        text.classList.remove(NAME_LABEL_CLASS);
-        if (!text.classList.length) text.removeAttribute("class");
-      }
+      nameField.restoreLabels();
       this.active = null;
     };
     const commit = (trigger: CommitTrigger) => {
       if (done) return;
       // Enforce metacharacter protection also on RENAME — the DSL references elements by their
       // name; unescaped `->`, `;` or brackets would corrupt edge/coordinate lines on re-import.
-      const requested = sanitizeLabel(field.value, requiresUniqueName);
+      const requested = WardleyLabelEditing.#sanitizeLabel(field.value, requiresUniqueName);
       if (!requested || requested === element.wardleyLabel) {
         cleanup();
         return;
@@ -338,14 +227,7 @@ export default class WardleyLabelEditing {
         return;
       }
       cleanup();
-      this.modeling.updateLabel(element, applied);
-      if (applied !== requested) {
-        this.eventBus.fire("wardley.label.deduplicated", {
-          element,
-          requested,
-          applied,
-        } satisfies LabelDeduplicatedEvent);
-      }
+      this.#saveName(element, requested, applied);
     };
     const onKey = (e: KeyboardEvent) => {
       if (isImeCompositionKey(e) || isKeyOnHiddenTarget(e)) return;
@@ -375,16 +257,7 @@ export default class WardleyLabelEditing {
 
     const relayout = () => {
       if (done) return;
-      // A redraw replaces the label nodes, and a detached node measures as an empty box at 0,0.
-      const current = this.nameLabelElements(element);
-      classedByFallback.push(...current.classedByFallback);
-      geometry = this.labelGeometry(element, current.labelElements);
-      growth = growthOf();
-      lineHeight = lineHeightOf(geometry.fontSize);
-      Object.assign(field.style, {
-        fontSize: `${geometry.fontSize}px`,
-        lineHeight: `${lineHeight}px`,
-      });
+      nameField.remeasure();
       layout();
     };
 
@@ -393,7 +266,7 @@ export default class WardleyLabelEditing {
 
   /**
    * Inline editing for connections: a flow edits its value (`+'value'>`), a dependency its
-   * `; annotation` text. An empty input clears the field. Undo-safe via updateProperties.
+   * `; annotation` text. An empty input clears the field. Undo-safe via `WardleyModeling.setConnectionText`.
    */
   activateConnection(conn: WardleyConnection, options: ActivateOptions = {}): void {
     if (this.locked()) return;
@@ -402,7 +275,7 @@ export default class WardleyLabelEditing {
     const container = this.canvas.getContainer();
     if (conn.waypoints.length < 1) return;
     const isFlow = conn.wardleyType === "flow";
-    const openedByPointer = lastInteractionWasPointer();
+    const openedByPointer = this.lastInteractionWasPointer();
 
     const field = document.createElement("input");
     field.type = "text";
@@ -422,7 +295,7 @@ export default class WardleyLabelEditing {
     };
     place();
     container.appendChild(field);
-    focusField(field, options);
+    WardleyLabelEditing.focusField(field, options);
 
     let done = false;
     const cleanup = () => {
@@ -440,21 +313,7 @@ export default class WardleyLabelEditing {
       const current = (isFlow ? conn.flowValue : conn.linkLabel) ?? "";
       cleanup();
       if (value === current) return;
-      // Keep the businessObject in sync — the exporter prefers it for imported edges.
-      const bo = conn.businessObject;
-      const nextBo = bo
-        ? isFlow
-          ? { ...bo, ...(value ? { flowValue: value } : {}) }
-          : { ...bo, ...(value ? { label: value } : {}) }
-        : undefined;
-      if (nextBo && !value) {
-        if (isFlow) delete (nextBo as { flowValue?: string }).flowValue;
-        else delete (nextBo as { label?: string }).label;
-      }
-      this.modeling.updateProperties(conn, {
-        [isFlow ? "flowValue" : "linkLabel"]: value || undefined,
-        ...(nextBo ? { businessObject: nextBo } : {}),
-      });
+      this.modeling.setConnectionText(conn, value);
     };
     const onKey = (e: KeyboardEvent) => {
       if (isImeCompositionKey(e) || isKeyOnHiddenTarget(e)) return;
@@ -476,6 +335,17 @@ export default class WardleyLabelEditing {
       if (!done) place();
     };
     this.active = { elementId: conn.id, field, commit, cleanup, relayout, connection: true };
+  }
+
+  /** Writes the name; a free variant of the requested one tells the host. */
+  #saveName(element: WardleyShape, requested: string, applied: string): void {
+    this.modeling.updateLabel(element, applied);
+    if (applied === requested) return;
+    this.eventBus.fire("wardley.label.deduplicated", {
+      element,
+      requested,
+      applied,
+    } satisfies LabelDeduplicatedEvent);
   }
 
   /** Discards the open edit (if any) without saving. */
@@ -532,158 +402,49 @@ export default class WardleyLabelEditing {
   }
 
   /**
-   * The <text> nodes showing the element's name. Falls back to matching by content when the
-   * renderer does not mark them; the LAST match skips a component's movement target label, which
-   * is drawn first and may repeat the name. Fallback matches carry the class only while editing so
-   * the CSS hides them.
+   * A field the user opens selects its whole text; a field reopened by a re-import keeps the caret
+   * and selection the user had, so the next key does not replace what was typed.
    */
-  private nameLabelElements(element: WardleyShape): {
-    labelElements: SVGTextElement[];
-    classedByFallback: SVGTextElement[];
-  } {
-    const gfx = this.canvas.getGraphics(element);
-    if (!gfx) return { labelElements: [], classedByFallback: [] };
-    const marked = [...gfx.querySelectorAll<SVGTextElement>(`.${NAME_LABEL_CLASS}`)];
-    if (marked.length) return { labelElements: marked, classedByFallback: [] };
-    const texts = [...gfx.querySelectorAll<SVGTextElement>("text")].filter(
-      (text) => !text.closest(".wardley-movement"),
-    );
-    // The lines of a name are tspans of one text, whose content joins them without a break.
-    const drawnLabel = (element.wardleyLabel ?? "").split("\n").join("");
-    const matched =
-      element.wardleyType === "note"
-        ? texts
-        : texts.filter((text) => text.textContent === drawnLabel).slice(-1);
-    for (const text of matched) text.classList.add(NAME_LABEL_CLASS);
-    return { labelElements: matched, classedByFallback: matched };
+  static focusField(field: HTMLInputElement | HTMLTextAreaElement, options: ActivateOptions): void {
+    field.focus();
+    if (options.selection) {
+      const length = field.value.length;
+      field.setSelectionRange(
+        Math.min(options.selection.start, length),
+        Math.min(options.selection.end, length),
+      );
+    } else {
+      field.select();
+    }
   }
 
-  private labelGeometry(element: WardleyShape, labelElements: SVGTextElement[]): LabelGeometry {
-    const scale = this.canvas.zoom();
-    const viewbox = this.canvas.viewbox();
-    const containerRect = this.canvas.getContainer().getBoundingClientRect();
-    const reference = labelElements[0];
-    // tiny-svg writes presentation attributes such as font-size or text-anchor as inline styles,
-    // so only the computed style knows them.
-    const referenceStyle = reference ? getComputedStyle(reference) : undefined;
-    const fontSize = Math.max(
-      MIN_FONT_SIZE,
-      (Number.parseFloat(referenceStyle?.fontSize ?? "") || FONT.label) * scale,
-    );
-    const typography = {
-      fontSize,
-      fontWeight: referenceStyle?.fontWeight || "normal",
-      fontStyle: referenceStyle?.fontStyle || "normal",
-      fontFamily: referenceStyle?.fontFamily || FONT.family,
-    };
-
-    if (element.wardleyType === "note") {
-      return {
-        left: (element.x - viewbox.x) * scale,
-        top: (element.y - viewbox.y) * scale,
-        width: element.width * scale,
-        height: element.height * scale,
-        centered: true,
-        lineCount: Math.max(1, labelElements.length),
-        ...typography,
-      };
-    }
-    if (reference) {
-      const boxes = labelElements.map((text) => text.getBoundingClientRect());
-      const left = Math.min(...boxes.map((box) => box.left));
-      const top = Math.min(...boxes.map((box) => box.top));
-      return {
-        left: left - containerRect.left,
-        top: top - containerRect.top,
-        width: Math.max(...boxes.map((box) => box.right)) - left,
-        height: Math.max(...boxes.map((box) => box.bottom)) - top,
-        centered: referenceStyle?.textAnchor === "middle",
-        lineCount: Math.max(1, reference.querySelectorAll("tspan").length),
-        ...typography,
-      };
-    }
-    // No visible label (e.g. a pipeline whose name is shown by its same-named component).
-    return {
-      left: (element.x + element.width + 6 - viewbox.x) * scale,
-      top: (element.y + element.height / 2 - viewbox.y) * scale - fontSize / 2,
-      width: 0,
-      height: fontSize,
-      centered: false,
-      lineCount: 1,
-      ...typography,
-    };
+  static #duplicateNameMessage(name: string): string {
+    return `“${name}” already exists. Names must be unique because links refer to them.`;
   }
-}
 
-function createNameField(
-  isNote: boolean,
-  value: string,
-  geometry: LabelGeometry,
-  lineHeight: number,
-): HTMLTextAreaElement {
-  const field = document.createElement("textarea");
-  field.className = "wardley-label-input wardley-label-input--name wardley-label-textarea";
-  field.value = value;
-  field.rows = 1;
-  field.setAttribute("aria-label", isNote ? "Note text" : "Name");
-  field.spellcheck = false;
-  field.wrap = "off";
-  Object.assign(field.style, {
-    position: "absolute",
-    fontFamily: geometry.fontFamily,
-    fontSize: `${geometry.fontSize}px`,
-    fontWeight: geometry.fontWeight,
-    fontStyle: geometry.fontStyle,
-    lineHeight: `${lineHeight}px`,
-    padding: `${FIELD_PADDING_Y}px ${FIELD_PADDING_X}px`,
-    textAlign: geometry.centered ? "center" : "left",
-  });
-  return field;
-}
+  /**
+   * Defuses DSL metacharacters in labels: in the OWM DSL, names double as references —
+   * `->`, `;` and square brackets would corrupt edge/coordinate lines on re-import. Line breaks stay
+   * (the DSL writes them as `\n`); leading and trailing ones go with the other whitespace. A name's
+   * backslash before "n" (`C:\new`) would read back as a line break and could then collide with a
+   * name that holds a real one, so it becomes a look-alike. Notes and annotations keep it: nothing
+   * refers to them, so a break there only changes how they look.
+   */
+  static #sanitizeLabel(raw: string, isName: boolean): string {
+    const label = raw
+      .replace(/\r\n?/g, "\n")
+      .replace(/->/g, "→") // -> would be the edge operator
+      .replace(/;/g, ",") // ; separates link annotations
+      .replace(/\[/g, "(") // [..] would be a coordinate tuple
+      .replace(/\]/g, ")")
+      .trim();
+    return isName ? label.replace(/\\(?=n)/g, SET_MINUS) : label;
+  }
 
-/**
- * Field box over the label: as wide as its content (never narrower than a note's own box), centred
- * on centred labels, otherwise starting where the label text starts. New lines spread as the saved
- * label's will: around the label's middle, upward with the field's last line kept on the label's
- * last, or downward with its first line kept on the label's first.
- */
-function fieldBox(
-  value: string,
-  geometry: LabelGeometry,
-  lineHeight: number,
-  isNote: boolean,
-  growth: LineGrowth,
-): { left: number; top: number; width: number; height: number } {
-  const font = `${geometry.fontStyle} ${geometry.fontWeight} ${geometry.fontSize}px ${geometry.fontFamily}`;
-  const chrome = 2 * (FIELD_PADDING_X + FIELD_BORDER) + CARET_ROOM;
-  const lines = (value || " ").split("\n");
-  const textWidth = Math.max(
-    ...lines.map((line) => measureTextWidth(line, font, geometry.fontSize)),
-  );
-  const width = Math.max(
-    textWidth + chrome,
-    geometry.fontSize * 2 + chrome,
-    isNote ? geometry.width : 0,
-  );
-  const chromeHeight = 2 * (FIELD_PADDING_Y + FIELD_BORDER);
-  const height = Math.max(lines.length * lineHeight + chromeHeight, isNote ? geometry.height : 0);
-  const left = geometry.centered
-    ? geometry.left + geometry.width / 2 - width / 2
-    : geometry.left - FIELD_PADDING_X - FIELD_BORDER;
-  const labelMiddle = geometry.top + geometry.height / 2;
-  const drawnLinesHeight = geometry.lineCount * lineHeight + chromeHeight;
-  const top =
-    growth === "up"
-      ? labelMiddle + drawnLinesHeight / 2 - height
-      : growth === "down"
-        ? labelMiddle - drawnLinesHeight / 2
-        : labelMiddle - height / 2;
-  return { left, top, width, height };
-}
-
-function createCaption(className: string, text: string): HTMLElement {
-  const caption = document.createElement("div");
-  caption.className = `wardley-label-caption ${className}`;
-  caption.textContent = text;
-  return caption;
+  static #createCaption(className: string, text: string): HTMLElement {
+    const caption = document.createElement("div");
+    caption.className = `wardley-label-caption ${className}`;
+    caption.textContent = text;
+    return caption;
+  }
 }

@@ -18,17 +18,43 @@ export const BOARD_FORMAT = "structured-model";
 export const BOARD_FORMAT_VERSION = 1;
 const HEADER_KEYS: ReadonlySet<string> = new Set(["format", "version", "meta"]);
 
-/** object keys sorted at every depth, so that the same value always serializes to the same text */
-function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value !== null && typeof value === "object") {
-    const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) {
-      sorted[key] = canonicalize((value as Record<string, unknown>)[key]);
+/**
+ * The JSON values of a board's lines: written canonically, read with what a line must hold.
+ */
+class BoardJson {
+  constructor(private readonly value: unknown) {}
+
+  /** object keys sorted at every depth, so that the same value always serializes to the same text */
+  canonical(): unknown {
+    const value = this.value;
+    if (Array.isArray(value)) return value.map((item) => new BoardJson(item).canonical());
+    if (value !== null && typeof value === "object") {
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(value).sort()) {
+        sorted[key] = new BoardJson((value as Record<string, unknown>)[key]).canonical();
+      }
+      return sorted;
     }
-    return sorted;
+    return value;
   }
-  return value;
+
+  static isObject(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  /** whether the value, or anything at any depth below it, is an object with an own key `name` */
+  holdsKey(name: string): boolean {
+    // a list of what is left to look at and no recursion: JSON.parse reads a nesting deeper than
+    // the call stack
+    const open = [this.value];
+    while (open.length > 0) {
+      const next = open.pop();
+      if (next === null || typeof next !== "object") continue;
+      if (Object.hasOwn(next, name)) return true;
+      for (const child of Object.values(next)) open.push(child);
+    }
+    return false;
+  }
 }
 
 /**
@@ -38,18 +64,19 @@ function canonicalize(value: unknown): unknown {
 export function encodeBoard(snapshot: BoardSnapshot): string {
   const lines = [
     JSON.stringify(
-      canonicalize({ format: BOARD_FORMAT, version: BOARD_FORMAT_VERSION, meta: snapshot.meta }),
+      new BoardJson({
+        format: BOARD_FORMAT,
+        version: BOARD_FORMAT_VERSION,
+        meta: snapshot.meta,
+      }).canonical(),
     ),
   ];
   for (const id of Object.keys(snapshot.elements).sort()) {
     // the map key is the element's id: an attribute named "id" never re-keys it
-    lines.push(JSON.stringify(canonicalize({ ...snapshot.elements[id], id })));
+    lines.push(JSON.stringify(new BoardJson({ ...snapshot.elements[id], id }).canonical()));
   }
   return `${lines.join("\n")}\n`;
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
 
 /**
  * Any text as a board, never a failure: a line that is no element and no header is skipped. For a
@@ -58,7 +85,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  */
 export function decodeBoard(text: string): BoardSnapshot {
   // null prototype: an element id like "constructor" is an own key, never an inherited member
-  const elements = Object.create(null) as BoardSnapshot["elements"];
+  const elements: Record<string, Record<string, unknown>> = Object.create(null);
   let meta: Record<string, unknown> = {};
   for (const line of text.split("\n")) {
     if (line.trim() === "") continue;
@@ -68,10 +95,10 @@ export function decodeBoard(text: string): BoardSnapshot {
     } catch {
       continue;
     }
-    if (!isObject(parsed)) continue;
+    if (!BoardJson.isObject(parsed)) continue;
     // a header never carries an id
     if (parsed.format === BOARD_FORMAT && typeof parsed.id !== "string") {
-      if (isObject(parsed.meta)) meta = parsed.meta;
+      if (BoardJson.isObject(parsed.meta)) meta = parsed.meta;
       continue;
     }
     if (typeof parsed.id === "string" && parsed.id.length > 0) {
@@ -82,21 +109,9 @@ export function decodeBoard(text: string): BoardSnapshot {
   return { elements: { ...elements }, meta };
 }
 
-export type ParsedBoard = { ok: true; snapshot: BoardSnapshot } | { ok: false; reason: string };
-
-/** whether the value, or anything at any depth below it, is an object with an own key `name` */
-function holdsKey(value: unknown, name: string): boolean {
-  // a list of what is left to look at and no recursion: JSON.parse reads a nesting deeper than
-  // the call stack
-  const open = [value];
-  while (open.length > 0) {
-    const next = open.pop();
-    if (next === null || typeof next !== "object") continue;
-    if (Object.hasOwn(next, name)) return true;
-    for (const child of Object.values(next)) open.push(child);
-  }
-  return false;
-}
+export type ParsedBoard =
+  | { readonly ok: true; readonly snapshot: BoardSnapshot }
+  | { readonly ok: false; readonly reason: string };
 
 /**
  * The snapshot of a board text, or why it is refused. Accepted: an empty text (a new board), and
@@ -112,7 +127,7 @@ export function parseBoardText(text: string): ParsedBoard {
     ok: false,
     reason: `line ${line} ${why}`,
   });
-  const elements = Object.create(null) as BoardSnapshot["elements"];
+  const elements: Record<string, Record<string, unknown>> = Object.create(null);
   let meta: Record<string, unknown> | undefined;
   let rows = 0;
   let number = 0;
@@ -128,8 +143,9 @@ export function parseBoardText(text: string): ParsedBoard {
     }
     // assigned as a prototype by plain-object readers and lost: it would not be written back. The
     // key of the parsed line, never the line's text: a value "__proto__" is content like any other
-    if (holdsKey(parsed, "__proto__")) return refuse(number, "has a key named __proto__");
-    if (!isObject(parsed)) return refuse(number, "is no JSON object");
+    if (new BoardJson(parsed).holdsKey("__proto__"))
+      return refuse(number, "has a key named __proto__");
+    if (!BoardJson.isObject(parsed)) return refuse(number, "is no JSON object");
     if (typeof parsed.id === "string" && parsed.id.length > 0) {
       // an id is the key of its element in every map a board keeps: this one names no own key there
       if (parsed.id === "__proto__") return refuse(number, "has the element id __proto__");
@@ -157,7 +173,8 @@ export function parseBoardText(text: string): ParsedBoard {
         `has header keys the board would not write back: ${unknown.join(", ")}`,
       );
     }
-    if (!isObject(parsed.meta)) return refuse(number, "has a header without a meta object");
+    if (!BoardJson.isObject(parsed.meta))
+      return refuse(number, "has a header without a meta object");
     meta = parsed.meta;
   }
   // elements without a header: some other tool's JSON lines, not a board

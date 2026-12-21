@@ -162,7 +162,7 @@ export function vsCodeSmokeSkip(
 
 /**
  * Where VS Code's downloads go without a `cachePath`: the OS's cache directory, as Playwright keeps
- * its browsers. Outside every repository, so no `eslint .`, Prettier or Git walks the unpacked VS Code
+ * its browsers. Outside every repository, so no `oxlint`, Prettier or Git walks the unpacked VS Code
  * (about 0.9 GB per version), it survives `npm ci`, and every modeler on the machine shares it.
  */
 export function defaultVsCodeCachePath(
@@ -263,12 +263,19 @@ export function customEditorViewType(
   return undefined;
 }
 
-/** File names the driver writes as given and uses as an `editorAssociations` glob unescaped. */
-export function isPlainFileName(fileName: string): boolean {
-  return /^[\w][\w.-]*$/.test(fileName);
-}
+/**
+ * A path a smoke run may open.
+ */
+export class LaunchPath {
+  constructor(private readonly path: string) {}
 
-/** Whether `path` is a relative path of plain file names, `/`-separated, so it stays in the workspace. */
-export function isWorkspacePath(path: string): boolean {
-  return path.split("/").every(isPlainFileName);
+  /** A file name the driver writes as given and uses as an `editorAssociations` glob unescaped. */
+  isPlainFileName(): boolean {
+    return /^[\w][\w.-]*$/.test(this.path);
+  }
+
+  /** A relative path of plain file names, `/`-separated, so it stays in the workspace. */
+  isInWorkspace(): boolean {
+    return this.path.split("/").every((name) => new LaunchPath(name).isPlainFileName());
+  }
 }

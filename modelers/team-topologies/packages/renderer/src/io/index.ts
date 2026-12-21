@@ -14,5 +14,3 @@ export { default as TtImporter } from "./TtImporter.js";
 export { default as TtExporter } from "./TtExporter.js";
 export { default as TtViewport } from "./TtViewport.js";
 export { saveSVG } from "./saveSvg.js";
-export { ROOT_ID } from "./types.js";
-export type { ImportWarning, RootBusinessObject } from "./types.js";

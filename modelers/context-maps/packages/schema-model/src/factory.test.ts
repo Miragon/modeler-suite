@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createBoundedContext, createRelationship, emptyDocument } from "./factory";
-import { SUBDOMAIN_TYPE_SPECS } from "./notation";
+import { createBoundedContext, createRelationship, emptyDocument } from "./factory.js";
+import { SUBDOMAIN_TYPE_SPECS } from "./notation-spec.js";
 
 describe("factory", () => {
   it("creates a bounded context with notation defaults", () => {

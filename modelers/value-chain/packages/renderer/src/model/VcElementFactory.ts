@@ -8,10 +8,7 @@ import {
 } from "@miragon/value-chain-schema-model";
 import type { VcConnection, VcShape } from "./di-types.js";
 
-/**
- * Domain-aware factory: builds diagram-js shapes/connections from schema-model elements
- * (import) and blank ones for palette/context-pad creation.
- */
+/** Builds diagram-js elements from schema-model ones (import) and blank ones (creation). */
 export default class VcElementFactory {
   static $inject = ["elementFactory"];
 
@@ -45,10 +42,7 @@ export default class VcElementFactory {
     }) as VcConnection;
   }
 
-  /**
-   * A blank step for interactive creation: no id/position — diagram-js assigns the id,
-   * the create/auto-place interaction assigns the position.
-   */
+  /** A blank step: diagram-js assigns the id, the create or auto-place the position. */
   createNewStep(label = ""): VcShape {
     return this.elementFactory.createShape({
       width: DEFAULT_STEP_SIZE.width,
@@ -58,7 +52,6 @@ export default class VcElementFactory {
     }) as VcShape;
   }
 
-  /** A blank organizational unit for interactive creation. */
   createNewOrgUnit(label = ""): VcShape {
     return this.elementFactory.createShape({
       width: DEFAULT_ORG_UNIT_SIZE.width,

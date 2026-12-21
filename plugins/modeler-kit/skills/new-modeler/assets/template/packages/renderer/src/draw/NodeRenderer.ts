@@ -3,7 +3,7 @@ import TextUtil, { type TextLayoutConfig } from 'diagram-js/lib/util/Text';
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type { Element, Shape } from 'diagram-js/lib/model/Types';
 import { append as svgAppend, attr as svgAttr, create as svgCreate } from 'tiny-svg';
-import { isNodeShape, type NodeShape } from '../model/di-types.js';
+import { isNodeShape, type NodeShape } from '../model/index.js';
 import { COLORS, CORNER_RADIUS, FONT, LABEL_PADDING, STROKE_WIDTH } from './styles.js';
 
 /** Above diagram-js's default renderer (1000). */

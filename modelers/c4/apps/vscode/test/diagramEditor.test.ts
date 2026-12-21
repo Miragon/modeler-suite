@@ -3,12 +3,12 @@ import type * as vscode from "vscode";
 import type { StubWebviewPanel } from "@miragon/modeler-shell/testing/vscode-stub";
 import { EXAMPLE_NEEDS_EMPTY_FILE, EXAMPLE_NEEDS_VALID_FILE } from "../src/diagramEditor.js";
 import { DIAGRAM_VIEW_TYPE, DSL_DIAGRAM_VIEW_TYPE } from "../src/diagramEditorOptions.js";
-import { EXAMPLE_DIAGRAM } from "../src/examples.js";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 import { activate } from "../src/extension.js";
 import { FLUSH_TIMEOUT_MS } from "../src/saveFlush.js";
-import { FakeUri, TextDocumentSaveReason, fakeVsCode } from "./fakeVsCode.js";
+import { FakeUri, TextDocumentSaveReason, fakeVsCode } from "./__mocks__/vscode.js";
 
-vi.mock("vscode", async () => (await import("./fakeVsCode.js")).vscodeModule);
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
 
 const SHOP = `workspace "Shop" {
     model {
@@ -209,17 +209,17 @@ describe("the editor of a .dsl file", () => {
     await panel.receive({ type: "insertExample" });
     await panel.receive({ type: "c4.revealSource", line: 2 });
 
-    expect(document.getText()).toBe(EXAMPLE_DIAGRAM);
+    expect(document.getText()).toBe(c4Notation.exampleText);
     expect(fakeVsCode.shownTextDocuments.map((shown) => shown.document)).toEqual([document]);
   });
 
-  it("keeps its problems in the c4 collection", async () => {
+  it("keeps its problems in the C4 Modeler collection", async () => {
     const { document } = await openDsl(
       'workspace {\n    model {\n        a = person "A"\n        a = person "B"\n    }\n}\n',
     );
 
     const collection = fakeVsCode.diagnosticCollections.find(
-      (candidate) => candidate.name === "c4",
+      (candidate) => candidate.name === "C4 Modeler",
     );
     expect(collection?.get(document.uri as FakeUri)?.map((finding) => finding.code)).toEqual([
       "c4.duplicate-identifier",
@@ -233,7 +233,7 @@ describe("Insert example of the empty-file hint (guide §13.5)", () => {
 
     await panel.receive({ type: "insertExample" });
 
-    expect(document.getText()).toBe(EXAMPLE_DIAGRAM);
+    expect(document.getText()).toBe(c4Notation.exampleText);
     expect(fakeVsCode.appliedEdits).toHaveLength(1);
     expect(fakeVsCode.notifications).toEqual([]);
   });

@@ -4,7 +4,7 @@
  * interface: a change goes to every work package that depends on it.
  */
 import {
-  applyEdit,
+  C4Document,
   applyTextEdits,
   parseWorkspace,
   type C4Edit,
@@ -21,10 +21,8 @@ import {
   type ViewGeometry,
 } from "@miragon/c4-layout";
 import {
+  C4Workspace,
   sameDigest,
-  semanticDigest,
-  viewCatalog,
-  viewMembers,
   type Box,
   type ElementId,
   type FieldSource,
@@ -64,75 +62,93 @@ export interface C4Engine {
 export function createC4Engine(): C4Engine {
   return {
     parse: parseWorkspace,
-    applyEdit,
+    applyEdit: (document, edit, context) => C4Document.of(document).applyEdit(edit, context),
     applyTextEdits,
     semanticallyEqual: (left, right) =>
       left.ok &&
       right.ok &&
-      sameDigest(semanticDigest(left.workspace), semanticDigest(right.workspace)) &&
-      samePlainData(
-        withoutSourcePositions(left.workspace),
-        withoutSourcePositions(right.workspace),
-      ),
-    catalog: viewCatalog,
-    members: viewMembers,
+      sameDigest(
+        C4Workspace.of(left.workspace).digest(),
+        C4Workspace.of(right.workspace).digest(),
+      ) &&
+      new WorkspaceComparison(left.workspace).drawsLike(right.workspace),
+    catalog: (workspace) => C4Workspace.of(workspace).catalog(),
+    members: (workspace, view) => C4Workspace.of(workspace).members(view),
     layout: layoutView,
     frames: viewFrames,
   };
 }
 
-/** Statement and token indices shift with a line added above; editability shows in the inspector. */
-function withoutSourcePositions(workspace: Workspace): unknown {
-  return {
-    ...workspace,
-    elements: workspace.elements.map((element) => ({
-      ...element,
-      fields: fieldsWithoutPositions(element.fields),
-    })),
-    relationships: workspace.relationships.map((relationship) => ({
-      ...relationship,
-      fields: fieldsWithoutPositions(relationship.fields),
-    })),
-  };
-}
+/** One workspace compared with another by its plain data, without where it stands in the text. */
+class WorkspaceComparison {
+  readonly #workspace: Workspace;
 
-function fieldsWithoutPositions(fields: Readonly<Record<string, FieldSource>>): unknown {
-  return Object.fromEntries(
-    Object.entries(fields).map(([name, { form, editable, reason }]) => [
-      name,
-      { form, editable, reason },
-    ]),
-  );
-}
+  constructor(workspace: Workspace) {
+    this.#workspace = workspace;
+  }
 
-/** Deep equality of the parser's plain data; maps and sets compare in insertion order. */
-function samePlainData(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
-  if (left instanceof Map || left instanceof Set) {
-    return (
-      right instanceof left.constructor &&
-      left.size === (right as typeof left).size &&
-      samePlainData([...left], [...(right as typeof left)])
+  drawsLike(other: Workspace): boolean {
+    return WorkspaceComparison.#samePlainData(
+      WorkspaceComparison.#withoutSourcePositions(this.#workspace),
+      WorkspaceComparison.#withoutSourcePositions(other),
     );
   }
-  if (Array.isArray(left)) {
-    return (
-      Array.isArray(right) &&
-      left.length === right.length &&
-      left.every((item, index) => samePlainData(item, right[index]))
+
+  /** Statement and token indices shift with a line added above; editability shows in the inspector. */
+  static #withoutSourcePositions(workspace: Workspace): unknown {
+    return {
+      ...workspace,
+      elements: workspace.elements.map((element) => ({
+        ...element,
+        fields: WorkspaceComparison.#fieldsWithoutPositions(element.fields),
+      })),
+      relationships: workspace.relationships.map((relationship) => ({
+        ...relationship,
+        fields: WorkspaceComparison.#fieldsWithoutPositions(relationship.fields),
+      })),
+    };
+  }
+
+  static #fieldsWithoutPositions(fields: Readonly<Record<string, FieldSource>>): unknown {
+    return Object.fromEntries(
+      Object.entries(fields).map(([name, { form, editable, reason }]) => [
+        name,
+        { form, editable, reason },
+      ]),
     );
   }
-  if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) {
-    return false;
+
+  /** Deep equality of the parser's plain data; maps and sets compare in insertion order. */
+  static #samePlainData(left: unknown, right: unknown): boolean {
+    if (Object.is(left, right)) return true;
+    if (left instanceof Map || left instanceof Set) {
+      return (
+        right instanceof left.constructor &&
+        left.size === (right as typeof left).size &&
+        WorkspaceComparison.#samePlainData([...left], [...(right as typeof left)])
+      );
+    }
+    if (Array.isArray(left)) {
+      return (
+        Array.isArray(right) &&
+        left.length === right.length &&
+        left.every((item, index) => WorkspaceComparison.#samePlainData(item, right[index]))
+      );
+    }
+    if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) {
+      return false;
+    }
+    if (Array.isArray(right) || right instanceof Map || right instanceof Set) return false;
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const keys = Object.keys(leftRecord);
+    return (
+      keys.length === Object.keys(rightRecord).length &&
+      keys.every(
+        (key) =>
+          Object.hasOwn(rightRecord, key) &&
+          WorkspaceComparison.#samePlainData(leftRecord[key], rightRecord[key]),
+      )
+    );
   }
-  if (Array.isArray(right) || right instanceof Map || right instanceof Set) return false;
-  const leftRecord = left as Record<string, unknown>;
-  const rightRecord = right as Record<string, unknown>;
-  const keys = Object.keys(leftRecord);
-  return (
-    keys.length === Object.keys(rightRecord).length &&
-    keys.every(
-      (key) => Object.hasOwn(rightRecord, key) && samePlainData(leftRecord[key], rightRecord[key]),
-    )
-  );
 }

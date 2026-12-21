@@ -328,9 +328,13 @@ export const commands = {
   },
 };
 
+const diagnosticCollections: MockDiagnosticCollection[] = [];
+
 export const languages = {
   createDiagnosticCollection(name: string): MockDiagnosticCollection {
-    return new MockDiagnosticCollection(name);
+    const collection = new MockDiagnosticCollection(name);
+    diagnosticCollections.push(collection);
+    return collection;
   },
 };
 
@@ -395,7 +399,12 @@ export const vscodeMock = {
       layout.findIndex((entry) => entry.active === true),
     );
   },
+  /** Every diagnostic collection the extension created, in the order it created them. */
+  diagnosticCollections(): readonly MockDiagnosticCollection[] {
+    return diagnosticCollections;
+  },
   reset(): void {
+    diagnosticCollections.length = 0;
     tabGroups = tabGroupsOf([{ inputs: [] }]);
     activeTabGroupIndex = 0;
     documents.clear();

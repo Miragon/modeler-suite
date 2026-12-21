@@ -44,31 +44,42 @@ export interface ShortcutChrome {
 /** The order of guide §5.8's key table: zoom in, zoom out, 100 %, fit. */
 const CHROME_KEYS: readonly ChromeKey[] = ["zoomIn", "zoomOut", "zoomToActual", "fit"];
 
-function chromeAction(key: ChromeKey, chrome: ShortcutChrome): string {
-  const { messages } = chrome;
-  switch (key) {
-    case "zoomIn":
-      return messages.zoomIn;
-    case "zoomOut":
-      return messages.zoomOut;
-    case "zoomToActual":
-      return messages.zoomToActual(formatPercent(1, chrome.lang));
-    case "fit":
-      return messages.fit;
-  }
-}
-
 /**
  * The chrome's zoom and fit keys as rows of the View group, each named and chipped as the zoom
  * panel's tooltip shows it (guide §5.6, §5.8): "Zoom in" with `⌘+`, "Zoom to 100%" with `⌘0`,
  * elsewhere `Ctrl+Plus` and `Ctrl+0` with the key names of the messages table.
  */
 export function chromeShortcutRows(chrome: ShortcutChrome): ChromeShortcutRow[] {
-  return CHROME_KEYS.map((chromeKey) => ({
-    chromeKey,
-    action: chromeAction(chromeKey, chrome),
-    keys: [shortcutLabel(chromeKey, chrome.platform, chrome.messages.keyNames)],
-  }));
+  return new ChromeShortcuts(chrome).rows();
+}
+
+/**
+ * The chrome's own rows in the shortcuts dialog, in the platform and texts of one chrome.
+ */
+class ChromeShortcuts {
+  constructor(private readonly chrome: ShortcutChrome) {}
+
+  rows(): ChromeShortcutRow[] {
+    return CHROME_KEYS.map((chromeKey) => ({
+      chromeKey,
+      action: this.#action(chromeKey),
+      keys: [shortcutLabel(chromeKey, this.chrome.platform, this.chrome.messages.keyNames)],
+    }));
+  }
+
+  #action(key: ChromeKey): string {
+    const { messages } = this.chrome;
+    switch (key) {
+      case "zoomIn":
+        return messages.zoomIn;
+      case "zoomOut":
+        return messages.zoomOut;
+      case "zoomToActual":
+        return messages.zoomToActual(formatPercent(1, this.chrome.lang));
+      case "fit":
+        return messages.fit;
+    }
+  }
 }
 
 /**

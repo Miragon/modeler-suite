@@ -11,3 +11,4 @@ export const cmKeyboardModule: ModuleDeclaration = {
 
 export { default as CmKeyboard } from "./CmKeyboard.js";
 export type { CmKeyboardConfig } from "./CmKeyboard.js";
+export { CanvasFocus } from "./canvasFocus.js";

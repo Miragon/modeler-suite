@@ -1,33 +1,15 @@
-/**
- * @miragon/context-maps-renderer — a framework-agnostic diagram-js modeler for
- * DDD context maps (bounded contexts + context-mapping relationships).
- * React-free and DOM-dependent, so it can be embedded as-is in any host (the web
- * app, or later a VS Code webview). Depends only on diagram-js and
- * @miragon/context-maps-schema-model.
- */
-
 import "./assets/context-maps.css";
 
-// Viewer layering
-export { Viewer } from "./Viewer.js";
-export { NavigatedViewer } from "./NavigatedViewer.js";
-export { Modeler } from "./Modeler.js";
-export { CmBaseViewer } from "./CmBaseViewer.js";
-export type { CmViewerOptions, EventCallback, FreeRectInsets } from "./CmBaseViewer.js";
+export { CmBaseViewer, Modeler, NavigatedViewer, Viewer } from "./viewer/index.js";
+export type { CmViewerOptions, EventCallback, FreeRectInsets } from "./viewer/index.js";
 
 // The collaborative-modeler contract of @miragon/modeler-api (editor and viewer mounts)
-export {
-  CONTEXT_MAPS_NOTATION,
-  createCollaborativeModeler,
-  createCollaborativeViewer,
-  mergeContextMapText,
-} from "./collaborative/index.js";
+export { createCollaborativeModeler, createCollaborativeViewer } from "./collaborative/index.js";
 export type {
   CollaborativeContextMapsModeler,
   CollaborativeContextMapsOptions,
 } from "./collaborative/index.js";
 
-// Modules (for additionalModules / extension) + their services
 export { cmModelModule, CmElementFactory } from "./model/index.js";
 export { cmDrawModule, ContextMapsRenderer } from "./draw/index.js";
 export { ioModule, CmImporter, CmExporter, saveSVG, ROOT_ID } from "./io/index.js";
@@ -81,20 +63,18 @@ export type {
   TitleDialogChrome,
 } from "./chrome/index.js";
 
-// Runtime types & guards
-export { isCmElement, isCmContext, isCmRelationship } from "./model/di-types.js";
-export type { CmElement, CmContext, CmRelationship } from "./model/di-types.js";
+export { isCmElement, isCmContext, isCmRelationship } from "./model/index.js";
+export type { CmElement, CmContext, CmRelationship } from "./model/index.js";
 export type { ImportWarning, RootBusinessObject } from "./io/index.js";
 
-// Palette glyphs — reusable for host chrome (e.g. an inspector).
+// Palette glyphs, for a host's chrome.
 export {
   contextIconSvg,
   relationshipIconSvg,
   roleChipSvg,
   subdomainIconSvg,
-} from "./draw/palette-icons.js";
+} from "./draw/index.js";
 
-// Miragon brand palette — single source for every non-notation colour (see theme/palette.ts).
 export { MIRAGON, CD_TOKENS } from "./theme/index.js";
 // The modes the map can be drawn in: the contract's appearance.themes, read by both apps.
 export { CONTEXT_MAPS_THEMES } from "./theme/index.js";

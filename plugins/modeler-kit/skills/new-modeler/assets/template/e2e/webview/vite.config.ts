@@ -30,16 +30,16 @@ export default defineConfig({
         replacement: fromRoot('packages/renderer/src/assets/__NOTATION__.css'),
       },
       {
-        find: '@miragon/__NOTATION__-renderer/themes',
-        replacement: fromRoot('packages/renderer/src/themes.ts'),
-      },
-      {
         find: '@miragon/__NOTATION__-renderer',
         replacement: fromRoot('packages/renderer/src/index.ts'),
       },
       {
         find: '@miragon/__NOTATION__-schema-model',
         replacement: fromRoot('packages/schema-model/src/index.ts'),
+      },
+      {
+        find: '@miragon/__NOTATION__-dsl/notation',
+        replacement: fromRoot('packages/dsl/src/notation/index.ts'),
       },
       { find: '@miragon/__NOTATION__-dsl', replacement: fromRoot('packages/dsl/src/index.ts') },
     ],

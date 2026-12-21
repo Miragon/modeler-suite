@@ -7,7 +7,7 @@ An npm workspace, the `workspaces` array in build order. Every package owns `src
 
 | Path                    | Package                            | Runs in                       | Built with                    |
 | ----------------------- | ---------------------------------- | ----------------------------- | ----------------------------- |
-| `packages/schema-model` | `@miragon/<notation>-schema-model` | Node, workers, extension host | tsup, ESM + CJS + d.ts        |
+| `packages/schema-model` | `@miragon/<notation>-schema-model` | Node, workers, extension host | tsup, ESM + CJS; tsc, d.ts    |
 | `packages/dsl`          | `@miragon/<notation>-dsl`          | Node, workers, extension host | tsup                          |
 | `packages/renderer`     | `@miragon/<notation>-renderer`     | the browser                   | Vite library mode + d.ts, CSS |
 | `apps/ide-editor`       | private, the editor of both IDEs   | the VS Code webview, Orca     | - (bundled by the two below)  |
@@ -23,13 +23,13 @@ format (`cml` in Context Maps), shared app UI (`ui` in Team Topologies). A JSON 
 `dsl` and keep parse and serialize in `schema-model` (Value Chain, Team Topologies, Context Maps).
 
 The apps and `e2e` resolve the workspace packages **from source** (Vite and esbuild aliases, `paths`
-in their tsconfigs), so the dev servers and e2e need no build; unit tests and `test:browser`
+in their tsconfigs; an alias of `@miragon/<notation>-dsl/notation` stands before the one of the package, which would also catch the subpath), so the dev servers and e2e need no build; e2e reaches the apps by name through their `exports`; unit tests and `test:browser`
 resolve them through `node_modules` to `dist`, so `npm run build` comes first.
 
 ## Scripts
 
 `build`, `build:webapp`, `build:vscode`, `build:orca`, `typecheck` (every tsconfig: root, the web
-app's Vite config, `apps/vscode`, `apps/orca`, `e2e`), `lint` (ESLint, then `typecheck`),
+app's Vite config, `apps/vscode`, `apps/orca`, `e2e`), `lint` (Oxlint with its type-aware rules, then `typecheck`),
 `format`, `format:check`, `test` (Vitest project `unit`), `test:browser` (Vitest project `browser`,
 Chromium through `@vitest/browser-playwright`), `test:e2e`, `test:vscode-smoke` (the built extension in a real VS
 Code, see [shell](shell.md#the-vs-code-smoke-test)), `test:vscode` (builds, then
@@ -45,16 +45,20 @@ as well), `dev:vscode`. The Husky pre-commit hook runs lint-staged and `npm run 
 `schema-model`, `dsl` and any `transforms` run where there is no DOM (the VS Code extension host
 computes diagnostics with them, Design IQ's server parses with them). They never import
 `diagram-js`, `tiny-svg` or `min-dom`, never touch `window` or `document`, and take only **types**
-from `@miragon/modeler-api`. No package under `packages/` imports `@miragon/modeler-shell`:
+from `@miragon/modeler-api`, but for the DSL's notation entry (`packages/dsl/src/notation/`), which builds the descriptor on the contract's merge functions and `ModelOutline` (see [contract](contract.md#the-notation-descriptor)). No package under `packages/` imports `@miragon/modeler-shell`:
 renderers stay host-neutral, only the apps (and `e2e`) mount the shell. Enforced twice, so a
 violating import fails two jobs:
 
-- ESLint `no-restricted-imports` (with `allowTypeImports` for the contract) and
+- Oxlint `no-restricted-imports` (with `allowTypeImports` for the contract) and
   `no-restricted-globals` on the DOM-free packages, the shell ban on `packages/renderer/src`
-  ([`eslint.config.js`](../assets/template/eslint.config.js));
+  ([`.oxlintrc.json`](../assets/template/.oxlintrc.json));
 - dependency-cruiser rules `dom-free-no-diagram-js`, `dom-free-no-renderer`, `packages-no-shell`,
   `dom-free-contract-types-only` and `no-circular`
   ([`.dependency-cruiser.cjs`](../assets/template/.dependency-cruiser.cjs)).
+
+## Folders and layers
+
+The same config holds the folder rules of the suite's [architecture rules](https://github.com/Miragon/modeler-suite/blob/main/docs/architecture/rules.md): another folder of the same `src` is reached through its `index.ts` only (F1), the folders form no cycle (F2), production code imports no test code (F4), and the renderer names its folders in layers, inner first, with its own copy of the suite's `layered` (F3): `model` and `theme`, `draw`, `io`, the features (`gestures`, `modeling`, `read-only`, `rules`), `label-editing`, `keyboard`, `menu` and `palette`, the `viewer`s that assemble them, and `collaborative`, which only the entry reaches. The root of `src` holds only `index.ts`, which names each export. A new folder joins a layer; a folder that needs an outer one moves instead. The suite's other rules (a model class around read-only data, no module state, one method per intent, every function in `src` owned by a class but for the workspace's entries (C11), every test named after the file of `src` or the `.mjs` script it tests, one unit and one browser test per file (T1)) are review points in a repository of its own.
 
 ## Pins and peers
 
@@ -70,7 +74,7 @@ violating import fails two jobs:
   template's `didi` peer is `^11.0.0 || ^12.0.0` because diagram-js 15 brings didi 11 while the
   renderer builds against 12), and the bundling apps (`webapp`, `vscode`, `orca`) declare the same
   exact versions as `dependencies`.
-- `@miragon/modeler-api` is an exact `dependency` of the renderer; `@miragon/modeler-shell` an
+- `@miragon/modeler-api` is an exact `dependency` of the DSL and the renderer, `@miragon/modeler-diagram-js` of the renderer; `@miragon/modeler-shell` an
   exact `dependency` of the apps (`ide-editor` included) and a `devDependency` of `e2e`.
 - The rule is written down for agents in
   [`.claude/rules/package-json-fixed-versions.md`](../assets/template/.claude/rules/package-json-fixed-versions.md).
@@ -84,8 +88,9 @@ violating import fails two jobs:
 `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
 `verbatimModuleSyntax`, `moduleResolution: bundler`. Under `exactOptionalPropertyTypes` every
 optional option a package accepts also allows `undefined` (`freeArea?: FreeArea | undefined`), so
-hosts forward optional values as they are; the contract and the shell do the same. TypeScript stays
-on the major `typescript-eslint` accepts (Dependabot ignores the next major).
+hosts forward optional values as they are; the contract and the shell do the same. The
+declarations come from `tsc`, so no build step needs TypeScript's JavaScript API, which TypeScript
+7 no longer ships; the renderer's `vite-plugin-dts` then reads it from `@typescript/typescript6`.
 
 ## CI
 
@@ -145,7 +150,7 @@ commit only has to be a Conventional Commit.
 ## Dependabot
 
 [`.github/dependabot.yml`](../assets/template/.github/dependabot.yml): weekly npm updates with
-minor and patch grouped, majors one PR each, a 3-day cooldown, `@types/vscode` held at the
+minor and patch grouped, majors one PR each, a 7-day cooldown, `@types/vscode` held at the
 `engines.vscode` floor, and the group `modeler-platform` for `@miragon/modeler-*`. That group is
 never auto-merged ([`dependabot-automerge-eligibility.yml`](../assets/template/.github/workflows/dependabot-automerge-eligibility.yml)):
 Dependabot commits as `chore(deps)`, which release-please does not release, and a 0.x minor of the

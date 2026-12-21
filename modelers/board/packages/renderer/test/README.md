@@ -12,13 +12,12 @@ in a text, a label, a group's name, a file, the title and an arrow's end round-t
 refused at every depth, and so is an element of that id), the order keys, the view and the placement
 (the sizes of a new node, the room of a new group, the sides an arrow nobody drew faces). This
 folder covers the store, the actions (with `takenIn`, the question whether a path is in use, and in
-`placement.test.ts` that a new group keeps the schema model's room and that the renderer exports
-the schema model's `NEW_NODE` as it is), the arm rules, and the board file at rest, under a Git
+`placement.test.ts` that a new group keeps the schema model's room), the arm rules, and the board file at rest, under a Git
 merge and under two peers on one live document. Of the canvas side it covers the parts that need no
 browser:
 
-- `derived-arrows.test.ts` and `single-copy.test.ts`.
-- `host-defaults.test.ts`: the answers of a host that offers nothing; the lists kept steady for
+- `derived-arrows.test.ts` and `single-copy.sync.test.ts`.
+- `defaults.test.ts`: the answers of a host that offers nothing; the lists kept steady for
   a host that builds them per call; a `list()` and a `describe()` that fail (reported once,
   answered with what the board had); the empty path that is never asked for; `images.taken`
   handed on only where the host has one.
@@ -26,24 +25,28 @@ browser:
   the design system's quiet text colour; a name without control characters, double quotes and
   backslashes, 24 characters at most, "?" for nothing. Also the source file itself: it opens
   with the head comment it had in designIQ, and its comments have no `color` and no em dash.
-- `collaborative-parts.test.ts`: the parts of the contract factory without a canvas. What a
-  host's view state is taken for, the fit, the names and boxes of the elements, the selection,
-  the order of the imports; the wait for the canvas (it lasts until the canvas exists and
-  leaves no timer behind), a free area that throws, an element whose text, label or file is no
-  string, a listener unsubscribed inside a delivery, and what an import asks of the canvas (it
-  gives up what the canvas holds back before it writes and only for a text it accepts; it
-  leaves the view alone while a model is edited).
-- `collaborative-end.test.ts`: the end of a board without a canvas. `board.unmounted` of a board
+- `view.test.ts`: the view of the contract factory without a canvas. What a host's view state is
+  taken for, the fit, a free area that throws, the content box, and the wait for the canvas (it
+  lasts until the canvas exists and leaves no timer behind).
+- `elements.test.ts`: the elements of the contract factory without a canvas. Their names and the
+  ends of an arrow, the list and the boxes, the reveal and the selection, an element whose text,
+  label or file is no string, a listener unsubscribed inside a delivery and one that destroys
+  the board.
+- `imports.test.ts`: the order of the imports and what an import asks of the canvas (it gives up
+  what the canvas holds back before it writes and only for a text it accepts; it leaves the view
+  alone while a model is edited).
+- `collaborative.test.ts`: the end of a board without a canvas. `board.unmounted` of a board
   that was never attached: pending until `destroy()`, settled once after it, also when
   `destroy()` comes two and three times, and the same promise throughout; held back by an editor
-  a surface asked for (`runtime.askEditor()`) until that answer was dealt with. The runtime's
-  count of the editors on their way: answered at once with none, after the last answer in any
-  order, an answer given twice counted once, and every waiter told.
-- `arming-fixture.test.ts`: the recorded arming traces as a file. It is there, holds one trace
+  a surface asked for (`runtime.askEditor()`) until that answer was dealt with.
+- `board-context.test.ts`: the runtime's count of the editors on their way: answered at once with
+  none, after the last answer in any order, an answer given twice counted once, and every waiter
+  told.
+- `arming-traces.sync.test.ts`: the recorded arming traces as a file. It is there, holds one trace
   per scenario (73) and is in the form `traceText` writes. The browser test compares the
   imported value, so this is what makes that comparison one of bytes, and what fails on a
   machine that runs no browser. The count is a literal there: change it with the scenarios.
-- `layers.test.ts`: the reach of `document-half-no-canvas`. Every source file of the renderer
+- `layers.sync.test.ts`: the reach of `document-half-no-canvas`. Every source file of the renderer
   is of the document half, a target the rule forbids, or one of `index.ts` and `css.d.ts`.
 - `theme.sync.test.ts`: the two vendored files against `.miragon/brand-assets.sha256` and no
   third file in `theme/`; no hex, `rgb()` or `hsl()` in either sheet; every `--cd-*` read is a
@@ -54,7 +57,7 @@ browser:
   toolbar's has the fixed hover, and white on each of these grounds keeps 4.5:1 through `hell`
   and through `dunkel`; no read of a name of designIQ's ui-kit and none of an undeclared
   `--board-*` name.
-- `styles.scope.test.ts`: every selector of both sheets starts at a `.board-*` class, but for
+- `index.test.ts` (the scope of the sheets): every selector of both sheets starts at a `.board-*` class, but for
   exactly three that start at `.react-flow__node` and end on a board class; none names `html`,
   `body`, `:root`, `:host`, an editor (`.djs-`, `.dmn-`, `.bjs-`, `.bpmn-`, `.wardley-`,
   `.view-drd`, `data-mount`) or the bench (`.board-stub`, `.board-frame`, a `label` element);
@@ -80,15 +83,15 @@ browser:
 jsdom or Node. On a machine where Chromium must not run without its sandbox, see the Commands of
 the modeler's `CLAUDE.md`.
 
-- `toolchain.browser.test.tsx`: a board of notes mounts with its sheet and a pane that takes
+- `collaborative.browser.test.tsx` (the board in the toolchain): a board of notes mounts with its sheet and a pane that takes
   the focus, a model node asks the host once for its editor, a double-click arms it at board
   zoom 1 in the layer, a zoom of the board releases it, and `exportText()` gives back the
   imported text. It also checks the test support itself, `complaintsOf` among it: Vitest's
   runner prints a window error without an error object through `console.error`, and the filter
   leaves out Chromium's ResizeObserver line and nothing else.
-- `react-flow-internals.browser.test.tsx`: the fields of React Flow's store the board reads,
+- `react-flow-internals.sync.browser.test.tsx`: the fields of React Flow's store the board reads,
   and the shape of a connection in progress.
-- `arming.browser.test.ts`: the arm rules at work on a bench of fakes (React Flow's store as far
+- `board-arming.browser.test.ts`: the arm rules at work on a bench of fakes (React Flow's store as far
   as the rules read it, a runtime that records the armed node, a clock stepped by hand), no
   board mounted. 73 scenarios: armed at once, the move and what interrupts it, the box that
   changes under it, the motion sources, a zoom seen coming and one not seen coming under each
@@ -97,8 +100,8 @@ the modeler's `CLAUDE.md`.
   `browser/fixtures/arming-traces.json`, which the test imports and compares itself,
   scenario by scenario and then as text. Its check "arms a node in the same task as the last
   write of its move" reads the order of the calls in one step; it cannot see `flushSync`, which
-  `canvas-behaviour.browser.test.tsx` holds on a mounted board.
-- `canvas.browser.test.tsx`: the pane's focus stop and name; Delete and Backspace on a focused
+  `board.browser.test.tsx` holds on a mounted board.
+- `canvas-keys.browser.test.tsx`: the pane's focus stop and name; Delete and Backspace on a focused
   node remove the revealed element as one change and hand the focus to the pane; Control or
   Command + Z, Shift + Z and Y; `undoRedoKeys: false`; what keeps a key from the board: Alt,
   Control or Command with a delete key, a key something inside the board prevented, a field or
@@ -112,7 +115,7 @@ the modeler's `CLAUDE.md`.
   own; whose delete it is: the editor's after a primary press in it that left the focus on the
   page, the board's with the focus on the pane, after a press of another button, and once
   nothing is armed.
-- `canvas-behaviour.browser.test.tsx`: behaviour that one statement each stands for, found by
+- `board.browser.test.tsx`: behaviour that one statement each stands for, found by
   breaking the statement and seeing every other test pass. Delete on the pane leaves the armed
   model; a note's editor that opens disarms it; the double-click event on a model's Edit and
   Done button does not reach the node; a node is armed, with its editor in the layer, before
@@ -128,7 +131,7 @@ the modeler's `CLAUDE.md`.
   is refused between two handles of one node; a node that is being dragged keeps its place when
   a peer changes it. It replaces `src/nodes/model-node.js` for its own file by `vi.mock`, with a
   wrapper that throws only inside the two tests of a part that throws.
-- `chrome.browser.test.tsx`: the model picker (title and kind, the host's list, one node and
+- `toolbar.browser.test.tsx`: the model picker (title and kind, the host's list, one node and
   one change per choice); the Image button and a picked, a pasted and a refused image; the Done
   control; the two rules a host with chrome of its own may put on the toolbar, a start margin
   on `.board-toolbar` and `display: none` on its Zoom group (the toolbar starts at the margin,
@@ -168,7 +171,7 @@ the modeler's `CLAUDE.md`.
   `destroy()` comes three times; for a board destroyed before its canvas mounted; and for an
   `open()` that is still out when the board goes only once it answered (an editor, destroyed as
   it comes; no editor; a rejection).
-- `hostile-host.browser.test.tsx`: host code that goes wrong. A list that is a new array on
+- `defaults.browser.test.tsx` (host code that goes wrong): host code that goes wrong. A list that is a new array on
   every call and a `list()` that throws, for references and for models; a `describe()` that
   throws, and the empty path it is never asked for; an editor whose `destroy()` throws (node
   removed, path change while armed, board destroyed, an editor that arrives late), whose
@@ -178,14 +181,14 @@ the modeler's `CLAUDE.md`.
   toolbar and the other nodes stand and what the board's log or `console.error` says. The file
   registers no window error listener: Vitest counts an unhandled error of the page against the
   run, and that count is part of the check.
-- `nodes.browser.test.tsx`: a model node's header from the host's `describe` and from the file
+- the browser tests of the nodes and the arrow (`model-node`, `image-node`, `text-node`, `group-node`, `arrow-edge`): a model node's header from the host's `describe` and from the file
   name, `inert` and the four classes, the two error texts; an image from the host's bytes and
   its changes; a note's Markdown, what it never draws (raw HTML, a script, a picture), its
   editor (one write per commit, none for an unchanged text, none over a peer's change), its
   toolbar and its resize; a group's name, its zoom variable and its resize with its members;
   an arrow's label; `arrow-shape.ts`.
 - `conformance.browser.test.ts`: the contract's kit (below).
-- `contract-edges.browser.test.ts`: the edges of the contract no hook of the kit drives. A move
+- `collaborative.browser.test.tsx` (the edges of the contract): the edges of the contract no hook of the kit drives. A move
   by the arrow keys (written once the keys rest as one change; given up by an import inside its
   rest, also by one of the same text; kept by a refused import; written for a node whose id is
   `__proto__`; written by a destroy, with no listener called and with a host's observer that
@@ -194,17 +197,17 @@ the modeler's `CLAUDE.md`.
   canvas it waits for (it resolves only once the canvas exists; a destroy ends the wait; a free
   area that throws). The view the person moved by hand (a revealed element is looked for in the
   canvas's live view; `getViewState()` after `destroy()`).
-- `embedded-model.browser.test.ts`: the two checks designIQ's kit page ran beyond the kit (one
+- `model-node.browser.test.tsx` (a model node of an embedded board): the two checks designIQ's kit page ran beyond the kit (one
   editor of the host in the model node; a double-click arms it at board zoom exactly 1 in the
   overlay layer, and a zoom of the board makes it a preview again), and what an import does to
   a model that is edited in place: no fit and no word to the editor while it is armed, a fit as
   usual when the import took it away, and no fit while the board moves to arm it, which ends
   armed at zoom 1.
-- `live-document.browser.test.ts`: the option `liveDocument`. A document that is empty at the
+- `collaborative.browser.test.tsx` (the option `liveDocument`): the option `liveDocument`. A document that is empty at the
   attach is fitted once when a peer gives it its first node, also when that happens before the
   canvas is there; not for a host that fits itself, set a view or imported meanwhile; not for a
   first node of this board's own gesture.
-- `styles.browser.test.ts`: static markup after the DOM contract with only the sheet imported,
+- `index.browser.test.ts`: static markup after the DOM contract with only the sheet imported,
   on a bare page and on a page with `html { font: 13px/1.2 serif }`. The header of a model node
   is 32 px and the body the node minus it; a padded box keeps its set size (a failed
   `.board-engine`, a note's editor, a slot); nothing below `.board-engine` is reset; the base
@@ -226,17 +229,17 @@ the 200 ms rest of the drop hint; a file that cannot be read as an image, and th
 last three, their timed end); the resize of a model and of an image node; the toolbar's buttons for
 the zoom, the fit and a group; `pointerleave` on the presence layer; `data-board-view` in its steps
 "mid" and "far" and `--board-zoom` on the two edge layers. Each can be driven with synthetic events,
-as `canvas-behaviour.browser.test.tsx` drives a drag and an arrow.
+as `board.browser.test.tsx` drives a drag and an arrow.
 
 No test can fail when a preview takes real input or when the pointer math of an armed editor is
 off: a synthetic event ignores `inert`, and every editor in these tests is the recording stand-in
 of `createTestHost`. [`docs/renderer.md`](../../../docs/renderer.md#real-editors-as-measured)
 says what a review measured with real editors.
 
-What `canvas.browser.test.tsx` cannot see of the code that was cut out of `Canvas`, by 32 single
+What `canvas-keys.browser.test.tsx` cannot see of the code that was cut out of `Canvas`, by 32 single
 edits of `board.tsx`, `click-ownership.ts` and `canvas-keys.ts` (it notices 24): the moving guard
 of `useCanvasKeys` by itself (`zoom-guards.ts` stops a key of a moving board in the capture phase
-first; a test fails only when both are gone), `flushSync` of a resize tick, the `inArmedEditor`
+first; a test fails only when both are gone), `flushSync` of a resize tick, the `ArmedEditor`'s `holds`
 guard of the double-click (under the overlay strategy an armed node that is asked again changes
 nothing), and two pairs of statements that cover for each other (the press and the click both set
 `multiSelectionActive`; a click in the editor is told by its target and by its press).
@@ -265,9 +268,9 @@ nothing), and two pairs of statements that cover for each other (the press and t
 
 `browser/fixtures/arming-traces.json` was recorded from `createBoardArming` while it was still one
 function, and the split was accepted because the six parts give the same bytes.
-`arming.browser.test.ts` imports the file and compares it itself: no run writes it, not with `-u`
+`board-arming.browser.test.ts` imports the file and compares it itself: no run writes it, not with `-u`
 either, and without the file the import fails and with it the whole test file. A wanted change of
-the rules is recorded anew on purpose, with a scratch test beside `arming.browser.test.ts` that is
+the rules is recorded anew on purpose, with a scratch test beside `board-arming.browser.test.ts` that is
 never committed: it runs `runScenario` over `SCENARIOS` and ends with
 `commands.writeFile(path, traceText(traces))` (`commands` of `vitest/browser`; the path is
 `packages/renderer/test/browser/fixtures/arming-traces.json`, relative to the directory of the
@@ -284,7 +287,7 @@ The traces do not hold everything a caller can see. A review made 139 single edi
 the field); `askedMs` and `ease` read anew in every frame of a move (no scenario changes a token
 during a move); `state.home = null` for a node that is gone; a modifier or `select` taken out of
 what the key guard leaves alone; the live records handed out in place of copies; either half of
-the selector of a node that is still armed, which the control test in `arming.browser.test.ts`
+the selector of a node that is still armed, which the control test in `board-arming.browser.test.ts`
 checks alone (a runtime that shows a disarm late); `!measured` in `tryUrl` (`viewport-watch.ts`),
 which needs a scenario of its own and a bench step that measures a node late. No scenario reaches
 the guards against a React Flow store that is not ready (`panZoom` or `domNode` null, a node
@@ -308,9 +311,9 @@ from the suite's rule of zero skips.
 - Vitest counts all 36 cases of a block as passed. Of them 28 verify something, seven report
   through `onSkip`, and one has nothing to verify: the board has no setting outside its elements,
   so `configMutations` is empty and the kit's case for it loops over nothing.
-- `mutate` and `moveElement` are calls on the store (`addNode`, `writeDrop`): the kit proves the
+- `mutate` and `moveElement` are calls on the store (`store.addNode`, `store.writeDrop`): the kit proves the
   document and the change event with them, not that the toolbar or a drag reaches the store.
-  `canvas-behaviour.browser.test.tsx` holds that.
+  `board.browser.test.tsx` holds that.
 - The drop case runs alone in the file's third block, through `conformanceCases()`, with a
   `startGesture` that holds a real drag of a node for "move" only (no skip, no advisory). It
   stays on the pinned list because the kit has one `startGesture` for three cases, and a hook
@@ -347,7 +350,7 @@ from the suite's rule of zero skips.
   zooms and drags with, bind their move and release listeners on `event.view`. A click needs its
   press before it: the board asks where a click began. `pointer.ts` does both. It has no press
   without its click: the tail of a drag (a press on one element, a click on another) is
-  dispatched by hand in `canvas.browser.test.tsx`.
+  dispatched by hand in `canvas-keys.browser.test.tsx`.
 - An arrow is drawn only between measured nodes and loads silently: poll for it. React Flow
   measures a node a frame after its wrapper mounts, and its resizer starts from `measured`, from
   0 before the measure, so a synthetic resize that starts too early writes a negative size into
@@ -386,11 +389,9 @@ from the suite's rule of zero skips.
   no real focus change. A choice in the model picker is `select.value = path` and a bubbling
   `change` event; a picked image is `input.files = dataTransfer.files` and a bubbling `change`;
   a paste is a `ClipboardEvent` whose `clipboardData` is a `DataTransfer`.
-- Module-level state is one per page and so one per test file. The notices: dismiss them in
-  `afterEach`, or the next board's toolbar shows them. The place of the node added last
-  (`gestures/placement.ts`): a test of where a new node lands sets a view of its own first
-  (`setViewState` to a view no other test of the file adds a node from), or the step count goes
-  on where an earlier test left it.
+- Module-level state is one per page and so one per test file: the notices. Dismiss them in
+  `afterEach`, or the next board's toolbar shows them. The place of the node added last is the
+  board's own (`GestureState`), so a new board starts its step count anew.
 - The board's move to an armed node takes the page's `--cd-motion-base`.
   `document.documentElement.style.setProperty("--cd-motion-base", "0ms")` makes the move one
   viewport write inside the call that arms, so what the board shows can be read with no await
@@ -412,7 +413,7 @@ from the suite's rule of zero skips.
   (`test/support/window-errors.ts`) and of `apps/webapp` do. Vitest tells a listener by the
   calls of `window.addEventListener`, which it wraps:
   `EventTarget.prototype.addEventListener.call(window, "error", listener)` goes past the wrapper,
-  so the run still counts the error (`apps/editors/test/browser/support/page-errors.ts`).
+  so the run still counts the error (`apps/editors/src/testing/page-errors.ts`).
 - The window is 1280 x 800. A test of the narrow branch of the sheet narrows the frame with
   `page.viewport(width, height)` of `vitest/browser` and sets it back in `afterEach`.
 - `optimizeDeps.include` in `vitest.config.ts` names the twelve dependencies that are pre-bundled
@@ -431,7 +432,7 @@ from the suite's rule of zero skips.
   with a longer skip list.
 - Vitest prints that line as `console.error(new Error(message))`, so a `console.error` spy hears
   it. A test that compares everything the spy was called with reads it through `complaintsOf`
-  (`support/console-complaints.ts`). `contract-edges.browser.test.ts` ("resolves although the
+  (`support/console-complaints.ts`). `collaborative.browser.test.tsx` (the edges of the contract) ("resolves although the
   host's free area throws") compared the raw calls and failed on the line in 4 of 31 runs of the
   whole browser project and in 0 of 10 runs alone, on a machine with a load average of 12 to 16
   on 12 cores. Its two comparisons and the two `not.toHaveBeenCalled()` of

@@ -7,9 +7,11 @@ What is found out or changed in `packages/files` is written here.
 
 ## The files port (`packages/files`)
 
-`src/port.ts` is what a page asks for (`BoardFiles`, `TextSession`), `src/server.ts` what a host
-implements with its own file API (`FilesBackend`, `BackendText`), and `src/protocol.ts` the
-messages between the two. `src/client.ts` is the page's side, `src/memory.ts` a backend in memory
+`src/port.ts` is what a page asks for (`BoardFiles`, `TextSession`), `src/backend.ts` what a host
+implements with its own file API (`FilesBackend`, `BackendText`, `WriteRefusal`), `src/server.ts`
+the server on that backend (`serveFiles`, the limits), with `src/serving.ts` (what the server keeps
+of a page) and `src/new-files.ts` (`NewFiles`), and `src/protocol.ts` the messages between the
+two. `src/client.ts` is the page's side, `src/memory.ts` a backend in memory
 (the web app's repository and every test's double), `src/local.ts` `connectBackend`: client and
 server on a `MessageChannel` of the page's own, so that a host in the page runs the same path
 checks and the same message order as one behind a webview. `src/paths.ts` has the path rules and
@@ -334,7 +336,7 @@ bounded (`PROTOCOL` 3, below).
   without its version, an edit of another path kept though the line is full, every show
   waiting, two shows waiting) and three of the path rule (the short name taken, in lower case
   only, anywhere in a segment). All 13 fail a test. The step of the line is told by the heap
-  alone, since no answer differs: `limits` reads `process.memoryUsage()` around 300,000 edits
+  alone, since no answer differs: `server` reads `process.memoryUsage()` around 300,000 edits
   beyond the limit and asks for less than 100 MB, where a step each was measured at 300 MB.
 
 ## Tests of this part
@@ -345,14 +347,14 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
   - `packages/files/test` (6 files, 423 tests): the path rules (`paths`), each side of the protocol
     alone, message by message, against a page that posts whatever it likes and against a scripted
     host (`protocol`), client and server together on a memory backend with more than one reader on
-    a path (`fan-out`), the memory backend alone (`memory`), `connectBackend` over a real
-    `MessageChannel` (`local`) and what a page cannot make a host do or keep (`limits`).
+    a path (`client`), the memory backend alone (`memory`), `connectBackend` over a real
+    `MessageChannel` (`local`) and what a page cannot make a host do or keep (`server`).
     `test/support/wire.ts` is the channel in memory they share: it copies each message and
     delivers it later, in order. With the second increment: the version of a text and the
-    crossings (`protocol`, `fan-out`), the host's rule and the paths a board does not reach, and
+    crossings (`protocol`, `client`), the host's rule and the paths a board does not reach, and
     the settle. With the fourth: the welcome, a file shown, the word for a lost edit with its
-    reasons and to whom it goes (`protocol`, `fan-out`, `local`), a moved folder (`memory`,
-    `local`), and in `limits` the reads of one path answered together, the few reads at once, new
+    reasons and to whom it goes (`protocol`, `client`, `local`), a moved folder (`memory`,
+    `local`), and in `server` the reads of one path answered together, the few reads at once, new
     files and shows one at a time, the bounds on what waits, a page that says hello again in the
     middle of each, and a channel that throws. With its closing round: the count of the edits
     that wait (one beyond it told as refused, made good by a later edit, and of another path

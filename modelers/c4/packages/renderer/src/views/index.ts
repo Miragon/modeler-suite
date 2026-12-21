@@ -7,3 +7,4 @@ export const viewsModule: ModuleDeclaration = {
 };
 
 export { default as ViewService } from "./ViewService.js";
+export { CanvasReveal } from "./reveal.js";

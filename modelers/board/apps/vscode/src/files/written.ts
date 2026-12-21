@@ -26,7 +26,7 @@ type WrittenVsCodeLike<Uri extends BoardUriLike> = {
 };
 
 /** how long a document that turned clean is remembered for the rename event that may name it */
-export const CLEAN_MEMORY_MS = 5_000;
+const CLEAN_MEMORY_MS = 5_000;
 
 export interface WrittenDocuments {
   /** a write of the page of the board file `board` landed in this document */
@@ -48,77 +48,86 @@ interface Written {
   forget: ReturnType<typeof setTimeout> | undefined;
 }
 
-/** the name of a document after a rename of it, or of a folder above it; the same name otherwise */
-function renamed(name: string, from: string, to: string): string {
-  if (name === from) return to;
-  return name.startsWith(`${from}/`) ? to + name.slice(from.length) : name;
-}
+/**
+ * The documents the board wrote, as VS Code saves and renames them.
+ */
+export class DocumentWrites<Uri extends BoardUriLike> {
+  constructor(private readonly vscode: WrittenVsCodeLike<Uri>) {}
 
-/** whether VS Code calls the document unsaved; undefined for an object that does not say */
-const dirtyOf = (document: TextDocumentLike): boolean | undefined =>
-  (document as Partial<SavableDocumentLike>).isDirty;
+  /** the name of a document after a rename of it, or of a folder above it; the same name otherwise */
+  static #renamed(name: string, from: string, to: string): string {
+    if (name === from) return to;
+    return name.startsWith(`${from}/`) ? to + name.slice(from.length) : name;
+  }
 
-export function createWrittenDocuments<Uri extends BoardUriLike>(
-  vscode: WrittenVsCodeLike<Uri>,
-): WrittenDocuments {
-  const written = new Map<string, Written>();
-  const forget = (name: string): void => {
-    clearTimeout(written.get(name)?.forget);
-    written.delete(name);
-  };
-  /** a file or a folder has another name: the documents and the boards at or below it follow */
-  const rename = (from: string, to: string): void => {
-    for (const [name, entry] of [...written]) {
-      entry.boards = new Set([...entry.boards].map((board) => renamed(board, from, to)));
-      const next = renamed(name, from, to);
-      if (next === name) continue;
-      forget(name);
-      // VS Code moved the unsaved text to a document of the new name; a clean one has none
-      const moved = vscode.workspace.textDocuments.find(
-        (document) => document.uri.toString() === next,
-      );
-      if (moved?.isDirty) written.set(next, { boards: entry.boards, forget: undefined });
-    }
-  };
-  const subscriptions: DisposableLike[] = [
-    // A save is told here as well, whoever made it, the person in its own tab or auto save: the
-    // document is clean, what the page wrote is in the file, and a later change is not the
-    // board's.
-    vscode.workspace.onDidChangeTextDocument(({ document }) => {
-      const name = document.uri.toString();
-      const entry = written.get(name);
-      const dirty = dirtyOf(document);
-      if (!entry || dirty === undefined) return;
-      if (!dirty) {
-        entry.forget ??= setTimeout(() => written.delete(name), CLEAN_MEMORY_MS);
-        return;
+  /** whether VS Code calls the document unsaved; undefined for an object that does not say */
+  static #dirtyOf(document: TextDocumentLike): boolean | undefined {
+    return (document as Partial<SavableDocumentLike>).isDirty;
+  }
+
+  create(): WrittenDocuments {
+    const { vscode } = this;
+    const written = new Map<string, Written>();
+    const forget = (name: string): void => {
+      clearTimeout(written.get(name)?.forget);
+      written.delete(name);
+    };
+    /** a file or a folder has another name: the documents and the boards at or below it follow */
+    const rename = (from: string, to: string): void => {
+      for (const [name, entry] of [...written]) {
+        entry.boards = new Set(
+          [...entry.boards].map((board) => DocumentWrites.#renamed(board, from, to)),
+        );
+        const next = DocumentWrites.#renamed(name, from, to);
+        if (next === name) continue;
+        forget(name);
+        // VS Code moved the unsaved text to a document of the new name; a clean one has none
+        const moved = vscode.workspace.textDocuments.find(
+          (document) => document.uri.toString() === next,
+        );
+        if (moved?.isDirty) written.set(next, { boards: entry.boards, forget: undefined });
       }
-      // unsaved again under the same name: it was clean in between, and this change is another one
-      if (entry.forget !== undefined) forget(name);
-    }),
-    vscode.workspace.onDidRenameFiles(({ files }) => {
-      for (const { oldUri, newUri } of files) rename(oldUri.toString(), newUri.toString());
-    }),
-  ];
-  return {
-    wrote(board, document) {
-      const name = document.uri.toString();
-      const entry = written.get(name);
-      // No entry for a document that was clean since: VS Code said that it is unsaved again
-      // before it answered the edit, and that took the entry away.
-      if (entry) entry.boards.add(board.toString());
-      else written.set(name, { boards: new Set([board.toString()]), forget: undefined });
-    },
-    unsaved(board) {
-      const name = board.toString();
-      return vscode.workspace.textDocuments.filter(
-        (document) =>
-          document.isDirty && written.get(document.uri.toString())?.boards.has(name) === true,
-      );
-    },
-    dispose() {
-      for (const subscription of subscriptions.splice(0)) subscription.dispose();
-      for (const name of [...written.keys()]) forget(name);
-    },
-  };
+    };
+    const subscriptions: DisposableLike[] = [
+      // A save is told here as well, whoever made it, the person in its own tab or auto save: the
+      // document is clean, what the page wrote is in the file, and a later change is not the
+      // board's.
+      vscode.workspace.onDidChangeTextDocument(({ document }) => {
+        const name = document.uri.toString();
+        const entry = written.get(name);
+        const dirty = DocumentWrites.#dirtyOf(document);
+        if (!entry || dirty === undefined) return;
+        if (!dirty) {
+          entry.forget ??= setTimeout(() => written.delete(name), CLEAN_MEMORY_MS);
+          return;
+        }
+        // unsaved again under the same name: it was clean in between, and this change is another one
+        if (entry.forget !== undefined) forget(name);
+      }),
+      vscode.workspace.onDidRenameFiles(({ files }) => {
+        for (const { oldUri, newUri } of files) rename(oldUri.toString(), newUri.toString());
+      }),
+    ];
+    return {
+      wrote(board, document) {
+        const name = document.uri.toString();
+        const entry = written.get(name);
+        // No entry for a document that was clean since: VS Code said that it is unsaved again
+        // before it answered the edit, and that took the entry away.
+        if (entry) entry.boards.add(board.toString());
+        else written.set(name, { boards: new Set([board.toString()]), forget: undefined });
+      },
+      unsaved(board) {
+        const name = board.toString();
+        return vscode.workspace.textDocuments.filter(
+          (document) =>
+            document.isDirty && written.get(document.uri.toString())?.boards.has(name) === true,
+        );
+      },
+      dispose() {
+        for (const subscription of subscriptions.splice(0)) subscription.dispose();
+        for (const name of [...written.keys()]) forget(name);
+      },
+    };
+  }
 }

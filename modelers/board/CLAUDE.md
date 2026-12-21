@@ -148,7 +148,7 @@ port, the host package, the suite's editors and the web app name as without a te
 ## Packages
 
 Two packages are public and go to npm with a release: `@miragon/board-schema-model` (tsup: ES
-module, CommonJS and types) and `@miragon/board-renderer` (a Vite build in lib mode: one ES entry
+module and CommonJS; tsc: the types) and `@miragon/board-renderer` (a Vite build in lib mode: one ES entry
 with the lazy parts as chunks of their own, one sheet `board.css` with every `@import` inlined,
 declarations by `vite-plugin-dts`, and `THIRD_PARTY_NOTICES.md` for what the sheet carries). Their
 exports point to `dist`, and each has a README. `@miragon/board-files`, `@miragon/board-host` and
@@ -162,23 +162,23 @@ app, the e2e test page and the webview's esbuild. The renderer's declarations ar
 those paths and import `@miragon/board-schema-model` by its name, from its `dist`; a declaration
 that does not type-check fails the build.
 
-| Package                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | DOM |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| `@miragon/board-schema-model` | The file format and its strict reader (`format.ts`), the elements of a board (`types.ts`), their paint order as fractional indices (`order.ts`), what a canvas draws of a snapshot (`view.ts`), where the canvas puts what it adds (`placement.ts`: a new node's size, a new group's room, the sides of an arrow nobody drew), which the renderer imports                                                                                                                                                                                                                                                  | no  |
-| `@miragon/board-renderer`     | The board as a live document on Yjs, its store and actions, the arm rules, the React Flow canvas, the contract factory `createCollaborativeModeler`, the stylesheet (`@miragon/board-renderer/assets/board.css`)                                                                                                                                                                                                                                                                                                                                                                                           | yes |
-| `@miragon/board-files`        | The files of a repository as a board's page reads and writes them: the port `BoardFiles`, the protocol between a page and the host that keeps the files, its client (`createFilesClient`) and its server (`serveFiles`, which keeps every path a page sends inside the repository's root, out of its dot folders and on the files the host's rule lets a board reach), a memory backend, and `connectBackend` for a host whose files are in the page. The protocol is `PROTOCOL` 3: a page may ask the host to show a file it cannot read, is told why an edit was dropped, and is bounded in what it asks | no  |
-| `@miragon/board-host`         | What every host of a board shares: a modeler of `@miragon/modeler-api` as the editor of a model node (`embedModeler`), its binding to a text session (`bindTextSession`), the facade a host's `open()` returns at once (`openEditor`), a board host from the files of a repository and a registry of editors (`createFilesHost`, `modelsFrom`, `imagesFrom`), the registry's types, a card for a file no editor covers (`openCard`), `followMoves` for the image nodes of a board whose files move, and the sheet `@miragon/board-host/assets/embed.css`                                                   | yes |
+| Package                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | DOM |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| `@miragon/board-schema-model` | The file format and its strict reader (`format.ts`), the elements of a board (`types.ts`), their paint order as fractional indices (`order.ts`), what a canvas draws of a snapshot (`view.ts`), where the canvas puts what it adds (`placement.ts`: a new node's size, a new group's room, the sides of an arrow nobody drew), which the renderer imports                                                                                                                                                                                                                                                                                                                                                                                 | no  |
+| `@miragon/board-renderer`     | The board as a live document on Yjs, its store and actions, the arm rules, the React Flow canvas, the contract factory `createCollaborativeModeler`, the stylesheet (`@miragon/board-renderer/assets/board.css`), and for the tests of a host `@miragon/board-renderer/testing` (`boardRuntimeOf`)                                                                                                                                                                                                                                                                                                                                                                                                                                        | yes |
+| `@miragon/board-files`        | The files of a repository as a board's page reads and writes them: the port `BoardFiles`, the protocol between a page and the host that keeps the files, its client (`createFilesClient`) and its server (`serveFiles`, which keeps every path a page sends inside the repository's root, out of its dot folders and on the files the host's rule lets a board reach), a memory backend, and `connectBackend` for a host whose files are in the page. The protocol is `PROTOCOL` 3: a page may ask the host to show a file it cannot read, is told why an edit was dropped, and is bounded in what it asks                                                                                                                                | no  |
+| `@miragon/board-host`         | What every host of a board shares: a modeler of `@miragon/modeler-api` as the editor of a model node (`EmbeddedModeler`), its binding to a text session (`bindTextSession`), the facade a host's `open()` returns at once (`openEditor`), a board host from the files of a repository and a registry of editors (`createFilesHost`, `modelsFrom`, `imagesFrom`), the registry's types, a card for a file no editor covers (`FileCard`), `followMoves` for the image nodes of a board whose files move, the sheet `@miragon/board-host/assets/embed.css`, and the sheet `@miragon/board-host/assets/under-shell.css` that makes one picture of the shell's chrome and the board's toolbar in every host that mounts the board in the shell | yes |
 
 Five app workspaces stand on the packages. They are no packages: nothing under `packages/`
 imports one.
 
-| Workspace                               | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `board-suite-editors` (`apps/editors`)  | The seven modelers of the suite and Miragon's BPMN modeler (`@miragon/bpmn-modeler` under an adapter to the contract, `src/bpmn`) as the editors of a board's model nodes: the suffix table (`./suffixes`, plain data without an import, for a host in Node), the registry `SUITE_EDITORS` (`.`), the shared sheet base (`./base`), `./zod-jitless` for a page under a CSP without eval, and the build helpers (`./build/*`). The one workspace of the board that imports another modeler                               |
-| `board-ide-editor` (`apps/ide-editor`)  | The board inside the suite's shell for an IDE host: `mountBoardEditor(host, options)` (`.`) and the sheet that makes one picture of the shell's chrome and the board's toolbar (`./app.css`). It imports the shell and is handed its editors: no source of it imports `apps/editors`                                                                                                                                                                                                                                    |
-| `board-modeler` (`apps/vscode`)         | The VS Code extension `miragon-gmbh.board-modeler` (a preview, `engines.vscode` `^1.96.0`): the custom editor `board.boardEditor` for `*.board`. Its host half is every source outside `src/webview` and runs in Node; `src/webview` is the page, bundled into one script and one sheet. It contributes three commands (New Empty Board, New Board from Example, Open Source to the Side), the setting `miragon.board.saveModelsWithBoard`, a walkthrough and the language `board`, which gives `*.board` its file icon |
-| `@miragon/board-webapp` (`apps/webapp`) | The board inside the shell's web column: a start screen, a board that is made new or opened from a file, the example repository `example/` held in memory, and the board as a download; a Vite app on port 5184 (strict)                                                                                                                                                                                                                                                                                                |
-| `@miragon/board-e2e` (`e2e`)            | Playwright, with the projects `webapp` and `vscode-webview`, and the webview test page (`e2e/webview`, a Vite page on port 5194, strict)                                                                                                                                                                                                                                                                                                                                                                                |
+| Workspace                               | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board-suite-editors` (`apps/editors`)  | The seven modelers of the suite and Miragon's BPMN modeler (`@miragon/bpmn-modeler` under an adapter to the contract, `src/bpmn`) as the editors of a board's model nodes: the suffix table (`./suffixes`, plain data without an import, for a host in Node), the registry `SUITE_EDITORS` (`.`), the shared sheet base (`./base`), `./zod-jitless` for a page under a CSP without eval, the build helpers (`./build/*`), and `./testing` with `watchPageErrors` for the browser tests of the board's apps. The one workspace of the board that imports another modeler |
+| `board-ide-editor` (`apps/ide-editor`)  | The board inside the suite's shell for an IDE host: `mountBoardEditor(host, options)` (`.`); the sheet that makes one picture of the shell's chrome and the board's toolbar is the host package's `@miragon/board-host/assets/under-shell.css`. It imports the shell and is handed its editors: no source of it imports `apps/editors`                                                                                                                                                                                                                                  |
+| `board-modeler` (`apps/vscode`)         | The VS Code extension `miragon-gmbh.board-modeler` (a preview, `engines.vscode` `^1.96.0`): the custom editor `board.boardEditor` for `*.board`. Its host half is every source outside `src/webview` and runs in Node; `src/webview` is the page, bundled into one script and one sheet. It contributes three commands (New Empty Board, New Board from Example, Open Source to the Side), the setting `miragon.board.saveModelsWithBoard`, a walkthrough and the language `board`, which gives `*.board` its file icon                                                 |
+| `@miragon/board-webapp` (`apps/webapp`) | The board inside the shell's web column: a start screen, a board that is made new or opened from a file, the example repository `example/` held in memory, and the board as a download; a Vite app on port 5184 (strict)                                                                                                                                                                                                                                                                                                                                                |
+| `@miragon/board-e2e` (`e2e`)            | Playwright, with the projects `webapp` and `vscode-webview`, and the webview test page (`e2e/webview`, a Vite page on port 5194, strict)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 - **Boundaries.** `schema-model` and `files` are the DOM-free packages
   (`modelerSuite.domFreePackages`). `files` has no dependency, and its own `tsconfig.json` has no
@@ -188,15 +188,15 @@ imports one.
   stop. Two are the renderer's: `schema-model-no-canvas-libraries` (no React, React Flow or Yjs in
   the schema model) and `document-half-no-canvas` (`store/`, `host/`, `arming/arm-rules.ts` and
   `arming/types.ts` import neither React nor React Flow, nor anything under `runtime/`, `flow/`,
-  `gestures/`, `parts/`, `canvas/`, `nodes/`, `edges/`, `surface/` and `collaborative/`, nor any
-  other file of `arming/`, nor `geometry.ts`). That rule names paths: a new folder or top-level
-  file of `src` that is not of the document half is added to its `to`, and `test/layers.test.ts`
+  `gestures/`, `parts/`, `screen/`, `canvas/`, `nodes/`, `edges/`, `surface/`, `theme/` and
+  `collaborative/`, nor any other file of `arming/`). That rule names paths: a new folder or top-level
+  file of `src` that is not of the document half is added to its `to`, and `test/layers.sync.test.ts`
   fails until it is. Four came with the first increment of the apps. `packages-no-other-modeler`:
   no file under `packages/` and no app but `apps/editors` imports another modeler, tests included,
   neither a package of one by its name nor a file of one by a relative path, which the cruiser
   names `../<modeler>/...` from here; the contract and the shell are no modelers. The rule first
   caught the name alone, and a relative import from `packages/host/src` into
-  `../wardley-maps/packages/renderer/src` passed the cruise and ESLint. `packages-no-apps`: no
+  `../wardley-maps/packages/renderer/src` passed the cruise and the linter. `packages-no-apps`: no
   package imports an app workspace, by its path or by its name, or `apps/editors` would bring the
   seven renderers in unseen; the rule names every app workspace, and its test reads their names
   from disk. `files-no-canvas-libraries`: no React, React Flow or Yjs in `files`, and nothing of
@@ -220,16 +220,17 @@ imports one.
   code-split and its chunks import each other in circles, 14 `no-circular` errors without the
   exclusion, and the packages' `dist` is no source either. No wider pattern: `(^|/)dist/` would
   also hide the contract's `dist` from `dom-free-contract-types-only`.
-  `apps/editors/test/cruise-rules.test.ts` holds the reach of the six rules for packages and apps
+  `apps/editors/test/cruise-rules.sync.test.ts` holds the reach of the six rules for packages and apps
   and of the exclusion against the workspaces the suite has today; for the shell it reads the
   export map, so an entry the shell adds fails there until it is decided as a page's or a host's.
   The exclusion also leaves out the extension's bundles. `@miragon/board-host` imports
   `@miragon/board-files`, and types only from `@miragon/board-renderer` and `@miragon/modeler-api`;
-  it names no renderer of the suite, no diagram-js, no shell and no React. The rules and the
+  it names no renderer of the suite, no diagram-js, no shell and no React. Its sheet
+  `under-shell.css` reads the shell's classes and size tokens and imports nothing. The rules and the
   preset's `packages-no-shell` hold that sentence but for one part: that the renderer and the
   contract are imported for their types alone is how the code stands, and no rule asks for it.
-  `eslint.config.js` adds `eslint-plugin-react-hooks` for the renderer (`rules-of-hooks` an error,
-  `exhaustive-deps` a warning).
+  `oxlint.config.ts` turns on Oxlint's React rules for the renderer (`rules-of-hooks` an error,
+  `exhaustive-deps` a warning, the React Compiler's rules off).
 - **The owner's open decision: may an app workspace of the board depend on the other modelers'
   renderers?** Not answered by the owner. The tree is built on the plan's recommendation, and the
   lead of the second increment let it stand (L8 under
@@ -280,7 +281,7 @@ imports one.
   `instanceof Y.Map`, and a second React breaks every hook. A host of the published renderer
   dedupes them through its peers, and `test/peer-dependencies.sync.test.ts` holds every pin of the
   board's workspaces inside the peer ranges, as the Wardley Maps renderer's test does. The board's
-  own apps bundle the renderer from source, where no range is read: `test/single-copy.test.ts`
+  own apps bundle the renderer from source, where no range is read: `test/single-copy.sync.test.ts`
   reads the lockfile for one copy each.
 - **Release components.** Eight, in the Business Model Canvas pattern, one per workspace the
   extension or the web app bundles: `board-schema-model`, `board-renderer`, `board-files`,
@@ -320,7 +321,7 @@ imports one.
   `panZoom`, `nodeLookup` with `internals.positionAbsolute` and `measured`, `nodes`, `edges`,
   `domNode`, `width`, `height`, `minZoom`, `maxZoom`, `fitViewQueued`, `connection`,
   `nodesSelectionActive`, `multiSelectionActive` and `addSelectedNodes`. The board was measured on
-  12.12.1, the version pinned. `test/browser/react-flow-internals.browser.test.tsx` names these
+  12.12.1, the version pinned. `test/browser/react-flow-internals.sync.browser.test.tsx` names these
   fifteen fields and holds what the board reads of a connection in progress (`pointer` in px of
   the board's element, `fromHandle.id`, `fromNode.id`, `toHandle`, and `previous.connection` in
   the store update that ends it), so a bump that renames or reshapes one fails there first.
@@ -365,7 +366,7 @@ React component, no React Flow type and no designIQ type crosses the boundary: a
 factory and never React. A host that installs the package from npm shares one copy of React,
 React DOM, React Flow and Yjs with it, the renderer's peers. Whoever hands the package a `Y.Doc`
 must load the same copy of `yjs` as the package: through `liveDocument`, and through every
-exported function of the store and the document (`createBoardStore`, `boardText`,
+exported function of the store and the document (`new BoardStore`, `BoardStore.textOf`,
 `readSnapshot`, `reconcileSnapshot`). A document made with another copy is read as elements
 without attributes, with no error.
 
@@ -387,7 +388,7 @@ const stop = modeler.onContentChanged(() => save(modeler.exportText()));
   no listener and refreshes the text the next gesture is compared with. That holds without
   `liveDocument` too, and it changes an outcome there: after a host wrote into `board.store.doc`
   under another origin, a gesture that writes what that write left is no change
-  (`contract-edges.browser.test.ts` pins it without the option, `live-document.browser.test.ts`
+  (`collaborative.browser.test.tsx` (the edges of the contract) pins it without the option, `collaborative.browser.test.tsx` (the option `liveDocument`)
   with it). A listener that an earlier listener of the same delivery unsubscribed is not called,
   for the change event and for `elements.onSelection`.
 - **`liveDocument`.** The board works on the host's `Y.Doc` in place of one of its own and never
@@ -435,17 +436,19 @@ run again only when designIQ consumes this package. Until then a change of behav
 change nobody measures, so the canvas is a **move**, not a rewrite, and the rule holds for every
 change until the batteries have run against this package.
 
-A line of a moved file may change only for one of seven reasons:
+A line of a moved file may change only for one of eight reasons:
 
 1. An import that cannot exist in the suite (designIQ's packages, the new layout, the `.js`
    specifier).
 2. A TypeScript flag of the suite (`exactOptionalPropertyTypes`: an optional member is
    `x?: T | undefined`; `verbatimModuleSyntax`; `noImplicitOverride`).
-3. The 150 lines per function. A split is an extraction: whole statements move, closure variables
+3. The suite's size limits (complexity 25, 100 lines per function, 500 lines per file). A split
+   is an extraction: whole statements move, closure variables
    become fields of one state object, hooks are called where the code stood. No early return is
-   added, no condition reordered, no comment dropped. Never mark a long function with an ESLint
+   added, no condition reordered, no comment dropped. Never mark a long function with a lint
    directive: the one directive in the packages is the original `no-control-regex` in
-   `canvas/presence-format.ts`.
+   `canvas/presence-format.ts`, with the reason (`-- …`) the suite asks of every directive since
+   Oxlint.
 4. The host interface: what designIQ's hub gave, the board now asks of `host`.
 5. A fix the owner decided on, with a test that fails without it. The fixes of the review are
    these.
@@ -459,6 +462,7 @@ A line of a moved file may change only for one of seven reasons:
    `t.annotate`). The owner named it with `@miragon/modeler-operations` (`packages/operations`, the
    first pull request of S1 of #755), which the rule binds as well until each notation's swap: the
    recipe in that pull request regenerates the copy from designIQ, so a review diffs it to zero.
+8. Every function has an owner (C11 of the suite's [architecture rules](../../docs/architecture/rules.md)). The owner decided that it is done as reason 3, an extraction: whole statements move into methods of a class, `static` where they need no state, closure variables become fields, and a caller calls the method where it called the function. No logic changes, no statement, hook or effect is reordered, no condition changes, no early return is added, no comment is dropped, and the DOM and the timing stay as they are. React components and hooks stay free. It binds `@miragon/modeler-operations` as well: designIQ makes the extraction in its own files first, and the copy recipe copies them again, so the review still diffs the copy to zero.
 
 What may not change in passing: the logic, the order of statements, of hooks and of effects, the
 timing (`flushSync`, the microtask in `destroy()`, the import queue), the DOM (class names, data
@@ -506,7 +510,7 @@ TSX, the stylesheet and the tests are written against these names; they are desi
 - Gone with the move: `data-mount`, `data-notation`, `.board-node__strategy`, and the rules of
   `.board-stub` and `.board-frame`, which nothing writes.
 - Removed after the review, because nothing writes what they select, and kept out by
-  `styles.scope.test.ts`: `.board-toolbar label` (a bench that mounts `ToolbarLead` brings that
+  `index.test.ts` (the scope of the sheets): `.board-toolbar label` (a bench that mounts `ToolbarLead` brings that
   rule in its own sheet), `.react-flow__edge.updating .react-flow__edge-path` (it needs the
   `onReconnect` prop the board does not pass) and `.react-flow__edge-text` (the label of React
   Flow's `BaseEdge`; the board draws its labels in `EdgeLabelRenderer`). Whoever passes
@@ -521,7 +525,7 @@ the host's control in that corner, and `display: none` on
 `.board-toolbar__group[aria-label="Zoom"]` where the host has a zoom control of its own. With both,
 the toolbar starts at the margin, the Zoom group has no box, the Done control keeps its size and
 its place at the start of the toolbar, and the toolbar's top and bottom edge are where they were,
-so the band the arm rules keep free is unchanged. `chrome.browser.test.tsx` holds exactly that,
+so the band the arm rules keep free is unchanged. `toolbar.browser.test.tsx` holds exactly that,
 with the two rules loaded as a style element, and `apps/ide-editor` writes them under `.cd-shell`.
 Nothing else of the toolbar is a host's to restyle, and the Done control is never hidden: it is how
 a person leaves an armed model.
@@ -534,35 +538,35 @@ browser test of the board has to know (synthetic input, the lazy parts, the modu
 the window). Read it before you write a test. Here are the two projects and the rules.
 
 - `npm run board test` (project `unit`, Node) runs `packages/*/test/**/*.test.ts` and
-  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 83 files, 1676 tests. The module
+  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 88 files, 1688 tests. The module
   `vscode`, which exists only inside the editor, resolves there to
   `apps/vscode/test/__mocks__/vscode.ts`: the module a test imports by its path for the control
   surface `vscodeMock`, so a registration of the host and a test's question share one state. The
   sources stay typed against `@types/vscode`.
-  - The schema model and the renderer (21 files, 321 tests): the format, the order keys, the view
+  - The schema model and the renderer (23 files, 321 tests): the format, the order keys, the view
     and the placement (`packages/schema-model/test/`); the store, the actions and the placement
-    they take from the schema model (`placement`: a new group's room, the renderer's `NEW_NODE`),
+    they take from the schema model (`placement`: a new group's room),
     the arm rules, the board file at rest, under a Git merge and under two peers on one live
-    document; and of the canvas side what needs no browser: how the board reads a host
-    (`host-defaults`), the parts of the contract factory (`collaborative-parts`), the end of a
-    board without a canvas (`collaborative-end`), the two sheets (`theme.sync`, `styles.scope`),
-    the reach of the dependency rule (`layers`), the one copy of each shared library
-    (`single-copy`), the peer ranges of the published renderer against every pin of the board
+    document (`board-store`); and of the canvas side what needs no browser: how the board reads a host
+    (`defaults`), the parts of the contract factory (`view`, `elements`, `imports`), the count of
+    the editors a board asked its host for (`board-context`) and the end of a board without a
+    canvas (`collaborative`), the two sheets (`theme.sync`, `index`),
+    the reach of the dependency rule (`layers.sync`), the one copy of each shared library
+    (`single-copy.sync`), the peer ranges of the published renderer against every pin of the board
     (`peer-dependencies.sync`), the third-party notices of the built sheet (`notices`), the arming
-    fixture as a file (`arming-fixture`).
+    fixture as a file (`arming-traces.sync`).
   - The files of `packages/files`, `packages/host`, `apps/editors`, `apps/webapp`,
     `apps/ide-editor` and `apps/vscode` are listed in the documents of those parts, each under
     "Tests of this part" ([The parts and their documents](#the-parts-and-their-documents)).
 - `npm run board test:browser` (project `browser`, Chromium, a window of 1280 x 800) runs
   `packages/renderer/test/browser`, `packages/host/test/browser` and `apps/*/test/browser`, each
-  `**/*.test.{ts,tsx}`: 28 files, 1002 tests. React Flow measures its nodes, so nothing of the
+  `**/*.test.{ts,tsx}`, and the test of `commands.realInput` beside it in `test-support`: 29 files, 1002 tests. React Flow measures its nodes, so nothing of the
   canvas runs in jsdom or Node, and no diagram-js renderer mounts there either (Business Model
   Canvas's import throws `activeLayer.getBBox is not a function` under jsdom).
-  - The renderer's fifteen files (668 tests): the arm rules on a bench of fakes (`arming`), the
-    sheet on static markup (`styles`), React Flow's store (`react-flow-internals`), the
-    contract's kit (`conformance`), and boards mounted through the entry (`toolchain`, `canvas`,
-    `canvas-behaviour`, `chrome`, `nodes`, `images`, `overlay-surface`, `hostile-host`,
-    `contract-edges`, `embedded-model`, `live-document`).
+  - The renderer's sixteen files (668 tests): the arm rules on a bench of fakes (`board-arming`), the
+    sheet on static markup (`index`), React Flow's store (`react-flow-internals.sync`), the
+    contract's kit (`conformance`), and boards mounted through the entry (`collaborative`, `canvas-keys`,
+    `board`, `toolbar`, `model-node`, `image-node`, `text-node`, `group-node`, `arrow-edge`, `images`, `overlay-surface`, `defaults`).
   - The files of `packages/host`, `apps/editors`, `apps/ide-editor` and `apps/webapp` are listed
     in the documents of those parts, each under "Tests of this part".
 - Both projects take the other modelers from their sources through
@@ -604,14 +608,14 @@ and `join`.
 **Chromium's ResizeObserver line** ("ResizeObserver loop completed with undelivered
 notifications.") is no error of a page. Every watch of a page's errors leaves out exactly that
 message: `complaintsOf` of the renderer's test support, `window-errors.ts` of `packages/host`,
-`page-errors.ts` of `apps/editors`, the web app's browser file and the e2e spec. The renderer's
+`watchPageErrors` of `apps/editors` (`board-suite-editors/testing`), the web app's browser file and the e2e spec. The renderer's
 test README has what was measured.
 
 **The arming traces.** `test/browser/fixtures/arming-traces.json` was recorded from
 `createBoardArming` while it was still one function, and the split was accepted because the six
-parts give the same bytes. `arming.browser.test.ts` imports the file and compares it itself: no
+parts give the same bytes. `board-arming.browser.test.ts` imports the file and compares it itself: no
 run writes it, not with `-u` either, and without the file the test fails, in the unit project
-too (`arming-fixture.test.ts`). A wanted change of the rules is recorded anew on purpose (the
+too (`arming-traces.sync.test.ts`). A wanted change of the rules is recorded anew on purpose (the
 README says how), and the pull request says which traces moved and why. Three traces were
 recorded anew after the move, because their scripts passed with what their names claim removed;
 the other 70 are the bytes of the move. The traces do not hold everything a caller can see: of
@@ -639,7 +643,7 @@ unfinished: see [Deferred](#deferred). Two of the seven are met in part elsewher
 third block runs the drop case alone, with a drag that is held and dropped (it stays on the list
 because the kit has one `startGesture` for three cases), and one leg of
 `destroy from a listener`, a listener unsubscribed during a delivery, is checked in
-`contract-edges.browser.test.ts`.
+`collaborative.browser.test.tsx` (the edges of the contract).
 
 A skip is pinned with the reason the kit gives, word for word. The list is checked in both
 directions (a skip that is not on it throws, and a listed case that stops skipping fails until
@@ -656,9 +660,54 @@ Chromium may log "ResizeObserver loop completed with undelivered notifications" 
 runs. It failed no test; if a kit case ever reports it as an advisory, that is a flicker with
 this cause (the README has what was measured), never to be answered with a longer skip list.
 
+## Architecture
+
+The board meets every rule of the suite's [architecture rules](../../docs/architecture/rules.md)
+that a tool checks, with no exception: keep it that way. Of the review
+points, three are open: `BoardStore.gesture` and `amend` are public (C3), as they were before
+the store was a class, and the package's tests write a peer's edits through them; the arm rules'
+parts share one open `ArmingState` (below); and `HostPorts` keeps its ports and the calls it
+reported in module-level `WeakMap`s, which `encapsulation/no-module-state` does not look at.
+What it looks like:
+
+- The schema model's data is read-only (`readonly` fields, `Readonly` records). Where the
+  renderer reads a view, `BoardLayout.of(view)` measures the boxes once and answers
+  `groupAround`, `regroup`, `arrowEndAt` and `zAtBottom`; it stays in the renderer's `store/`,
+  since moving placement policy into the schema model needs the owner's word
+  ([the rule of this port](#the-rule-of-this-port-moved-as-measured)).
+- `BoardStore` is a class with its state closed: every gesture the board writes is one of its
+  methods (`addNode`, `addArrow`, `writeDrop`, `writeRemoval`, `writeText`, `writeGroupResize`,
+  …), and so are the changes on no history (`relocate`, `relocateImages`) and its end (`end()`,
+  `ended`). `HostPorts.of(host)` is what the board reads of a host.
+- The renderer's folders stand in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs):
+  host, parts, screen, store and theme ← arming ← runtime ← flow ← edges, gestures and surface ←
+  nodes ← canvas ← collaborative (from `src/index.ts` alone) and testing (the entry
+  `@miragon/board-renderer/testing`). The host package's: binding ← embed ← facade ← host. A
+  folder is used through its `index.ts`; a new folder needs its place in a layer, and
+  `document-half-no-canvas` names it.
+- What the gestures remember between events is one `GestureState` per board on the runtime; the
+  parts of the arm rules at work are classes (`ArmMotion`, `ArmTransitions`, `ZoomGuards`,
+  `ViewportWatch`) whose constructors are the measured bodies, statement for statement. They are
+  the split of one function, so they share one `ArmingState`, the object its closure variables
+  became (reason 3 of [the rule of this port](#the-rule-of-this-port-moved-as-measured)). Giving
+  each field to the part that writes it, behind methods, rewrites the measured logic: it waits
+  for the batteries.
+- The apps reach `apps/editors` by its npm name `board-suite-editors` alone: it is the board's app
+  library (`modelerSuite.appLibraries`, S3). Of the IDE editor the web app and the extension take
+  the main entry only; the sheet that makes one picture of the shell's chrome and the board's
+  toolbar is the host package's `@miragon/board-host/assets/under-shell.css`, which both load
+  by name in the page's order (`webview-rules.sync.test.ts`).
+- No import leaves its workspace by a path (S4): the editors' base takes the canvas mapping as
+  Business Model Canvas's renderer exports it (`./theme/cd-canvas.css`), the browser tests take
+  the page-error watch from `board-suite-editors/testing`, and the host package's tests read the
+  runtime behind a board from the renderer's entry for tests, `@miragon/board-renderer/testing`.
+- Every function has an owner (C11), and no class is a bag of static members alone, `static #private` ones included (`encapsulation/no-static-only-class`): what stood free on module level is a method of the class that uses it, or of an instance that holds what its functions had in common (`new Stretch(start, size).shiftInto(...)`, `new BoxGeometry(box).contains(point)`, `new PresenceFormat(user).label()`, `new ArrowGeometry(source, target).shape(inset)`, `new PathCheck(path).problem()`, `new BoardFile(text).pictures()`), moved statement for statement ([reason 8](#the-rule-of-this-port-moved-as-measured)); a one-line handler or selector of a component stands in that component or hook. Only the entries of a workspace, React components and hooks stand free. A factory that kept its state in closures is a class whose fields are those closures' variables (`ArmRulesAtWork`, `ImportQueue`, `MirroredSelection`, `EditorMount`, `ContentChanges`, `BoardMount`, `TextSessionBinding`, `HostEditor`, `InMemoryBackend`, `BoardApp`, `AppActions`, `VsCodeFilesBackend`, `FileIndexes`, `BoardFileDiagnostics`); a factory over its arguments is an instance that holds them, and its method builds what the factory returned (`new BoardRuntimeFactory(params, parts).create()`, `new ElementsSurface(...).surface()`, `new BoardViewControl(...).control()`, `new ViewChanges(modeler).subscription()`, `new Storages(store).open()`); where a host spreads or detaches its members (a backend, a zoom target, a channel) they are arrow fields, own properties as before. A registry the package shares is one instance (`boardRuntimes`, `boardScreen`, `editorModules`, `noteRendering`, `notices`). The parts of a factory that took one state object first are the instance methods of a class that holds that object (`FilesClient`, `FilesServer` with `NewFiles`, `BpmnSession`). Classes worth knowing: `ArmRulesAtWork` (the arm rules composed), `BoardRuntimeFactory`, `HostPorts` with `HostAnswers`, `Guarded` and `HostPlace` (the calls into an editor and where its element stands), `BoardViewControl`, `ElementsSurface`, `ImportQueue`, `MirroredSelection`, `ContentChanges` and `BoardMount` (the contract factory's parts), `ArrowGeometry` and `ArrowPath`, `DocumentMaps`, `PresenceFormat`; in the apps `BoardView.ofBoard`, `BoardZoom` (the zoom target), `KeptView` (the keeper of a view), `ViewChanges`, `VsCodeFilesBackend`, `FileIndexes`, `RepositoryRoot` (over a root, with the static `find`), `DocumentTexts`, `Storages`, `AppSessions` and `BoardApp`.
+- Sizes: the sources are within complexity 25, 100 lines per function, 500 lines per file and four parameters. Six moved files of the renderer keep a `params` ceiling in `oxlint.config.ts` at the five or six parameters they were measured with (`ArmMotion.run`, the constructors of `ArmTransitions`, `ViewportWatch`, `ZoomGuards` and `ImportQueue`, `HostAnswers.steadyList`): a parameter object would change a moved signature. `HostPlace` holds the flow, node and log of the host it places, so its `at` takes two. A long component hands a run of its hooks to a hook of its own, called where they stood (`useReceivingGroups`, `useLooseArrowEnds`, `useLocalPresence`, `useCanvasChanges`, `useHeldMoves`).
+- Every test has its file (T1): a test is named after the source it tests, one unit and one browser test per file. Where several tests held one file, they are blocks of one test (`collaborative.browser.test.tsx`, `board-store.test.ts`, `model-node.browser.test.tsx`, the VS Code `backend.test.ts` and `boardEditor.test.ts`); the renderer's nodes test is split by node, and the contract factory's parts have tests of their own (`view`, `elements`, `imports`). The sheets' tests are the entry's (`index`), which loads the sheet, and a bundle's test is the test of the entry it builds (`extension`, `main`). A test that holds two things that must agree is a `.sync` test: the dependency rules' reach, the lockfile's one copy, React Flow's store fields, the recorded arming traces, the manifest, the papers, the notices of the extension, the rules read from the sources, the fake VS Code against the real one, the build helpers against the suite they read, the web app's Vite config. A test of a build script is named after the script: `apps/editors/test/aliases.test.ts`, `prebundle.test.ts`, `css-base.test.ts`, `css-scope.test.ts`, `notices.test.ts` and `esbuild.test.ts` (`build/*.mjs`), `apps/webapp/test/build-problems.test.ts` (`scripts/build-problems.mjs`) and `apps/vscode/test/vsix.test.ts` (`scripts/vsix.mjs`).
+
 ## Commands
 
-- `npm run board lint` (ESLint and the type check) · `typecheck` · `build` (the schema model's
+- `npm run board lint` (Oxlint and the type check) · `typecheck` · `build` (the schema model's
   and the renderer's `dist`, then the same type check) · `test` · `depcruise` · `format` ·
   `format:check`. `npm pack --dry-run -w modelers/board/packages/<schema-model|renderer>` after a
   build shows what a release publishes. The type check is a chain: the board's strict
@@ -776,13 +825,14 @@ behaviour comes with a browser test of its own.
 **Kept as measured, against a habit of the suite.** Each looks like a slip and is as measured;
 changing one in passing is a regression nobody would see.
 
-- **Module-level state, one per page.** The notices (`gestures/notices.ts`), the groups that would
-  take a dragged node (`receiving.ts`), the note that opens its editor when it mounts
-  (`edit-request.ts`) and the last place a node was added (`placement.ts`). Two boards on one page
-  share them: the Text button of one opened the note's editor in the other. (`nodeTypes` and
-  `edgeTypes` in `canvas/board.tsx` are module-level for another reason: a new object per render
-  would remount every node. The boards that were destroyed, in `gestures/images.ts`, are kept
-  per board.)
+- **Module-level state, one per page.** The notices (`gestures/notices.ts`): two boards on one
+  page share them. (`nodeTypes` and `edgeTypes` in `canvas/board.tsx` are module-level for
+  another reason: a new object per render would remount every node. The boards that were
+  destroyed, in `gestures/images.ts`, are kept per board.) The groups that would take a dragged
+  node, the note that opens its editor when it mounts and the last place a node was added were
+  module-level as well, until the architecture rules of #728 gave them to one `GestureState` per
+  board (`runtime/gesture-state.ts`): the Text button of one board no longer opens the note's
+  editor in another board on the same document.
 - **Lazy parts.** Every node type, both edge types, the toolbar, the board gestures and the
   presence layer load through `React.lazy` behind `Slot` (an error boundary and a `Suspense`): a
   part that fails shows its error where it would be and nothing else stops. `markdown-it` and
@@ -807,15 +857,17 @@ changing one in passing is a regression nobody would see.
   47 px (the arming follows the real band, the fit does not). React Flow centres the content in
   the whole box and moves it only as far as a side's padding asks, so a wide board stands in the
   middle of the full height and a high one starts right under the band;
-  `collaborative-parts.test.ts` pins both.
-- **The bench seams**, unexported. Dead when the factory mounts the board (it passes no bench and
-  `arm: null`): `BoardBench`, `inputScope: "page"`, `setScreenGeometry`, the URL arm in
+  `view.test.ts` pins both.
+- **The bench seams**, not in the main entry. Dead when the factory mounts the board (it passes
+  no bench and `arm: null`): `BoardBench`, `inputScope: "page"`, the URL arm in
   `BoardArming.watch()` and, in effect, `onBeforeDelete` (`canvas/click-ownership.ts`): it
   refuses a delete only when a key reaches the board while the focus is on `<body>` after a press
   inside the armed editor, which no real key does with `inputScope: "board"`. Kept up by the
   canvas and read by no host: the counters, the log and the registry of the surfaces. designIQ's
   batteries need exactly these hooks; whether the package gets a second entry for them, or they
-  go, is undecided. A test of this package reaches them with `boardRuntimeOf`.
+  go, is undecided. A test reaches them with `boardRuntimeOf` of the entry for tests,
+  `@miragon/board-renderer/testing`, which is published with the package: it hands out the whole
+  `BoardRuntime` (the counters, the log, the gesture state) and is no part of the contract.
 
 **Not built.**
 
@@ -881,7 +933,7 @@ wants its own decision and its own test.
   not selected on the canvas.
 - **`getViewState()`** answers the last view right after `destroy()` and
   `{ x: 0, y: 0, zoom: 1 }` once the canvas is gone (pinned as built in
-  `contract-edges.browser.test.ts`): a host reads the view before it destroys the board.
+  `collaborative.browser.test.tsx` (the edges of the contract)): a host reads the view before it destroys the board.
 - **A resting arrow-key move** is not in `exportText()` and not reported until it is written,
   400 ms after the last key.
 - **An import before `attachTo`** is never fitted.
@@ -925,12 +977,12 @@ wants its own decision and its own test.
 - **Images.** `assetPath` asks for `assets/<name>`, `-2`, `-3` and so on with no bound: a host
   that calls every path in use stops the page. An image whose bytes are on their way shows the
   missing-file figure until `onChange`.
-- **Presence.** `safePresenceLabel` cuts a name at 24 UTF-16 units and can split a surrogate
+- **Presence.** `PresenceFormat`'s `label()` cuts a name at 24 UTF-16 units and can split a surrogate
   pair. A peer's cursor and outline disappear under a node this person selected: React Flow
   raises the selected wrapper to `z-index: 1000`, and `.board-presence` stays at 5.
 - **The ground of a failed editor.** `.board-engine--failed` sets the destructive tint, but
   `.board-engine.board-engine` sets the canvas ground at a higher weight, so a failed editor
-  shows its message on white. A fix is one selector, with a line in `styles.browser.test.ts`.
+  shows its message on white. A fix is one selector, with a line in `index.browser.test.ts`.
 - **The window where the board is meant.** The breakpoint and `60vw` read the window: in a window
   of 1280 px a board of 400 px gets a notice of 560 px, which ends 175 px beyond the board with
   its dismiss button out of reach, and a Done control of 200 px, which makes the toolbar three

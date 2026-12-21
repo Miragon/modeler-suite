@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdits, diffTexts, invert } from "../../src/edit/textEdits.js";
+import { TextEdits } from "../../src/edit/textEdits.js";
 import { BIG_BANK } from "./golden/cases.js";
 
 function mutations(seed: number, text: string): string {
@@ -23,7 +23,7 @@ function mutations(seed: number, text: string): string {
 describe("text edits", () => {
   it("applies non-overlapping edits back to front", () => {
     expect(
-      applyTextEdits("abcdef", [
+      new TextEdits("abcdef").apply([
         { start: 4, end: 6, insert: "XY" },
         { start: 0, end: 1, insert: "" },
         { start: 2, end: 2, insert: "-" },
@@ -33,7 +33,7 @@ describe("text edits", () => {
 
   it("refuses overlapping edits", () => {
     expect(() =>
-      applyTextEdits("abcdef", [
+      new TextEdits("abcdef").apply([
         { start: 0, end: 3, insert: "" },
         { start: 2, end: 4, insert: "" },
       ]),
@@ -43,7 +43,7 @@ describe("text edits", () => {
   it("diffs a one-token change as one small edit", () => {
     const before = 'a = person "Alice"\nb = person "Bob"\n';
     const after = 'a = person "Alicia"\nb = person "Bob"\n';
-    expect(diffTexts(before, after).edits).toEqual([{ start: 16, end: 17, insert: "ia" }]);
+    expect(new TextEdits(before).diff(after).edits).toEqual([{ start: 16, end: 17, insert: "ia" }]);
   });
 
   it("keeps the hunks of edits far apart separate", () => {
@@ -54,20 +54,20 @@ describe("text edits", () => {
         "autoLayout\n        }\n\n        systemcontext",
         "autoLayout lr\n        }\n\n        systemcontext",
       );
-    expect(diffTexts(before, after).edits).toHaveLength(2);
+    expect(new TextEdits(before).diff(after).edits).toHaveLength(2);
   });
 
   it("round-trips seeded mutations exactly, inverse included", () => {
     for (let seed = 1; seed <= 300; seed += 1) {
       const after = mutations(seed, BIG_BANK);
-      const { edits, inverse } = diffTexts(BIG_BANK, after);
-      expect(applyTextEdits(BIG_BANK, edits)).toBe(after);
-      expect(applyTextEdits(after, inverse)).toBe(BIG_BANK);
-      expect(invert(BIG_BANK, edits)).toEqual(inverse);
+      const { edits, inverse } = new TextEdits(BIG_BANK).diff(after);
+      expect(new TextEdits(BIG_BANK).apply(edits)).toBe(after);
+      expect(new TextEdits(after).apply(inverse)).toBe(BIG_BANK);
+      expect(new TextEdits(BIG_BANK).invert(edits)).toEqual(inverse);
     }
   });
 
   it("has nothing to do for equal texts", () => {
-    expect(diffTexts(BIG_BANK, BIG_BANK)).toEqual({ edits: [], inverse: [] });
+    expect(new TextEdits(BIG_BANK).diff(BIG_BANK)).toEqual({ edits: [], inverse: [] });
   });
 });

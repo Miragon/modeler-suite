@@ -2,12 +2,17 @@ import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { SAMPLE_DOCUMENT, serializeDocumentText } from "@miragon/context-maps-schema-model";
-import { THEMES } from "../../apps/webapp/src/themes.js";
+import { serializeDocumentText, parseDocumentText } from "@miragon/context-maps-schema-model";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 import { mapLink, waitForApp } from "./support/app.js";
 import { contextNameEditor } from "./support/label-editor.js";
 import { MAP_WITH_FINDINGS } from "./support/maps.js";
 import { contextMapShortcutsDialog } from "./support/shortcuts-dialog.js";
+
+/** The bundled example, as a host reads it from the notation. */
+const sampleReading = parseDocumentText(contextMapsNotation.exampleText);
+if (!sampleReading.ok) throw new Error(sampleReading.error);
+const SAMPLE_DOCUMENT = sampleReading.document;
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
 const listing = parseWebListing(
@@ -50,7 +55,7 @@ test.describe("web app: shell conformance", () => {
     {
       host: "web",
       listing,
-      themes: THEMES,
+      themes: contextMapsNotation.themes,
       // A first visit to the example, with the system's appearance the kit emulated.
       async open(page, { size, document: documentKey }) {
         if (!freshPages.has(page)) {

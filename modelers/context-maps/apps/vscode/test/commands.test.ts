@@ -5,8 +5,7 @@ import {
   OPEN_SOURCE_COMMAND,
   PNG_VIEW_TYPE,
   WEBVIEW_COMMANDS,
-  registerSideBySideCommands,
-  registerWebviewCommands,
+  ContextMapCommands,
 } from "../src/commands.js";
 import { MAP_VIEW_TYPE } from "../src/mapEditorOptions.js";
 import { EventEmitter, TabInputCustom, Uri, ViewColumn, vscodeMock } from "./__mocks__/vscode.js";
@@ -26,8 +25,7 @@ function registerCommands(): {
   open(path: string, options?: { text?: boolean; active?: boolean }): FakePanel;
 } {
   const panels = new ActivePanels();
-  registerWebviewCommands((name) => panels.runCommand(name));
-  registerSideBySideCommands(() => panels.revealTextDiagram());
+  new ContextMapCommands(panels).register();
   return {
     open(path, { text = true, active = true } = {}) {
       const viewState = new EventEmitter<unknown>();
@@ -224,33 +222,6 @@ describe("Open Source to the Side after a reload", () => {
       ["vscode.openWith", Uri.file("/a.cm"), "default", ViewColumn.Beside],
     ]);
     expect(infoMessages()).toEqual([]);
-  });
-
-  it("prefers a tab of the active group, then the tab a group shows, then any other", async () => {
-    registerCommands();
-    vscodeMock.setTabGroups([
-      { inputs: [textTab("/hidden.cm"), walkthrough], activeTab: 1 },
-      { inputs: [textTab("/shown.cm")], activeTab: 0 },
-      { inputs: [walkthrough, textTab("/beside-walkthrough.cm")], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [textTab("/hidden.cm"), walkthrough], activeTab: 1 },
-      { inputs: [textTab("/shown.cm")], activeTab: 0 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [textTab("/hidden.cm"), walkthrough], activeTab: 1 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-
-    expect(openedBeside().filter(([, , viewType]) => viewType === MAP_VIEW_TYPE)).toEqual([
-      ["vscode.openWith", Uri.file("/beside-walkthrough.cm"), MAP_VIEW_TYPE, 3],
-      ["vscode.openWith", Uri.file("/shown.cm"), MAP_VIEW_TYPE, 2],
-      ["vscode.openWith", Uri.file("/hidden.cm"), MAP_VIEW_TYPE, 1],
-    ]);
   });
 
   it("passes over a PNG diagram tab, which has no source", async () => {

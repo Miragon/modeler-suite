@@ -1,6 +1,6 @@
 import type { Bounds } from "../core/index.js";
 import type { ShellHandle } from "../dom/index.js";
-import { shellServiceOf } from "./service.js";
+import { ShellDiagramService } from "./service.js";
 import type { DiagramEventListener, EventBusLike, InjectorLike } from "./types.js";
 import { DiagramViewport, type Viewport } from "./viewport.js";
 
@@ -54,49 +54,34 @@ export interface DiagramJsConnection {
 /** After the viewport's own listeners, so its content state is fresh when the hint reads it. */
 const HINT_SYNC_PRIORITY = 500;
 
-/** The host's `contentBounds`, else the contract's; throws when neither is there. */
-function contentBoundsOf(options: ConnectOptions): () => Bounds | undefined {
-  if (options.contentBounds) return () => options.contentBounds?.();
-  const { modeler } = options;
-  if (typeof modeler?.contentBounds === "function") return () => modeler.contentBounds?.();
-  throw new Error(
-    "@miragon/modeler-shell: connectDiagramJs needs the content bounds: pass options.contentBounds, or options.modeler with contentBounds() (@miragon/modeler-api 1.3)",
-  );
-}
-
 /**
- * Calls `settled` once no font is loading any more and two frames have passed since: the frame
- * that lays out text in the loaded fonts reports the new sizes to every `ResizeObserver` before
- * the second one starts. Returns the function that cancels it.
+ * What the connection reads of the content in its options: the bounds the viewport fits to and
+ * whether the file is empty.
  */
-function whenFontsSettle(fonts: FontFaceSet, settled: () => void): () => void {
-  let cancelled = false;
-  let frame: number | undefined;
-  const afterTwoFrames = (then: () => void): void => {
-    frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        then();
-      });
-    });
-  };
-  const waitForFonts = (): void => {
-    void fonts.ready.then(() => {
-      if (cancelled) return;
-      afterTwoFrames(() => {
-        if (fonts.status === "loading") waitForFonts();
-        else settled();
-      });
-    });
-  };
-  waitForFonts();
-  return () => {
-    cancelled = true;
-    if (frame !== undefined) cancelAnimationFrame(frame);
-  };
+class ContentOptions {
+  constructor(private readonly options: ConnectOptions) {}
+
+  /** The host's `contentBounds`, else the contract's; throws when neither is there. */
+  bounds(): () => Bounds | undefined {
+    const options = this.options;
+    if (options.contentBounds) return () => options.contentBounds?.();
+    const { modeler } = options;
+    if (typeof modeler?.contentBounds === "function") return () => modeler.contentBounds?.();
+    throw new Error(
+      "@miragon/modeler-shell: connectDiagramJs needs the content bounds: pass options.contentBounds, or options.modeler with contentBounds() (@miragon/modeler-api 1.3)",
+    );
+  }
+
+  /** The host's `isEmpty`, else whether the viewport finds nothing to fit. */
+  isEmpty(viewport: Viewport): () => boolean {
+    const options = this.options;
+    return options.isEmpty ? () => options.isEmpty?.() === true : () => !viewport.canFit();
+  }
 }
 
 /**
+ * Fits the canvas again once the legend's fonts settle.
+ *
  * The legend that is open at the start can be measured by the first fit before its font has
  * loaded; the card then settles a pixel or two wider or narrower (Context Maps: about 1.6px) and
  * the content would sit that much off the free rectangle's centre. Until the fonts have loaded, a
@@ -104,36 +89,73 @@ function whenFontsSettle(fonts: FontFaceSet, settled: () => void): () => void {
  * the content bounds are still the fit's and no other inset has changed since. The watch ends after
  * that fit, once the fonts have loaded and the card's size since has been reported, when the legend
  * closes, once the user zooms or pans, and with the connection: every later change keeps the view
- * (guide §5.9). Returns the function that ends it.
+ * (guide §5.9).
  */
-function refitWhenLegendSettles(shell: ShellHandle, viewport: DiagramViewport): () => void {
-  const legend = shell.legend;
-  const fonts = legend?.element.ownerDocument.fonts;
-  if (
-    !legend?.isOpen() ||
-    !fonts ||
-    typeof ResizeObserver !== "function" ||
-    typeof requestAnimationFrame !== "function"
-  ) {
-    return () => undefined;
+class LegendRefit {
+  #stopped = false;
+  #frame: number | undefined;
+  #observer: ResizeObserver | undefined;
+  #unsubscribe: (() => void) | undefined;
+
+  constructor(
+    private readonly shell: ShellHandle,
+    private readonly viewport: DiagramViewport,
+  ) {}
+
+  /** Starts the watch; returns the function that ends it. */
+  start(): () => void {
+    const legend = this.shell.legend;
+    const fonts = legend?.element.ownerDocument.fonts;
+    if (
+      !legend?.isOpen() ||
+      !fonts ||
+      typeof ResizeObserver !== "function" ||
+      typeof requestAnimationFrame !== "function"
+    ) {
+      return () => undefined;
+    }
+    this.#observer = new ResizeObserver(() => {
+      if (!legend.isOpen() || this.viewport.refitIfOnlyInsetChanged("left")) this.stop();
+    });
+    this.#unsubscribe = this.viewport.onChange(() => {
+      if (!this.viewport.isAutomatic()) this.stop();
+    });
+    this.#stopWhenFontsSettle(fonts);
+    this.#observer.observe(legend.element);
+    return () => this.stop();
   }
-  let stopped = false;
-  const observer = new ResizeObserver(() => {
-    if (!legend.isOpen() || viewport.refitIfOnlyInsetChanged("left")) stop();
-  });
-  const unsubscribe = viewport.onChange(() => {
-    if (!viewport.isAutomatic()) stop();
-  });
-  const cancelFontWait = whenFontsSettle(fonts, stop);
-  function stop(): void {
-    if (stopped) return;
-    stopped = true;
-    observer.disconnect();
-    unsubscribe();
-    cancelFontWait();
+
+  stop(): void {
+    if (this.#stopped) return;
+    this.#stopped = true;
+    this.#observer?.disconnect();
+    this.#unsubscribe?.();
+    if (this.#frame !== undefined) cancelAnimationFrame(this.#frame);
   }
-  observer.observe(legend.element);
-  return stop;
+
+  /**
+   * Stops once no font is loading any more and two frames have passed since: the frame that lays
+   * out text in the loaded fonts reports the new sizes to every `ResizeObserver` before the second
+   * one starts.
+   */
+  #stopWhenFontsSettle(fonts: FontFaceSet): void {
+    void fonts.ready.then(() => {
+      if (this.#stopped) return;
+      this.#afterTwoFrames(() => {
+        if (fonts.status === "loading") this.#stopWhenFontsSettle(fonts);
+        else this.stop();
+      });
+    });
+  }
+
+  #afterTwoFrames(then: () => void): void {
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = requestAnimationFrame(() => {
+        this.#frame = undefined;
+        then();
+      });
+    });
+  }
 }
 
 /**
@@ -151,8 +173,9 @@ export function connectDiagramJs(
   diagram: InjectorLike,
   options: ConnectOptions,
 ): DiagramJsConnection {
-  const service = shellServiceOf(diagram);
-  const contentBounds = contentBoundsOf(options);
+  const service = ShellDiagramService.of(diagram);
+  const content = new ContentOptions(options);
+  const contentBounds = content.bounds();
   const eventBus = diagram.get<EventBusLike>("eventBus");
   const prefersReducedMotion = options.prefersReducedMotion?.bind(options);
   const viewport = new DiagramViewport(diagram, {
@@ -168,10 +191,10 @@ export function connectDiagramJs(
   // The shell has moved the canvas element into its slot; diagram-js caches the old size.
   viewport.resized();
 
-  const isEmpty = options.isEmpty ? () => options.isEmpty?.() === true : () => !viewport.canFit();
+  const isEmpty = content.isEmpty(viewport);
   const syncHint: DiagramEventListener = () => shell.setEmptyHint(isEmpty());
   eventBus.on(["import.done", "elements.changed"], HINT_SYNC_PRIORITY, syncHint);
-  const stopLegendWatch = refitWhenLegendSettles(shell, viewport);
+  const stopLegendWatch = new LegendRefit(shell, viewport).start();
 
   let destroyed = false;
   const destroy = (): void => {

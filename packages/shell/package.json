@@ -110,6 +110,16 @@
         "default": "./dist/export.cjs"
       }
     },
+    "./web": {
+      "import": {
+        "types": "./dist/web.d.ts",
+        "default": "./dist/web.js"
+      },
+      "require": {
+        "types": "./dist/web.d.cts",
+        "default": "./dist/web.cjs"
+      }
+    },
     "./testing": {
       "import": {
         "types": "./dist/testing.d.ts",
@@ -209,6 +219,9 @@
       "export": [
         "./dist/export.d.ts"
       ],
+      "web": [
+        "./dist/web.d.ts"
+      ],
       "testing": [
         "./dist/testing.d.ts"
       ],
@@ -250,14 +263,15 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsup",
-    "lint": "eslint .",
+    "build": "tsup && tsc -p tsconfig.build.json && node ../../tooling/cjs-declarations.mjs",
+    "lint": "oxlint --type-aware --deny-warnings && npm run depcruise",
     "publint": "publint",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json && tsc -p demo/tsconfig.json",
     "test": "vitest run --project=node --project=dom",
     "test:browser": "vitest run --project=browser*",
     "test:e2e": "playwright test",
-    "demo": "vite --config demo/vite.config.ts"
+    "demo": "vite --config demo/vite.config.ts",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs"
   },
   "peerDependencies": {
     "@vscode/test-electron": "^3.1.0",
@@ -279,6 +293,7 @@
     "@types/vscode": "1.96.0",
     "@vscode/test-electron": "3.1.0",
     "diagram-js": "15.30.1",
+    "didi": "12.0.0",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
     "playwright-core": "1.65.2",

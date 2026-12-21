@@ -13,12 +13,12 @@ import { absoluteBoxes, parseBoardText } from "@miragon/board-schema-model";
 import type { Insets, ShellHandle, ShellMessageOverrides, Theme } from "@miragon/modeler-shell";
 import type { IdeDocument, IdeEditorHost } from "@miragon/modeler-shell/ide";
 
-import { createFirstFit } from "./first-fit.js";
-import { createBoardLock } from "./invalid.js";
-import { BOARD_VIEW_KEY, keepView, type KeptState } from "./kept-view.js";
-import { boardShortcuts, type PictureGestures } from "./shortcuts.js";
-import { viewChanges } from "./view-events.js";
-import { boardZoomTarget } from "./zoom-target.js";
+import { FirstFits } from "./first-fit.js";
+import { BoardLocks } from "./invalid.js";
+import { BOARD_VIEW_KEY, KeptView, type KeptState } from "./kept-view.js";
+import { BoardShortcuts, type PictureGestures } from "./shortcuts.js";
+import { ViewChanges } from "./view-events.js";
+import { BoardZoom } from "./zoom-target.js";
 
 /**
  * The place the editor is mounted in, as far as the editor asks it. The shell's `IdeEditorHost`
@@ -89,8 +89,67 @@ const MESSAGES: ShellMessageOverrides = {
     `This file isn't a valid ${name} right now. The board shows the last valid version and is read-only until you fix the text.`,
 };
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/**
+ * What a board editor sets up for its host: the shell with the board's own help, and the board
+ * with the host of its files.
+ */
+class BoardEditorSetup {
+  constructor(
+    private readonly host: BoardEditorHost,
+    private readonly options: BoardEditorOptions,
+  ) {}
+
+  mountShell(root: HTMLElement): ShellHandle {
+    const { host, options } = this;
+    const shell: ShellHandle = host.mountShell(root, {
+      themes: THEMES,
+      messages: MESSAGES,
+      // no example to insert: an empty board has its toolbar
+      emptyHint: {},
+      menu: {
+        help: [
+          {
+            kind: "dialog",
+            id: "keyboard-shortcuts",
+            label: "Keyboard shortcuts…",
+            icon: "keyboard",
+            onSelect: () =>
+              void shell.showShortcutsDialog(
+                new BoardShortcuts(shell).groups({
+                  fileKeys: options.fileKeys === true,
+                  pictures: options.pictures,
+                }),
+              ),
+          },
+        ],
+      },
+    });
+    return shell;
+  }
+
+  createBoard(insets: () => Insets): {
+    filesHost: ReturnType<typeof createFilesHost> | undefined;
+    modeler: CollaborativeBoard;
+  } {
+    const { host, options } = this;
+    const filesHost = options.files
+      ? createFilesHost({
+          files: options.files,
+          editors: options.editors,
+          containHistoryKeys: options.containHistoryKeys,
+          invalidText: options.invalidText,
+        })
+      : undefined;
+    const modeler = createCollaborativeModeler({
+      host: filesHost,
+      undoRedoKeys: host.canvasOwnsHistory,
+      // The first view is the app's (first-fit.ts), and every later one the person's.
+      fitOnImport: false,
+      freeArea: { insets },
+    });
+    return { filesHost, modeler };
+  }
+}
 
 /**
  * Mounts the shell through the host, the board in the shell's canvas slot and the document
@@ -104,64 +163,29 @@ export async function mountBoardEditor(
   const root = options.root === undefined ? document.getElementById("app") : options.root;
   if (!root) throw new Error("board-ide-editor: the editor HTML has no #app root");
 
-  const shell: ShellHandle = host.mountShell(root, {
-    themes: THEMES,
-    messages: MESSAGES,
-    // no example to insert: an empty board has its toolbar
-    emptyHint: {},
-    menu: {
-      help: [
-        {
-          kind: "dialog",
-          id: "keyboard-shortcuts",
-          label: "Keyboard shortcuts…",
-          icon: "keyboard",
-          onSelect: () =>
-            void shell.showShortcutsDialog(
-              boardShortcuts(shell, {
-                fileKeys: options.fileKeys === true,
-                pictures: options.pictures,
-              }),
-            ),
-        },
-      ],
-    },
-  });
+  const setup = new BoardEditorSetup(host, options);
+  const shell = setup.mountShell(root);
   const slot = shell.canvas;
   const insets = (): Insets => shell.fitInsets();
 
-  const filesHost = options.files
-    ? createFilesHost({
-        files: options.files,
-        editors: options.editors,
-        containHistoryKeys: options.containHistoryKeys,
-        invalidText: options.invalidText,
-      })
-    : undefined;
-  const modeler = createCollaborativeModeler({
-    host: filesHost,
-    undoRedoKeys: host.canvasOwnsHistory,
-    // The first view is the app's (first-fit.ts), and every later one the person's.
-    fitOnImport: false,
-    freeArea: { insets },
-  });
+  const { filesHost, modeler } = setup.createBoard(insets);
   modeler.attachTo(slot);
   // A model node follows its file through its own editor. An image node has none: the host
   // package writes its new path into the board that shows it, which is this one.
   const stopFollowing = options.files ? followMoves(modeler, options.files) : undefined;
 
-  const lock = createBoardLock(shell);
+  const lock = new BoardLocks(shell).create();
   // One watch of the view for the zoom panel and for the view the host keeps.
-  const onView = viewChanges(modeler);
+  const onView = new ViewChanges(modeler).subscription();
   const kept = host.state;
-  const keeper = kept ? keepView({ modeler, place: kept, onView }) : undefined;
-  const firstFit = createFirstFit(modeler, slot, insets, {
+  const keeper = kept ? new KeptView({ modeler, place: kept, onView }) : undefined;
+  const firstFit = new FirstFits(modeler, slot, insets, {
     kept: () => kept?.read(BOARD_VIEW_KEY),
     // each node by its own box: a view between nodes that lie far apart shows none of them
     boxes: () => [...absoluteBoxes(modeler.board.store.getSnapshot()).values()],
     shown: () => keeper?.start(),
-  });
-  const target = boardZoomTarget({
+  }).create();
+  const target = new BoardZoom({
     modeler,
     slot,
     insets,
@@ -185,7 +209,9 @@ export async function mountBoardEditor(
       } catch (error) {
         if (destroyed) return false;
         const parsed = parseBoardText(text);
-        lock.refused(parsed.ok ? messageOf(error) : parsed.reason);
+        lock.refused(
+          parsed.ok ? (error instanceof Error ? error.message : String(error)) : parsed.reason,
+        );
         showEmptyHint();
         return false;
       }

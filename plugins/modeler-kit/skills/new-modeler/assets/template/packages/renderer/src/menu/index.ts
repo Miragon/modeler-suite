@@ -7,7 +7,7 @@ export type {
   DiagramMenuDialog,
   DiagramMenuIcon,
 } from './menu.js';
-export { commandKeyLabel, diagramShortcuts } from './shortcuts.js';
+export { diagramShortcuts } from './shortcuts.js';
 export type {
   DiagramShortcutsOptions,
   ShortcutGroup,

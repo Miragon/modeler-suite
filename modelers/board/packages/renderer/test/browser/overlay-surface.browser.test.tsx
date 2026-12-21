@@ -6,16 +6,20 @@
 import { attachedHost } from "@miragon/modeler-api/conformance";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Viewport } from "../../src/arming/types.js";
-import type { BoardHost, EmbeddedEditor } from "../../src/host/types.js";
-import { type CollaborativeBoard, createCollaborativeModeler } from "../../src/index.js";
-import { addNode, NEW_NODE, writeRemoval } from "../../src/store/actions.js";
-import { elementsOf } from "../../src/store/document.js";
+import {
+  type BoardHost,
+  type CollaborativeBoard,
+  createCollaborativeModeler,
+  type EmbeddedEditor,
+  type Viewport,
+} from "../../src/index.js";
+import { DocumentMaps } from "../../src/store/index.js";
 import { BOARD_B, BOARD_EMPTY, MODEL_PATH } from "../support/board-texts.js";
 import { complaintsOf } from "../support/console-complaints.js";
 import { type MountedBoard, mountBoard } from "../support/mount-board.js";
 import { doubleClick } from "../support/pointer.js";
 import { createTestHost, type TestHost, type TestHostSeed } from "../support/test-host.js";
+import { NEW_NODE } from "@miragon/board-schema-model";
 
 const NODE = "n_order";
 const ARROW = "e_remark_to_order";
@@ -383,7 +387,7 @@ describe("the end of an editor", () => {
   it("destroys the editor once and removes its element when the node is removed", async () => {
     const { board, host, seen, engine } = await mountModel();
 
-    writeRemoval(board.modeler.board.store, [NODE], [ARROW]);
+    board.modeler.board.store.writeRemoval([NODE], [ARROW]);
     await expect.poll(() => host.events.at(-1)).toEqual({ event: "destroy", ...EDITOR });
     await board.settle();
     expect(destroys(host)).toBe(1);
@@ -434,14 +438,14 @@ describe("the end of an editor", () => {
   });
 
   const removals: ReadonlyArray<[string, (board: MountedBoard) => unknown]> = [
-    ["the person", (board) => writeRemoval(board.modeler.board.store, [NODE], [ARROW])],
+    ["the person", (board) => board.modeler.board.store.writeRemoval([NODE], [ARROW])],
     [
       "a peer",
       ({ modeler }) => {
         const { doc } = modeler.board.store;
         doc.transact(() => {
-          elementsOf(doc).delete(ARROW);
-          elementsOf(doc).delete(NODE);
+          new DocumentMaps(doc).elements().delete(ARROW);
+          new DocumentMaps(doc).elements().delete(NODE);
         }, "a peer");
       },
     ],
@@ -493,7 +497,7 @@ describe("the end of an editor", () => {
     const { board, host, seen, layer } = model;
     await arm(model);
 
-    writeRemoval(board.modeler.board.store, [NODE], [ARROW]);
+    board.modeler.board.store.writeRemoval([NODE], [ARROW]);
     await expect.poll(() => host.events.at(-1)).toEqual({ event: "destroy", ...EDITOR });
     board.modeler.board.undo();
     await expect.poll(() => host.events.at(-1)).toEqual({ event: "open", ...EDITOR });
@@ -526,7 +530,7 @@ describe("the end of an editor", () => {
     const board = await mount(BOARD_B, { host });
     expect(calls).toEqual(["open"]);
 
-    writeRemoval(board.modeler.board.store, [NODE], [ARROW]);
+    board.modeler.board.store.writeRemoval([NODE], [ARROW]);
     await expect.poll(() => engine?.isConnected).toBe(false);
     const handOver = present(arrive, "pending editor");
     handOver({
@@ -562,8 +566,7 @@ describe("the end of the board", () => {
   it("settles after every editor of the board was destroyed, an armed one released first", async () => {
     const model = await mountModel();
     const { board, host } = model;
-    const second = addNode(
-      board.modeler.board.store,
+    const second = board.modeler.board.store.addNode(
       { type: "model", file: SECOND_PATH, ...NEW_NODE.model },
       { x: 400, y: 1400 },
     );

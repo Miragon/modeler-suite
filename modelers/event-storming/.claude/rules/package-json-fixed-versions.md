@@ -6,7 +6,7 @@ paths:
 # Always use fixed dependency versions
 
 Never use version ranges (`^`, `~`, `>=`, `*`) in `package.json`.
-Always pin to an exact version (e.g. `"eslint": "9.39.4"`).
+Always pin to an exact version (e.g. `"oxlint": "1.97.0"`).
 
 This applies to `dependencies` and `devDependencies`, including internal
 `@miragon/event-storming-*` workspace deps, which pin to the referenced package's **current

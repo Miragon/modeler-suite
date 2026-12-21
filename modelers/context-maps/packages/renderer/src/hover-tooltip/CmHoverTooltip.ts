@@ -1,16 +1,8 @@
-/**
- * A fast hover tooltip for the map's own data (the native SVG <title> waits about 1.5s): a
- * context's description and team, a relationship's pattern, label, description and technology.
- * What the notation itself means lives in the legend. One element inside the canvas container, so
- * it never covers the chrome around the canvas, and it follows the pointer while it rests on an
- * element.
- */
-
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import { RELATIONSHIP_PATTERN_SPECS } from "@miragon/context-maps-schema-model";
 import type { RelationshipPatternSpec } from "@miragon/context-maps-schema-model";
-import { isCmContext, isCmRelationship } from "../model/di-types.js";
+import { isCmContext, isCmRelationship } from "../model/index.js";
 
 interface HoverTip {
   title: string;
@@ -42,6 +34,10 @@ export function hoverTipFor(element: unknown): HoverTip | null {
   return null;
 }
 
+/**
+ * A fast hover tooltip for the map's own data (the native <title> waits about 1.5s), inside the
+ * canvas container, so it never covers the chrome.
+ */
 export default class CmHoverTooltip {
   static $inject = ["eventBus", "canvas"];
 

@@ -11,6 +11,7 @@ export default defineConfig([
       "vscode-webview": "src/vscode-webview.ts",
       "orca-webview": "src/orca-webview.ts",
       export: "src/export.ts",
+      web: "src/web.ts",
       testing: "src/testing.ts",
       "testing-vscode-stub": "src/testing-vscode-stub.ts",
       "testing-orca-stub": "src/testing-orca-stub.ts",
@@ -20,7 +21,6 @@ export default defineConfig([
       "testing-orca-editor-bundle": "src/testing-orca-editor-bundle.ts",
     },
     format: ["esm", "cjs"],
-    dts: true,
     sourcemap: true,
     // openWebviewBundle finds the stub's script next to itself through import.meta.url, in CJS too
     shims: true,

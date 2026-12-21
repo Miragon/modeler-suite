@@ -9,25 +9,25 @@
  * were recorded from `createBoardArming` while it was one function, and a split that changes what
  * the rules do changes a trace.
  */
-import type {
-  ArmBy,
-  ArmCounters,
-  ArmingHost,
-  ArmPolicy,
-  ArmState,
-  ArmTransition,
-  BoardArming,
-  FlowStore,
-} from "../../src/arming/arming-api.js";
-import { createBoardArming } from "../../src/arming/board-arming.js";
-import type { ArmedZoom, ArmReturn, ArmZoom, Viewport } from "../../src/arming/types.js";
+import {
+  type ArmBy,
+  type ArmCounters,
+  type ArmingHost,
+  type ArmPolicy,
+  type ArmState,
+  type ArmTransition,
+  type BoardArming,
+  ArmRulesAtWork,
+  type FlowStore,
+} from "../../src/arming/index.js";
+import type { ArmedZoom, ArmReturn, ArmZoom, Viewport } from "../../src/index.js";
 
 // ── what a trace holds ──
 
 export type Call =
   { call: "setViewport"; to: Viewport } | { call: "setArmedId"; nodeId: string | null };
 
-export interface Step {
+interface Step {
   /** what the script did, numbered from 1 */
   step: string;
   /** the stepped clock when it was done, ms */
@@ -85,13 +85,13 @@ interface BenchNode {
   model: boolean;
 }
 
-export const ORDER = "n_order";
-export const INVOICE = "n_invoice";
+const ORDER = "n_order";
+const INVOICE = "n_invoice";
 /** longer than the board's box on both axes */
-export const LONG = "n_long";
-export const UNMEASURED = "n_unmeasured";
+const LONG = "n_long";
+const UNMEASURED = "n_unmeasured";
 /** a note: on the board, and no model */
-export const NOTE = "n_note";
+const NOTE = "n_note";
 
 const NODES: readonly BenchNode[] = [
   { id: ORDER, x: 100, y: 120, size: { width: 400, height: 300 }, model: true },
@@ -101,7 +101,7 @@ const NODES: readonly BenchNode[] = [
   { id: NOTE, x: 600, y: 60, size: { width: 200, height: 120 }, model: false },
 ];
 
-export type Target =
+type Target =
   | "the pane"
   | "the toolbar"
   | "the armed node's body"
@@ -111,7 +111,7 @@ export type Target =
   | "a button beside the board"
   | "a text field beside the board";
 
-export interface BoardSetup {
+interface BoardSetup {
   /** where the board stands when the script begins; default START */
   viewport?: Viewport | undefined;
   /** the rules whoever mounted the board gave; the others are the default (exact1, disarm, stay) */
@@ -140,7 +140,7 @@ export interface BoardSetup {
 }
 
 /** what a script does to the board; every call is one step of the trace */
-export interface Bench {
+interface Bench {
   /** the board's `arm`: a node through its rules, or null for a disarm */
   arm(nodeId: string | null, by?: ArmBy): Promise<void>;
   beforeZoom(changes: boolean): Promise<void>;
@@ -589,7 +589,7 @@ export type MoveEnd =
   | "gone";
 
 /** what a scenario claims, written by hand: the test holds the trace against it */
-export interface Expected {
+interface Expected {
   /** the node that is armed when the script is through */
   armed: string | null;
   /** how each move ended, in order */
@@ -666,7 +666,7 @@ export async function runScenario(scenario: Scenario): Promise<Trace> {
     );
     const host = createHost(setup, dom, record);
 
-    const arming = createBoardArming(host, flow.store);
+    const { arming } = new ArmRulesAtWork(host, flow.store);
     // in the board's order: the provider's layout effect watches, then the canvas attaches the guards
     const undoWatch = once(arming.watch());
     undos.push(undoWatch);
@@ -788,15 +788,15 @@ export function traceText(traces: readonly Trace[]): string {
 // ── the scenarios ──
 
 /** where every scenario begins unless it says otherwise: zoomed out, n_order in the upper left */
-export const START: Viewport = { x: 20, y: 30, zoom: 0.5 };
+const START: Viewport = { x: 20, y: 30, zoom: 0.5 };
 /**
  * Where n_order is armed coming from START: zoom 1 about its centre puts its corner at -30, 15,
  * outside the box under the toolbar's band (24 to 776 across, 76 to 576 down), so the least shift
  * brings it to 24, 76.
  */
-export const AT_ORDER: Viewport = { x: -76, y: -44, zoom: 1 };
+const AT_ORDER: Viewport = { x: -76, y: -44, zoom: 1 };
 /** where n_invoice is armed coming from the upper left: its far corner at the box's, 776, 576 */
-export const AT_INVOICE: Viewport = { x: -444, y: -364, zoom: 1 };
+const AT_INVOICE: Viewport = { x: -444, y: -364, zoom: 1 };
 /** n_order right of the box at zoom 1: arming is a pan to the left */
 const RIGHT_OF_THE_BOX: Viewport = { x: 500, y: 100, zoom: 1 };
 /** n_order inside the box once the zoom is 1, about whichever anchor: nothing shifts it */

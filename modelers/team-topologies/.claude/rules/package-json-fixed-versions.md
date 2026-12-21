@@ -6,7 +6,7 @@ paths:
 # Always use fixed dependency versions
 
 Never use version ranges (`^`, `~`, `>=`, `*`) in `dependencies` or `devDependencies`.
-Always pin to an exact version (e.g. `"eslint": "9.17.0"`).
+Always pin to an exact version (e.g. `"oxlint": "1.97.0"`).
 
 This applies to `dependencies` and `devDependencies`, including internal
 `@miragon/team-topologies-*` workspace deps, which pin the current version of that workspace (not

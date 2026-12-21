@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
   ariaKeyShortcutsFromLabel,
-  commandKeyLabel as shellCommandKeyLabel,
+  commandKeyLabel,
   defaultMessages,
   formatPercent,
   openShellDialog,
@@ -18,19 +18,20 @@ import { isChromeShortcutRow, withChromeShortcuts } from "@miragon/modeler-shell
 import {
   c4Menu,
   c4Shortcuts,
-  commandKeyLabel,
   diagramShortcuts,
   VIEW_TYPE_LABELS,
   type C4MenuModeler,
   type DialogChrome,
   type DiagramMenu,
+  type InspectorSlot,
+  type OpenDialog,
   type DiagramMenuEntry,
   type ShortcutsDialogChrome,
 } from "@miragon/c4-renderer";
 import { GO_TO_VIEW_COMMAND, WEBVIEW_COMMANDS } from "../src/commands.js";
 import { STATIC_TYPES } from "../src/goToView.js";
 
-vi.mock("vscode", async () => (await import("./fakeVsCode.js")).vscodeModule);
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
 
 /*
  * The renderer builds its menu entries and shortcut rows without importing the shell (only the
@@ -145,11 +146,11 @@ describe("the renderer's menu and shortcuts against @miragon/modeler-shell", () 
           rows: [
             {
               action: messages.openFile,
-              keys: [shellCommandKeyLabel("O", platform, messages.keyNames)],
+              keys: [commandKeyLabel("O", platform, messages.keyNames)],
             },
             {
               action: "Export as .c4",
-              keys: [shellCommandKeyLabel("S", platform, messages.keyNames)],
+              keys: [commandKeyLabel("S", platform, messages.keyNames)],
             },
           ],
         });
@@ -157,17 +158,14 @@ describe("the renderer's menu and shortcuts against @miragon/modeler-shell", () 
     }
   }
 
-  it("writes Cmd/Ctrl chips as the shell does, and the shell reads them back", () => {
-    for (const platform of ["mac", "other"] as const) {
-      for (const messages of [defaultMessages, GERMAN]) {
-        expect(commandKeyLabel("Z", platform, messages.keyNames)).toBe(
-          shellCommandKeyLabel("Z", platform, messages.keyNames),
-        );
-      }
-    }
-    expect(ariaKeyShortcutsFromLabel(commandKeyLabel("A", "mac", defaultMessages.keyNames))).toBe(
-      "Meta+A",
-    );
+  it("writes Cmd/Ctrl chips the shell reads back", () => {
+    const chrome = { platform: "mac", lang: "en", messages: defaultMessages } as const;
+    const file = diagramShortcuts(chrome, { fileKeys: true })[0];
+
+    expect(file?.rows.flatMap((row) => row.keys).map(ariaKeyShortcutsFromLabel)).toEqual([
+      "Meta+O",
+      "Meta+S",
+    ]);
   });
 
   for (const platform of ["mac", "other"] as const satisfies readonly Platform[]) {
@@ -190,7 +188,7 @@ describe("the renderer's menu and shortcuts against @miragon/modeler-shell", () 
     expect(actions).not.toContain("Redo");
   });
 
-  it("is a menu the shell takes, and a shell handle is the chrome of the dialogs", () => {
+  it("is a menu the shell takes, and a shell handle is the chrome of the dialogs and the inspector", () => {
     const groups: MenuGroups = c4Menu({
       modeler: MODELER,
       exports: EXPORTS,
@@ -201,12 +199,16 @@ describe("the renderer's menu and shortcuts against @miragon/modeler-shell", () 
       container: shell.root,
       openDialog: openShellDialog,
     });
+    const opener: OpenDialog = openShellDialog;
+    const inspectorSlot = (shell: ShellHandle): InspectorSlot | undefined => shell.inspector;
 
     expect(groups.model).toHaveLength(8);
     expect(Object.keys(groups)).toEqual(["model", "export", "help"]);
-    expect([shortcutsChrome, dialogChrome].every((check) => typeof check === "function")).toBe(
-      true,
-    );
+    expect(
+      [shortcutsChrome, dialogChrome, opener, inspectorSlot].every(
+        (check) => typeof check === "function",
+      ),
+    ).toBe(true);
   });
 });
 

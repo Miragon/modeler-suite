@@ -17,18 +17,18 @@ import {
   OPEN_SETTINGS_ACTION,
 } from "../src/defaultEditor.js";
 import { DIAGRAM_VIEW_TYPE, DSL_DIAGRAM_VIEW_TYPE } from "../src/diagramEditorOptions.js";
-import { EMPTY_DIAGRAM, EXAMPLE_DIAGRAM } from "../src/examples.js";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 import { activate } from "../src/extension.js";
 import {
   DRAFT_NOTE,
   GO_TO_VIEW_TITLE,
   NO_READABLE_VIEWS_MESSAGE,
   OTHER_VIEWS_LABEL,
-  viewPickItems,
+  GoToView,
 } from "../src/goToView.js";
-import { FakeUri, fakeVsCode, vscodeModule } from "./fakeVsCode.js";
+import { FakeUri, fakeVsCode, vscodeModule } from "./__mocks__/vscode.js";
 
-vi.mock("vscode", async () => (await import("./fakeVsCode.js")).vscodeModule);
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
 
 const SHOP = FakeUri.file("/shop/workspace.c4");
 const DSL_SHOP = FakeUri.file("/shop/workspace.dsl");
@@ -47,12 +47,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function openShop(text = EXAMPLE_DIAGRAM, options: { active?: boolean } = {}) {
+function openShop(text = c4Notation.exampleText, options: { active?: boolean } = {}) {
   return fakeVsCode.openCustomEditor(DIAGRAM_VIEW_TYPE, SHOP, text, options);
 }
 
 /** A Structurizr `workspace.dsl`, opened through Reopen Editor With… › C4 Modeler. */
-function openDslShop(text = EXAMPLE_DIAGRAM, options: { active?: boolean } = {}) {
+function openDslShop(text = c4Notation.exampleText, options: { active?: boolean } = {}) {
   return fakeVsCode.openCustomEditor(DSL_DIAGRAM_VIEW_TYPE, DSL_SHOP, text, options);
 }
 
@@ -68,7 +68,7 @@ function settle(): Promise<void> {
 
 describe("the rows of Go to View…", () => {
   it("groups the views by type, written ones first, then the ones only Structurizr shows", () => {
-    const items = viewPickItems(parseWorkspace(EXAMPLE_DIAGRAM).workspace);
+    const items = GoToView.viewPickItems(parseWorkspace(c4Notation.exampleText).workspace);
 
     expect(
       items.map((item) => (item.kind === SEPARATOR ? `# ${item.label}` : item.description)),
@@ -90,7 +90,7 @@ describe("the rows of Go to View…", () => {
   });
 
   it("marks a view the file doesn't hold yet, and opens it all the same", () => {
-    const items = viewPickItems(parseWorkspace(EXAMPLE_DIAGRAM).workspace);
+    const items = GoToView.viewPickItems(parseWorkspace(c4Notation.exampleText).workspace);
     const draft = items.find((item) => item.description === "SystemContext-payments");
 
     expect(draft).toMatchObject({
@@ -104,7 +104,7 @@ describe("the rows of Go to View…", () => {
   });
 
   it("names the type of a view the canvas doesn't show, and gives it no key", () => {
-    const items = viewPickItems(parseWorkspace(EXAMPLE_DIAGRAM).workspace);
+    const items = GoToView.viewPickItems(parseWorkspace(c4Notation.exampleText).workspace);
 
     expect(items.find((item) => item.description === "PlaceOrder")).toEqual({
       label: "Dynamic diagram for Bookshop - API",
@@ -114,7 +114,7 @@ describe("the rows of Go to View…", () => {
   });
 
   it("lists the landscape of a new workspace", () => {
-    const items = viewPickItems(parseWorkspace(EMPTY_DIAGRAM).workspace);
+    const items = GoToView.viewPickItems(parseWorkspace(c4Notation.newModelText("")).workspace);
 
     expect(items.map((item) => item.label)).toEqual([
       "System landscape",
@@ -180,7 +180,7 @@ describe("Go to View…", () => {
 
   it("lists the views the canvas shows while the file is invalid: the last valid ones", async () => {
     const { panel, document } = await openShop();
-    fakeVsCode.changeTextDocument(document, `${EXAMPLE_DIAGRAM}}\n`);
+    fakeVsCode.changeTextDocument(document, `${c4Notation.exampleText}}\n`);
     await settle();
 
     const running = fakeVsCode.runCommand(GO_TO_VIEW_COMMAND);
@@ -226,7 +226,7 @@ describe("the webview's actions as commands", () => {
   it.each(Object.entries(WEBVIEW_COMMANDS))(
     "%s posts its name to a focused .dsl diagram, and to no other diagram",
     async (name, command) => {
-      const c4 = await openShop(EXAMPLE_DIAGRAM, { active: false });
+      const c4 = await openShop(c4Notation.exampleText, { active: false });
       const dsl = await openDslShop();
 
       await fakeVsCode.runCommand(command);
@@ -237,8 +237,8 @@ describe("the webview's actions as commands", () => {
   );
 
   it("posts to the diagram a title button names, in either editor", async () => {
-    const c4 = await openShop(EXAMPLE_DIAGRAM, { active: false });
-    const dsl = await openDslShop(EXAMPLE_DIAGRAM, { active: false });
+    const c4 = await openShop(c4Notation.exampleText, { active: false });
+    const dsl = await openDslShop(c4Notation.exampleText, { active: false });
 
     await fakeVsCode.runCommand(WEBVIEW_COMMANDS.fitView, DSL_SHOP);
     await fakeVsCode.runCommand(WEBVIEW_COMMANDS.exportPng, SHOP);
@@ -248,7 +248,7 @@ describe("the webview's actions as commands", () => {
   });
 
   it("tells the user when no diagram is focused", async () => {
-    const { panel } = await openShop(EXAMPLE_DIAGRAM, { active: false });
+    const { panel } = await openShop(c4Notation.exampleText, { active: false });
 
     await fakeVsCode.runCommand(WEBVIEW_COMMANDS.parentView);
 

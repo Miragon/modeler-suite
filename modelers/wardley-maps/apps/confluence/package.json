@@ -24,7 +24,6 @@
     "@miragon/modeler-shell": "0.18.0",
     "@miragon/wardley-dsl": "0.11.0",
     "@miragon/wardley-renderer": "0.19.1",
-    "@miragon/wardley-schema-model": "0.6.1",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
     "tiny-svg": "4.1.4",
@@ -32,6 +31,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

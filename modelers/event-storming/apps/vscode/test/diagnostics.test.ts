@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiagnosticSeverity, commands, vscodeMock } from "./__mocks__/vscode";
-import { boardDiagnostics } from "../src/diagnostics.js";
+import { BoardDiagnostics } from "../src/diagnostics.js";
 import { fakeDocument, installEchoingApplyEdit, openBoard, resetApplyEdit } from "./fakes";
 
 beforeEach(() => vscodeMock.reset());
@@ -13,26 +13,39 @@ const VALID = "title A\nevent Paid [0, 0]\n";
 const ONE_PROBLEM = "title A\nevent Paid [0, 0]\n  Paid -> Missing\n";
 const TWO_PROBLEMS = "title A\nevent Paid [0, 0]\n  Paid -> Missing\nPaid -> Gone\n";
 
+/** The fake document stands in for VS Code's, whose Uri the fake's only resembles. */
+const asBoardDocument = (doc: ReturnType<typeof fakeDocument>) =>
+  doc as unknown as Parameters<BoardDiagnostics["refresh"]>[0];
+
 function collection() {
   const [only] = vscodeMock.diagnosticCollections();
   if (!only) throw new Error("No DiagnosticCollection was created.");
   return only;
 }
 
-describe("boardDiagnostics", () => {
+describe("BoardDiagnostics", () => {
   it("turns parser findings into warnings on their line, from the first character to the end", () => {
-    const [diagnostic] = boardDiagnostics(ONE_PROBLEM);
+    const doc = fakeDocument("/a.storm", ONE_PROBLEM);
+    expect(new BoardDiagnostics().refresh(asBoardDocument(doc))).toEqual({ count: 1, errors: 0 });
 
-    expect(diagnostic).toMatchObject({
-      message: "This arrow points to “Missing”, which isn't on the board.",
-      severity: DiagnosticSeverity.Warning,
-      source: "event-storming",
-      range: { start: { line: 2, character: 2 }, end: { line: 2, character: 17 } },
-    });
+    expect(collection().get(doc.uri)).toEqual([
+      expect.objectContaining({
+        message: "This arrow points to “Missing”, which isn't on the board.",
+        severity: DiagnosticSeverity.Warning,
+        source: "event-storming",
+        code: "arrow-target-not-found",
+        range: expect.objectContaining({
+          start: expect.objectContaining({ line: 2, character: 2 }),
+          end: expect.objectContaining({ line: 2, character: 17 }),
+        }),
+      }),
+    ]);
   });
 
   it("finds nothing in a valid board", () => {
-    expect(boardDiagnostics(VALID)).toEqual([]);
+    const doc = fakeDocument("/a.storm", VALID);
+    expect(new BoardDiagnostics().refresh(asBoardDocument(doc))).toEqual({ count: 0, errors: 0 });
+    expect(collection().get(doc.uri)).toEqual([]);
   });
 });
 

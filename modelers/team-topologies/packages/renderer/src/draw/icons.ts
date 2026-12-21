@@ -1,10 +1,9 @@
 /**
- * Functional icons for the canvas chrome (context pad, palette tools) and the modeler's dialogs,
- * returned as inline SVG markup.
- *
- * Lucide icons (ISC licence, © Lucide Icons and Contributors), copied unchanged from
- * lucide-static 1.59.0 and inlined so the published renderer has no icon runtime dependency.
+ * Lucide icons (ISC licence, © Lucide Icons and Contributors), copied unchanged from lucide-static
+ * 1.59.0, so the renderer has no icon dependency.
  */
+
+import { MarkupWriter } from "@miragon/modeler-diagram-js";
 
 /** One Lucide icon: its SVG child elements on the 24 × 24 grid. */
 export type IconNode = ReadonlyArray<readonly [string, Readonly<Record<string, string>>]>;
@@ -103,41 +102,42 @@ const SVG_ATTRIBUTES = [
   "points",
 ] as const;
 
-function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function positiveNumberOr(value: unknown, fallback: number): number {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : fallback;
-}
-
 /** Decorative (`aria-hidden`) inline SVG for a Lucide icon; the control around it carries the name. */
-export function iconMarkup(icon: IconNode, options: IconMarkupOptions = {}): string {
-  const size = positiveNumberOr(options.size, ICON_SIZE);
-  const strokeWidth = positiveNumberOr(options.strokeWidth, ICON_STROKE_WIDTH);
-  const classAttribute = options.className ? ` class="${escapeAttribute(options.className)}"` : "";
-  const children = icon
-    .map(([tag, attributes]) => {
-      const element = SVG_ELEMENTS.find((allowed) => allowed === tag);
-      if (!element) return "";
-      const attributeList = Object.entries(attributes)
-        .flatMap(([name, value]) => {
-          const attribute = SVG_ATTRIBUTES.find((allowed) => allowed === name);
-          return attribute ? [`${attribute}="${escapeAttribute(String(value))}"`] : [];
-        })
-        .join(" ");
-      return `<${element} ${attributeList}/>`;
-    })
-    .join("");
-  return (
-    `<svg${classAttribute} xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"` +
-    ` fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round"` +
-    ` stroke-linejoin="round" aria-hidden="true" focusable="false">${children}</svg>`
-  );
+export class IconMarkup {
+  readonly #icon: IconNode;
+
+  constructor(icon: IconNode) {
+    this.#icon = icon;
+  }
+
+  static #positiveNumberOr(value: unknown, fallback: number): number {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : fallback;
+  }
+
+  svg(options: IconMarkupOptions = {}): string {
+    const size = IconMarkup.#positiveNumberOr(options.size, ICON_SIZE);
+    const strokeWidth = IconMarkup.#positiveNumberOr(options.strokeWidth, ICON_STROKE_WIDTH);
+    const classAttribute = options.className
+      ? ` class="${MarkupWriter.escape(options.className)}"`
+      : "";
+    const children = this.#icon
+      .map(([tag, attributes]) => {
+        const element = SVG_ELEMENTS.find((allowed) => allowed === tag);
+        if (!element) return "";
+        const attributeList = Object.entries(attributes)
+          .flatMap(([name, value]) => {
+            const attribute = SVG_ATTRIBUTES.find((allowed) => allowed === name);
+            return attribute ? [`${attribute}="${MarkupWriter.escape(String(value))}"`] : [];
+          })
+          .join(" ");
+        return `<${element} ${attributeList}/>`;
+      })
+      .join("");
+    return (
+      `<svg${classAttribute} xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"` +
+      ` fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round"` +
+      ` stroke-linejoin="round" aria-hidden="true" focusable="false">${children}</svg>`
+    );
+  }
 }

@@ -26,7 +26,7 @@ export function deriveIdentifier(
   mode: IdentifierMode,
   parentId?: ElementId,
 ): string {
-  const base = readableBase(name, kind);
+  const base = new ReadableIdentifier(name, kind).base();
   const scope = mode === "hierarchical" && parentId !== undefined ? `${parentId}.` : "";
   const isTaken = (candidate: string) =>
     isKeyword(candidate) ||
@@ -44,15 +44,24 @@ export function isValidIdentifier(identifier: string): boolean {
   return IDENTIFIER_PATTERN.test(identifier);
 }
 
-function readableBase(name: string, kind: ElementKind): string {
-  const words = name.normalize("NFKD").replace(COMBINING_MARKS, "").split(WORD_SEPARATORS);
-  const camel = words
-    .filter((word) => word.length > 0)
-    .map((word, index) =>
-      index === 0 ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
-    )
-    .join("");
-  const kindWord = KIND_WORDS[kind];
-  if (camel.length === 0) return kindWord;
-  return /^[0-9]/.test(camel) ? `${kindWord}${camel}` : camel;
+class ReadableIdentifier {
+  constructor(
+    private readonly name: string,
+    private readonly kind: ElementKind,
+  ) {}
+
+  base(): string {
+    const words = this.name.normalize("NFKD").replace(COMBINING_MARKS, "").split(WORD_SEPARATORS);
+    const camel = words
+      .filter((word) => word.length > 0)
+      .map((word, index) =>
+        index === 0
+          ? word.toLowerCase()
+          : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+      )
+      .join("");
+    const kindWord = KIND_WORDS[this.kind];
+    if (camel.length === 0) return kindWord;
+    return /^[0-9]/.test(camel) ? `${kindWord}${camel}` : camel;
+  }
 }

@@ -43,64 +43,72 @@ export interface WebColumn {
   readonly startScreen: boolean;
 }
 
-export function webEditorHost(
-  document: WebDocument,
-  column: WebColumn,
-  state?: KeptState,
-): BoardEditorHost {
-  return {
-    canvasOwnsHistory: true,
-    // The page keeps one place, for the document that is open: absent, the board is fitted.
-    ...(state ? { state } : {}),
-    mountShell(root, options) {
-      const shell = mountShell(root, {
-        ...options,
-        host: "web",
-        lang: "en",
-        // An undefined entry would put the shell's own hint in the place of the editor's.
-        messages: {
-          ...options.messages,
-          ...(column.emptyHint === undefined ? {} : { emptyHint: column.emptyHint }),
-        },
-        menu: { ...options.menu, model: column.model, export: column.export },
-        file: column.file,
-        legal: column.legal,
-        emptyState: column.emptyState,
-      });
-      // In the task of the mount: the work chrome is never painted in front of the card.
-      if (column.startScreen) shell.setEmptyState(true);
-      return shell;
-    },
-    async connectDocument(_shell, sync) {
-      let reconciled = "";
-      let open = false;
-      const { fallback } = document;
-      const opened = (async (): Promise<void> => {
-        if (await sync.importText(document.text, { first: true, reconciledText: "" })) {
-          reconciled = document.text;
-        } else if (fallback !== undefined) {
-          // The example, kept in the browser: nobody can repair that text in this page, so a
-          // board that stays locked on it is no use.
-          await sync.importText(fallback, { first: false, reconciledText: "" });
-          reconciled = fallback;
-          document.refused?.();
-        }
-        open = true;
-      })();
-      return {
-        pushEdit() {
-          if (!open || !sync.canWrite()) return;
-          const text = sync.exportText(reconciled);
-          if (text === reconciled) return;
-          reconciled = text;
-          document.changed(text);
-        },
-        ready: opened,
-        imported: () => opened,
-        readOnly: false,
-        insertExample: () => undefined,
-        disconnect: () => void (open = false),
-      };
-    },
-  };
+/**
+ * The web app's host of the board editor.
+ */
+export class WebEditorHost {
+  constructor(
+    private readonly document: WebDocument,
+    private readonly column: WebColumn,
+  ) {}
+
+  /** the host for the editor of this document; `state` is where its view is kept */
+  host(state?: KeptState): BoardEditorHost {
+    const { document, column } = this;
+    return {
+      canvasOwnsHistory: true,
+      // The page keeps one place, for the document that is open: absent, the board is fitted.
+      ...(state ? { state } : {}),
+      mountShell(root, options) {
+        const shell = mountShell(root, {
+          ...options,
+          host: "web",
+          lang: "en",
+          // An undefined entry would put the shell's own hint in the place of the editor's.
+          messages: {
+            ...options.messages,
+            ...(column.emptyHint === undefined ? {} : { emptyHint: column.emptyHint }),
+          },
+          menu: { ...options.menu, model: column.model, export: column.export },
+          file: column.file,
+          legal: column.legal,
+          emptyState: column.emptyState,
+        });
+        // In the task of the mount: the work chrome is never painted in front of the card.
+        if (column.startScreen) shell.setEmptyState(true);
+        return shell;
+      },
+      async connectDocument(_shell, sync) {
+        let reconciled = "";
+        let open = false;
+        const { fallback } = document;
+        const opened = (async (): Promise<void> => {
+          if (await sync.importText(document.text, { first: true, reconciledText: "" })) {
+            reconciled = document.text;
+          } else if (fallback !== undefined) {
+            // The example, kept in the browser: nobody can repair that text in this page, so a
+            // board that stays locked on it is no use.
+            await sync.importText(fallback, { first: false, reconciledText: "" });
+            reconciled = fallback;
+            document.refused?.();
+          }
+          open = true;
+        })();
+        return {
+          pushEdit() {
+            if (!open || !sync.canWrite()) return;
+            const text = sync.exportText(reconciled);
+            if (text === reconciled) return;
+            reconciled = text;
+            document.changed(text);
+          },
+          ready: opened,
+          imported: () => opened,
+          readOnly: false,
+          insertExample: () => undefined,
+          disconnect: () => void (open = false),
+        };
+      },
+    };
+  }
 }

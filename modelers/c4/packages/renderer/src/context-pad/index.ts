@@ -17,7 +17,3 @@ export const contextPadModule: ModuleDeclaration = {
   c4Append: ["type", C4Append],
   c4PadKeyboard: ["type", PadKeyboard],
 };
-
-export { default as C4Append } from "./C4Append.js";
-export { default as C4ContextPad } from "./C4ContextPad.js";
-export { default as C4ContextPadProvider } from "./C4ContextPadProvider.js";

@@ -100,9 +100,14 @@ export default defineConfig({
     sourcemap: true,
     cssCodeSplit: false,
     lib: {
-      entry: fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+      // The entry, and the one for tests of a host (the runtime behind a board), which shares
+      // the entry's chunk of the runtime: one registry of the boards this package made.
+      entry: {
+        index: fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+        "testing/index": fileURLToPath(new URL("./src/testing/index.ts", import.meta.url)),
+      },
       formats: ["es"],
-      fileName: "index",
+      fileName: (_format, entryName) => `${entryName}.js`,
       // One sheet with every @import inlined (the tokens, React Flow's sheet, the base): a host
       // imports @miragon/board-renderer/assets/board.css and nothing else.
       cssFileName: "board",

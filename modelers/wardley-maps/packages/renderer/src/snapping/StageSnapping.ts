@@ -1,6 +1,6 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
+import type { EvolutionGrid } from "../draw/index.js";
 
 /** Snap distance in SCREEN px, so the pull feels the same at every zoom level. */
 export const SNAP_TOLERANCE_SCREEN_PX = 8;

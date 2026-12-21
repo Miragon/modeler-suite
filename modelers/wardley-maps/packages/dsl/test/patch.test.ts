@@ -1,22 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { MapElement, WardleyMap } from "@miragon/wardley-schema-model";
+import type { MapElement, WardleyMap, MapEdge } from "@miragon/wardley-schema-model";
 import { parseDSL, patchDSL, serializeDSL } from "../src/index.js";
-import { patchDSLWithOutcome } from "../src/patch.js";
-import {
-  addEdges,
-  addElements,
-  component,
-  deleteElement,
-  elementNamed,
-  inRendererOrder,
-  lineDiff,
-  link,
-  moveTo,
-  rename,
-  withElement,
-} from "./support/map-edits.js";
+import { DslPatch, type PatchOutcome } from "../src/patch.js";
+import { MapEdit, component, lineDiff } from "./support/map-edits.js";
 import { meaningOf } from "./support/meaning.js";
-import { documentationMap, vscodeExampleMap } from "./support/test-fixtures.js";
+import {
+  documentationMap,
+  vscodeExampleMap,
+  collectParserTestFixtures,
+} from "./support/test-fixtures.js";
+import { generateMapText, seededRandom } from "./support/generated-maps.js";
+import { collectMapFiles, collectMarkdownExamples } from "./support/plugin-examples.js";
 
 const HANDWRITTEN = `// Tea shop, maintained by hand
 title Tea Shop
@@ -52,7 +46,7 @@ Kettle -> Power
 
 /** Patches and checks the result means exactly what the canonical serialization means. */
 function patch(text: string, map: WardleyMap): string {
-  const { text: patched, outcome } = patchDSLWithOutcome(text, map);
+  const { text: patched, outcome } = new DslPatch(text, map).withOutcome();
   expect(meaningOf(patched)).toEqual(meaningOf(serializeDSL(map)));
   expect(outcome).toBe("patched");
   return patched;
@@ -65,24 +59,28 @@ function edit(text: string, change: (map: WardleyMap) => WardleyMap) {
 
 describe("patchDSL: moving", () => {
   it("rewrites exactly the line of the moved element and keeps every other line verbatim", () => {
-    const result = edit(HANDWRITTEN, (map) =>
-      moveTo(map, "Hot Water", { visibility: 0.52, evolution: 0.82 }),
+    const result = edit(
+      HANDWRITTEN,
+      (map) => MapEdit.of(map).movedTo("Hot Water", { visibility: 0.52, evolution: 0.82 }).map,
     );
     expect(result.removed).toEqual(["component Hot Water [0.52, 0.80]"]);
     expect(result.added).toEqual(["component Hot Water [0.52, 0.82]"]);
   });
 
   it("keeps an inline comment on the moved line", () => {
-    const result = edit(HANDWRITTEN, (map) =>
-      moveTo(map, "Cup of Tea", { visibility: 0.79, evolution: 0.63 }),
+    const result = edit(
+      HANDWRITTEN,
+      (map) => MapEdit.of(map).movedTo("Cup of Tea", { visibility: 0.79, evolution: 0.63 }).map,
     );
     expect(result.added).toEqual(["component Cup of Tea [0.79, 0.63] // self-service entry point"]);
     expect(result.removed).toHaveLength(1);
   });
 
   it("ignores the element order of the modeler export (layer order, not source order)", () => {
-    const result = edit(HANDWRITTEN, (map) =>
-      inRendererOrder(moveTo(map, "Cup", { visibility: 0.7, evolution: 0.78 })),
+    const result = edit(
+      HANDWRITTEN,
+      (map) =>
+        MapEdit.of(map).movedTo("Cup", { visibility: 0.7, evolution: 0.78 }).inRendererOrder().map,
     );
     expect(result).toMatchObject({
       removed: ["component Cup [0.73, 0.78]"],
@@ -92,7 +90,7 @@ describe("patchDSL: moving", () => {
 
   it("matches elements by name when the edited map carries other ids", () => {
     const result = edit(HANDWRITTEN, (map) => {
-      const moved = moveTo(map, "Tea", { visibility: 0.6, evolution: 0.81 });
+      const moved = MapEdit.of(map).movedTo("Tea", { visibility: 0.6, evolution: 0.81 }).map;
       const idOf = (id: string) => `renamed_${id}`;
       return {
         ...moved,
@@ -119,10 +117,14 @@ describe("patchDSL: moving", () => {
       text = patch(text, modelerMap);
       return lineDiff(before, text);
     };
-    writeBack((map) => rename(map, "Tea", "Green Tea"));
+    writeBack((map) => MapEdit.of(map).renamed("Tea", "Green Tea").map);
     // The re-read text now gives the id the modeler holds for "Green Tea" to the new "Tea".
-    writeBack((map) => addElements(map, component("Component_new", "Tea", 0.3, 0.3)));
-    expect(writeBack((map) => moveTo(map, "Cup", { visibility: 0.4, evolution: 0.75 }))).toEqual({
+    writeBack(
+      (map) => MapEdit.of(map).withElements(component("Component_new", "Tea", 0.3, 0.3)).map,
+    );
+    expect(
+      writeBack((map) => MapEdit.of(map).movedTo("Cup", { visibility: 0.4, evolution: 0.75 }).map),
+    ).toEqual({
       removed: ["component Cup [0.40, 0.70]"],
       added: ["component Cup [0.4, 0.75]"],
     });
@@ -134,7 +136,10 @@ describe("patchDSL: moving", () => {
 
   it("turns the one-step nudge of the VS Code example map into a one-line diff", () => {
     const example = vscodeExampleMap();
-    const result = edit(example, (map) => moveTo(map, "Cup", { visibility: 0.73, evolution: 0.8 }));
+    const result = edit(
+      example,
+      (map) => MapEdit.of(map).movedTo("Cup", { visibility: 0.73, evolution: 0.8 }).map,
+    );
     expect(result.removed).toEqual(["component Cup [0.73, 0.78]"]);
     expect(result.added).toEqual(["component Cup [0.73, 0.8]"]);
   });
@@ -180,7 +185,10 @@ describe("patchDSL: moving", () => {
 
 describe("patchDSL: renaming", () => {
   it("rewrites the element line and only the lines that reference it", () => {
-    const result = edit(HANDWRITTEN, (map) => rename(map, "Hot Water", "Boiling Water"));
+    const result = edit(
+      HANDWRITTEN,
+      (map) => MapEdit.of(map).renamed("Hot Water", "Boiling Water").map,
+    );
     expect(result.removed).toEqual([
       "component Hot Water [0.52, 0.80]",
       "Cup of Tea -> Hot Water",
@@ -205,7 +213,7 @@ describe("patchDSL: renaming", () => {
       "Wiki -> Search",
       "",
     ].join("\n");
-    const result = edit(text, (map) => rename(map, "Wiki", "Knowledge Base"));
+    const result = edit(text, (map) => MapEdit.of(map).renamed("Wiki", "Knowledge Base").map);
     expect(result.removed).toEqual([
       "component Wiki [0.5, 0.5] url(Docs)",
       "evolve Wiki 0.8",
@@ -219,7 +227,10 @@ describe("patchDSL: renaming", () => {
   });
 
   it("rewrites a pipeline child and the links that use it", () => {
-    const result = edit(documentationMap(), (map) => rename(map, "Browser App", "Web App"));
+    const result = edit(
+      documentationMap(),
+      (map) => MapEdit.of(map).renamed("Browser App", "Web App").map,
+    );
     expect(result.removed).toEqual([
       "  component Browser App [0.56]",
       "Browser App -> Share Link",
@@ -237,17 +248,15 @@ describe("patchDSL: renaming", () => {
 
 describe("patchDSL: deleting", () => {
   it("removes the element line and the lines of its links", () => {
-    const result = edit(HANDWRITTEN, (map) => deleteElement(map, "Water"));
+    const result = edit(HANDWRITTEN, (map) => MapEdit.of(map).withoutElement("Water").map);
     expect(result.removed).toEqual(["component Water [0.38, 0.82]", "Hot Water -> Water"]);
     expect(result.added).toEqual([]);
   });
 
   it("removes the evolve line with its component", () => {
-    const result = edit(HANDWRITTEN, (map) =>
-      deleteElement(
-        deleteElement(map, "Kettle"),
-        "Kettle", // the pipeline of the same name
-      ),
+    const result = edit(
+      HANDWRITTEN,
+      (map) => MapEdit.of(map).withoutElement("Kettle").withoutElement("Kettle").map, // the pipeline of the same name
     );
     expect(result.removed).toEqual([
       "component Kettle [0.43, 0.35]",
@@ -260,7 +269,7 @@ describe("patchDSL: deleting", () => {
   });
 
   it("keeps the comment of a deleted line", () => {
-    const result = edit(HANDWRITTEN, (map) => deleteElement(map, "Cup of Tea"));
+    const result = edit(HANDWRITTEN, (map) => MapEdit.of(map).withoutElement("Cup of Tea").map);
     expect(result.added).toEqual(["// self-service entry point"]);
     expect(result.removed).toContain(
       "component Cup of Tea [0.79, 0.61] // self-service entry point",
@@ -270,14 +279,16 @@ describe("patchDSL: deleting", () => {
   it("removes a link without touching its endpoints", () => {
     const result = edit(HANDWRITTEN, (map) => ({
       ...map,
-      edges: map.edges.filter((edge) => edge.to !== elementNamed(map, "Power").id),
+      edges: map.edges.filter((edge) => edge.to !== MapEdit.of(map).element("Power").id),
     }));
     expect(result).toMatchObject({ removed: ["Kettle -> Power"], added: [] });
   });
 
   it("removes a pipeline block with its last child", () => {
-    const result = edit(documentationMap(), (map) =>
-      deleteElement(deleteElement(map, "VS Code Extension"), "Browser App"),
+    const result = edit(
+      documentationMap(),
+      (map) =>
+        MapEdit.of(map).withoutElement("VS Code Extension").withoutElement("Browser App").map,
     );
     expect(result.removed).toEqual([
       "{",
@@ -298,8 +309,8 @@ describe("patchDSL: deleting", () => {
 describe("patchDSL: adding", () => {
   it("inserts a component after the last component and a link after the last link", () => {
     const result = edit(HANDWRITTEN, (map) => {
-      const withMilk = addElements(map, component("cmp_milk", "Milk", 0.6, 0.7));
-      return addEdges(withMilk, link(withMilk, "dep_milk", "Cup of Tea", "Milk"));
+      const withMilk = MapEdit.of(map).withElements(component("cmp_milk", "Milk", 0.6, 0.7));
+      return withMilk.withEdges(withMilk.dependency("dep_milk", "Cup of Tea", "Milk")).map;
     });
     expect(result.removed).toEqual([]);
     expect(result.added).toEqual(["component Milk [0.6, 0.7]", "Cup of Tea -> Milk"]);
@@ -311,12 +322,13 @@ describe("patchDSL: adding", () => {
   });
 
   it("inserts an evolve line after the last evolve line", () => {
-    const result = edit(HANDWRITTEN, (map) =>
-      withElement(
-        map,
-        "Tea",
-        (el) => ({ ...el, movement: { targetEvolution: 0.9 } }) as MapElement,
-      ),
+    const result = edit(
+      HANDWRITTEN,
+      (map) =>
+        MapEdit.of(map).changed(
+          "Tea",
+          (el) => ({ ...el, movement: { targetEvolution: 0.9 } }) as MapElement,
+        ).map,
     );
     expect(result).toMatchObject({ removed: [], added: ["evolve Tea 0.9"] });
     const lines = result.patched.split("\n");
@@ -325,12 +337,12 @@ describe("patchDSL: adding", () => {
 
   it("adds a child at the end of the existing pipeline block", () => {
     const result = edit(documentationMap(), (map) => {
-      const pipeline = elementNamed(map, "Mapping Tools");
+      const pipeline = MapEdit.of(map).element("Mapping Tools");
       const child = {
         ...component("cmp_desktop", "Desktop App", pipeline.position.visibility, 0.45),
         pipelineId: pipeline.id,
       } as MapElement;
-      return addElements(map, child);
+      return MapEdit.of(map).withElements(child).map;
     });
     expect(result).toMatchObject({ removed: [], added: ["  component Desktop App [0.45]"] });
     expect(result.patched).toContain(
@@ -357,12 +369,11 @@ describe("patchDSL: adding", () => {
       "",
     ].join("\n");
     const result = edit(text, (map) => {
-      const target = elementNamed(map, "Q");
+      const target = MapEdit.of(map).element("Q");
       const pipelineQ = map.elements.find(
         (el) => el.elementType === "pipeline" && el.label === "Q",
       )!;
-      return withElement(
-        map,
+      return MapEdit.of(map).changed(
         "A",
         (el) =>
           ({
@@ -370,7 +381,7 @@ describe("patchDSL: adding", () => {
             pipelineId: pipelineQ.id,
             position: { ...el.position, visibility: target.position.visibility },
           }) as MapElement,
-      );
+      ).map;
     });
     expect(result).toMatchObject({
       removed: ["  component A [0.30]"],
@@ -382,12 +393,13 @@ describe("patchDSL: adding", () => {
   it("writes out the range of a pipeline whose children no longer span it", () => {
     const text =
       "title T\n// kettles\npipeline K\n{\n  component K1 [0.20]\n  component K2 [0.70]\n}\n";
-    const result = edit(text, (map) =>
-      withElement(
-        map,
-        "K1",
-        (el) => ({ ...el, position: { ...el.position, evolution: 0.3 } }) as MapElement,
-      ),
+    const result = edit(
+      text,
+      (map) =>
+        MapEdit.of(map).changed(
+          "K1",
+          (el) => ({ ...el, position: { ...el.position, evolution: 0.3 } }) as MapElement,
+        ).map,
     );
     expect(result).toMatchObject({
       removed: ["pipeline K", "  component K1 [0.20]"],
@@ -398,10 +410,10 @@ describe("patchDSL: adding", () => {
   it("opens a block under a pipeline that had none", () => {
     const result = edit(HANDWRITTEN, (map) => {
       const pipeline = map.elements.find((el) => el.elementType === "pipeline")!;
-      return addElements(map, {
+      return MapEdit.of(map).withElements({
         ...component("cmp_electric", "Electric Kettle", 0.43, 0.6),
         pipelineId: pipeline.id,
-      } as MapElement);
+      } as MapElement).map;
     });
     expect(result.removed).toEqual([]);
     expect(result.patched).toContain(
@@ -476,8 +488,14 @@ describe("patchDSL: configuration", () => {
 describe("patchDSL: source layout", () => {
   it("preserves CRLF line breaks and a missing final line break", () => {
     const crlf = HANDWRITTEN.replace(/\n/g, "\r\n").replace(/\r\n$/, "");
-    const map = moveTo(parseDSL(crlf), "Water", { visibility: 0.4, evolution: 0.82 });
-    const patched = patch(crlf, addElements(map, component("cmp_milk", "Milk", 0.6, 0.7)));
+    const map = MapEdit.of(parseDSL(crlf)).movedTo("Water", {
+      visibility: 0.4,
+      evolution: 0.82,
+    }).map;
+    const patched = patch(
+      crlf,
+      MapEdit.of(map).withElements(component("cmp_milk", "Milk", 0.6, 0.7)).map,
+    );
     expect(patched).not.toMatch(/[^\r]\n/);
     expect(patched.endsWith("Kettle -> Power")).toBe(true);
     expect(patched).toContain("\r\ncomponent Water [0.4, 0.82]\r\n");
@@ -486,9 +504,12 @@ describe("patchDSL: source layout", () => {
 
   it("keeps comments, blank lines and number formatting through a series of edits", () => {
     let text = HANDWRITTEN;
-    text = patch(text, moveTo(parseDSL(text), "Water", { visibility: 0.4, evolution: 0.82 }));
-    text = patch(text, rename(parseDSL(text), "Tea", "Green Tea"));
-    text = patch(text, deleteElement(parseDSL(text), "Public"));
+    text = patch(
+      text,
+      MapEdit.of(parseDSL(text)).movedTo("Water", { visibility: 0.4, evolution: 0.82 }).map,
+    );
+    text = patch(text, MapEdit.of(parseDSL(text)).renamed("Tea", "Green Tea").map);
+    text = patch(text, MapEdit.of(parseDSL(text)).withoutElement("Public").map);
     for (const kept of [
       "// Tea shop, maintained by hand",
       "// --- users",
@@ -503,12 +524,13 @@ describe("patchDSL: source layout", () => {
 
   it("rewrites a legacy method line into the component line", () => {
     const text = "title T\ncomponent Kettle [0.4, 0.3]\nbuy Kettle\n";
-    const result = edit(text, (map) =>
-      withElement(
-        map,
-        "Kettle",
-        (el) => ({ ...el, decorators: { method: "build" } }) as MapElement,
-      ),
+    const result = edit(
+      text,
+      (map) =>
+        MapEdit.of(map).changed(
+          "Kettle",
+          (el) => ({ ...el, decorators: { method: "build" } }) as MapElement,
+        ).map,
     );
     expect(result).toEqual({
       patched: "title T\ncomponent Kettle [0.4, 0.3] (build)\n",
@@ -521,8 +543,8 @@ describe("patchDSL: source layout", () => {
 describe("patchDSL: safety net", () => {
   it("falls back to the canonical text when a changed line cannot be edited around its comment", () => {
     const text = "title T\ncomponent A /* first */ [0.1, 0.2]\n";
-    const map = moveTo(parseDSL(text), "A", { visibility: 0.3, evolution: 0.2 });
-    const { text: patched, outcome } = patchDSLWithOutcome(text, map);
+    const map = MapEdit.of(parseDSL(text)).movedTo("A", { visibility: 0.3, evolution: 0.2 }).map;
+    const { text: patched, outcome } = new DslPatch(text, map).withOutcome();
     expect(outcome).toBe("serialized");
     expect(patched).toBe(serializeDSL(map));
   });
@@ -531,7 +553,10 @@ describe("patchDSL: safety net", () => {
     // Deleting the first "X" turns the second one (read as "X 2") into "X" on a minimal patch.
     const text = "title T\n// keep me\ncomponent X [0.1, 0.1]\ncomponent X [0.2, 0.2]\n";
     const map = parseDSL(text);
-    const { text: patched, outcome } = patchDSLWithOutcome(text, deleteElement(map, "X"));
+    const { text: patched, outcome } = new DslPatch(
+      text,
+      MapEdit.of(map).withoutElement("X").map,
+    ).withOutcome();
     expect(outcome).toBe("rewritten");
     expect(patched).toBe("title T\n// keep me\ncomponent X 2 [0.2, 0.2]\n");
   });
@@ -580,9 +605,9 @@ describe("patchDSL: an editor that keeps the ids of its first read", () => {
 
   it("still inserts a new element that takes over a renamed name", () => {
     const firstRead = parseDSL(HANDWRITTEN);
-    const renamed = rename(firstRead, "Tea", "Green Tea");
+    const renamed = MapEdit.of(firstRead).renamed("Tea", "Green Tea").map;
     const text = patchDSL(HANDWRITTEN, renamed, { previous: firstRead });
-    const withNewTea = addElements(renamed, component("cmp_new", "Tea", 0.6, 0.85));
+    const withNewTea = MapEdit.of(renamed).withElements(component("cmp_new", "Tea", 0.6, 0.85)).map;
     const { removed, added } = lineDiff(text, patchDSL(text, withNewTea, { previous: renamed }));
     expect(removed).toEqual([]);
     expect(added).toEqual(["component Tea [0.6, 0.85]"]);
@@ -600,8 +625,11 @@ component C [0.3, 0.3]
 `;
 
   it.each([
-    ["moved", (map: WardleyMap) => moveTo(map, "B", { visibility: 0.33, evolution: 0.44 })],
-    ["renamed", (map: WardleyMap) => rename(map, "B", "Bee")],
+    [
+      "moved",
+      (map: WardleyMap) => MapEdit.of(map).movedTo("B", { visibility: 0.33, evolution: 0.44 }).map,
+    ],
+    ["renamed", (map: WardleyMap) => MapEdit.of(map).renamed("B", "Bee").map],
   ])("rewrites only that statement when it is %s", (_case, change) => {
     const { removed, added } = edit(SOURCE, change);
     expect(removed).toEqual(["still comment */ component B [0.4, 0.4]"]);
@@ -610,7 +638,303 @@ component C [0.3, 0.3]
   });
 
   it("keeps the end of the comment when the statement is deleted", () => {
-    const { patched } = edit(SOURCE, (map) => deleteElement(map, "B"));
+    const { patched } = edit(SOURCE, (map) => MapEdit.of(map).withoutElement("B").map);
     expect(patched).toBe(SOURCE.replace(" component B [0.4, 0.4]", ""));
+  });
+});
+
+/**
+ * An unedited map must write back as exactly the text it was read from — whatever its order,
+ * comments, number formatting or line breaks.
+ */
+function expectUnchanged(text: string): void {
+  expect(patchDSL(text, parseDSL(text))).toBe(text);
+}
+
+const parserFixtures = collectParserTestFixtures();
+const pluginExamples = [...collectMarkdownExamples(), ...collectMapFiles()];
+
+describe("patchDSL without edits returns the source text verbatim", () => {
+  it("finds the fixtures (guards against a silently empty suite)", () => {
+    expect(parserFixtures.length).toBeGreaterThan(50);
+    expect(pluginExamples.length).toBeGreaterThan(5);
+  });
+
+  it.each(parserFixtures.map((text, index) => ({ index, text })))(
+    "parser test fixture #$index",
+    ({ text }) => expectUnchanged(text),
+  );
+
+  it.each(pluginExamples)("plugin example $name", ({ text }) => expectUnchanged(text));
+
+  it("the VS Code example map", () => expectUnchanged(vscodeExampleMap()));
+
+  it("the documentation map", () => expectUnchanged(documentationMap()));
+
+  it("every fixture with CRLF line breaks and without a final line break", () => {
+    for (const text of [...parserFixtures, vscodeExampleMap()]) {
+      const crlf = text.replace(/\r?\n/g, "\r\n");
+      expectUnchanged(crlf);
+      expectUnchanged(crlf.replace(/(\r\n)+$/, ""));
+      expectUnchanged(`${text.replace(/\n+$/, "")}\n`);
+    }
+  });
+
+  it("3000 generated maps full of corner cases", () => {
+    const changed = Array.from({ length: 3000 }, (_, index) => generateMapText(index + 1)).filter(
+      (text) => patchDSL(text, parseDSL(text)) !== text,
+    );
+    expect(changed.slice(0, 3)).toEqual([]);
+  });
+});
+
+type Random = () => number;
+type Mutation = (map: WardleyMap, random: Random, serial: number) => WardleyMap;
+
+const pick = <T>(random: Random, list: readonly T[]): T | undefined =>
+  list.length ? list[Math.floor(random() * list.length)] : undefined;
+const nudge = (random: Random, value: number) =>
+  Math.min(1, Math.max(0, Math.round((value + (random() - 0.5) * 0.2) * 1000) / 1000));
+const NAMED = new Set(["component", "anchor", "submap", "accelerator"]);
+
+function replaceElement(map: WardleyMap, target: MapElement, next: MapElement): WardleyMap {
+  return { ...map, elements: map.elements.map((el) => (el === target ? next : el)) };
+}
+
+/** Edits the way the modeler makes them, on the map the parser read. */
+const MUTATIONS: Record<string, Mutation> = {
+  move(map, random) {
+    const target = pick(random, map.elements);
+    if (!target) return map;
+    const position = {
+      visibility: nudge(random, target.position.visibility),
+      evolution: nudge(random, target.position.evolution),
+    };
+    switch (target.elementType) {
+      case "pipeline": {
+        const start = nudge(random, target.evolutionStart);
+        return replaceElement(map, target, {
+          ...target,
+          evolutionStart: Math.min(start, 0.9),
+          evolutionEnd: Math.max(Math.min(start, 0.9) + 0.05, target.evolutionEnd),
+        });
+      }
+      case "annotation":
+        return replaceElement(map, target, {
+          ...target,
+          position,
+          positions: [position, ...target.positions.slice(1)],
+        });
+      case "drawing":
+        return replaceElement(map, target, {
+          ...target,
+          position,
+          points: [position, ...target.points.slice(1)],
+        });
+      default:
+        return replaceElement(map, target, { ...target, position });
+    }
+  },
+  rename(map, random, serial) {
+    const target = pick(
+      random,
+      map.elements.filter((el) => NAMED.has(el.elementType) || el.elementType === "note"),
+    );
+    if (!target) return map;
+    return replaceElement(map, target, { ...target, label: `${target.label} v${serial}` });
+  },
+  delete(map, random) {
+    const target = pick(random, map.elements);
+    if (!target) return map;
+    const elements = map.elements
+      .filter((el) => el !== target)
+      .map((el): MapElement => {
+        if (el.elementType === "component" && el.pipelineId === target.id) {
+          const { pipelineId: _detached, ...rest } = el;
+          return rest;
+        }
+        if (el.elementType === "pipeline") {
+          return { ...el, childIds: el.childIds.filter((id) => id !== target.id) };
+        }
+        return el;
+      });
+    const edges = map.edges.filter((edge) => edge.from !== target.id && edge.to !== target.id);
+    return { ...map, elements, edges };
+  },
+  addComponent(map, random, serial) {
+    const pipeline =
+      random() < 0.3
+        ? pick(
+            random,
+            map.elements.filter((el) => el.elementType === "pipeline"),
+          )
+        : undefined;
+    const added: MapElement = {
+      id: `new_${serial}`,
+      elementType: "component",
+      label: `Added ${serial}`,
+      position: {
+        visibility: pipeline ? pipeline.position.visibility : nudge(random, 0.5),
+        evolution: nudge(random, 0.5),
+      },
+      ...(pipeline ? { pipelineId: pipeline.id } : {}),
+    };
+    return { ...map, elements: [...map.elements, added] };
+  },
+  reparent(map, random) {
+    const child = pick(
+      random,
+      map.elements.filter((el) => el.elementType === "component" && el.pipelineId !== undefined),
+    );
+    const pipeline = pick(
+      random,
+      map.elements.filter((el) => el.elementType === "pipeline"),
+    );
+    if (child?.elementType !== "component" || pipeline?.elementType !== "pipeline") return map;
+    const elements = map.elements.map((el): MapElement => {
+      if (el === child) {
+        return {
+          ...child,
+          pipelineId: pipeline.id,
+          position: { ...child.position, visibility: pipeline.position.visibility },
+        };
+      }
+      if (el.elementType !== "pipeline") return el;
+      const childIds = el.childIds.filter((id) => id !== child.id);
+      return { ...el, childIds: el === pipeline ? [...childIds, child.id] : childIds };
+    });
+    return { ...map, elements };
+  },
+  addLink(map, random, serial) {
+    const named = map.elements.filter((el) => NAMED.has(el.elementType));
+    const from = pick(random, named);
+    const to = pick(random, named);
+    if (!from || !to) return map;
+    const edge: MapEdge =
+      random() < 0.7
+        ? { id: `link_${serial}`, edgeType: "dependency", from: from.id, to: to.id }
+        : { id: `link_${serial}`, edgeType: "flow", from: from.id, to: to.id, flowValue: "5" };
+    return { ...map, edges: [...map.edges, edge] };
+  },
+  deleteLink(map, random) {
+    const target = pick(random, map.edges);
+    return target ? { ...map, edges: map.edges.filter((edge) => edge !== target) } : map;
+  },
+  evolve(map, random) {
+    const target = pick(
+      random,
+      map.elements.filter((el) => el.elementType === "component"),
+    );
+    if (target?.elementType !== "component") return map;
+    const { movement: _replaced, ...rest } = target;
+    const next: MapElement =
+      random() < 0.4 && target.movement
+        ? rest
+        : { ...rest, movement: { targetEvolution: nudge(random, 0.8) } };
+    return replaceElement(map, target, next);
+  },
+  decorate(map, random) {
+    const target = pick(
+      random,
+      map.elements.filter((el) => el.elementType === "component"),
+    );
+    if (target?.elementType !== "component") return map;
+    const method = pick(random, ["build", "buy", "outsource"] as const);
+    return replaceElement(map, target, {
+      ...target,
+      decorators: { ...target.decorators, inertia: random() < 0.5, ...(method ? { method } : {}) },
+    });
+  },
+  configure(map, random, serial) {
+    const config = { ...map.config };
+    const choice = random();
+    if (choice < 0.3) return { ...map, config: { ...config, title: `Title ${serial}` } };
+    if (choice < 0.6) {
+      return { ...map, config: { ...config, size: { width: 800 + serial, height: 600 } } };
+    }
+    if (choice < 0.8) {
+      return { ...map, config: { ...config, evolutionLabels: ["A", "B", "C", `D${serial}`] } };
+    }
+    return { ...map, config: { ...config, yAxisLabel: `Value ${serial}` } };
+  },
+};
+
+const MUTATION_NAMES = Object.keys(MUTATIONS);
+
+function mutate(map: WardleyMap, random: Random, count: number, serial: number): WardleyMap {
+  let mutated = map;
+  for (let step = 0; step < count; step++) {
+    mutated = MUTATIONS[pick(random, MUTATION_NAMES)!]!(mutated, random, serial * 10 + step);
+  }
+  return mutated;
+}
+
+interface Run {
+  readonly outcome: PatchOutcome;
+  readonly meaningMatches: boolean;
+  readonly text: string;
+  readonly patched: string;
+}
+
+function run(
+  text: string,
+  random: Random,
+  serial: number,
+  edits = 1 + Math.floor(random() * 3),
+): Run {
+  const mutated = mutate(parseDSL(text), random, edits, serial);
+  const { text: patched, outcome } = new DslPatch(text, mutated).withOutcome();
+  return {
+    outcome,
+    meaningMatches:
+      JSON.stringify(meaningOf(patched)) === JSON.stringify(meaningOf(serializeDSL(mutated))),
+    text,
+    patched,
+  };
+}
+
+const wellFormedMaps = [
+  ...collectMarkdownExamples().map((example) => example.text),
+  ...collectMapFiles().map((example) => example.text),
+  vscodeExampleMap(),
+  documentationMap(),
+];
+
+describe("patchDSL under random edits (seeded)", () => {
+  it("always means exactly what serializeDSL would write, on corner-case maps", () => {
+    const random = seededRandom(7);
+    const texts = [
+      ...collectParserTestFixtures(),
+      ...Array.from({ length: 1500 }, (_, index) => generateMapText(index + 1)),
+    ];
+    const mismatches = texts
+      .map((text, index) => run(text, random, index))
+      .filter((result) => !result.meaningMatches);
+    expect(mismatches.slice(0, 3)).toEqual([]);
+  });
+
+  it("patches well-formed maps in place without falling back to a full rewrite", () => {
+    const random = seededRandom(11);
+    const results = wellFormedMaps.flatMap((text, mapIndex) =>
+      Array.from({ length: 40 }, (_, index) => run(text, random, mapIndex * 100 + index)),
+    );
+    expect(results.filter((result) => !result.meaningMatches).slice(0, 3)).toEqual([]);
+    const fallbacks = results.filter((result) => result.outcome === "serialized");
+    expect(fallbacks.slice(0, 3)).toEqual([]);
+    const minimal = results.filter((result) => result.outcome === "patched").length;
+    expect(minimal / results.length).toBeGreaterThan(0.9);
+  });
+
+  it("keeps every comment and blank line of a well-formed map through single edits", () => {
+    const random = seededRandom(23);
+    for (const [mapIndex, text] of wellFormedMaps.entries()) {
+      const commented = `// header\n\n${text.replace(/\n(?=component)/, "\n\n// section\n")}`;
+      for (let index = 0; index < 20; index++) {
+        const result = run(commented, random, mapIndex * 100 + index, 1);
+        if (result.outcome !== "patched") continue;
+        const { removed } = lineDiff(commented, result.patched);
+        expect(removed.filter((line) => line.trim() === "" || line.startsWith("//"))).toEqual([]);
+      }
+    }
   });
 });

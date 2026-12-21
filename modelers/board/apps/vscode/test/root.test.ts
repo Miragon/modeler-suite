@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { createMemoryVsCode, MemoryUri } from "../src/files/memory-vscode.js";
-import { behindLink, fileAt, findRoot, foldersAbove, pathBelow } from "../src/files/root.js";
+import { createMemoryVsCode, MemoryUri } from "./__mocks__/memory-vscode.js";
+import { RepositoryRoot } from "../src/files/root.js";
 
 const file = (path: string): MemoryUri => MemoryUri.file(path);
 
@@ -16,9 +16,12 @@ describe("the repository root of a board file", () => {
       },
       { workspaceFolders: ["/work"] },
     );
-    const nearest = await findRoot(memory.vscode, file("/work/repo/part/boards/deep/a.board"));
+    const nearest = await RepositoryRoot.find(
+      memory.vscode,
+      file("/work/repo/part/boards/deep/a.board"),
+    );
     expect(nearest?.toString()).toBe("file:///work/repo/part");
-    const clone = await findRoot(memory.vscode, file("/work/repo/boards/b.board"));
+    const clone = await RepositoryRoot.find(memory.vscode, file("/work/repo/boards/b.board"));
     expect(clone?.toString()).toBe("file:///work/repo");
   });
 
@@ -27,13 +30,13 @@ describe("the repository root of a board file", () => {
       { "/work/repo/.git/HEAD": "", "/work/repo/docs/boards/a.board": "" },
       { workspaceFolders: ["/work/repo/docs"] },
     );
-    const root = await findRoot(memory.vscode, file("/work/repo/docs/boards/a.board"));
+    const root = await RepositoryRoot.find(memory.vscode, file("/work/repo/docs/boards/a.board"));
     expect(root?.path).toBe("/work/repo");
   });
 
   test("asks for .git alone, the nearest folder first, and no further than the first it finds", async () => {
     const memory = createMemoryVsCode({ "/work/repo/.git/HEAD": "", "/work/.git/HEAD": "" });
-    await findRoot(memory.vscode, file("/work/repo/boards/deep/a.board"));
+    await RepositoryRoot.find(memory.vscode, file("/work/repo/boards/deep/a.board"));
     expect(memory.calls.stat).toEqual([
       "/work/repo/boards/deep/.git",
       "/work/repo/boards/.git",
@@ -48,9 +51,9 @@ describe("the repository root of a board file", () => {
       { "/work/inner/boards/a.board": "" },
       { workspaceFolders: ["/work", "/work/inner"] },
     );
-    expect((await findRoot(memory.vscode, file("/work/inner/boards/a.board")))?.path).toBe(
-      "/work/inner",
-    );
+    expect(
+      (await RepositoryRoot.find(memory.vscode, file("/work/inner/boards/a.board")))?.path,
+    ).toBe("/work/inner");
     const slashed = {
       Uri: memory.vscode.Uri,
       workspace: {
@@ -58,7 +61,9 @@ describe("the repository root of a board file", () => {
         getWorkspaceFolder: () => ({ uri: file("/work/inner/") }),
       },
     };
-    expect((await findRoot(slashed, file("/work/inner/boards/a.board")))?.path).toBe("/work/inner");
+    expect((await RepositoryRoot.find(slashed, file("/work/inner/boards/a.board")))?.path).toBe(
+      "/work/inner",
+    );
   });
 
   test("is none for a single file outside every repository and every open folder", async () => {
@@ -66,12 +71,16 @@ describe("the repository root of a board file", () => {
       { "/home/me/Downloads/a.board": "" },
       { workspaceFolders: ["/work"] },
     );
-    expect(await findRoot(memory.vscode, file("/home/me/Downloads/a.board"))).toBeUndefined();
+    expect(
+      await RepositoryRoot.find(memory.vscode, file("/home/me/Downloads/a.board")),
+    ).toBeUndefined();
   });
 
   test("is none for a board that is no file yet, and nothing is asked for it", async () => {
     const memory = createMemoryVsCode({}, { workspaceFolders: ["/work"] });
-    expect(await findRoot(memory.vscode, MemoryUri.parse("untitled:Untitled-1"))).toBeUndefined();
+    expect(
+      await RepositoryRoot.find(memory.vscode, MemoryUri.parse("untitled:Untitled-1")),
+    ).toBeUndefined();
     expect(memory.calls.stat).toEqual([]);
   });
 
@@ -92,7 +101,7 @@ describe("the repository root of a board file", () => {
       },
     };
     const board = MemoryUri.parse("vscode-remote://ssh+box/srv/repo/boards/a.board");
-    const root = await findRoot(remote, board);
+    const root = await RepositoryRoot.find(remote, board);
     expect(root?.toString()).toBe("vscode-remote://ssh+box/srv/repo");
     expect(stats).toEqual([
       "vscode-remote://ssh+box/srv/repo/boards/.git",
@@ -122,7 +131,7 @@ describe("a board that is shown from somewhere else than its file", () => {
     const board = MemoryUri.parse(
       'git:/work/repo/boards/a.board?{"path":"/work/repo/boards/a.board","ref":"HEAD"}',
     );
-    expect(await findRoot(history, board)).toBeUndefined();
+    expect(await RepositoryRoot.find(history, board)).toBeUndefined();
     expect(stats).toEqual([
       "git:///work/repo/boards/.git",
       "git:///work/repo/.git",
@@ -140,7 +149,7 @@ describe("the folders above a file", () => {
     ["Untitled-1", []],
     ["", []],
   ])("of %s", (path, folders) => {
-    expect(foldersAbove(path)).toEqual(folders);
+    expect(RepositoryRoot.foldersAbove(path)).toEqual(folders);
   });
 });
 
@@ -160,16 +169,16 @@ describe("a file's path from the root", () => {
     ["vscode-remote:///work/repo/models/tea.owm", undefined],
     ["file://other-host/work/repo/models/tea.owm", undefined],
   ])("%s is %s", (uri, path) => {
-    expect(pathBelow(root, MemoryUri.parse(uri))).toBe(path);
+    expect(new RepositoryRoot(root).pathBelow(MemoryUri.parse(uri))).toBe(path);
   });
 
   test("of a root that is the top folder", () => {
-    expect(pathBelow(file("/"), file("/models/tea.owm"))).toBe("models/tea.owm");
+    expect(new RepositoryRoot(file("/")).pathBelow(file("/models/tea.owm"))).toBe("models/tea.owm");
   });
 
   test("and back: the file a path names below the root", () => {
     const memory = createMemoryVsCode();
-    expect(fileAt(memory.vscode, root, "models/deep/tea.owm").toString()).toBe(
+    expect(new RepositoryRoot(root).fileAt(memory.vscode, "models/deep/tea.owm").toString()).toBe(
       "file:///work/repo/models/deep/tea.owm",
     );
   });
@@ -188,7 +197,11 @@ describe("a file behind a linked folder", () => {
     return memory;
   };
   const behind = (memory: ReturnType<typeof linked>, path: string): Promise<boolean> =>
-    behindLink(memory.vscode, fileAt(memory.vscode, file("/repo"), path), path);
+    RepositoryRoot.behindLink(
+      memory.vscode,
+      new RepositoryRoot(file("/repo")).fileAt(memory.vscode, path),
+      path,
+    );
 
   test("is told by asking every folder between the root and the file, the outermost first, and never the file", async () => {
     const memory = linked();
@@ -228,8 +241,12 @@ describe("a file behind a linked folder", () => {
     };
     const at = (path: string): MemoryUri =>
       MemoryUri.parse(`vscode-remote://ssh+box/srv/repo/${path}`);
-    expect(await behindLink(remote, at("models/tea.owm"), "models/tea.owm")).toBe(false);
-    expect(await behindLink(remote, at("linked/tea.owm"), "linked/tea.owm")).toBe(true);
+    expect(await RepositoryRoot.behindLink(remote, at("models/tea.owm"), "models/tea.owm")).toBe(
+      false,
+    );
+    expect(await RepositoryRoot.behindLink(remote, at("linked/tea.owm"), "linked/tea.owm")).toBe(
+      true,
+    );
     expect(stats).toEqual([
       "vscode-remote://ssh+box/srv/repo/models",
       "vscode-remote://ssh+box/srv/repo/linked",
@@ -239,7 +256,11 @@ describe("a file behind a linked folder", () => {
   test("is taken for one where the file's URI does not name the folders its path has: nothing can be asked", async () => {
     const memory = linked();
     expect(
-      await behindLink(memory.vscode, MemoryUri.parse("untitled:models/tea.owm"), "models/tea.owm"),
+      await RepositoryRoot.behindLink(
+        memory.vscode,
+        MemoryUri.parse("untitled:models/tea.owm"),
+        "models/tea.owm",
+      ),
     ).toBe(true);
     expect(memory.calls.stat).toEqual([]);
   });

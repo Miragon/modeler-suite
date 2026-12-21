@@ -1,7 +1,7 @@
 import { createMemoryBackend } from "@miragon/board-files";
 import { describe, expect, test } from "vitest";
-import { keeping } from "../src/keeping.js";
-import { createAppStorage, memoryStore, type ExampleRepository } from "../src/storage.js";
+import { KeepingBackend } from "../src/keeping.js";
+import { type ExampleRepository, Storages } from "../src/storage.js";
 
 const EXAMPLE: ExampleRepository = {
   board: "the example board\n",
@@ -11,14 +11,14 @@ const EXAMPLE: ExampleRepository = {
 const PICTURE = new Uint8Array([137, 80, 78, 71]);
 
 function setUp() {
-  const store = memoryStore();
+  const store = Storages.memoryStore();
   const memory = createMemoryBackend({ ...EXAMPLE.files });
   const answers: boolean[] = [];
-  const backend = keeping(memory, createAppStorage(store, EXAMPLE), (taken) => {
+  const backend = new KeepingBackend(memory, new Storages(store).app(EXAMPLE), (taken) => {
     answers.push(taken);
   });
   /** what the next start on the same store would begin with */
-  const nextStart = () => createAppStorage(store, EXAMPLE).files();
+  const nextStart = () => new Storages(store).app(EXAMPLE).files();
   return { memory, backend, answers, nextStart };
 }
 

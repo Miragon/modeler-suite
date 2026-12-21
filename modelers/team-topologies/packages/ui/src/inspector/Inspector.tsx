@@ -1,8 +1,6 @@
 /**
- * The inspector: a panel on the right below the top row (a bottom sheet on narrow screens), placed
- * by the host. It edits the one selected element (a team, an interaction, the flow of change or an annotation)
- * through the modeler's modeling services, so every change is one undo step. A multi-selection
- * gets a short summary with a delete action instead.
+ * The inspector edits the one selected element through the modeling services, so every change is
+ * one undo step; a multi-selection gets a summary with a delete action.
  */
 
 import {
@@ -43,46 +41,66 @@ import {
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element } from "diagram-js/lib/model/Types";
-import { getBBox } from "diagram-js/lib/util/Elements";
 import { CommitInput } from "../CommitInput";
 import { Icon } from "../Icon";
-import { isImeCompositionKey } from "../imeComposition";
+import { ImeKeyPress } from "../imeKeyPress";
 import { AnnotationIcon, FlowIcon, InteractionIcon, TeamIcon } from "../ShapeIcon";
 import { ColorField } from "./ColorField";
-import { useKeepSelectionVisible, type SelectionArea } from "./keepSelectionVisible";
+import { SelectionGlide, useKeepSelectionVisible } from "./keepSelectionVisible";
 import { useModelerSelection } from "../useModelerSelection";
 
 interface Modeling {
   removeElements(elements: Element[]): void;
 }
 
-interface InspectorServices {
-  ttModeling: TtModeling;
-  removeAndFocusCanvas: (elements: Element[]) => void;
-  closeAndFocusCanvas: () => void;
-  focusCanvas: () => void;
+/** The modeler's services a panel edits through, each handing the keyboard focus back to the canvas. */
+class InspectorServices {
+  readonly ttModeling: TtModeling;
+  readonly #modeler: Modeler;
+  readonly #canvas: Canvas;
+
+  constructor(modeler: Modeler) {
+    this.#modeler = modeler;
+    this.#canvas = modeler.get<Canvas>("canvas");
+    this.ttModeling = modeler.get<TtModeling>("ttModeling");
+  }
+
+  /** The panel unmounts with the selection, so the focus moves on to the canvas. */
+  readonly removeAndFocusCanvas = (elements: Element[]) => {
+    this.#modeler.get<Modeling>("modeling").removeElements(elements);
+    this.#canvas.focus();
+  };
+
+  readonly closeAndFocusCanvas = () => {
+    this.#modeler.get<Selection>("selection").select(null);
+    this.#canvas.focus();
+  };
+
+  /**
+   * The canvas keys act only while it has the focus: a field that blurred on Enter, or a button that
+   * removed itself (Safari and Firefox on macOS focus no clicked button), would leave it on `<body>`.
+   */
+  readonly focusCanvas = () => this.#canvas.focus();
 }
 
-function inspectorServices(modeler: Modeler): InspectorServices {
-  const canvas = modeler.get<Canvas>("canvas");
-  return {
-    ttModeling: modeler.get<TtModeling>("ttModeling"),
-    /** The panel unmounts with the selection, so keyboard focus moves on to the canvas. */
-    removeAndFocusCanvas: (elements: Element[]) => {
-      modeler.get<Modeling>("modeling").removeElements(elements);
-      canvas.focus();
-    },
-    closeAndFocusCanvas: () => {
-      modeler.get<Selection>("selection").select(null);
-      canvas.focus();
-    },
-    /**
-     * The canvas keys act only while the canvas has the focus. A single-line field that only blurred
-     * on Enter would leave it on `<body>`, and so would a button that removes itself once it has
-     * acted: Safari and Firefox on macOS do not focus a clicked button, so nothing else notices.
-     */
-    focusCanvas: () => canvas.focus(),
-  };
+class AnnotationTarget {
+  private constructor(readonly element: TtElement) {}
+
+  static of(annotation: TtAnnotation): AnnotationTarget | undefined {
+    const association = [...annotation.outgoing, ...annotation.incoming].find(isTtAssociation);
+    if (!association) return undefined;
+    const other = association.source === annotation ? association.target : association.source;
+    return isTtElement(other) ? new AnnotationTarget(other) : undefined;
+  }
+
+  get name(): string {
+    const element = this.element;
+    if (isTtTeam(element))
+      return element.ttLabel || `${TEAM_TYPE_SPECS[element.teamType].label} team`;
+    if (isTtInteraction(element))
+      return element.ttLabel || INTERACTION_MODE_SPECS[element.mode].label;
+    return element.ttLabel || "Flow of change";
+  }
 }
 
 function PanelHeader({
@@ -113,10 +131,7 @@ function PanelHeader({
   );
 }
 
-/**
- * Holds every control that changes the diagram, so a read-only panel disables them in one place
- * while its Close button keeps working.
- */
+/** Every control that changes the diagram, so a read-only panel disables them in one place. */
 function InspectorFields({ readOnly, children }: { readOnly: boolean; children: ReactNode }) {
   return (
     <fieldset className="tt-inspector__fields" disabled={readOnly}>
@@ -310,29 +325,13 @@ function FlowInspector({ flow, services, readOnly }: PanelProps & { flow: TtFlow
   );
 }
 
-/** The element an annotation's connector points at, if it is attached. */
-function attachedElement(annotation: TtAnnotation): TtElement | undefined {
-  const association = [...annotation.outgoing, ...annotation.incoming].find(isTtAssociation);
-  if (!association) return undefined;
-  const other = association.source === annotation ? association.target : association.source;
-  return isTtElement(other) ? other : undefined;
-}
-
-function describe(element: TtElement): string {
-  if (isTtTeam(element))
-    return element.ttLabel || `${TEAM_TYPE_SPECS[element.teamType].label} team`;
-  if (isTtInteraction(element))
-    return element.ttLabel || INTERACTION_MODE_SPECS[element.mode].label;
-  return element.ttLabel || "Flow of change";
-}
-
 function AnnotationInspector({
   annotation,
   services,
   readOnly,
 }: PanelProps & { annotation: TtAnnotation }) {
   const { ttModeling, removeAndFocusCanvas, closeAndFocusCanvas, focusCanvas } = services;
-  const target = attachedElement(annotation);
+  const target = AnnotationTarget.of(annotation);
 
   return (
     <div className="tt-inspector__content" key={annotation.id}>
@@ -351,7 +350,7 @@ function AnnotationInspector({
 
         {target ? (
           <div className="tt-inspector__attachment">
-            <p className="tt-inspector__meta">Attached to “{describe(target)}”.</p>
+            <p className="tt-inspector__meta">Attached to “{target.name}”.</p>
             <button
               type="button"
               className="tt-btn tt-btn--ghost tt-btn--sm"
@@ -397,7 +396,6 @@ function MultiInspector({ elements, services, readOnly }: PanelProps & { element
   );
 }
 
-/** Everything that is selected, including connectors, kept in step with the canvas. */
 function useSelectedElements(modeler: Modeler): Element[] {
   const [elements, setElements] = useState<Element[]>([]);
   useEffect(() => {
@@ -410,14 +408,9 @@ function useSelectedElements(modeler: Modeler): Element[] {
   return elements;
 }
 
-function boundsOf(elements: Element[]): SelectionArea {
-  return { id: elements.map((element) => element.id).join(" "), ...getBBox(elements) };
-}
-
 /**
- * When the panel's content goes away under keyboard focus (an undo or a change to the file removed
- * the element), focus falls back to the page. The canvas takes it, so its keyboard keeps working.
- * Only while this document has focus: a change typed in another editor must not pull focus here.
+ * The canvas takes the focus when the panel's content goes away under it, only while this document
+ * has the focus: a change typed in another editor must not pull it here.
  */
 function useCanvasCatchesDroppedFocus(modeler: Modeler, contentKey: string | null) {
   const shownKey = useRef(contentKey);
@@ -431,12 +424,9 @@ function useCanvasCatchesDroppedFocus(modeler: Modeler, contentKey: string | nul
 }
 
 /**
- * The same for a focused control that goes away while the element stays, such as "Reset colours"
- * or "Detach" when an undo or a change to the file takes away the colours or the attachment they
- * act on; their own click hands the focus over itself. Chromium reports the removal of a focused
- * element as a `focusout` while it is still connected and other engines report nothing, so the
- * removal itself is what counts: a `focusout` forgets the control only if it is still there right
- * after.
+ * The same for a focused control that goes away while the element stays ("Reset colours" after an
+ * undo). Chromium reports the removal as a `focusout` while the control is still connected, other
+ * engines report nothing, so a `focusout` forgets the control only if it is still there after.
  */
 function useCanvasCatchesFocusOfRemovedControls(
   modeler: Modeler,
@@ -475,18 +465,16 @@ function useCanvasCatchesFocusOfRemovedControls(
 }
 
 interface InspectorProps {
-  /** The modeler whose selection the panel edits. */
   modeler: Modeler;
-  /** The one selected element; null for none or several (a multi-selection is read from the modeler). */
+  /** Null for none or several (a multi-selection is read from the modeler). */
   selected: TtElement | null;
-  /** Bumped on every model change, so the panel re-reads the live props of the selected element. */
+  /** Bumped on every model change, so the panel reads the element again. */
   revision: number;
-  /** Shows the values but disables every control that changes them, e.g. while the host can't save. */
+  /** Shows the values, every control that changes them disabled. */
   readOnly?: boolean;
 }
 
 interface InspectorContent {
-  /** The panel for the selection, or null when nothing it edits is selected. */
   body: ReactNode | null;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
@@ -496,12 +484,11 @@ function useInspectorContent(
   { modeler, selected, revision, readOnly = false }: InspectorProps,
   panelRef: RefObject<HTMLElement | null>,
 ): InspectorContent {
-  // `revision` is read so the inspector re-renders when the selected element mutates.
   void revision;
   const selectedElements = useSelectedElements(modeler);
   const isMultiSelection = selectedElements.length > 1;
-  const services = inspectorServices(modeler);
-  const multiSelectionBounds = isMultiSelection ? boundsOf(selectedElements) : null;
+  const services = new InspectorServices(modeler);
+  const multiSelectionBounds = isMultiSelection ? SelectionGlide.areaOf(selectedElements) : null;
   const shownArea = multiSelectionBounds ?? selected;
 
   useKeepSelectionVisible(modeler, shownArea, panelRef);
@@ -524,7 +511,7 @@ function useInspectorContent(
 
   // Escape that a field didn't use (to undo its draft) closes the panel, like it does on the canvas.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const composing = isImeCompositionKey(event.nativeEvent);
+    const composing = new ImeKeyPress(event.nativeEvent).belongsToComposition();
     if (event.key !== "Escape" || event.defaultPrevented || composing) return;
     event.preventDefault();
     services.closeAndFocusCanvas();
@@ -533,7 +520,6 @@ function useInspectorContent(
   return { body, onKeyDown };
 }
 
-/** A panel the host's chrome owns, such as the modeler shell's inspector `<aside>`. */
 export interface InspectorSlot {
   readonly element: HTMLElement;
   open(): void;
@@ -546,10 +532,7 @@ export interface InspectorSlotContentProps {
   readOnly?: boolean;
 }
 
-/**
- * The inspector's content inside a host's panel: it opens the panel while the selection has
- * something to edit and closes it otherwise. The panel's place, surface and name are the host's.
- */
+/** Opens the host's panel while the selection has something to edit, and closes it otherwise. */
 export function InspectorSlotContent({
   modeler,
   slot,

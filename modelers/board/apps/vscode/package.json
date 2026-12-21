@@ -40,6 +40,13 @@
     "diagram"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./board-editor-options": "./src/boardEditorOptions.ts",
+    "./esbuild": "./esbuild.config.mjs",
+    "./problems": "./src/problems.ts",
+    "./webview": "./src/webview/main.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:board.boardEditor"
@@ -204,6 +211,7 @@
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/board-files": "0.1.0",
     "@miragon/board-host": "0.3.3",
+    "@miragon/board-modeler-workspace": "0.0.0",
     "@miragon/board-renderer": "0.3.0",
     "@miragon/board-schema-model": "0.3.0",
     "@miragon/modeler-shell": "0.18.0",
@@ -221,6 +229,6 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

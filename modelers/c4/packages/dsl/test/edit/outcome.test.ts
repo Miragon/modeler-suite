@@ -1,19 +1,19 @@
 import { layoutView } from "@miragon/c4-layout";
 import {
+  C4Workspace,
   C4_COLOUR_STYLES,
   defaultShape,
   defaultSize,
-  viewCatalog,
-  viewMembers,
   type ElementId,
   type Size,
   type ViewKey,
 } from "@miragon/c4-schema-model";
 import { describe, expect, it } from "vitest";
-import { applyTextEdits } from "../../src/edit/apply.js";
-import { NEW_VIEW_AUTO_LAYOUT, newWorkspaceText } from "../../src/edit/skeleton.js";
+import { applyTextEdits } from "../../src/index.js";
+import { NEW_VIEW_AUTO_LAYOUT } from "../../src/edit/index.js";
 import type { ParseResult } from "../../src/types.js";
 import { box, dsl, edit, edited, parseWorkspace } from "./support/edit.js";
+import { c4Notation } from "../../src/notation/index.js";
 
 function ok(outcome: ReturnType<typeof edit>) {
   if (!outcome.ok)
@@ -449,9 +449,9 @@ describe("minimal edits", () => {
 
 function boxesOf(parse: ParseResult, key: ViewKey) {
   const workspace = parse.workspace;
-  const entry = viewCatalog(workspace).resolve(key);
+  const entry = C4Workspace.of(workspace).catalog().resolve(key);
   if (entry === undefined) throw new Error(`no view ${key}`);
-  const members = viewMembers(workspace, entry);
+  const members = C4Workspace.of(workspace).members(entry);
   const sizes = new Map<ElementId, Size>();
   for (const id of members.elements) {
     const element = workspace.elements.find((candidate) => candidate.id === id);
@@ -517,7 +517,8 @@ describe("writing a draft or the implicit views moves no box (SPEC 3.5 rule 5)",
         { view: "SystemLandscape" },
       ),
     );
-    const keys = viewCatalog(before.workspace)
+    const keys = C4Workspace.of(before.workspace)
+      .catalog()
       .list()
       .map((entry) => entry.key);
     expect(keys).toEqual([
@@ -527,7 +528,7 @@ describe("writing a draft or the implicit views moves no box (SPEC 3.5 rule 5)",
       "Containers-shop",
     ]);
     for (const key of keys) {
-      expect(viewCatalog(after.workspace).resolve(key)?.state).toBe("written");
+      expect(C4Workspace.of(after.workspace).catalog().resolve(key)?.state).toBe("written");
       expect([...boxesOf(after, key)]).toEqual([...boxesOf(before, key)]);
     }
   });
@@ -546,7 +547,9 @@ describe("writing a draft or the implicit views moves no box (SPEC 3.5 rule 5)",
         { view: "SystemLandscape" },
       ),
     );
-    expect(viewCatalog(before.workspace).resolve("Components-web")?.state).toBe("draft");
+    expect(C4Workspace.of(before.workspace).catalog().resolve("Components-web")?.state).toBe(
+      "draft",
+    );
     expect([...boxesOf(after, "Components-web")]).toEqual([...boxesOf(before, "Components-web")]);
   });
 });
@@ -567,7 +570,7 @@ const C4_COLOURS = C4_COLOUR_STYLES.map(({ tag, background, color, stroke }) => 
 
 describe("a new workspace", () => {
   it("is empty and carries the C4 colours, written as Apply C4 colours writes them", () => {
-    const text = newWorkspaceText();
+    const text = c4Notation.newModelText("");
     const result = parseWorkspace(text);
     expect(result.ok).toBe(true);
     expect(result.diagnostics).toEqual([]);
@@ -579,15 +582,15 @@ describe("a new workspace", () => {
   });
 
   it("is a text Apply C4 colours leaves as it is", () => {
-    const outcome = ok(edit(newWorkspaceText(), { type: "applyC4Colours" }));
-    expect(outcome.text).toBe(newWorkspaceText());
+    const outcome = ok(edit(c4Notation.newModelText(""), { type: "applyC4Colours" }));
+    expect(outcome.text).toBe(c4Notation.newModelText(""));
     expect(outcome.edits).toEqual([]);
   });
 
   it("is what Apply C4 colours makes of a blank document: one styles block, each tag once", () => {
     for (const blank of ["", "  \n\n"]) {
       expect(edited(blank, { type: "applyC4Colours" }), JSON.stringify(blank)).toBe(
-        newWorkspaceText(),
+        c4Notation.newModelText(""),
       );
     }
   });
@@ -602,7 +605,7 @@ describe("whole documents", () => {
         { view: "SystemLandscape" },
       ),
     );
-    expect(outcome.text.startsWith(newWorkspaceText().slice(0, 23))).toBe(true);
+    expect(outcome.text.startsWith(c4Notation.newModelText("").slice(0, 23))).toBe(true);
     expect(outcome.text).toContain('visitor = person "Visitor"');
     expect(outcome.text).toContain('systemLandscape "SystemLandscape" {');
     expect(colourStyles(outcome.text)).toEqual(C4_COLOURS);
@@ -640,7 +643,9 @@ describe("whole documents", () => {
           }
       }
     `;
-    const outcome = ok(edit(newWorkspaceText(), { type: "insertExample", exampleText: example }));
+    const outcome = ok(
+      edit(c4Notation.newModelText(""), { type: "insertExample", exampleText: example }),
+    );
     expect(outcome.text).toBe(example);
     expect(outcome.view).toBe("Overview");
     expect(ok(edit("", { type: "insertExample", exampleText: example })).text).toBe(example);
@@ -983,8 +988,8 @@ describe("moving a relationship's end into a child", () => {
 
   it("draws the relationship in the container view and an implied one in the landscape", () => {
     const { workspace } = move(SYNC, "shop->crm", "web").document;
-    const catalog = viewCatalog(workspace);
-    const members = (key: string) => viewMembers(workspace, catalog.resolve(key)!);
+    const catalog = C4Workspace.of(workspace).catalog();
+    const members = (key: string) => C4Workspace.of(workspace).members(catalog.resolve(key)!);
     expect(members("ShopContainers").elements).toContain("crm");
     expect(members("ShopContainers").relationships).toContain("web->crm");
     expect(members("Landscape").relationships).toEqual(["implied:shop->crm"]);

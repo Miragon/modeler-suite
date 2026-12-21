@@ -2,9 +2,9 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Shape } from "diagram-js/lib/model/Types";
 import type { Point } from "diagram-js/lib/util/Types";
-import { isVcShape, type VcShape } from "../model/di-types.js";
-import { hierarchyChildren, isRowArrangement, TRUNK_CLEARANCE } from "../modeling/VcLayouter.js";
-import type VcConnect from "../connect/VcConnect.js";
+import { isVcShape, type VcShape } from "../model/index.js";
+import { TRUNK_CLEARANCE, VcLayouter } from "../modeling/index.js";
+import type { VcConnect } from "../connect/index.js";
 
 /** Runs before the diagram-js default (priority 100). */
 const BEFORE_DEFAULT = 200;
@@ -18,12 +18,8 @@ const DECONFLICT_STEP_Y = 30;
 const DECONFLICT_MARGIN = 10;
 
 /**
- * Placement of appended steps:
- * - sequence: to the right of the source (reading direction),
- * - hierarchy: follows the existing arrangement of the parent's sub-steps — a
- *   horizontal row keeps growing to the right, a vertical column (ARIS rake,
- *   the default) keeps growing downwards.
- * All placements nudge downwards until the spot is free of other steps.
+ * An appended step goes right of its predecessor, a sub-step after its siblings' row or column
+ * (the ARIS rake, the default), each nudged down until the spot is free.
  */
 export default class VcAutoPlaceBehavior {
   static $inject = ["eventBus", "vcConnect", "elementRegistry"];
@@ -74,7 +70,7 @@ export default class VcAutoPlaceBehavior {
   }
 
   private hierarchyPosition(source: VcShape, shape: Shape): Point {
-    const children = hierarchyChildren(source);
+    const children = VcLayouter.hierarchyChildren(source);
     if (!children.length) {
       return {
         x: source.x + source.width / 2 + TRUNK_CLEARANCE + shape.width / 2,
@@ -82,15 +78,15 @@ export default class VcAutoPlaceBehavior {
       };
     }
 
-    if (isRowArrangement(children, source)) {
-      const anchor = rightmost(children)!;
+    if (VcLayouter.isRowArrangement(children, source)) {
+      const anchor = VcAutoPlaceBehavior.rightmost(children)!;
       return {
         x: anchor.x + anchor.width + SIBLING_GAP_X + shape.width / 2,
         y: anchor.y + shape.height / 2,
       };
     }
 
-    const anchor = bottommost(children)!;
+    const anchor = VcAutoPlaceBehavior.bottommost(children)!;
     return {
       x: anchor.x + shape.width / 2,
       y: anchor.y + anchor.height + SIBLING_GAP_Y + shape.height / 2,
@@ -122,18 +118,18 @@ export default class VcAutoPlaceBehavior {
     }
     return candidate;
   }
-}
 
-function rightmost(shapes: Shape[]): Shape | undefined {
-  return shapes.reduce<Shape | undefined>(
-    (best, shape) => (!best || shape.x + shape.width > best.x + best.width ? shape : best),
-    undefined,
-  );
-}
+  private static rightmost(shapes: Shape[]): Shape | undefined {
+    return shapes.reduce<Shape | undefined>(
+      (best, shape) => (!best || shape.x + shape.width > best.x + best.width ? shape : best),
+      undefined,
+    );
+  }
 
-function bottommost(shapes: Shape[]): Shape | undefined {
-  return shapes.reduce<Shape | undefined>(
-    (best, shape) => (!best || shape.y + shape.height > best.y + best.height ? shape : best),
-    undefined,
-  );
+  private static bottommost(shapes: Shape[]): Shape | undefined {
+    return shapes.reduce<Shape | undefined>(
+      (best, shape) => (!best || shape.y + shape.height > best.y + best.height ? shape : best),
+      undefined,
+    );
+  }
 }

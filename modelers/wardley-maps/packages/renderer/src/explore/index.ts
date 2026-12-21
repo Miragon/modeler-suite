@@ -41,10 +41,3 @@ export type {
   ExplorePhase,
 } from "./WardleyExplore.js";
 export type { ExploreDirection } from "./explore-graph.js";
-export { default as WardleyExploreChips, EXPLORE_CHIP_CLASS } from "./WardleyExploreChips.js";
-export { default as WardleyExploreContextPad } from "./WardleyExploreContextPad.js";
-export { default as WardleyExplorePalette } from "./WardleyExplorePalette.js";
-export {
-  default as WardleyExploreStartMenu,
-  EXPLORE_START_MENU,
-} from "./WardleyExploreStartMenu.js";

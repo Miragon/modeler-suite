@@ -1,16 +1,14 @@
-import { execFile } from "node:child_process";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import type { Page } from "@playwright/test";
 import type { Appearance } from "@miragon/modeler-shell";
-import { vsCodeStubSearch, type OpenContext } from "@miragon/modeler-shell/testing";
-import { openWebviewBundle } from "@miragon/modeler-shell/testing/webview-bundle";
-import { EXAMPLE_MAP } from "../../../../apps/ide-editor/src/examples.js";
-import { WEBVIEW_THEMES } from "../../../../apps/vscode/src/themes.js";
+import { VsCodeWebviewPage } from "@miragon/modeler-shell/testing";
+import { ShippedWebview } from "@miragon/modeler-shell/testing/webview-bundle";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 
-export const LIGHT: Appearance = { theme: "light" };
-export const WIDE = { width: 1280, height: 900 } as const;
+const EXAMPLE_MAP = contextMapsNotation.exampleText;
+
+const LIGHT: Appearance = { theme: "light" };
+const WIDE = { width: 1280, height: 900 } as const;
 
 export interface OpenOptions {
   size?: { width: number; height: number };
@@ -24,13 +22,13 @@ export interface OpenOptions {
 
 /** Opens the webview as VS Code would and resolves once the first `init` import has settled. */
 export async function openWebview(page: Page, options: OpenOptions = {}): Promise<void> {
-  await page.setViewportSize(options.size ?? WIDE);
-  const search = new URLSearchParams(vsCodeStubSearch(options.requested ?? LIGHT));
-  if (options.map === "empty") search.set("map", "empty");
-  if (options.legend) search.set("legend", options.legend);
-  if (options.host) search.set("host", "");
-  await page.goto(`/webview-test.html?${search.toString()}`);
-  await page.waitForFunction(() => window.webviewReady === true);
+  await new VsCodeWebviewPage(page).open({
+    size: options.size ?? WIDE,
+    requested: options.requested ?? LIGHT,
+    document: options.map,
+    host: options.host,
+    state: options.legend === "open" ? { modelerShell: { legendOpen: true } } : undefined,
+  });
 }
 
 /**
@@ -90,33 +88,14 @@ export async function postFromHost(page: Page, message: PostedMessage): Promise<
 export const INVALID_MAP = '{ "version": 1, "title": "Broken", "contexts": [';
 
 const appsVscode = fileURLToPath(new URL("../../../../apps/vscode", import.meta.url));
-let productionBuild: Promise<unknown> | undefined;
-
 /**
  * The shipped webview as VS Code loads it, for the shell kit's `csp` case: apps/vscode built for
- * production once per worker, its bundle behind renderWebviewHtml's document and CSP with the
- * shell's VS Code stub, and the example map handed over through `init` as the extension does.
+ * production once per worker, the example map handed over through `init` as the extension does.
  */
-export async function openShippedWebview(
-  page: Page,
-  { size, requested }: OpenContext,
-): Promise<void> {
-  productionBuild ??= promisify(execFile)(
-    process.execPath,
-    ["esbuild.config.mjs", "--production"],
-    {
-      cwd: appsVscode,
-    },
-  );
-  await productionBuild;
-  await page.setViewportSize(size);
-  await openWebviewBundle(page, {
-    dist: join(appsVscode, "dist"),
-    title: "Context Maps Diagram",
-    requested,
-    themes: WEBVIEW_THEMES,
-  });
-  await waitForPosted(page, "ready");
-  await postFromHost(page, { type: "init", text: EXAMPLE_MAP });
-  await page.locator(".cd-shell-canvas .djs-shape").first().waitFor();
-}
+export const shippedWebview = new ShippedWebview({
+  app: appsVscode,
+  build: ["esbuild.config.mjs", "--production"],
+  title: "Context Maps Diagram",
+  themes: contextMapsNotation.themes,
+  text: EXAMPLE_MAP,
+});

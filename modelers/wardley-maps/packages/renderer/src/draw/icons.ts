@@ -15,21 +15,24 @@ export const ICON_FAST_FORWARD = "M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z";
 /** fast_rewind — Deaccelerator. */
 export const ICON_FAST_REWIND = "M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z";
 
-/** Draws a 24x24 icon as an SVG group centered on (cx, cy), scaled to `size`. */
-export function drawIcon(
-  path: string,
-  cx: number,
-  cy: number,
-  size: number,
-  fill: string,
-): SVGElement {
-  const g = svgCreate("g");
-  const s = size / 24;
-  svgAttr(g, {
-    transform: `translate(${cx - size / 2}, ${cy - size / 2}) scale(${s})`,
-    fill,
-    stroke: "none",
-  });
-  svgAppend(g, svgAttr(svgCreate("path"), { d: path }));
-  return g;
+/** A Material icon path drawn as SVG. */
+export class MaterialIcon {
+  readonly #path: string;
+
+  constructor(path: string) {
+    this.#path = path;
+  }
+
+  /** Draws the 24x24 icon as an SVG group centered on `center`, scaled to `size`. */
+  draw(center: { readonly x: number; readonly y: number }, size: number, fill: string): SVGElement {
+    const g = svgCreate("g");
+    const s = size / 24;
+    svgAttr(g, {
+      transform: `translate(${center.x - size / 2}, ${center.y - size / 2}) scale(${s})`,
+      fill,
+      stroke: "none",
+    });
+    svgAppend(g, svgAttr(svgCreate("path"), { d: this.#path }));
+    return g;
+  }
 }

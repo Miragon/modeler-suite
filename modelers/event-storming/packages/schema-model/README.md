@@ -36,6 +36,24 @@ const restored = parseBoardJSON(json); // validated + migrated to the current sc
 (`LARGEST_DRAWABLE_NUMBER`), more than the canvas can draw: the same bound the `.storm` DSL applies.
 `validateBoard` checks the structure only.
 
+### The board
+
+`Board` puts what a board can do around the read-only data: `Board.of(board)` reads its elements
+in timeline order (`timeline()`, left to right, then top to bottom, then by id), finds one
+(`element(id)`) and checks that the canvas can draw it (`assertDrawable()`). Its `with…` methods
+return a new `Board` and never change the one they are called on; `document` hands the data on.
+
+```ts
+import { Board } from "@miragon/event-storming-schema-model";
+
+const moved = Board.of(board)
+  .withElementAt("event_x", { x: 620, y: 300 }) // or withElementMovedBy(id, { dx, dy })
+  .withStickyKind("cmd_1", "event") // retype a sticky, keeping id, label, position, colour
+  .withColor("event_x", "#ffcc00") // withoutColor(id) goes back to the kind's fill
+  .withRowsAligned() // each sticky on its kind's lane
+  .withTimelineSpread({ gap: 180 }).document; // stickies evenly along the timeline
+```
+
 ## Vocabulary
 
 The names a board uses per sticky kind, to suggest established names and flag spelling variants.
@@ -93,7 +111,7 @@ for (const { aggregate, commands, events, pairs } of groupByAggregate(board)) {
   reaches two aggregates is in both groups.
 - A pair needs the same aggregate sticky between command and event, so repeated steps never mix.
 - An aggregate without arrows is a group with empty lists. Only arrows join, not proximity.
-- Groups, commands and events follow timeline order (`sortByTimeline`), ties by id code points, so
+- Groups, commands and events follow timeline order (`Board.of(board).timeline()`), ties by id code points, so
   the order is the same on every machine.
 
 Part of the [Event Storming Modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/event-storming) in the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).
