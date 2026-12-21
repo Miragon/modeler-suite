@@ -326,7 +326,12 @@ jobs:
           fi
           echo "publish $name@$version"
           # ./ keeps npm from reading npm/<file>.tgz as the GitHub repository npm/<file>.tgz.
-          npm publish "./$tarball" --provenance --access public
+          npm publish "./$tarball" --provenance --access public 2>&1 | tee publish.log || {
+            if grep -q E404 publish.log; then
+              echo "::error::npm refused $name's trusted publish with E404: the trusted publisher is missing, does not match (Miragon/modeler-suite, release-please.yml, environment npm) or has expired, as npm expires one that has not published within 2 days of its creation. Revoke it, bind it anew and re-run this job (docs/ci-and-releases.md, The first release of a new npm package)."
+            fi
+            exit 1
+          }
 
   # --skip-duplicate lets a re-run pass a marketplace that already has the version.
   publish-vscode:

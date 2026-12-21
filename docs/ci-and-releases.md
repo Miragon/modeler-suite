@@ -278,7 +278,8 @@ jobs builds again and then publishes.
   packs it with `npm pack`; `publish / npm (<package>)` publishes that very tarball in the
   environment `npm`, with OIDC trusted publishing and provenance, on Node 24 (npm 11.5.1 or
   later). A version already on the registry is skipped; a package that was never published fails
-  with a hint (publish it once by hand, then attach the trusted publisher). The exit status of
+  with a hint (publish it once by hand, then attach the trusted publisher), and so does an E404 of
+  `npm publish` (the trusted publisher is missing, does not match or has expired). The exit status of
   `npm publish` is the verdict; the registry can take minutes to list an accepted version.
 - **VS Code**: `build / vscode (<extension>)` builds and packs the VSIX and smoke-tests that very
   VSIX in the newest stable VS Code; `publish / vscode-marketplace (<extension>)` and
@@ -335,19 +336,31 @@ the board its extension. On Open VSX the first publish is the
 ### The first release of a new npm package
 
 Trusted publishing can only be bound to a package that already exists, so the first `npm publish`
-of a new name fails with E404. This is how `@miragon/modeler-api@1.0.0` was bootstrapped:
+of a new name fails with E404. And npm keeps a new binding only if it publishes within 2 days of
+its creation: a trusted publisher that has not published by then expires, still shows in
+`npm trust list`, and the next publish through it fails with E404 as well
+([npm's docs](https://docs.npmjs.com/trusted-publishers/), "Trusted publisher configuration
+expiry"). A re-run that skips a version already on npm does not count. This is how
+`@miragon/modeler-api@1.0.0` and `@miragon/modeler-operations@0.1.0` were bootstrapped:
 
 1. Merge the package's first release PR as usual. The tag is created, the publish job fails.
 2. A maintainer with publish rights to `@miragon` publishes that version once from a clean
    checkout of the tag: `npm ci && npm run build -w <path> && npm publish -w <path>`, in a terminal
    (npm aborts the web 2FA with EOTP in a non-interactive shell).
-3. Bind the trusted publisher:
+3. Re-run the failed publish job. It skips with "already published".
+4. Bind the trusted publisher when the package's next release is due, and merge that release
+   within 2 days:
    `npm trust github @miragon/<name> --repo Miragon/modeler-suite --file release-please.yml --env npm --allow-publish`.
-4. Re-run the failed publish job. It skips with "already published"; later releases publish
-   without a token.
+   Its publish validates the binding; later releases publish without a token.
+
+A binding that expired is deleted and made anew: `npm trust list @miragon/<name>` names its id,
+`npm trust revoke @miragon/<name> --id=<id>` deletes it, then step 4 again. This is what
+`@miragon/board-schema-model` needed: published by hand on 2026-11-17, its binding never
+published until the release of 0.3.0 on 2026-12-20, which failed with E404 until the binding was
+made anew and the job re-run.
 
 Packages published before the suite existed were bound for their old repository and need the
-binding of step 3 for `Miragon/modeler-suite` before their first release from here.
+binding of step 4 for `Miragon/modeler-suite` before their first release from here.
 
 ### Trusted publishing on the VS Code Marketplace and Open VSX
 
