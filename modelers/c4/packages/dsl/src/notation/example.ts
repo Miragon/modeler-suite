@@ -287,7 +287,7 @@ export class ExampleInsertion {
     const { lineBreak } = cst;
     const statements = cst.nodes.filter((node) => !ExampleInsertion.#isTrivia(node));
     if (statements.length === 0) {
-      return `${current.replace(/\s*$/, "")}${lineBreak}${BOOKSHOP_EXAMPLE.replace(/\n/g, lineBreak)}`;
+      return `${current.trimEnd()}${lineBreak}${BOOKSHOP_EXAMPLE.replace(/\n/g, lineBreak)}`;
     }
     const [workspace] = statements;
     const skeletonStyles = ExampleInsertion.#newWorkspaceStyles();
