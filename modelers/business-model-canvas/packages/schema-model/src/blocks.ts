@@ -41,6 +41,7 @@ export const METHOD_ORDER: readonly BlockId[] = [
   "cost-structure",
 ];
 
-export function isBlockId(key: string): key is BlockId {
-  return (BLOCK_IDS as readonly string[]).includes(key);
+/** The building block a field of the file names, or `undefined` for a field that names none. */
+export function blockIdOf(key: string): BlockId | undefined {
+  return BLOCK_IDS.find((blockId) => blockId === key);
 }

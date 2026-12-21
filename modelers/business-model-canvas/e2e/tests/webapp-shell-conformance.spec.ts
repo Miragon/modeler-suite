@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { EXAMPLE_DOCUMENT } from "../../apps/webapp/src/example.js";
-import { THEMES } from "../../packages/renderer/src/themes.js";
-import { labelEditorHooks } from "./support/label-editor.js";
+import { stickyLabelEditor } from "./support/label-editor.js";
 import { openNotesPanel } from "./support/notes-panel.js";
-import { diagramShortcutsDialog } from "./support/shortcuts-dialog.js";
-import { exportText, linkTo, waitForApp } from "./support/webapp.js";
+import { canvasShortcutsDialog } from "./support/shortcuts-dialog.js";
+import { exportText, linkTo, webApp as app } from "./support/webapp.js";
+import { businessModelCanvasNotation } from "@miragon/business-model-canvas-dsl/notation";
+
+const EXAMPLE_DOCUMENT = businessModelCanvasNotation.exampleText;
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
 const listing = parseWebListing(
@@ -37,9 +38,8 @@ const freshPages = new WeakSet<Page>();
 async function openNewDiagram(page: Page): Promise<void> {
   await page.goto("about:blank");
   await page.goto("/");
-  await waitForApp(page);
-  await page.getByRole("button", { name: "New diagram" }).click();
-  await page.locator('[data-chrome="empty-state"]').waitFor({ state: "hidden" });
+  await app(page).waitUntilReady();
+  await app(page).startNewDiagram();
 }
 
 test.describe("web app: shell conformance", () => {
@@ -49,18 +49,12 @@ test.describe("web app: shell conformance", () => {
     {
       host: "web",
       listing,
-      themes: THEMES,
+      themes: businessModelCanvasNotation.themes,
       // The kit emulates the system's colour scheme and contrast before every open.
       async open(page, { size, document: documentKey }) {
         if (!freshPages.has(page)) {
           freshPages.add(page);
-          await page.addInitScript(() => {
-            try {
-              localStorage.clear();
-            } catch {
-              // A blocked storage holds no diagram either.
-            }
-          });
+          await app(page).forgetStoredPreferences();
         }
         await page.setViewportSize(size);
         if (documentKey === "empty") {
@@ -70,52 +64,31 @@ test.describe("web app: shell conformance", () => {
         // A link changes only the fragment: a fresh document mounts the shell again.
         await page.goto("about:blank");
         await page.goto(await linkTo(EXAMPLE_DOCUMENT));
-        await waitForApp(page);
+        await app(page).waitUntilReady();
       },
       documents: ["empty"],
       // A sticky flows into its block, so Enter puts the first one into its slot, not the middle.
       firstElement: "slot",
       // Every empty block explains itself, so the canvas has no empty-file hint.
       emptyHint: "none",
-      async destroy(page) {
-        await page.evaluate(() => window.__businessModelCanvasApp?.destroy());
-      },
+      destroy: (page) => app(page).destroy(),
       absent: ["invalid", "problems"],
       show: {
         inspector: openNotesPanel,
         async legend(page) {
           await page.evaluate(() => window.__businessModelCanvasApp?.shell.legend?.setOpen(true));
         },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.__businessModelCanvasApp!.shell;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("business model canvas"),
-            });
-          });
-        },
+        status: (page) => app(page).showInvalidFileStatus("business model canvas"),
         // A fresh visit: the page without a diagram in its link or in the storage.
         async emptyState(page) {
           await page.goto("/");
-          await waitForApp(page);
+          await app(page).waitUntilReady();
         },
-        async toast(page, { status, text, actionLabel }) {
-          await page.evaluate(
-            ({ status, text, actionLabel }) => {
-              window.__businessModelCanvasApp?.shell.toast({
-                status,
-                text,
-                ...(actionLabel ? { action: { label: actionLabel, onSelect() {} } } : {}),
-              });
-            },
-            { status, text, actionLabel },
-          );
-        },
+        toast: (page, fixture) => app(page).toast(fixture),
       },
       // A commit shows in what the app autosaves: the canonical text of the canvas.
       documentState: exportText,
-      labelEditor: labelEditorHooks(),
+      labelEditor: stickyLabelEditor(),
       drop: {
         accepted: {
           name: "miragon.bmc",
@@ -126,7 +99,7 @@ test.describe("web app: shell conformance", () => {
         rejected: { name: "map.png", type: "image/png", text: "x" },
       },
       // The groups of the web app's Help entry, with its File keys (apps/webapp/src/main.ts).
-      shortcutsDialog: diagramShortcutsDialog("webapp"),
+      shortcutsDialog: canvasShortcutsDialog("webapp"),
     },
     test,
     {

@@ -8,19 +8,16 @@ import type Palette from "diagram-js/lib/features/palette/Palette";
 import type BasePaletteProvider from "diagram-js/lib/features/palette/PaletteProvider";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Shape } from "diagram-js/lib/model/Types";
-import type { DiagramPoint, FreeArea, FreeAreaInsets } from "@miragon/modeler-api";
+import type { FreeArea } from "@miragon/modeler-api";
+import { CanvasFreeArea, isKeyboardClick } from "@miragon/modeler-diagram-js";
 import type { Injector } from "didi";
-import { ICONS, paletteEntryHtml } from "../draw/icons.js";
-import type { StickyShape } from "../model/di-types.js";
-import type StickyFactory from "../model/StickyFactory.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
+import { ICONS } from "../draw/index.js";
+import type { StickyShape } from "../model/index.js";
+import type { StickyFactory } from "../model/index.js";
+import type { LabelEditing } from "../label-editing/index.js";
 
 export interface PaletteConfig {
-  /**
-   * The canvas area the host's chrome leaves free (the contract's `freeArea` option): Enter or
-   * Space on a creating entry places the element in its centre (guide §5.5). Without it, the
-   * centre of the visible canvas.
-   */
+  /** Enter or Space on a creating entry places the element in its centre (guide §5.5). */
   freeArea?: FreeArea | undefined;
 }
 
@@ -58,6 +55,9 @@ export default class PaletteProvider {
     "config.palette",
   ];
 
+  readonly #freeArea: CanvasFreeArea;
+
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     palette: Palette,
     private readonly create: Create,
@@ -68,8 +68,9 @@ export default class PaletteProvider {
     private readonly modeling: Modeling,
     private readonly selection: Selection,
     private readonly injector: Injector,
-    private readonly config: PaletteConfig | undefined,
+    config: PaletteConfig | undefined,
   ) {
+    this.#freeArea = new CanvasFreeArea(config?.freeArea);
     palette.registerProvider(this as unknown as BasePaletteProvider);
   }
 
@@ -85,20 +86,20 @@ export default class PaletteProvider {
         group: "tools",
         title: "Lasso",
         shortcut: "L",
-        html: paletteEntryHtml(ICONS.lassoTool),
+        html: PaletteProvider.#entryHtml(ICONS.lassoTool),
         action: { click: (event) => this.lassoTool.activateSelection(event as MouseEvent, false) },
       },
       "hand-tool": {
         group: "tools",
         title: "Hand",
         shortcut: "H",
-        html: paletteEntryHtml(ICONS.handTool),
+        html: PaletteProvider.#entryHtml(ICONS.handTool),
         action: { click: (event) => this.handTool.activateHand(event as MouseEvent, false, false) },
       },
       "create.sticky": {
         group: "elements",
         title: "Sticky",
-        html: paletteEntryHtml(ICONS.createSticky, true),
+        html: PaletteProvider.#entryHtml(ICONS.createSticky, true),
         action: { click: createSticky, dragstart: createSticky },
       },
     };
@@ -118,14 +119,9 @@ export default class PaletteProvider {
     this.create.start(event, shape as Shape);
   }
 
-  /**
-   * Enter or Space on a creating entry (the shell's synthetic click, detail 0): diagram-js's create
-   * tool follows the pointer and never ends without one, so the sticky goes to the block in the
-   * centre of the free area, selected, with the focus on the canvas and its label editor open.
-   */
+  /** diagram-js's create tool never ends without a pointer, so a key places the sticky itself. */
   private placeInFreeArea(shape: StickyShape): void {
-    const centre = this.freeAreaCentre() ?? this.visibleCentre();
-    const position = { x: centre.x, y: centre.y };
+    const position = this.#freeArea.centre(this.canvas);
     const created = this.modeling.createShape(
       shape as Shape,
       position,
@@ -136,33 +132,8 @@ export default class PaletteProvider {
     this.injector.get<LabelEditing>("labelEditing", false)?.activate(created);
   }
 
-  private freeAreaCentre(): DiagramPoint | undefined {
-    const area = this.config?.freeArea;
-    if (area?.center) return area.center();
-    if (area?.insets) return this.centreWithin(area.insets());
-    return undefined;
+  /** No native `title`: the chrome's tooltip names the entry from `title` and `shortcut`. */
+  static #entryHtml(iconSvg: string, draggable = false): string {
+    return `<div class="entry"${draggable ? ' draggable="true"' : ""}>${iconSvg}</div>`;
   }
-
-  /** The centre of the container without the insets, in diagram coordinates, as a fit centres. */
-  private centreWithin(insets: FreeAreaInsets): DiagramPoint | undefined {
-    const { width, height } = this.canvas.getSize();
-    if (!(width > 0 && height > 0)) return undefined;
-    const middle = (size: number, start: number, end: number): number =>
-      start + end < size ? start + (size - start - end) / 2 : size / 2;
-    const { x, y, scale } = this.canvas.viewbox();
-    return {
-      x: x + middle(width, insets.left, insets.right) / scale,
-      y: y + middle(height, insets.top, insets.bottom) / scale,
-    };
-  }
-
-  private visibleCentre(): DiagramPoint {
-    const { x, y, width, height } = this.canvas.viewbox();
-    return { x: x + width / 2, y: y + height / 2 };
-  }
-}
-
-/** The click the shell synthesises for Enter or Space on an entry: no pointer, detail 0. */
-function isKeyboardClick(event: Event): boolean {
-  return event.type === "click" && (event as MouseEvent).detail === 0;
 }

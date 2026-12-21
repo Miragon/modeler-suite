@@ -5,20 +5,16 @@ import {
   BLOCK_PADDING,
   STICKY_GAP,
   STICKY_SIZE,
+  BusinessModelCanvas,
   blockAt,
-  createEmptyDocument,
-  insertSticky,
-  layoutCanvas,
   slotAt,
-  withColumns,
   type BlockId,
-  type CanvasDocument,
 } from "../src/index.js";
 
-function withStickies(blockId: BlockId, count: number, document = createEmptyDocument()) {
-  let next: CanvasDocument = document;
+function withStickies(blockId: BlockId, count: number, canvas = BusinessModelCanvas.empty()) {
+  let next = canvas;
   for (let index = 0; index < count; index++) {
-    next = insertSticky(next, blockId, index, {
+    next = next.withStickyInserted(blockId, index, {
       id: `${blockId}-${index}`,
       text: `${index}`,
       attributes: [],
@@ -28,30 +24,30 @@ function withStickies(blockId: BlockId, count: number, document = createEmptyDoc
   return next;
 }
 
-const rectOf = (document: CanvasDocument, blockId: BlockId) =>
-  layoutCanvas(document).blocks.find((block) => block.blockId === blockId)!.rect;
+const rectOf = (canvas: BusinessModelCanvas, blockId: BlockId) =>
+  canvas.layout().blocks.find((block) => block.blockId === blockId)!.rect;
 
-describe("layoutCanvas", () => {
+describe("the layout", () => {
   test("lays the nine blocks out as the canvas does, without gaps", () => {
-    const layout = layoutCanvas(createEmptyDocument());
+    const layout = BusinessModelCanvas.empty().layout();
     expect(layout.blocks.map((block) => block.blockId).sort()).toEqual([...BLOCK_IDS].sort());
     const area = layout.blocks.reduce((sum, { rect }) => sum + rect.width * rect.height, 0);
     const framed = layout.bounds.height - layout.header.height - layout.footer.height;
     expect(area).toBe(layout.bounds.width * framed);
-    const partners = rectOf(createEmptyDocument(), "key-partners");
-    const activities = rectOf(createEmptyDocument(), "key-activities");
-    const resources = rectOf(createEmptyDocument(), "key-resources");
+    const partners = rectOf(BusinessModelCanvas.empty(), "key-partners");
+    const activities = rectOf(BusinessModelCanvas.empty(), "key-activities");
+    const resources = rectOf(BusinessModelCanvas.empty(), "key-resources");
     expect(activities.x).toBe(partners.x + partners.width);
     expect(resources.y).toBe(activities.y + activities.height);
     expect(activities.height + resources.height).toBe(partners.height);
-    const cost = rectOf(createEmptyDocument(), "cost-structure");
-    const revenue = rectOf(createEmptyDocument(), "revenue-streams");
+    const cost = rectOf(BusinessModelCanvas.empty(), "cost-structure");
+    const revenue = rectOf(BusinessModelCanvas.empty(), "revenue-streams");
     expect(cost.width).toBe(revenue.width);
     expect(cost.y).toBe(partners.y + partners.height);
   });
 
   test("grows the whole top row when one block overflows, and stacked pairs together", () => {
-    const empty = createEmptyDocument();
+    const empty = BusinessModelCanvas.empty();
     const crowded = withStickies("key-resources", 12);
     const resources = rectOf(crowded, "key-resources");
     expect(resources.height).toBeGreaterThan(rectOf(empty, "key-resources").height);
@@ -62,8 +58,8 @@ describe("layoutCanvas", () => {
   });
 
   test("puts the canvas's columns of stickies side by side in each block of the top row", () => {
-    const narrow = layoutCanvas(withStickies("channels", 11));
-    const wide = layoutCanvas(withColumns(withStickies("channels", 11), 3));
+    const narrow = withStickies("channels", 11).layout();
+    const wide = withStickies("channels", 11).withColumns(3).layout();
     expect(narrow.blocks.find((block) => block.blockId === "channels")!.columns).toBe(2);
     expect(wide.blocks.find((block) => block.blockId === "channels")!.columns).toBe(3);
     expect(wide.bounds.width).toBeGreaterThan(narrow.bounds.width);
@@ -73,8 +69,8 @@ describe("layoutCanvas", () => {
   });
 
   test("flows stickies in file order, row by row, inside their block", () => {
-    const document = withStickies("channels", 3);
-    const layout = layoutCanvas(document);
+    const canvas = withStickies("channels", 3);
+    const layout = canvas.layout();
     const block = layout.blocks.find((candidate) => candidate.blockId === "channels")!;
     const [first, second, third] = [0, 1, 2].map((index) =>
       layout.stickies.get(`channels-${index}`)!,
@@ -91,7 +87,7 @@ describe("layoutCanvas", () => {
 describe("placement inside a block", () => {
   test("fills a block from the top left under its heading, as on the poster", () => {
     for (const count of [1, 2, 5]) {
-      const layout = layoutCanvas(withStickies("key-partners", count));
+      const layout = withStickies("key-partners", count).layout();
       const block = layout.blocks.find((candidate) => candidate.blockId === "key-partners")!;
       expect(layout.stickies.get("key-partners-0")).toMatchObject({
         x: block.rect.x + BLOCK_PADDING,
@@ -103,8 +99,8 @@ describe("placement inside a block", () => {
 
 describe("dropping", () => {
   test("finds the block under the point, and the nearest one outside the canvas", () => {
-    const layout = layoutCanvas(createEmptyDocument());
-    const segments = rectOf(createEmptyDocument(), "customer-segments");
+    const layout = BusinessModelCanvas.empty().layout();
+    const segments = rectOf(BusinessModelCanvas.empty(), "customer-segments");
     expect(blockAt(layout, { x: segments.x + 10, y: segments.y + 10 }).blockId).toBe(
       "customer-segments",
     );
@@ -113,8 +109,8 @@ describe("dropping", () => {
   });
 
   test("takes the slot before the sticky whose left half is under the point", () => {
-    const document = withStickies("channels", 3);
-    const layout = layoutCanvas(document);
+    const canvas = withStickies("channels", 3);
+    const layout = canvas.layout();
     const block = layout.blocks.find((candidate) => candidate.blockId === "channels")!;
     const second = layout.stickies.get("channels-1")!;
     expect(slotAt(block, { x: second.x + 5, y: second.y + 5 }, 3)).toBe(1);

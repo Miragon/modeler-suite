@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner",
     "check:build": "node scripts/check-build.mjs"
   },
   "dependencies": {
@@ -16,14 +16,10 @@
     "@miragon/business-model-canvas-renderer": "0.3.1",
     "@miragon/business-model-canvas-schema-model": "0.2.0",
     "@miragon/modeler-shell": "0.18.0",
-    "diagram-js": "15.30.1",
-    "didi": "12.0.0",
-    "tiny-svg": "4.1.4",
-    "yaml": "2.9.1",
-    "zod": "4.6.7"
+    "yaml": "2.9.1"
   },
   "devDependencies": {
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vite": "8.4.1"
   }
 }

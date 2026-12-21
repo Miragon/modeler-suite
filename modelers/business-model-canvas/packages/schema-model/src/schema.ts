@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BLOCK_IDS } from "./blocks.js";
-import { allStickies } from "./document.js";
-import { isUsableStickyId } from "./ids.js";
+import { BusinessModelCanvas } from "./canvas.js";
+import { StickyId } from "./ids.js";
 import type { CanvasDocument, JsonValue } from "./types.js";
 
 const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
@@ -42,7 +42,15 @@ const documentSchema = z.object({
   extras: z.array(attributeSchema),
 });
 
-function structuralFindings(document: CanvasDocument): string[] {
+/** A document a canvas can show; throws with every finding when it is not one. */
+export function validateDocument(input: unknown): CanvasDocument {
+  const result = documentSchema.safeParse(input);
+  if (!result.success) {
+    throw new Error(result.error.issues.map((issue) => issue.message).join(" "));
+  }
+  // zod's records leave out a `__proto__` key; the input holds every field the file had.
+  const document = input as CanvasDocument;
+  // What the schema cannot see: a block twice, an unusable or a repeated sticky id.
   const findings: string[] = [];
   const seenBlocks = new Set<string>();
   for (const block of document.blocks) {
@@ -52,23 +60,11 @@ function structuralFindings(document: CanvasDocument): string[] {
     seenBlocks.add(block.blockId);
   }
   const seenIds = new Set<string>();
-  for (const sticky of allStickies(document)) {
-    if (!isUsableStickyId(sticky.id)) findings.push(`"${sticky.id}" is no usable sticky id.`);
+  for (const sticky of BusinessModelCanvas.of(document).stickies()) {
+    if (!StickyId.parse(sticky.id)) findings.push(`"${sticky.id}" is no usable sticky id.`);
     if (seenIds.has(sticky.id)) findings.push(`Duplicate sticky id "${sticky.id}".`);
     seenIds.add(sticky.id);
   }
-  return findings;
-}
-
-/** A document a canvas can show; throws with every finding when it is not one. */
-export function validateDocument(input: unknown): CanvasDocument {
-  const result = documentSchema.safeParse(input);
-  if (!result.success) {
-    throw new Error(result.error.issues.map((issue) => issue.message).join(" "));
-  }
-  // zod's records leave out a `__proto__` key; the input holds every field the file had.
-  const document = input as CanvasDocument;
-  const findings = structuralFindings(document);
   if (findings.length > 0) throw new Error(findings.join(" "));
   return document;
 }

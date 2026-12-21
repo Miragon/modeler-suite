@@ -4,18 +4,20 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import {
   BLOCK_PADDING,
   BLOCK_TITLES,
-  blockOf,
+  BusinessModelCanvas,
+  type NotesScope,
   type Note,
 } from "@miragon/business-model-canvas-schema-model";
-import { TITLE_MARKER } from "../canvas-frame/CanvasFrame.js";
-import { CHROME_ICON, lucideIcon } from "../draw/lucide.js";
-import { BLOCK_INSET } from "../draw/styles.js";
-import { documentOf } from "../io/documentOf.js";
-import { layoutOf } from "../io/layoutOf.js";
-import type ReadOnly from "../read-only/ReadOnly.js";
+import { TITLE_MARKER } from "../canvas-frame/index.js";
+import { LucideSvg } from "@miragon/modeler-diagram-js";
+import { LucideIcon } from "../draw/index.js";
+import { BLOCK_INSET } from "../draw/index.js";
+import { RootDocument } from "../model/index.js";
+import type { CanvasLayouts } from "../model/index.js";
+import type { ReadOnly } from "../read-only/index.js";
 import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
-import { sameScope, type NotesScope } from "./notesScope.js";
-import { NOTES_CARD_CLASS, labelCardHtml, notesCardHtml } from "./notesCard.js";
+import { NotesPlace } from "./notesScope.js";
+import { NOTES_CARD_CLASS, NotesCard } from "../draw/index.js";
 
 interface ServiceSource {
   get<T>(name: string, strict?: boolean): T;
@@ -34,16 +36,6 @@ const HIDE_BELOW_ZOOM = 0.5;
 const TITLE_GAP = 12;
 const TOOLTIP_WIDTH = 300;
 
-function markerButton(className: string, html: string, label: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.tabIndex = -1;
-  button.className = className;
-  button.innerHTML = html;
-  button.setAttribute("aria-label", label);
-  return button;
-}
-
 /** The canvas's own tooltip in the chrome's style: a place's notes, or what a control does. */
 class NotesTooltip {
   private readonly element = document.createElement("div");
@@ -56,13 +48,13 @@ class NotesTooltip {
 
   showNotes(target: HTMLElement, anchor: Marker["anchor"], title: string, notes: readonly Note[]) {
     this.element.classList.remove("bmc-notes-card-small");
-    this.element.innerHTML = notesCardHtml(title, notes);
+    this.element.innerHTML = new NotesCard(title).html(notes);
     this.place(target, anchor === "left" ? 0 : TOOLTIP_WIDTH, 8);
   }
 
   showLabel(target: HTMLElement, label: string) {
     this.element.classList.add("bmc-notes-card-small");
-    this.element.innerHTML = labelCardHtml(label);
+    this.element.innerHTML = new NotesCard(label).labelHtml();
     this.place(target, 0, 6);
   }
 
@@ -92,6 +84,7 @@ class NotesTooltip {
 export class NoteMarkers {
   private readonly canvas: Canvas;
   private readonly elementRegistry: ElementRegistry;
+  private readonly layouts: CanvasLayouts;
   private readonly readOnly: ReadOnly | undefined;
   private readonly layer = document.createElement("div");
   private readonly tooltip: NotesTooltip;
@@ -105,6 +98,7 @@ export class NoteMarkers {
   ) {
     this.canvas = diagram.get<Canvas>("canvas");
     this.elementRegistry = diagram.get<ElementRegistry>("elementRegistry");
+    this.layouts = diagram.get<CanvasLayouts>("canvasLayouts");
     this.readOnly = diagram.get<ReadOnly | undefined>("readOnly", false);
     const container = this.canvas.getContainer();
     this.layer.className = "bmc-note-markers";
@@ -113,8 +107,7 @@ export class NoteMarkers {
     const eventBus = diagram.get<EventBus>("eventBus");
     eventBus.on("canvas.viewbox.changed", () => this.place());
     eventBus.on("diagram.destroy", () => this.destroy());
-    // After the frame has drawn the title, which the canvas's marker follows. The listener returns
-    // nothing: a value would stop the event for every listener after it (diagram-js).
+    // After the frame drew the title; returns nothing, since a value would stop the event.
     const later = (): void => {
       requestAnimationFrame(() => {
         if (!this.destroyed) this.refresh();
@@ -128,11 +121,11 @@ export class NoteMarkers {
   }
 
   refresh(): void {
-    const document = documentOf(this.elementRegistry);
+    const document = new RootDocument(this.elementRegistry).read();
     this.layer.replaceChildren();
     this.markers = [];
     if (!document) return;
-    const layout = layoutOf(document);
+    const layout = this.layouts.of(document);
     const title = this.canvas.getContainer().querySelector<SVGGraphicsElement>(`.${TITLE_MARKER}`);
     const titleBox = title?.getBBox();
     const titleEnd = titleBox ? titleBox.x + titleBox.width : layout.header.x;
@@ -144,7 +137,7 @@ export class NoteMarkers {
     for (const block of layout.blocks) {
       this.add(
         { kind: "block", blockId: block.blockId },
-        blockOf(document, block.blockId)?.notes ?? [],
+        BusinessModelCanvas.of(document).notesAt({ kind: "block", blockId: block.blockId }),
         BLOCK_TITLES[block.blockId],
         {
           x: block.rect.x + block.rect.width - BLOCK_INSET - BLOCK_PADDING + 6,
@@ -178,10 +171,7 @@ export class NoteMarkers {
     this.markers.push({ ...position, element });
   }
 
-  /**
-   * One comment per place: without notes a quiet icon that starts the first one, with notes the
-   * icon and their count, which opens them to read, change and add to.
-   */
+  /** Without notes a quiet icon that starts the first one, with notes the icon and their count. */
   private commentButton(
     scope: NotesScope,
     notes: readonly Note[],
@@ -190,14 +180,15 @@ export class NoteMarkers {
   ): HTMLButtonElement {
     const empty = notes.length === 0;
     const label = empty ? `Add a note to ${place}` : `Notes on ${place}, ${notes.length}`;
-    const button = markerButton(
+    const button = NoteMarkers.#markerButton(
       empty ? "bmc-note-marker-comment bmc-note-marker-empty" : "bmc-note-marker-comment",
-      lucideIcon("message-square-text", { ...CHROME_ICON, size: 14 }) +
+      new LucideIcon("message-square-text").svg({ ...LucideSvg.CHROME, size: 14 }) +
         (empty ? "" : `<span class="bmc-note-marker-count">${notes.length}</span>`),
       label,
     );
     const active = this.activeScope();
-    if (active && sameScope(active, scope)) button.classList.add("bmc-note-marker-active");
+    if (active && new NotesPlace(active).equals(scope))
+      button.classList.add("bmc-note-marker-active");
     button.addEventListener("click", () => this.open(scope, empty));
     button.addEventListener("mouseenter", () =>
       empty
@@ -222,5 +213,15 @@ export class NoteMarkers {
       marker.element.style.left = `${(marker.x - viewbox.x) * scale}px`;
       marker.element.style.top = `${(marker.centreY - viewbox.y) * scale}px`;
     }
+  }
+
+  static #markerButton(className: string, html: string, label: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.tabIndex = -1;
+    button.className = className;
+    button.innerHTML = html;
+    button.setAttribute("aria-label", label);
+    return button;
   }
 }

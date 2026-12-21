@@ -3,14 +3,13 @@ import type { Element } from "diagram-js/lib/model/Types";
 import {
   TAPE_COLORS,
   colorName,
-  findSticky,
   readableTextColor,
   tapeColor,
 } from "@miragon/business-model-canvas-schema-model";
-import { COLORS } from "../draw/styles.js";
-import { isKeyOnHiddenTarget } from "../keyboard/CanvasKeys.js";
-import { isStickyShape } from "../model/di-types.js";
-import type CanvasModeling from "../modeling/CanvasModeling.js";
+import { COLORS } from "../draw/index.js";
+import { isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
+import { isStickyShape } from "../model/index.js";
+import type { CanvasModeling } from "../modeling/index.js";
 
 export const COLOR_POPUP_ID = "bmc-color";
 
@@ -28,21 +27,8 @@ interface PopupMenuEntry {
   action: () => void;
 }
 
-/** A tape colour, with a check when it is the sticky's. */
-function swatch(tape: string, checked: boolean): string {
-  const check = checked
-    ? `<path d="M4.5 8.5 7 11l4.5-5" fill="none" stroke="${readableTextColor(tape, COLORS.ink, COLORS.white)}" ` +
-      `stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
-    : "";
-  return (
-    `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">` +
-    `<rect x="1" y="1" width="14" height="14" rx="3" fill="${tape}"/>${check}</svg>`
-  );
-}
-
 /**
- * The sticky's tape: one of the palette's colours, or none. What a colour stands for is the
- * team's to decide, a customer segment, a theme or an owner.
+ * The sticky's tape: one of the palette's colours, or none.
  */
 export default class ColorPopupProvider {
   static $inject = ["popupMenu", "canvasModeling"];
@@ -60,7 +46,7 @@ export default class ColorPopupProvider {
   getPopupMenuEntries(target: Element | Element[]): Record<string, PopupMenuEntry> {
     const element = Array.isArray(target) ? target[0] : target;
     if (!isStickyShape(element)) return {};
-    const placed = findSticky(this.modeling.document(), element.id);
+    const placed = this.modeling.canvas().sticky(element.id);
     if (!placed) return {};
     const { sticky } = placed;
     const current = tapeColor(sticky.color)?.toUpperCase();
@@ -69,7 +55,7 @@ export default class ColorPopupProvider {
       const chosen = current === color.tape.toUpperCase();
       entries[`color-${colorName(color)}`] = {
         label: color.name,
-        imageHtml: swatch(color.tape, chosen),
+        imageHtml: ColorPopupProvider.#swatch(color.tape, chosen),
         ...(chosen ? { className: ACTIVE_ENTRY } : {}),
         action: () => this.modeling.setColor(sticky.id, colorName(color)),
       };
@@ -82,5 +68,17 @@ export default class ColorPopupProvider {
       };
     }
     return entries;
+  }
+
+  /** A tape colour, with a check when it is the sticky's. */
+  static #swatch(tape: string, checked: boolean): string {
+    const check = checked
+      ? `<path d="M4.5 8.5 7 11l4.5-5" fill="none" stroke="${readableTextColor(tape, COLORS.ink, COLORS.white)}" ` +
+        `stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
+      : "";
+    return (
+      `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">` +
+      `<rect x="1" y="1" width="14" height="14" rx="3" fill="${tape}"/>${check}</svg>`
+    );
   }
 }

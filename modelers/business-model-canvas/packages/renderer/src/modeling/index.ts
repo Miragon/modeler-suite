@@ -9,3 +9,5 @@ export const canvasModelingModule: ModuleDeclaration = {
 };
 
 export { default as CanvasModeling } from "./CanvasModeling.js";
+export { StickyPlacement } from "./placement.js";
+export type { MoveDirection } from "./CanvasModeling.js";

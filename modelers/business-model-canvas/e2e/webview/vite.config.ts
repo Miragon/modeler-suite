@@ -36,6 +36,10 @@ export default defineConfig({
         replacement: fromRepository("packages/schema-model/src/index.ts"),
       },
       {
+        find: "@miragon/business-model-canvas-dsl/notation",
+        replacement: fromRepository("packages/dsl/src/notation/index.ts"),
+      },
+      {
         find: "@miragon/business-model-canvas-dsl",
         replacement: fromRepository("packages/dsl/src/index.ts"),
       },

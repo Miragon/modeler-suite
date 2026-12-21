@@ -1,17 +1,22 @@
 import type { BlockId } from "./blocks.js";
-import { blockOf, columnsOf, stickiesOf } from "./document.js";
-import type { CanvasDocument } from "./types.js";
+import type { Sticky } from "./types.js";
 
 export interface Point {
-  x: number;
-  y: number;
+  readonly x: number;
+  readonly y: number;
 }
 
 export interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What the layout reads of a canvas: how wide its top row is and the stickies of each block. */
+export interface CanvasContent {
+  columns(): number;
+  stickiesIn(blockId: BlockId): readonly Sticky[];
 }
 
 export const STICKY_SIZE = { width: 152, height: 92 } as const;
@@ -26,25 +31,26 @@ const FOOTER_HEIGHT = 40;
 const TWO_ROWS = BLOCK_HEADING_HEIGHT + 2 * (STICKY_SIZE.height + STICKY_GAP) + BLOCK_PADDING;
 
 export interface BlockLayout {
-  blockId: BlockId;
-  rect: Rect;
-  columns: number;
+  readonly blockId: BlockId;
+  readonly rect: Rect;
+  readonly columns: number;
   /** The top left corner of the first sticky. */
-  stickyOrigin: Point;
+  readonly stickyOrigin: Point;
 }
 
 export interface CanvasLayout {
-  bounds: Rect;
+  readonly bounds: Rect;
   /** The five blocks of the top row, without header and bottom row. */
-  topRow: Rect;
-  header: Rect;
-  footer: Rect;
-  blocks: BlockLayout[];
-  stickies: Map<string, Rect>;
+  readonly topRow: Rect;
+  readonly header: Rect;
+  readonly footer: Rect;
+  readonly blocks: readonly BlockLayout[];
+  readonly stickies: ReadonlyMap<string, Rect>;
 }
 
 type Column =
-  { kind: "full"; blockId: BlockId } | { kind: "stacked"; upper: BlockId; lower: BlockId };
+  | { readonly kind: "full"; readonly blockId: BlockId }
+  | { readonly kind: "stacked"; readonly upper: BlockId; readonly lower: BlockId };
 
 const TOP_COLUMNS: readonly Column[] = [
   { kind: "full", blockId: "key-partners" },
@@ -55,18 +61,6 @@ const TOP_COLUMNS: readonly Column[] = [
 ];
 
 const BOTTOM_BLOCKS: readonly BlockId[] = ["cost-structure", "revenue-streams"];
-
-function columnsFor(width: number): number {
-  return Math.max(
-    1,
-    Math.floor((width - 2 * BLOCK_PADDING + STICKY_GAP) / (STICKY_SIZE.width + STICKY_GAP)),
-  );
-}
-
-function neededHeight(document: CanvasDocument, blockId: BlockId, width: number): number {
-  const rows = Math.ceil(stickiesOf(blockOf(document, blockId)).length / columnsFor(width));
-  return BLOCK_HEADING_HEIGHT + rows * (STICKY_SIZE.height + STICKY_GAP) + BLOCK_PADDING;
-}
 
 export function stickyRectAt(block: BlockLayout, index: number): Rect {
   const column = index % block.columns;
@@ -79,115 +73,145 @@ export function stickyRectAt(block: BlockLayout, index: number): Rect {
   };
 }
 
-/** Stickies fill a block from the top left under its heading, as on the poster. */
-function stickyOrigin(rect: Rect): Point {
-  return { x: rect.x + BLOCK_PADDING, y: rect.y + BLOCK_HEADING_HEIGHT };
-}
-
-function blockLayout(blockId: BlockId, rect: Rect): BlockLayout {
-  const columns = columnsFor(rect.width);
-  return {
-    blockId,
-    rect,
-    columns,
-    stickyOrigin: stickyOrigin(rect),
-  };
-}
-
-function columnWidthFor(stickies: number): number {
-  return stickies * STICKY_SIZE.width + (stickies - 1) * STICKY_GAP + 2 * BLOCK_PADDING;
-}
-
 /**
- * Where everything sits: the blocks in the proportions of the canvas, stickies flowing in file
- * order, `columnsOf(document)` stickies side by side in each block of the top row. A block that
- * overflows grows its whole row, and both halves of a stacked column grow together, so the grid
- * stays aligned.
+ * Lays a canvas out: where every block and sticky sits.
  */
-export function layoutCanvas(document: CanvasDocument): CanvasLayout {
-  const columnWidth = columnWidthFor(columnsOf(document));
-  const canvasWidth = 5 * columnWidth;
-  const halfWidth = canvasWidth / 2;
-  const topHeight = Math.max(
-    2 * TWO_ROWS,
-    ...TOP_COLUMNS.map((column) =>
-      column.kind === "full"
-        ? neededHeight(document, column.blockId, columnWidth)
-        : 2 *
-          Math.max(
-            neededHeight(document, column.upper, columnWidth),
-            neededHeight(document, column.lower, columnWidth),
-          ),
-    ),
-  );
-  const bottomHeight = Math.max(
-    TWO_ROWS,
-    ...BOTTOM_BLOCKS.map((blockId) => neededHeight(document, blockId, halfWidth)),
-  );
-  const top = HEADER_BAND_HEIGHT;
-  const bottom = top + topHeight;
-  const footerTop = bottom + bottomHeight;
+export class CanvasLayoutBuilder {
+  readonly #canvas: CanvasContent;
 
-  const blocks: BlockLayout[] = [];
-  TOP_COLUMNS.forEach((column, index) => {
-    const x = index * columnWidth;
-    if (column.kind === "full") {
+  constructor(canvas: CanvasContent) {
+    this.#canvas = canvas;
+  }
+
+  /** An overflowing block grows its whole row, and a stacked column's halves grow together. */
+  build(): CanvasLayout {
+    const canvas = this.#canvas;
+    const columnWidth = CanvasLayoutBuilder.#columnWidthFor(canvas.columns());
+    const canvasWidth = 5 * columnWidth;
+    const halfWidth = canvasWidth / 2;
+    const topHeight = Math.max(
+      2 * TWO_ROWS,
+      ...TOP_COLUMNS.map((column) =>
+        column.kind === "full"
+          ? this.#neededHeight(column.blockId, columnWidth)
+          : 2 *
+            Math.max(
+              this.#neededHeight(column.upper, columnWidth),
+              this.#neededHeight(column.lower, columnWidth),
+            ),
+      ),
+    );
+    const bottomHeight = Math.max(
+      TWO_ROWS,
+      ...BOTTOM_BLOCKS.map((blockId) => this.#neededHeight(blockId, halfWidth)),
+    );
+    const top = HEADER_BAND_HEIGHT;
+    const bottom = top + topHeight;
+    const footerTop = bottom + bottomHeight;
+
+    const blocks: BlockLayout[] = [];
+    TOP_COLUMNS.forEach((column, index) => {
+      const x = index * columnWidth;
+      if (column.kind === "full") {
+        blocks.push(
+          CanvasLayoutBuilder.#blockLayout(column.blockId, {
+            x,
+            y: top,
+            width: columnWidth,
+            height: topHeight,
+          }),
+        );
+        return;
+      }
+      const half = topHeight / 2;
       blocks.push(
-        blockLayout(column.blockId, {
+        CanvasLayoutBuilder.#blockLayout(column.upper, {
           x,
           y: top,
           width: columnWidth,
-          height: topHeight,
+          height: half,
+        }),
+        CanvasLayoutBuilder.#blockLayout(column.lower, {
+          x,
+          y: top + half,
+          width: columnWidth,
+          height: half,
         }),
       );
-      return;
-    }
-    const half = topHeight / 2;
-    blocks.push(
-      blockLayout(column.upper, { x, y: top, width: columnWidth, height: half }),
-      blockLayout(column.lower, { x, y: top + half, width: columnWidth, height: half }),
-    );
-  });
-  BOTTOM_BLOCKS.forEach((blockId, index) => {
-    blocks.push(
-      blockLayout(blockId, {
-        x: index * halfWidth,
-        y: bottom,
-        width: halfWidth,
-        height: bottomHeight,
-      }),
-    );
-  });
-
-  const stickies = new Map<string, Rect>();
-  for (const block of blocks) {
-    stickiesOf(blockOf(document, block.blockId)).forEach((sticky, index) => {
-      stickies.set(sticky.id, stickyRectAt(block, index));
     });
+    BOTTOM_BLOCKS.forEach((blockId, index) => {
+      blocks.push(
+        CanvasLayoutBuilder.#blockLayout(blockId, {
+          x: index * halfWidth,
+          y: bottom,
+          width: halfWidth,
+          height: bottomHeight,
+        }),
+      );
+    });
+
+    const stickies = new Map<string, Rect>();
+    for (const block of blocks) {
+      canvas.stickiesIn(block.blockId).forEach((sticky, index) => {
+        stickies.set(sticky.id, stickyRectAt(block, index));
+      });
+    }
+
+    return {
+      bounds: { x: 0, y: 0, width: canvasWidth, height: footerTop + FOOTER_HEIGHT },
+      topRow: { x: 0, y: top, width: canvasWidth, height: topHeight },
+      header: { x: 0, y: 0, width: canvasWidth, height: HEADER_BAND_HEIGHT },
+      footer: { x: 0, y: footerTop, width: canvasWidth, height: FOOTER_HEIGHT },
+      blocks,
+      stickies,
+    };
   }
 
-  return {
-    bounds: { x: 0, y: 0, width: canvasWidth, height: footerTop + FOOTER_HEIGHT },
-    topRow: { x: 0, y: top, width: canvasWidth, height: topHeight },
-    header: { x: 0, y: 0, width: canvasWidth, height: HEADER_BAND_HEIGHT },
-    footer: { x: 0, y: footerTop, width: canvasWidth, height: FOOTER_HEIGHT },
-    blocks,
-    stickies,
-  };
-}
+  static #columnsFor(width: number): number {
+    return Math.max(
+      1,
+      Math.floor((width - 2 * BLOCK_PADDING + STICKY_GAP) / (STICKY_SIZE.width + STICKY_GAP)),
+    );
+  }
 
-function distanceToRect(point: Point, rect: Rect): number {
-  const dx = Math.max(rect.x - point.x, 0, point.x - (rect.x + rect.width));
-  const dy = Math.max(rect.y - point.y, 0, point.y - (rect.y + rect.height));
-  return Math.hypot(dx, dy);
+  #neededHeight(blockId: BlockId, width: number): number {
+    const rows = Math.ceil(
+      this.#canvas.stickiesIn(blockId).length / CanvasLayoutBuilder.#columnsFor(width),
+    );
+    return BLOCK_HEADING_HEIGHT + rows * (STICKY_SIZE.height + STICKY_GAP) + BLOCK_PADDING;
+  }
+
+  /** Stickies fill a block from the top left under its heading, as on the poster. */
+  static #stickyOrigin(rect: Rect): Point {
+    return { x: rect.x + BLOCK_PADDING, y: rect.y + BLOCK_HEADING_HEIGHT };
+  }
+
+  static #blockLayout(blockId: BlockId, rect: Rect): BlockLayout {
+    const columns = CanvasLayoutBuilder.#columnsFor(rect.width);
+    return {
+      blockId,
+      rect,
+      columns,
+      stickyOrigin: CanvasLayoutBuilder.#stickyOrigin(rect),
+    };
+  }
+
+  static #columnWidthFor(stickies: number): number {
+    return stickies * STICKY_SIZE.width + (stickies - 1) * STICKY_GAP + 2 * BLOCK_PADDING;
+  }
 }
 
 /** The block under the point, or the nearest one for a point outside the canvas. */
 export function blockAt(layout: CanvasLayout, point: Point): BlockLayout {
+  const distanceTo = ({ x, y, width, height }: Rect) =>
+    Math.hypot(
+      Math.max(x - point.x, 0, point.x - (x + width)),
+      Math.max(y - point.y, 0, point.y - (y + height)),
+    );
   let nearest = layout.blocks[0]!;
   let nearestDistance = Infinity;
   for (const block of layout.blocks) {
-    const distance = distanceToRect(point, block.rect);
+    const distance = distanceTo(block.rect);
     if (distance < nearestDistance) {
       nearest = block;
       nearestDistance = distance;

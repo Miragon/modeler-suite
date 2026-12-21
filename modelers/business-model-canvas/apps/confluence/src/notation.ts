@@ -1,16 +1,8 @@
-import type { ConfluenceNotation } from "@miragon/modeler-confluence/server";
-import { mergeCanvasText } from "@miragon/business-model-canvas-renderer";
-import { EXAMPLE_DOCUMENT } from "business-model-canvas-ide-editor/examples";
-import { CanvasReading } from "./canvas-reading.js";
+import { ConfluenceNotation } from "@miragon/modeler-confluence/server";
+import { businessModelCanvasNotation } from "@miragon/business-model-canvas-dsl/notation";
 
-/** Business Model Canvas in Confluence: what the shared host, MCP tools and page export need of it. */
-export const confluenceNotation: ConfluenceNotation = {
+/** Business Model Canvas in Confluence: its manifest's module key and the notation's descriptor. */
+export const confluenceNotation = ConfluenceNotation.of({
   moduleKey: "business-model-canvas",
-  name: "Business Model Canvas",
-  collectionName: "Business Model Canvas",
-  fileSuffix: ".bmc",
-  exampleText: EXAMPLE_DOCUMENT,
-  merge: mergeCanvasText,
-  findings: (text) => new CanvasReading(text).findings(),
-  outline: (text) => new CanvasReading(text).outline(),
-};
+  notation: businessModelCanvasNotation,
+});

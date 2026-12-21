@@ -1,14 +1,14 @@
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type { Element } from "diagram-js/lib/model/Types";
 import {
-  findSticky,
+  BusinessModelCanvas,
   type BlockId,
   type CanvasDocument,
   type Sticky,
 } from "@miragon/business-model-canvas-schema-model";
-import { layoutOf } from "../io/layoutOf.js";
-import { ROOT_ID, type RootBusinessObject } from "../io/types.js";
-import { isStickyShape, type StickyShape } from "../model/di-types.js";
+import type { CanvasLayouts } from "../model/index.js";
+import { ROOT_ID, type RootBusinessObject } from "../model/index.js";
+import { isStickyShape, type StickyShape } from "../model/index.js";
 
 interface ShapeState {
   shape: StickyShape;
@@ -31,9 +31,12 @@ type DiagramRoot = Element & { businessObject: RootBusinessObject };
  * with them.
  */
 export default class UpdateDocumentHandler {
-  static $inject = ["elementRegistry"];
+  static $inject = ["elementRegistry", "canvasLayouts"];
 
-  constructor(private readonly elementRegistry: ElementRegistry) {}
+  constructor(
+    private readonly elementRegistry: ElementRegistry,
+    private readonly layouts: CanvasLayouts,
+  ) {}
 
   execute(context: UpdateDocumentContext): Element[] {
     const root = this.root();
@@ -49,9 +52,10 @@ export default class UpdateDocumentHandler {
       })),
     };
     root.businessObject = { document: context.document };
-    const layout = layoutOf(context.document);
+    const layout = this.layouts.of(context.document);
+    const canvas = BusinessModelCanvas.of(context.document);
     for (const shape of shapes) {
-      const placed = findSticky(context.document, shape.id);
+      const placed = canvas.sticky(shape.id);
       const rect = layout.stickies.get(shape.id);
       if (!placed || !rect) continue;
       shape.sticky = placed.sticky;
