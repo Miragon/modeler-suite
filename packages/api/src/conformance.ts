@@ -1,24 +1,21 @@
 /**
- * The conformance test kit — every law of the CollaborativeModeler contract
- * as an executable case. A modeler repo supplies a small HARNESS (how to
- * create an instance, canonical sample texts, scripted user mutations) and
- * binds the cases to its own test runner:
+ * The conformance test kit — every law of the CollaborativeModeler contract as an executable case.
+ * A modeler repo supplies a small HARNESS (how to create an instance, canonical sample texts,
+ * scripted user mutations) and binds the cases to its own test runner:
  *
  *   import { conformanceCases, registerConformance } from "@miragon/modeler-api/conformance";
  *   registerConformance(harness, test);            // node:test, vitest, jest — any (name, fn) runner
  *
- * The runner must run the cases one after another, as node:test, vitest and
- * jest do within a file unless told otherwise (no `test.concurrent`): the
- * keys case moves the focus and dispatches keys in the one document every
- * mounted instance listens to.
+ * The runner must run the cases one after another, as node:test, vitest and jest do within a file
+ * unless told otherwise (no `test.concurrent`): the keys case moves the focus and dispatches keys
+ * in the one document every mounted instance listens to.
  *
- * Cases throw plain Errors on violation, so the kit has no runner or
- * assertion-library dependency. A case that CANNOT (fully) run because the
- * harness left an optional field undefined resolves with `{ skipped }` and
- * registerConformance reports it (console.warn by default) — a law the kit
- * did not verify is never a silent green. A RECOMMENDATION the modeler does
- * not follow resolves with `{ advisories }`, reported the same way and never
- * a failure: a recommendation becomes a law only in a major release.
+ * Cases throw plain Errors on violation, so the kit has no runner or assertion-library dependency.
+ * A case that CANNOT (fully) run because the harness left an optional field undefined resolves with
+ * `{ skipped }` and registerConformance reports it (console.warn by default) — a law the kit did
+ * not verify is never a silent green. A RECOMMENDATION the modeler does not follow resolves with
+ * `{ advisories }`, reported the same way and never a failure: a recommendation becomes a law only
+ * in a major release.
  */
 import { type ConformanceCase, type ConformanceHarness } from "./conformance/harness.js";
 import { appearanceCase } from "./conformance/appearance.js";
@@ -49,6 +46,11 @@ export {
   type MergeConformanceCase,
   type MergeFixtures,
 } from "./conformance/merge-cases.js";
+export {
+  notationConformanceCases,
+  registerNotationConformance,
+  type NotationConformanceCase,
+} from "./conformance/notation-cases.js";
 export { attachedHost } from "./conformance/hosts.js";
 export type {
   UserMutation,
@@ -88,25 +90,22 @@ export function conformanceCases(): ConformanceCase[] {
 
 export interface RegisterOptions {
   /**
-   * how a SKIPPED case is reported — a law the kit could not (fully) verify
-   * because the harness left its field undefined. Default: console.warn
+   * how a SKIPPED case is reported — a law the kit could not (fully) verify because the harness
+   * left its field undefined. Default: console.warn
    */
   onSkip?: (caseName: string, reason: string) => void;
   /**
-   * how an ADVISORY is reported — a RECOMMENDED behaviour the modeler does
-   * not show; the case still passes. Called once per advice. Default:
-   * console.warn
+   * how an ADVISORY is reported — a RECOMMENDED behaviour the modeler does not show; the case still
+   * passes. Called once per advice. Default: console.warn
    */
   onAdvisory?: (caseName: string, advice: string) => void;
 }
 
 /**
- * bind every case to a (name, fn) test runner — node:test, vitest, jest —
- * that runs them one after another: the keys case moves the focus and
- * dispatches keys in the one document every mounted instance listens to, so
- * a case running beside it would see its keys or lose its focus. A case's
- * advisories are reported before its skip, so an `onSkip` that throws does
- * not hide them
+ * bind every case to a (name, fn) test runner — node:test, vitest, jest — that runs them one after
+ * another: the keys case moves the focus and dispatches keys in the one document every mounted
+ * instance listens to, so a case running beside it would see its keys or lose its focus. A case's
+ * advisories are reported before its skip, so an `onSkip` that throws does not hide them
  */
 export function registerConformance(
   harness: ConformanceHarness,

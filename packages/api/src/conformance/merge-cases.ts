@@ -34,37 +34,50 @@ export interface MergeConformanceCase {
   run(merge: ModelTextMerge, fixtures: MergeFixtures): void;
 }
 
-function fail(caseName: string, detail: string): never {
-  throw new Error(`modeler-api merge conformance "${caseName}": ${detail}`);
-}
+/**
+ * The expectations of one merge case on a notation's merge and its fixtures.
+ */
+class MergeCaseCheck {
+  private constructor(
+    private readonly caseName: string,
+    private readonly fixtures: MergeFixtures,
+  ) {}
 
-function expectText(caseName: string, actual: string, expected: string, what: string): void {
-  if (actual !== expected) {
-    fail(caseName, `${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  /** the check of a case on fixtures with a disjoint and a conflicting change */
+  static of(caseName: string, fixtures: MergeFixtures): MergeCaseCheck {
+    const check = new MergeCaseCheck(caseName, fixtures);
+    if (fixtures.disjoint.length === 0) check.fail("the fixtures need a disjoint change");
+    if (fixtures.conflicting.length === 0) check.fail("the fixtures need a conflicting change");
+    return check;
   }
-}
 
-function expectConflict(caseName: string, attempt: () => string, what: string): void {
-  let merged: string;
-  try {
-    merged = attempt();
-  } catch (error) {
-    if (isMergeConflict(error)) return;
-    fail(caseName, `${what} threw ${String(error)}, not a MergeConflictError`);
+  fail(detail: string): never {
+    throw new Error(`modeler-api merge conformance "${this.caseName}": ${detail}`);
   }
-  fail(caseName, `${what} returned ${JSON.stringify(merged)} instead of a MergeConflictError`);
-}
 
-function requireFixtures(caseName: string, fixtures: MergeFixtures): void {
-  if (fixtures.disjoint.length === 0) fail(caseName, "the fixtures need a disjoint change");
-  if (fixtures.conflicting.length === 0) fail(caseName, "the fixtures need a conflicting change");
-}
+  expectText(actual: string, expected: string, what: string): void {
+    if (actual !== expected) {
+      this.fail(`${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  }
 
-function everyChangedText(fixtures: MergeFixtures): Array<{ name: string; text: string }> {
-  return [...fixtures.disjoint, ...fixtures.conflicting].flatMap((fixture) => [
-    { name: `${fixture.name} (external)`, text: fixture.external },
-    { name: `${fixture.name} (draft)`, text: fixture.draft },
-  ]);
+  expectConflict(attempt: () => string, what: string): void {
+    let merged: string;
+    try {
+      merged = attempt();
+    } catch (error) {
+      if (isMergeConflict(error)) return;
+      this.fail(`${what} threw ${String(error)}, not a MergeConflictError`);
+    }
+    this.fail(`${what} returned ${JSON.stringify(merged)} instead of a MergeConflictError`);
+  }
+
+  everyChangedText(): Array<{ name: string; text: string }> {
+    return [...this.fixtures.disjoint, ...this.fixtures.conflicting].flatMap((fixture) => [
+      { name: `${fixture.name} (external)`, text: fixture.external },
+      { name: `${fixture.name} (draft)`, text: fixture.draft },
+    ]);
+  }
 }
 
 export function mergeConformanceCases(): MergeConformanceCase[] {
@@ -72,41 +85,41 @@ export function mergeConformanceCases(): MergeConformanceCase[] {
     {
       name: "M1: an unchanged outside keeps the draft",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
-        for (const { name, text } of everyChangedText(fixtures)) {
-          expectText(this.name, merge(fixtures.base, fixtures.base, text), text, name);
+        const check = MergeCaseCheck.of(this.name, fixtures);
+        for (const { name, text } of check.everyChangedText()) {
+          check.expectText(merge(fixtures.base, fixtures.base, text), text, name);
         }
       },
     },
     {
       name: "M1: an unchanged draft takes the outside",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
-        for (const { name, text } of everyChangedText(fixtures)) {
-          expectText(this.name, merge(fixtures.base, text, fixtures.base), text, name);
+        const check = MergeCaseCheck.of(this.name, fixtures);
+        for (const { name, text } of check.everyChangedText()) {
+          check.expectText(merge(fixtures.base, text, fixtures.base), text, name);
         }
       },
     },
     {
       name: "M1: the same change on both sides is kept once",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
-        for (const { name, text } of everyChangedText(fixtures)) {
-          expectText(this.name, merge(fixtures.base, text, text), text, name);
+        const check = MergeCaseCheck.of(this.name, fixtures);
+        for (const { name, text } of check.everyChangedText()) {
+          check.expectText(merge(fixtures.base, text, text), text, name);
         }
       },
     },
     {
       name: "M2: changes to different elements are both kept",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
+        const check = MergeCaseCheck.of(this.name, fixtures);
         for (const fixture of fixtures.disjoint) {
           const merged = merge(fixtures.base, fixture.external, fixture.draft);
-          expectText(this.name, merged, fixture.merged, fixture.name);
+          check.expectText(merged, fixture.merged, fixture.name);
           try {
             fixtures.parse(merged);
           } catch (error) {
-            fail(this.name, `${fixture.name}: the merged text does not parse: ${String(error)}`);
+            check.fail(`${fixture.name}: the merged text does not parse: ${String(error)}`);
           }
         }
       },
@@ -114,15 +127,13 @@ export function mergeConformanceCases(): MergeConformanceCase[] {
     {
       name: "M3: two changes of one element conflict",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
+        const check = MergeCaseCheck.of(this.name, fixtures);
         for (const fixture of fixtures.conflicting) {
-          expectConflict(
-            this.name,
+          check.expectConflict(
             () => merge(fixtures.base, fixture.external, fixture.draft),
             fixture.name,
           );
-          expectConflict(
-            this.name,
+          check.expectConflict(
             () => merge(fixtures.base, fixture.draft, fixture.external),
             `${fixture.name} with the sides swapped`,
           );
@@ -132,16 +143,14 @@ export function mergeConformanceCases(): MergeConformanceCase[] {
     {
       name: "M4: a text that does not parse conflicts",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
+        const check = MergeCaseCheck.of(this.name, fixtures);
         const [disjoint] = fixtures.disjoint as [DisjointMergeFixture];
         for (const invalid of fixtures.invalidTexts) {
-          expectConflict(
-            this.name,
+          check.expectConflict(
             () => merge(fixtures.base, invalid, disjoint.draft),
             "an invalid outside text",
           );
-          expectConflict(
-            this.name,
+          check.expectConflict(
             () => merge(fixtures.base, disjoint.external, invalid),
             "an invalid draft",
           );
@@ -151,11 +160,11 @@ export function mergeConformanceCases(): MergeConformanceCase[] {
     {
       name: "M5: the result is deterministic",
       run(merge, fixtures) {
-        requireFixtures(this.name, fixtures);
+        const check = MergeCaseCheck.of(this.name, fixtures);
         for (const fixture of fixtures.disjoint) {
           const first = merge(fixtures.base, fixture.external, fixture.draft);
           const second = merge(fixtures.base, fixture.external, fixture.draft);
-          expectText(this.name, second, first, `${fixture.name}, merged twice`);
+          check.expectText(second, first, `${fixture.name}, merged twice`);
         }
       },
     },

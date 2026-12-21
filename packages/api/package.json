@@ -58,10 +58,11 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
-    "lint": "eslint .",
+    "build": "tsup && tsc -p tsconfig.build.json && node ../../tooling/cjs-declarations.mjs",
+    "lint": "oxlint --type-aware --deny-warnings && npm run depcruise",
     "publint": "publint",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs"
   }
 }
