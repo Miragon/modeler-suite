@@ -84,5 +84,10 @@
   },
   "overrides": {
     "minimatch": "11.0.12"
+  },
+  "allowScripts": {
+    "@vscode/vsce-sign": false,
+    "esbuild": false,
+    "fsevents": false
   }
 }
