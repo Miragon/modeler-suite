@@ -1,25 +1,23 @@
-import type { ConformanceCase, ConformanceHarness, UserMutation } from "./harness.js";
-import { exportOrFail, firstText, foreignRoundTrips, skip } from "./support.js";
+import type { ConformanceCase } from "./harness.js";
+import { HarnessUnderTest } from "./harness-under-test.js";
+import { ModelerUnderTest } from "./modeler-under-test.js";
 
-const mutationsOf = (harness: ConformanceHarness): UserMutation[] => [
-  { name: "mutate (element command)", run: (modeler) => harness.mutate(modeler) },
-  ...(harness.configMutations ?? []),
-];
-
-export const totalExportCases: ConformanceCase[] = [
+export const totalExportCases: readonly ConformanceCase[] = [
   {
     name: "L6: export is total after imports, user mutations and undo",
     async run(harness) {
+      const kit = HarnessUnderTest.of(harness);
       const modeler = await harness.create();
+      const subject = ModelerUnderTest.of(modeler);
       try {
-        await modeler.importText(firstText(harness));
-        for (const mutation of mutationsOf(harness)) {
+        await modeler.importText(kit.firstText());
+        for (const mutation of kit.userMutations()) {
           await mutation.run(modeler);
-          exportOrFail(modeler, `after ${mutation.name}`);
+          subject.exportOrFail(`after ${mutation.name}`);
         }
         if (harness.undo) {
           await harness.undo(modeler);
-          exportOrFail(modeler, "after an undo");
+          subject.exportOrFail("after an undo");
         }
       } finally {
         modeler.destroy();
@@ -29,13 +27,16 @@ export const totalExportCases: ConformanceCase[] = [
   {
     name: "L6: foreign content survives an import → export round-trip",
     async run(harness) {
+      const kit = HarnessUnderTest.of(harness);
       if (harness.foreignTexts === undefined) {
-        return skip("foreignTexts is undefined — pass [] if the notation has no foreign form");
+        return {
+          skipped: "foreignTexts is undefined — pass [] if the notation has no foreign form",
+        };
       }
       if (harness.foreignTexts.length === 0) return;
       const modeler = await harness.create();
       try {
-        await foreignRoundTrips(harness, modeler, "");
+        await kit.foreignRoundTrips(modeler, "");
       } finally {
         modeler.destroy();
       }

@@ -10,7 +10,7 @@ import { describe, expect, test } from "vitest";
 import type { ConformanceHarness } from "../src/conformance.js";
 import type { CollaborativeModeler } from "../src/index.js";
 import { createReferenceModeler, type Flaws, type ReferenceModeler } from "./reference-modeler.js";
-import { CASE, failingCases, harness, runCase, withoutBounds } from "./support.js";
+import { CASE, KitRun, Reference, runCase } from "./support.js";
 
 describe("broken variants fail exactly their law's case set", () => {
   /**
@@ -22,7 +22,9 @@ describe("broken variants fail exactly their law's case set", () => {
     caseNames: string[],
     overrides: Partial<ConformanceHarness> = {},
   ) => {
-    expect((await failingCases(harness(flaws, overrides))).sort()).toEqual([...caseNames].sort());
+    expect(
+      (await KitRun.of(Reference.withFlaws(flaws).harness(overrides)).failingCases()).sort(),
+    ).toEqual([...caseNames].sort());
   };
 
   // ── the historical drifts ──────────────────────────────────────────────────
@@ -105,10 +107,10 @@ describe("broken variants fail exactly their law's case set", () => {
       createReadonly: unmeasuredBeforeImport(false),
     };
     await expectFailures({}, [CASE.l5Fresh, CASE.viewer], unmeasured);
-    await expect(runCase(CASE.l5Fresh, harness({}, unmeasured))).rejects.toThrow(
+    await expect(runCase(CASE.l5Fresh, Reference.conforming().harness(unmeasured))).rejects.toThrow(
       /^modeler-api conformance: getViewState\(\) before the first import contains a non-finite number/,
     );
-    await expect(runCase(CASE.viewer, harness({}, unmeasured))).rejects.toThrow(
+    await expect(runCase(CASE.viewer, Reference.conforming().harness(unmeasured))).rejects.toThrow(
       /^modeler-api conformance: getViewState\(\) on the viewer before the first import contains a non-finite number/,
     );
   });
@@ -223,14 +225,14 @@ describe("broken variants fail exactly their law's case set", () => {
   // the kit names the cause here instead of tripping over an undefined box
   test("a move that re-creates the element under a fresh id → exactly the bounds case, which says the element is gone", async () => {
     await expectFailures({ moveChangesId: true }, [CASE.bounds]);
-    await expect(runCase(CASE.bounds, harness({ moveChangesId: true }))).rejects.toThrow(
-      /is gone from elements\.list\(\) after moveElement moved it/,
-    );
+    await expect(
+      runCase(CASE.bounds, Reference.withFlaws({ moveChangesId: true }).harness()),
+    ).rejects.toThrow(/is gone from elements\.list\(\) after moveElement moved it/);
   });
   test("a moveElement that returns an id the modeler never listed → exactly the bounds case, which blames the harness", async () => {
     const neverListed = { moveElement: () => "__never_listed__" };
     await expectFailures({}, [CASE.bounds], neverListed);
-    await expect(runCase(CASE.bounds, harness({}, neverListed))).rejects.toThrow(
+    await expect(runCase(CASE.bounds, Reference.conforming().harness(neverListed))).rejects.toThrow(
       /moveElement returned '__never_listed__', an id elements\.list\(\) did not report/,
     );
   });
@@ -238,7 +240,10 @@ describe("broken variants fail exactly their law's case set", () => {
   test("a content box measured at the last import (a new element lies outside it) → exactly the content-bounds case", async () => {
     await expectFailures({ contentBoundsOfImportedOnly: true }, [CASE.contentBounds]);
     await expect(
-      runCase(CASE.contentBounds, harness({ contentBoundsOfImportedOnly: true })),
+      runCase(
+        CASE.contentBounds,
+        Reference.withFlaws({ contentBoundsOfImportedOnly: true }).harness(),
+      ),
     ).rejects.toThrow(
       /after a user mutation added an element .* does not cover elements\.bounds\('zz-\d+'\)/,
     );
@@ -268,16 +273,16 @@ describe("broken variants fail exactly their law's case set", () => {
     };
     await expectFailures({}, [CASE.contentBounds], { create: throwsBeforeImport });
     await expect(
-      runCase(CASE.contentBounds, harness({}, { create: throwsBeforeImport })),
+      runCase(CASE.contentBounds, Reference.conforming().harness({ create: throwsBeforeImport })),
     ).rejects.toThrow(/contentBounds\(\) threw before the first import/);
   });
   test("a content box that is undefined while elements are listed → exactly the content-bounds case", () =>
     expectFailures({ contentBoundsAlwaysUndefined: true }, [CASE.contentBounds]));
   test("a content box that is undefined while elements are listed, without elements.bounds → exactly the content-bounds case", async () => {
-    const create = withoutBounds({ contentBoundsAlwaysUndefined: true });
-    await expect(runCase(CASE.contentBounds, harness({}, { create }))).rejects.toThrow(
-      /undefined while elements\.list\(\) reports \d+ element/,
-    );
+    const create = Reference.withFlaws({ contentBoundsAlwaysUndefined: true }).withoutBounds();
+    await expect(
+      runCase(CASE.contentBounds, Reference.conforming().harness({ create })),
+    ).rejects.toThrow(/undefined while elements\.list\(\) reports \d+ element/);
   });
   test("a viewer whose content box misses the elements' sizes → exactly the content-bounds case", () =>
     expectFailures({}, [CASE.contentBounds], {
@@ -310,30 +315,30 @@ describe("broken variants fail exactly their law's case set", () => {
   test("an import that applies a running move before it replaces the document → exactly the L1 gesture case, as an L1 failure", async () => {
     await expectFailures({ importDuringGestureEmits: true }, [CASE.l1Gesture]);
     await expect(
-      runCase(CASE.l1Gesture, harness({ importDuringGestureEmits: true })),
+      runCase(CASE.l1Gesture, Reference.withFlaws({ importDuringGestureEmits: true }).harness()),
     ).rejects.toThrow(/during a move gesture fired onContentChanged 1x before the drop/);
   });
   test("a drop that applies nothing → the L1 gesture case, the drop case and the drag-start case, which would prove nothing", async () => {
     await expectFailures({ dropsNothing: true }, [CASE.l1Gesture, CASE.drop, CASE.dragStart]);
     for (const name of [CASE.l1Gesture, CASE.dragStart]) {
-      await expect(runCase(name, harness({ dropsNothing: true }))).rejects.toThrow(
-        /and drop\(\) left the document as it was — the case proves nothing/,
-      );
+      await expect(
+        runCase(name, Reference.withFlaws({ dropsNothing: true }).harness()),
+      ).rejects.toThrow(/and drop\(\) left the document as it was — the case proves nothing/);
     }
-    await expect(runCase(CASE.drop, harness({ dropsNothing: true }))).rejects.toThrow(
-      /fired no onContentChanged — the case proves nothing/,
-    );
+    await expect(
+      runCase(CASE.drop, Reference.withFlaws({ dropsNothing: true }).harness()),
+    ).rejects.toThrow(/fired no onContentChanged — the case proves nothing/);
   });
   test("releasing a pan that fires onContentChanged → exactly the pan case, as an L3 failure", async () => {
     await expectFailures({ panEmits: true }, [CASE.pan]);
-    await expect(runCase(CASE.pan, harness({ panEmits: true }))).rejects.toThrow(
-      /releasing a pan fired onContentChanged 1x .* \(L3\)/,
-    );
+    await expect(
+      runCase(CASE.pan, Reference.withFlaws({ panEmits: true }).harness()),
+    ).rejects.toThrow(/releasing a pan fired onContentChanged 1x .* \(L3\)/);
   });
   test("a startPan that moves no view → exactly the pan case, which would prove nothing", async () => {
     const still = { startPan: () => ({ move: () => undefined, drop: () => undefined }) };
     await expectFailures({}, [CASE.pan], still);
-    await expect(runCase(CASE.pan, harness({}, still))).rejects.toThrow(
+    await expect(runCase(CASE.pan, Reference.conforming().harness(still))).rejects.toThrow(
       /startPan left the view as the import had fitted it — the case proves nothing/,
     );
   });
@@ -392,7 +397,9 @@ describe("broken variants fail exactly their law's case set", () => {
     ],
   ])("%s → exactly the interaction case", async (_variant, flaws, message) => {
     await expectFailures(flaws, [CASE.interaction]);
-    await expect(runCase(CASE.interaction, harness(flaws))).rejects.toThrow(message);
+    await expect(runCase(CASE.interaction, Reference.withFlaws(flaws).harness())).rejects.toThrow(
+      message,
+    );
   });
 
   // ── appearance (1.5): the rules that need no DOM; the colours are checked in jsdom ──
@@ -441,6 +448,8 @@ describe("broken variants fail exactly their law's case set", () => {
     ],
   ])("%s → exactly the appearance case", async (_variant, flaws, message) => {
     await expectFailures(flaws, [CASE.appearance]);
-    await expect(runCase(CASE.appearance, harness(flaws))).rejects.toThrow(message);
+    await expect(runCase(CASE.appearance, Reference.withFlaws(flaws).harness())).rejects.toThrow(
+      message,
+    );
   });
 });

@@ -15,79 +15,89 @@ import {
 } from "../src/conformance.js";
 import { createReferenceModeler, type Flaws, type ReferenceModeler } from "./reference-modeler.js";
 
-export function harness(
-  flaws: Flaws = {},
-  overrides: Partial<ConformanceHarness> = {},
-): ConformanceHarness {
-  let counter = 0;
-  return {
-    create: async () => createReferenceModeler(flaws),
-    createReadonly: async () => createReferenceModeler(flaws, false),
-    canonicalTexts: ["alpha\nbeta\ngamma\n", "delta\n", "title: Tea\nalpha\n"],
-    looseTexts: ["  beta \n\nalpha\ngamma\n\n"],
-    invalidTexts: ["!boom\nalpha\n"],
-    foreignTexts: [{ text: "% vendor: keep-me\nalpha\n", mustSurvive: ["% vendor: keep-me"] }],
-    viewState: { zoom: 2, scrollX: 40 },
-    mutate: (m) => (m as ReferenceModeler).addLine(`zz-${counter++}`),
-    configMutations: [
-      { name: "title", run: (m) => (m as ReferenceModeler).setTitle(`T${counter++}`) },
-    ],
-    undo: (m) => (m as ReferenceModeler).undoCommand(),
-    redo: (m) => (m as ReferenceModeler).redoCommand(),
-    moveElement: (m) => {
-      const elementId = m.elements?.list()[0]?.id;
-      if (elementId === undefined) throw new Error("the harness needs an element to move");
-      (m as ReferenceModeler).moveLine(elementId, 40, 24);
-      return elementId;
-    },
-    // a rejecting probe, so the conforming reference walks the rejection path too
-    probeTexts: ["alpha\n!be"],
-    openInteraction: (m) => {
-      const elementId = m.elements?.list()[0]?.id;
-      if (elementId === undefined) throw new Error("the harness needs an element to edit");
-      (m as ReferenceModeler).editLabel(elementId, "typed, not committed");
-    },
-    interactionState: (m) => (m as ReferenceModeler).openLabelEditor(),
-    commitInteraction: (m) => (m as ReferenceModeler).commitLabel(),
-    startGesture: (m, kind) => (m as ReferenceModeler).holdGesture(kind),
-    armTool: (m) => (m as ReferenceModeler).armLasso(),
-    startPan: (m) => (m as ReferenceModeler).holdPan(),
-    exportImage: (m) => (m as ReferenceModeler).exportSvg(),
-    ...overrides,
-  };
+/** the reference modeler with the flaws a suite gives it, and the harnesses that create it */
+export class Reference {
+  private constructor(private readonly flaws: Flaws) {}
+
+  static conforming(): Reference {
+    return new Reference({});
+  }
+
+  static withFlaws(flaws: Flaws): Reference {
+    return new Reference(flaws);
+  }
+
+  harness(overrides: Partial<ConformanceHarness> = {}): ConformanceHarness {
+    const flaws = this.flaws;
+    let counter = 0;
+    return {
+      create: async () => createReferenceModeler(flaws),
+      createReadonly: async () => createReferenceModeler(flaws, false),
+      canonicalTexts: ["alpha\nbeta\ngamma\n", "delta\n", "title: Tea\nalpha\n"],
+      looseTexts: ["  beta \n\nalpha\ngamma\n\n"],
+      invalidTexts: ["!boom\nalpha\n"],
+      foreignTexts: [{ text: "% vendor: keep-me\nalpha\n", mustSurvive: ["% vendor: keep-me"] }],
+      viewState: { zoom: 2, scrollX: 40 },
+      mutate: (m) => (m as ReferenceModeler).addLine(`zz-${counter++}`),
+      configMutations: [
+        { name: "title", run: (m) => (m as ReferenceModeler).setTitle(`T${counter++}`) },
+      ],
+      undo: (m) => (m as ReferenceModeler).undoCommand(),
+      redo: (m) => (m as ReferenceModeler).redoCommand(),
+      moveElement: (m) => {
+        const elementId = m.elements?.list()[0]?.id;
+        if (elementId === undefined) throw new Error("the harness needs an element to move");
+        (m as ReferenceModeler).moveLine(elementId, 40, 24);
+        return elementId;
+      },
+      // a rejecting probe, so the conforming reference walks the rejection path too
+      probeTexts: ["alpha\n!be"],
+      openInteraction: (m) => {
+        const elementId = m.elements?.list()[0]?.id;
+        if (elementId === undefined) throw new Error("the harness needs an element to edit");
+        (m as ReferenceModeler).editLabel(elementId, "typed, not committed");
+      },
+      interactionState: (m) => (m as ReferenceModeler).openLabelEditor(),
+      commitInteraction: (m) => (m as ReferenceModeler).commitLabel(),
+      startGesture: (m, kind) => (m as ReferenceModeler).holdGesture(kind),
+      armTool: (m) => (m as ReferenceModeler).armLasso(),
+      startPan: (m) => (m as ReferenceModeler).holdPan(),
+      exportImage: (m) => (m as ReferenceModeler).exportSvg(),
+      ...overrides,
+    };
+  }
+
+  /** the reference harness, the modeler and the viewer mounted into attachedHost() (a DOM only) */
+  mounted(overrides: Partial<ConformanceHarness> = {}): ConformanceHarness {
+    const flaws = this.flaws;
+    return this.harness({
+      create: async () => {
+        const m = createReferenceModeler(flaws);
+        m.attachTo(attachedHost());
+        return m;
+      },
+      createReadonly: async () => {
+        const viewer = createReferenceModeler(flaws, false);
+        viewer.attachTo(attachedHost());
+        return viewer;
+      },
+      ...overrides,
+    });
+  }
+
+  /** a create() whose reference exposes no elements.bounds (optional) */
+  withoutBounds(): () => Promise<ReferenceModeler> {
+    const flaws = this.flaws;
+    return async () => {
+      const modeler = createReferenceModeler(flaws);
+      if (!modeler.elements) throw new Error("the reference exposes an elements surface");
+      const { bounds: _dropped, ...elements } = modeler.elements;
+      return { ...modeler, elements };
+    };
+  }
 }
 
-/** the reference harness, the modeler and the viewer mounted into attachedHost() (a DOM only) */
-export function mounted(
-  flaws: Flaws = {},
-  overrides: Partial<ConformanceHarness> = {},
-): ConformanceHarness {
-  return harness(flaws, {
-    create: async () => {
-      const m = createReferenceModeler(flaws);
-      m.attachTo(attachedHost());
-      return m;
-    },
-    createReadonly: async () => {
-      const viewer = createReferenceModeler(flaws, false);
-      viewer.attachTo(attachedHost());
-      return viewer;
-    },
-    ...overrides,
-  });
-}
-
-/** a create() whose reference exposes no elements.bounds (optional) */
-export const withoutBounds =
-  (flaws: Flaws = {}) =>
-  async (): Promise<ReferenceModeler> => {
-    const modeler = createReferenceModeler(flaws);
-    if (!modeler.elements) throw new Error("the reference exposes an elements surface");
-    const { bounds: _dropped, ...elements } = modeler.elements;
-    return { ...modeler, elements };
-  };
-
-export const CASE = {
+export const CASE = Object.freeze({
   meta: "meta declares the notation, editability and a compatible apiVersion",
   preImport: "calls before the first import never wedge the instance",
   l1Fresh: "L1: importText is silent (no change events, for canonical, loose and foreign inputs)",
@@ -138,7 +148,7 @@ export const CASE = {
     "appearance (when present, 1.5): a theme is view state, and a theme the modeler does not list draws themes[0], whatever mode the page shows",
   keys: "keys (recommended): a key aimed at the host's controls and editors or at <body> is left alone, a keydown or keyup without a key throws nothing, a key on the focused canvas acts",
   destroy: "destroy is safe to call twice",
-};
+});
 
 /** the appearance case's skip without a DOM */
 export const APPEARANCE_WITHOUT_DOM =
@@ -168,22 +178,11 @@ async function inOrder<T>(tasks: Array<() => Promise<T>>, order: Order): Promise
   return results;
 }
 
-/** run every case against a harness; per case whether it failed and what it resolved with */
-export async function runCases(
-  conformanceHarness: ConformanceHarness,
-  order: Order = "concurrent",
-): Promise<Array<{ name: string; failed: boolean; outcome: CaseOutcome | undefined }>> {
-  return inOrder(
-    conformanceCases().map((conformanceCase) => async () => {
-      try {
-        const outcome = (await conformanceCase.run(conformanceHarness)) ?? undefined;
-        return { name: conformanceCase.name, failed: false, outcome };
-      } catch {
-        return { name: conformanceCase.name, failed: true, outcome: undefined };
-      }
-    }),
-    order,
-  );
+/** what one case did */
+export interface CaseResult {
+  readonly name: string;
+  readonly failed: boolean;
+  readonly outcome: CaseOutcome | undefined;
 }
 
 /** what one run of every case against a harness did */
@@ -196,48 +195,84 @@ export interface KitOutcome {
   skipped: string[];
 }
 
-/**
- * run every case against a harness once, and report what failed, advised and skipped: once,
- * because a case that holds an import waits out the kit's bound on every run
- */
-export async function kitOutcome(
-  conformanceHarness: ConformanceHarness,
-  order: Order = "concurrent",
-): Promise<KitOutcome> {
-  const results = await runCases(conformanceHarness, order);
-  return {
-    failing: results.filter((result) => result.failed).map((result) => result.name),
-    advisories: results.flatMap(({ name, outcome }) =>
-      (outcome?.advisories ?? []).map((advice): [string, string] => [name, advice]),
-    ),
-    skipped: results
-      .filter(
-        ({ name, outcome }) =>
-          outcome?.skipped !== undefined && !skippedWithoutDom(name, outcome.skipped),
-      )
-      .map((result) => result.name)
-      .sort(),
-  };
-}
+/** every case of the kit against one harness, all at once (node) or one after the other (jsdom) */
+export class KitRun {
+  private constructor(
+    private readonly harness: ConformanceHarness,
+    private readonly order: Order,
+  ) {}
 
-/** run every case against a harness; the names of the failing ones */
-export async function failingCases(conformanceHarness: ConformanceHarness): Promise<string[]> {
-  return (await kitOutcome(conformanceHarness)).failing;
-}
+  static of(harness: ConformanceHarness, order: Order = "concurrent"): KitRun {
+    return new KitRun(harness, order);
+  }
 
-/**
- * no failure anywhere, and one advisory, from the case that checks the recommendation; returns
- * that advice
- */
-export async function expectAdvisoryOnly(
-  conformanceHarness: ConformanceHarness,
-  caseName: string,
-  order: Order = "concurrent",
-): Promise<string> {
-  const { failing, advisories } = await kitOutcome(conformanceHarness, order);
-  expect(failing).toEqual([]);
-  expect(advisories.map(([name]) => name)).toEqual([caseName]);
-  return advisories[0]?.[1] ?? "";
+  /** per case whether it failed and what it resolved with */
+  async results(): Promise<CaseResult[]> {
+    return inOrder(
+      conformanceCases().map((conformanceCase) => async () => {
+        try {
+          const outcome = (await conformanceCase.run(this.harness)) ?? undefined;
+          return { name: conformanceCase.name, failed: false, outcome };
+        } catch {
+          return { name: conformanceCase.name, failed: true, outcome: undefined };
+        }
+      }),
+      this.order,
+    );
+  }
+
+  /**
+   * what failed, advised and skipped, from one run: one, because a case that holds an import waits
+   * out the kit's bound on every run
+   */
+  async outcome(): Promise<KitOutcome> {
+    const results = await this.results();
+    return {
+      failing: results.filter((result) => result.failed).map((result) => result.name),
+      advisories: results.flatMap(({ name, outcome }) =>
+        (outcome?.advisories ?? []).map((advice): [string, string] => [name, advice]),
+      ),
+      skipped: results
+        .filter(
+          ({ name, outcome }) =>
+            outcome?.skipped !== undefined && !skippedWithoutDom(name, outcome.skipped),
+        )
+        .map((result) => result.name)
+        .sort(),
+    };
+  }
+
+  /** the names of the failing cases */
+  async failingCases(): Promise<string[]> {
+    return (await this.outcome()).failing;
+  }
+
+  /**
+   * no failure anywhere, and one advisory, from the case that checks the recommendation; returns
+   * that advice
+   */
+  async expectAdvisoryOnly(caseName: string): Promise<string> {
+    const { failing, advisories } = await this.outcome();
+    expect(failing).toEqual([]);
+    expect(advisories.map(([name]) => name)).toEqual([caseName]);
+    return advisories[0]?.[1] ?? "";
+  }
+
+  /**
+   * register against a fake runner that runs every case now; how many cases it registered, and the
+   * names of the skipped ones without the skips for want of a DOM (skippedWithoutDom)
+   */
+  async skippedCases(): Promise<{ ran: number; skipped: string[] }> {
+    const skipped: string[] = [];
+    const pending: Array<() => Promise<void>> = [];
+    registerConformance(this.harness, (_name, run) => pending.push(run), {
+      onSkip: (name, reason) => {
+        if (!skippedWithoutDom(name, reason)) skipped.push(name);
+      },
+    });
+    await Promise.all(pending.map((run) => run()));
+    return { ran: pending.length, skipped: skipped.sort() };
+  }
 }
 
 /** run the kit's case of that name against a harness; what it resolved with */
@@ -248,22 +283,4 @@ export async function runCase(
   const found = conformanceCases().find((conformanceCase) => conformanceCase.name === name);
   if (!found) throw new Error(`the kit has no case "${name}"`);
   return (await found.run(conformanceHarness)) ?? undefined;
-}
-
-/**
- * register against a fake runner that runs every case now; how many cases it registered, and the
- * names of the skipped ones without the skips for want of a DOM (skippedWithoutDom)
- */
-export async function skippedCases(
-  conformanceHarness: ConformanceHarness,
-): Promise<{ ran: number; skipped: string[] }> {
-  const skipped: string[] = [];
-  const pending: Array<() => Promise<void>> = [];
-  registerConformance(conformanceHarness, (_name, run) => pending.push(run), {
-    onSkip: (name, reason) => {
-      if (!skippedWithoutDom(name, reason)) skipped.push(name);
-    },
-  });
-  await Promise.all(pending.map((run) => run()));
-  return { ran: pending.length, skipped: skipped.sort() };
 }
