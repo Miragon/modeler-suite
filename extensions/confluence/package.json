@@ -21,7 +21,7 @@
     "@forge/cli": "16.1.0"
   },
   "volta": {
-    "node": "24.22.3"
+    "node": "24.24.0"
   },
   "overrides": {
     "css-what": "8.1.0",
