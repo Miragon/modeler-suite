@@ -127,4 +127,27 @@ function modelerDependencyCruiserConfig(modelerRoot, modelerRules = {}) {
   };
 }
 
-module.exports = { anyOf, cruiseOptions, modelerDependencyCruiserConfig, modelerWorkspaceNames };
+/**
+ * F4 for the sources under `src`, a pattern for the paths the config sees: a modeler's config sees
+ * every workspace's `src`, a shared package's config its own `^src/`.
+ */
+function testCodeOnlyInTests(src) {
+  return {
+    name: "test-code-only-in-tests",
+    comment: "F4: production code imports no test, test support or module mock.",
+    severity: "error",
+    from: { path: src, pathNot: [`${src}testing/`, "\\.(test|spec)\\.tsx?$"] },
+    to: {
+      path: ["(^|/)(test|test-support|testing|__mocks__)/", "\\.(test|spec)\\.tsx?$"],
+      pathNot: "(^|/)node_modules/",
+    },
+  };
+}
+
+module.exports = {
+  anyOf,
+  cruiseOptions,
+  modelerDependencyCruiserConfig,
+  modelerWorkspaceNames,
+  testCodeOnlyInTests,
+};
