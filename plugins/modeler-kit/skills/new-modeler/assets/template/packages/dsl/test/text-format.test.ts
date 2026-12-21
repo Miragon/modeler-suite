@@ -27,6 +27,8 @@ describe('the text format', () => {
   it('keeps every line it cannot read (L6) and reports it', () => {
     const { document, diagnostics } = parseText('node half "typed\n');
     expect(document.passthrough).toEqual(['node half "typed']);
-    expect(diagnostics).toEqual([{ line: 1, message: 'Expected node <id> "<label>" [x, y].' }]);
+    expect(diagnostics).toEqual([
+      { code: 'node-unreadable', line: 1, message: 'Expected node <id> "<label>" [x, y].' },
+    ]);
   });
 });

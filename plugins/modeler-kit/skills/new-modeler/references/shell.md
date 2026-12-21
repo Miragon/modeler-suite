@@ -4,13 +4,11 @@ The apps mount the shell; renderers never import it. Every option, type and rule
 [README](https://github.com/Miragon/modeler-suite/blob/main/packages/shell/README.md) and
 [API.md](https://github.com/Miragon/modeler-suite/blob/main/packages/shell/API.md), the why in the
 [implementation notes](https://github.com/Miragon/modeler-suite/blob/main/docs/shell/implementation-notes.md).
-Template: [`apps/webapp/src/main.ts`](../assets/template/apps/webapp/src/main.ts) and, for both IDE
-hosts, [`apps/ide-editor/src/editor.ts`](../assets/template/apps/ide-editor/src/editor.ts).
+Template: [`apps/webapp/src/main.ts`](../assets/template/apps/webapp/src/main.ts) with [`diagram-canvas.ts`](../assets/template/apps/webapp/src/diagram-canvas.ts) and, for both IDE hosts, [`apps/ide-editor/src/editor.ts`](../assets/template/apps/ide-editor/src/editor.ts).
 
 ## Mounting, in this order
 
-The web app mounts by hand, in this order; in the IDE hosts `mountIdeEditor` takes the same steps
-from the editor's definition (see [The IDE hosts](#the-ide-hosts-vs-code-and-orca)).
+Neither app mounts by hand: the web app's `startWebModeler` takes these steps from a `WebCanvas` (see [The web host](#the-web-host)), the IDE hosts' `mountIdeEditor` from the editor's definition (see [The IDE hosts](#the-ide-hosts-vs-code-and-orca)). A host without either, such as a page that embeds the renderer, mounts in this order:
 
 1. **The diagram**, through the contract factory with `additionalModules: [shellModule]`,
    `fitOnImport: false` and `freeArea: { insets: () => shell.fitInsets() }`; then
@@ -27,7 +25,7 @@ from the editor's definition (see [The IDE hosts](#the-ide-hosts-vs-code-and-orc
    something (a plot, axes) has bounds without an element. It returns a connection,
    `{ viewport, destroy }`. On its `viewport`, call `viewport.afterImport()` after every import,
    `viewport.newDocument()` before a new document in the web app, and `viewport.getViewbox()` and
-   `viewport.restore()` around a re-import in VS Code; `persistView(vscode, viewport)` keeps the
+   `viewport.restore()` around a re-import in VS Code; `ShellStateStore.of(vscode).persistView(viewport)` keeps the
    view in the webview state. `destroy()` unbinds the shell and runs by itself on `diagram.destroy`.
 
 Stylesheets: the fonts (`@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, bundled,
@@ -61,7 +59,7 @@ tokens, while the dev server and e2e show nothing wrong. Neither app has a style
   holds the Geist faces, a failed embedding reaches the toast and the message, and a picture the
   browser cannot draw shows the app's sentence.
   Help: "Keyboard shortcuts…" opens the shell's dialog (modeler-shell 0.7.0 or later). The renderer
-  builds the groups as plain data, typed structurally so it never imports the shell. The app hands
+  builds the groups as plain data, typed structurally so it never imports the shell. The web app hands
   the shell to the renderer's `createShortcutsDialog` (template:
   [`ShortcutsDialog.ts`](../assets/template/packages/renderer/src/menu/ShortcutsDialog.ts)), which
   passes the groups to `shell.showShortcutsDialog(groups)` and owns the "?" key: the shell draws
@@ -76,8 +74,9 @@ tokens, while the dev server and e2e show nothing wrong. Neither app has a style
   passes the key: the VS Code webview keeps from VS Code only the keys guide §13.5 gives it and
   passes every other one on, so its entry has no chip and the dialog opens from the menu; a page
   that embeds the renderer keeps its own keys.
+  In the web app the dialog also lists the File keys (`fileKeys`: Cmd/Ctrl+O opens a file, Cmd/Ctrl+S exports the text), which `startWebModeler` binds.
   View-only toggles in Model set `keepEnabledWhenReadOnly`; entries that change the document go
-  through the command stack. The web app's File group comes from the shell's `file` option.
+  through the command stack. The web app's File group comes from `startWebModeler`.
 - **Palette entries.** The shell skins diagram-js's palette (`data-chrome="palette"`, roving focus,
   tooltips, the read-only veto). Tools live in group `tools` with keys `lasso-tool` and `hand-tool`
   (the two a read-only canvas keeps); every entry has a `title` and a separate `shortcut`, no native
@@ -102,9 +101,9 @@ One editor serves both IDE hosts: `apps/ide-editor` holds an `IdeEditorDefinitio
 0.11.0 or later; template:
 [`editor.ts`](../assets/template/apps/ide-editor/src/editor.ts)) with the canvas's name, the themes,
 the factory call (`fitOnImport: false`, `freeArea: { insets: fitInsets }`, the host's
-`undoRedoKeys`), the read-only lock, `isEmpty`, the menu, `sameText`, the exports and
-`withExampleInserted`, next to the examples, zod's `config({ jitless: true })` and the esbuild
-options both bundles share (`editorBundle`, `alias`). Each host's entry is one line:
+`undoRedoKeys`), the read-only lock, `isEmpty`, the menu, `sameText`, the exports and the descriptor's
+`withExampleInserted`, next to zod's `config({ jitless: true })` and the esbuild
+options both bundles share (`editorBundle`, `alias`). The themes and the example come from the notation's descriptor, so no app keeps a copy. Each host's entry is one line:
 `mountIdeEditor(vsCodeEditorHost(), definition)` in the VS Code webview,
 `mountIdeEditor(orcaEditorHost({ merge }), definition)` in the Orca editor. `mountIdeEditor`
 mounts the diagram, the shell and `connectDiagramJs`, imports every text one after another, keeps
@@ -126,7 +125,7 @@ filter or an import queue of its own. Undo is VS Code's.
   change of the document posted as an `update`, and the document shown again when VS Code refuses
   an edit. The modeler hands it what belongs to the notation: `insertExample`, `diagnostics`
   (`refresh` fills the Problems view and returns the pill's counts, `clear` drops them when the
-  editor closes) and `onMessage` for the export. The options that need no `vscode` at runtime sit
+  editor closes) and `onMessage` for the export. The diagnostics are the shell's `NotationDiagnostics` on the descriptor: each finding with its code, its severity and, where the notation knows it, its range (template: [`diagnostics.ts`](../assets/template/apps/vscode/src/diagnostics.ts)). The options that need no `vscode` at runtime sit
   in a module of their own, so the e2e test page registers the same plumbing (template:
   [`diagramEditorOptions.ts`](../assets/template/apps/vscode/src/diagramEditorOptions.ts) and
   [`diagramEditor.ts`](../assets/template/apps/vscode/src/diagramEditor.ts)).
@@ -155,9 +154,10 @@ filter or an import queue of its own. Undo is VS Code's.
   is most robust on a file URI): `registerNewDocumentCommand` (modeler-shell 0.9.0 or later) with
   the same options twice, once with the empty diagram and once with the example as `text`. It
   opens the new file in the diagram editor and shows an error notification when the file cannot be
-  written (template: [`extension.ts`](../assets/template/apps/vscode/src/extension.ts)); a unit
-  test runs both commands and the export against a stand-in for `vscode` (template:
-  [`fileCommands.test.ts`](../assets/template/apps/vscode/test/fileCommands.test.ts)). Both
+  written (template: [`extension.ts`](../assets/template/apps/vscode/src/extension.ts)); unit
+  tests run both commands and the export against a stand-in for `vscode` (template:
+  [`extension.test.ts`](../assets/template/apps/vscode/test/extension.test.ts) and
+  [`diagramEditor.test.ts`](../assets/template/apps/vscode/test/diagramEditor.test.ts)). Both
   commands are in File › New File…, which shows a command's short title,
   such as "Capability Map Diagram" and "New Capability Map Diagram from Example", in the order of
   the group suffixes @1 and @2 (without them VS Code sorts a group by title). The walkthrough (id
@@ -169,8 +169,8 @@ filter or an import queue of its own. Undo is VS Code's.
   plumbing), since a click on the link moves the focus away from the diagram, else a diagram tab
   of the Tab API that VS Code restored after a reload (it resolves a restored tab only once the tab
   is shown). It shows that diagram first, so the source opens beside the diagram and not beside the
-  walkthrough. There is no keybindings contribution. A unit test pins all of it (template:
-  [`contributions.test.ts`](../assets/template/apps/vscode/test/contributions.test.ts), media in
+  walkthrough. There is no keybindings contribution. A test pins all of it (template:
+  [`contributions.sync.test.ts`](../assets/template/apps/vscode/test/contributions.sync.test.ts), media in
   [`media/walkthrough/`](../assets/template/apps/vscode/media/walkthrough/)).
 
 ### Orca
@@ -181,9 +181,7 @@ read-only tabs; the editor owns undo. `orcaEditorHost` needs the notation's `mer
 `ModelTextMerge` of the contract that Orca calls when an agent writes the file under the user's
 unsaved edits (its laws in the contract's
 [README](https://github.com/Miragon/modeler-suite/blob/main/packages/api/README.md)); without a merge, or when it throws a
-`MergeConflictError`, Orca shows its Reload/Overwrite banner. The template's `mergeDiagramText`
-merges the nodes by id with the contract's `mergeRecord`, and the renderer's browser test runs
-`registerMergeConformance` on it.
+`MergeConflictError`, Orca shows its Reload/Overwrite banner. The template's merge is the notation descriptor's `merge` ([`merge.ts`](../assets/template/packages/dsl/src/notation/merge.ts) of the DSL's `./notation` entry): it merges the nodes by id with the contract's `mergeRecord`, and the DSL's unit test runs `registerMergeConformance` on it.
 
 - `orca-plugin.json`: manifest version 2, `execution: sandboxed-ui`, one `customEditors` entry
   with `frame: isolated` and a `newFiles` entry from the example, `engines.orca` `>=1.4.252` (the
@@ -204,30 +202,25 @@ merges the nodes by id with the contract's `mergeRecord`, and the renderer's bro
   renderer's rules) and the shell's licence comment in `dist`.
 - A `<!-- miragon-listing -->` marker takes what search engines and link previews read, written
   from the listing in `modelerSuite.listing` of the root `package.json` (`parseWebListing`,
-  `webListingMarkup`): description, Open Graph and Twitter tags, `SoftwareApplication` JSON-LD,
+  `WebListingSite.headMarkup`): description, Open Graph and Twitter tags, `SoftwareApplication` JSON-LD,
   and with a `url` the canonical link. The same plugin writes `robots.txt`, `404.html` and, with a
-  `url`, `sitemap.xml` into the build (`webListingFiles`); `check:build` holds them
+  `url`, `sitemap.xml` into the build (`WebListingSite.files`); `check:build` holds them
   (`webListingBuildProblems`). Write the listing's claim, description (at most 160 characters) and
   keywords for the notation, and add `url` and an `image` once the web app has an address. The kit's
   `discoverability` case compares the served head with the listing the spec passes as `listing`.
 - A `<!-- miragon-start -->` marker in `#app` takes the start screen as static HTML
   (`webStartMarkup`), so a page without its script carries the heading and the listing's claim.
   `apps/webapp/src/start-screen.ts` keeps the card's texts for both `main.ts` and the Vite config;
-  pass `openFile: { shortcut: true }` once Open… has a shortcut, and `storedDocumentKeys` once the
-  app restores a stored document over the start screen. The kit's `prerenderedStart` case holds
+  `openFile: { shortcut: true }` matches the Cmd/Ctrl+O that `startWebModeler` binds, and `storedDocumentKeys` lists the keys of a `store` that restores a document over the start screen. The kit's `prerenderedStart` case holds
   the static card against the shell's.
-- The web column: `primary` ("Share", the document in the URL fragment), `legal`, `file`,
-  `problems` (rows from `problemSummary`), `emptyState` with the vendored Komet on a fresh start
-  (end it with `setEmptyState(false)` on every other start), `dropZone` with extensions and MIME
-  types, toasts. Replacing a document offers Undo in a toast instead of a confirmation, and a link
-  pasted into the open tab (`hashchange`) replaces the diagram.
-- `emptyHint: {}`, without `onInsertExample`: once the start screen is gone, an empty diagram (after
+- `startWebModeler(root, options)` of `@miragon/modeler-shell/web` is the whole web app around the notation: the canvas is a `WebCanvas` around the contract factory (template: [`diagram-canvas.ts`](../assets/template/apps/webapp/src/diagram-canvas.ts): `isEmpty`, `isBlank`, `title`, the import with the findings as problem rows, the exports), the notation its descriptor as it is. It mounts the web column: Share (the document in the URL fragment, `#mz=` of `DeflateLinkCodec`), `legal`, the File group (New diagram with `notation.newModelText(newTitle)`, Open… with Cmd/Ctrl+O, Show example with `notation.exampleText`), the problems with a line and its text per row, the start screen with the vendored Komet on a fresh start, the drop zone with `fileTypes`, toasts, the exports (`exportPicture`, `exportText` with Cmd/Ctrl+S) and the tab's title. Replacing a document offers Undo in a toast instead of a confirmation, and a link pasted into the open tab replaces the diagram. The app adds only its menu (`menu(app)`), its "?" key and `window.app` for the e2e suite.
+- `chrome: { emptyHint: {} }`, without `onInsertExample`: once the start screen is gone, an empty diagram (after
   "New diagram", or once the last element is deleted) shows the empty-file hint, and the File
   group's "Show example" stands in for "Insert example" (guide §8 since design system 1.23.0).
 
 ## Optional islands
 
-A **legend** (`legend: { render, open, onToggle }`, persisted with `writeShellState` in VS Code
+A **legend** (`legend: { render, open, onToggle }`, persisted with `ShellStateStore.write` in VS Code
 and in local storage on the web; the shell adds the Legend checkbox to Model; without a stored
 `open` it starts closed at every size since modeler-shell 0.5.0; the host passes only the state
 it stored, and legendStartsOpen, which returned false whatever it was given, is gone since 0.7.0)
@@ -245,30 +238,27 @@ editor across the shell's zoom, fit and refit, the read-only lock, reduced motio
 colours, the canvas's overlay layers, the shortcuts dialog, the production webview bundle under the
 webview CSP, the web column and a clean `destroy`.
 
-- `ide` in VS Code (project `vscode-webview`): a Vite test page runs the webview's `main.ts` inside
-  `installVsCodeWebviewStub` (with
-  `stubOptionsFromSearch`), opened with `vsCodeStubSearch(requested)` and a `doc` key for the
-  document it posts in `init`; the page, not the bundle, publishes the handles on `window`.
-  `show.invalid` posts an update the renderer rejects. With a `host` key the page registers the
+- The specs drive each host through the page objects of `@miragon/modeler-shell/testing`: `WebAppPage` (its `appHandle` is where the web app publishes itself, `app` in the template), `VsCodeWebviewPage` and `OrcaPage`, whose `openFor(context)`, `destroy()`, `showInvalidFileStatus`, `toast`, `showProblems` and `postFromHost` or `replace` fill the harness. The test pages are the shell's `VsCodeWebviewTestPage` and `OrcaEditorTestPage` (template: [`e2e/webview/`](../assets/template/e2e/webview/)) with the descriptor's example, the empty diagram and a blank file as their `documents`; they import the apps by name, so the extension exports `./webview` and `./editor-options` and the Orca plugin `./editor`.
+- `ide` in VS Code (project `vscode-webview`): the test page runs the webview's `main.ts` inside the VS Code stub and publishes its handles on `window`; the bundle publishes nothing. `show.invalid` posts an update the renderer rejects. With `open({ host: true })` the page registers the
   editor's options with `registerModelerEditor` against `createVsCodeHostStub`, whose plumbing
   answers `ready` instead: the template's
   [`document-sync.spec.ts`](../assets/template/e2e/tests/vscode/document-sync.spec.ts) renames and
   moves a node and reads the one line the edit rewrote, changes the text, undoes and redoes in the
   document, inserts the example, has VS Code refuse an edit and saves.
 - `ide` in Orca (project `orca-editor`, `ideHost: 'orca'`): a second page on the same server runs
-  the Orca editor's `main.ts` inside `installOrcaEditorStub` of
-  `@miragon/modeler-shell/testing/orca-stub`; `csp` opens the built plugin under Orca's frame policy with `openOrcaEditorBundle`. The
+  the Orca editor's `main.ts` inside the Orca stub of
+  `@miragon/modeler-shell/testing/orca-stub`; `csp` opens the built plugin under Orca's frame policy with `ShippedOrcaEditor`. The
   template's [`orca/document-sync.spec.ts`](../assets/template/e2e/tests/orca/document-sync.spec.ts)
   edits the canvas, has an agent write the file under the edit (merged, no banner) and write a
   change to what the user removed (Orca's banner).
-- `web`: the app's own page with its link format. A navigation that only changes the fragment keeps
-  the page, so `open` waits for the diagram, not just for the app. With a legend, `open` goes to
+- `web`: the app's own page with its link format (`DeflateLinkCodec.hashOf`). A navigation that only changes the fragment keeps
+  the page, so `open` waits until the app is ready (`WebAppPage.waitUntilReady`). With a legend, `open` goes to
   `about:blank` first: the kit's case for the legend's start state (modeler-shell 0.4.0 or later)
   opens at several sizes, each time as a first visit, and fails an `open` that keeps the page.
 - `documents` (modeler-shell 0.6.0 or later): the empty documents `open` loads by key, the
   `document` of its context. In VS Code `["empty", "blank"]`, which the test page posts as the file
-  the "New Empty Diagram" command writes (`?doc=empty`) and as a file of zero bytes
-  (`?doc=blank`); on the web `["empty"]`, which `open` reaches through `about:blank`, the app's `/`
+  the "New Empty Diagram" command writes (`?document=empty`) and as a file of zero bytes
+  (`?document=blank`); on the web `["empty"]`, which `open` reaches through `about:blank`, the app's `/`
   and the start screen's "New diagram". The kit's empty-file case expects 100 % (or a plot that
   always counts, fitted on open), the empty-file hint in the middle of the free rectangle (on the
   web without "Insert example"), no invalid-file state, the hint gone with the first element and
@@ -281,7 +271,7 @@ webview CSP, the web column and a clean `destroy`.
   kit's palette drag drags the first creating palette entry onto an empty spot of the free
   rectangle with the mouse and expects one element under the drop point (with
   `firstElement: "slot"` in the free rectangle) and a changed document.
-- `labelEditor` (modeler-shell 0.4.0 or later): `open` double-clicks a node and types a new text on
+- `labelEditor` (modeler-shell 0.4.0 or later): the shell's `LabelEditor` double-clicks a node and types a new text on
   every call (template:
   [`label-editor.ts`](../assets/template/e2e/tests/support/label-editor.ts)). The kit then zooms,
   fits and resizes through the shell and expects no commit (L5) and the typed text still in the
@@ -297,20 +287,19 @@ webview CSP, the web column and a clean `destroy`.
 - `shortcutsDialog` (modeler-shell 0.7.0 or later): its `show` calls `shell.showShortcutsDialog`
   with the modeler's own shortcut groups, built by the renderer's shortcut table for the page's
   `shell.platform` and `shell.lang` (template:
-  [`shortcuts-dialog.ts`](../assets/template/e2e/tests/support/shortcuts-dialog.ts), which imports
-  the table's source, since it needs nothing at runtime), or with the kit's fixture where the page
+  [`shortcuts-dialog.ts`](../assets/template/e2e/tests/support/shortcuts-dialog.ts) on the shell's `ShortcutsDialog`, which imports
+  the table from the renderer's `./menu` entry, since it needs no diagram-js), or with the kit's fixture where the page
   cannot build them. The kit checks the dialog of guide §8, the chrome's keys at the top of the View
   group and the focus. Without the hook the case skips with `hook: "shortcutsDialog"`, and `onSkip`
   fails the run.
 - `absent` lists what the modeler lacks, and `onSkip` throws: every other skip is a gap. In VS Code
   a menu without a Model action (no File group there) adds `absent: ["canvasMenuAction"]`
   (modeler-shell 0.4.0 or later).
-- `csp` (modeler-shell 0.6.0 or later, `ide` only): its `open` builds `apps/vscode` for production
-  once per worker (`node esbuild.config.mjs --production`), opens `dist` with `openWebviewBundle`
-  from `@miragon/modeler-shell/testing/webview-bundle` (the document and CSP of
+- `csp` (modeler-shell 0.6.0 or later, `ide` only): `ShippedWebview` of `@miragon/modeler-shell/testing/webview-bundle` builds `apps/vscode` for production
+  once per worker (`node esbuild.config.mjs --production`), opens `dist` (the document and CSP of
   `renderWebviewHtml` with what the extension passes it, the VS Code stub ahead of the policy) and
   posts the example's `init` once the webview posted `ready` (template:
-  [`shell-conformance.spec.ts`](../assets/template/e2e/tests/vscode/shell-conformance.spec.ts)).
+  [`webview.ts`](../assets/template/e2e/tests/vscode/support/webview.ts)).
   The kit then walks the bundle (a tooltip, a shape's context pad and label editor, every menu
   entry that is not destructive, zoom and Fit) and fails on any CSP violation, uncaught error,
   failed load or console error, on a policy other than `renderWebviewHtml`'s, on a Geist font that
@@ -353,7 +342,7 @@ runs all three.
 - It has its own Vitest config with `fileParallelism: false`, outside `npm test`: it needs a
   display and the built extension, and outside Docker a window opens for about half a minute. The
   first run downloads VS Code (about 350 MB) into the OS's cache directory, outside the repository
-  and shared by every modeler on the machine, so neither `.gitignore` nor ESLint needs an entry.
+  and shared by every modeler on the machine, so neither `.gitignore` nor Oxlint needs an entry.
 - `VSCODE_VERSION` picks the VS Code (`stable`, `1.96.0`; default the newest stable release that
   satisfies `engines.vscode`), `VSCODE_SMOKE_EXTENSION` another build of the extension, such as an
   unpacked VSIX, and `VSCODE_SMOKE_KEEP=1` passes `keepTemporaryFiles`, so VS Code's profile and

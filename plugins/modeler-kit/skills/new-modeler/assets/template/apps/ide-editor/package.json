@@ -7,13 +7,13 @@
   "type": "module",
   "exports": {
     ".": "./src/editor.ts",
-    "./examples": "./src/examples.ts",
     "./zod-jitless": "./src/zod-jitless.ts",
     "./esbuild": "./esbuild.mjs",
     "./package.json": "./package.json"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
+    "@miragon/__NOTATION__-dsl": "0.0.0",
     "@miragon/__NOTATION__-renderer": "0.0.0",
     "@miragon/modeler-shell": "0.18.0",
     "zod": "4.6.7"

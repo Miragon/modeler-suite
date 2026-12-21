@@ -12,10 +12,10 @@ export interface NodeShape extends Shape {
   businessObject?: DiagramNode;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 export function isNodeShape(element: unknown): element is NodeShape {
-  return isObject(element) && element['elementKind'] === 'node';
+  return (
+    typeof element === 'object' &&
+    element !== null &&
+    (element as Record<string, unknown>)['elementKind'] === 'node'
+  );
 }

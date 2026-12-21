@@ -23,7 +23,7 @@
     "build:vscode": "npm run build -w apps/vscode",
     "build:orca": "npm run build -w apps/orca",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/webapp/tsconfig.config.json && npm run typecheck -w apps/vscode && npm run typecheck -w apps/orca && npm run typecheck -w e2e",
-    "lint": "eslint . && npm run typecheck",
+    "lint": "oxlint --type-aware --deny-warnings && npm run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run --project=unit",
@@ -43,7 +43,7 @@
   },
   "lint-staged": {
     "*.ts": [
-      "eslint --fix",
+      "oxlint --fix --deny-warnings --no-error-on-unmatched-pattern",
       "prettier --write"
     ],
     "*.{json,jsonc,md,yaml,yml,css,html}": [
@@ -51,19 +51,17 @@
     ]
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "@types/node": "26.6.11",
+    "@typescript/typescript6": "6.0.2",
     "@vitest/browser-playwright": "5.1.2",
     "dependency-cruiser": "18.9.0",
-    "eslint": "10.16.0",
-    "eslint-config-prettier": "10.1.9",
-    "globals": "17.15.0",
     "husky": "9.1.7",
     "lint-staged": "17.7.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "playwright": "1.65.2",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0",
     "vitest": "5.1.2"
   },
   "modelerSuite": {
@@ -78,5 +76,10 @@
       ],
       "docsUrl": "https://github.com/Miragon/__REPO__#readme"
     }
+  },
+  "allowScripts": {
+    "@vscode/vsce-sign": false,
+    "esbuild": false,
+    "fsevents": false
   }
 }

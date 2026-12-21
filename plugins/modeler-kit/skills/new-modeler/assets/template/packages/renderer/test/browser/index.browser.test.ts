@@ -4,7 +4,7 @@ import { attachedHost } from '@miragon/modeler-api/conformance';
 import { Modeler, createCollaborativeModeler, type CollaborativeDiagram } from '../../src/index.js';
 import orders from './fixtures/orders.__EXT__?raw';
 import { paletteModule } from '../../src/palette/index.js';
-import { hoverTooltipTeardownModule } from '../../src/palette/HoverTooltipTeardown.js';
+import { hoverTooltipTeardownModule } from '@miragon/modeler-diagram-js';
 
 // diagram-js's hover tooltip shows a palette entry's tooltip 300ms after the pointer enters it; a
 // host may destroy the modeler before that.

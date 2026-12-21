@@ -1,73 +1,50 @@
+import {
+  ShortcutKeys,
+  type ShortcutGroup,
+  type ShortcutsChrome,
+} from '@miragon/modeler-diagram-js/shortcuts';
+import { TEXT_EXPORT_LABEL } from './menu.js';
+
 /*
- * The rows of the "Keyboard shortcuts…" dialog. The View rows say what the shell's zoom panel
- * tooltips say, so the chrome's key labels are mirrored here structurally (the renderer never
- * imports the shell) and apps/vscode/test/menu.sync.test.ts pins them against the shell.
+ * The rows of the "Keyboard shortcuts…" dialog, its key chips from the kit's `ShortcutKeys`. The
+ * View rows say what the shell's zoom panel tooltips say: the chrome comes in structurally (the
+ * renderer never imports the shell) and apps/vscode/test/menu.sync.test.ts pins them against it.
  */
 
-export type ShortcutPlatform = 'mac' | 'other';
-
-export interface ShortcutKeyNames {
-  readonly ctrl: string;
-  readonly shift: string;
-  readonly plus: string;
-  readonly minus: string;
-}
-
-/** What the rows need of the chrome around the diagram; a `@miragon/modeler-shell` handle fits. */
-export interface ShortcutsChrome {
-  readonly platform: ShortcutPlatform;
-  readonly lang: string;
-  readonly messages: {
-    readonly zoomIn: string;
-    readonly zoomOut: string;
-    zoomToActual(percent: string): string;
-    readonly fit: string;
-    readonly keyNames: ShortcutKeyNames;
-  };
-}
-
-export interface ShortcutRow {
-  readonly action: string;
-  readonly keys: readonly string[];
-}
-
-export interface ShortcutGroup {
-  readonly title: string;
-  readonly rows: readonly ShortcutRow[];
-}
+export type {
+  ShortcutGroup,
+  ShortcutKeyNames,
+  ShortcutPlatform,
+  ShortcutRow,
+  ShortcutsChrome,
+} from '@miragon/modeler-diagram-js/shortcuts';
 
 export interface DiagramShortcutsOptions {
   /** The key that opens the dialog itself, listed in a Help group. */
   readonly shortcutsKey?: string | undefined;
-}
-
-/** A Cmd/Ctrl key chip: `⌘Z` on macOS, `Ctrl+Z` elsewhere, as the shell's `commandKeyLabel`. */
-export function commandKeyLabel(
-  key: string,
-  platform: ShortcutPlatform,
-  keyNames: Pick<ShortcutKeyNames, 'ctrl'>,
-): string {
-  return platform === 'mac' ? `⌘${key}` : `${keyNames.ctrl}+${key}`;
+  /** The web app's file keys: Cmd/Ctrl+O opens a file, Cmd/Ctrl+S exports the text. */
+  readonly fileKeys?: boolean | undefined;
 }
 
 export function diagramShortcuts(
   chrome: ShortcutsChrome,
   options: DiagramShortcutsOptions = {},
 ): ShortcutGroup[] {
-  const { platform, messages } = chrome;
-  const { keyNames } = messages;
-  const mac = platform === 'mac';
-  const command = (key: string) => commandKeyLabel(key, platform, keyNames);
-  const percent = new Intl.NumberFormat(chrome.lang, { style: 'percent' }).format(1);
+  const keys = ShortcutKeys.of(chrome);
+  const file: ShortcutGroup = {
+    title: 'File',
+    rows: [keys.openFileRow(), { action: TEXT_EXPORT_LABEL, keys: [keys.command('S')] }],
+  };
   return [
+    ...(options.fileKeys ? [file] : []),
     {
       title: 'Edit',
       rows: [
-        { action: 'Undo', keys: [command('Z')] },
-        { action: 'Redo', keys: [mac ? '⌘⇧Z' : `${keyNames.ctrl}+Y`] },
+        { action: 'Undo', keys: keys.undo() },
+        { action: 'Redo', keys: keys.redo() },
         { action: 'Edit label', keys: ['E'] },
-        { action: 'Delete', keys: [mac ? '⌫' : 'Del'] },
-        { action: 'Select all', keys: [command('A')] },
+        { action: 'Delete', keys: keys.remove() },
+        { action: 'Select all', keys: [keys.command('A')] },
       ],
     },
     {
@@ -77,15 +54,7 @@ export function diagramShortcuts(
         { action: 'Hand', keys: ['H'] },
       ],
     },
-    {
-      title: 'View',
-      rows: [
-        { action: messages.zoomIn, keys: [mac ? '⌘+' : `${keyNames.ctrl}+${keyNames.plus}`] },
-        { action: messages.zoomOut, keys: [mac ? '⌘−' : `${keyNames.ctrl}+${keyNames.minus}`] },
-        { action: messages.zoomToActual(percent), keys: [command('0')] },
-        { action: messages.fit, keys: [mac ? '⇧1' : `${keyNames.shift}+1`] },
-      ],
-    },
+    keys.viewGroup(),
     ...(options.shortcutsKey
       ? [{ title: 'Help', rows: [{ action: 'Keyboard shortcuts', keys: [options.shortcutsKey] }] }]
       : []),

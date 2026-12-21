@@ -6,21 +6,31 @@ Orca plugin on one renderer. The plain-text `.__EXT__` file is the source of tru
 
 ## Monorepo (npm workspaces)
 
-| Package                              | Purpose                                               | DOM |
-| ------------------------------------ | ----------------------------------------------------- | --- |
-| `@miragon/__NOTATION__-schema-model` | data model, zod validation, the empty document        | no  |
-| `@miragon/__NOTATION__-dsl`          | `.__EXT__` text ↔ model (lossless round trip)         | no  |
-| `@miragon/__NOTATION__-renderer`     | diagram-js viewer and modeler, the contract factories | yes |
-| `apps/ide-editor`                    | the editor both IDE apps mount (`mountIdeEditor`)     | yes |
-| `apps/webapp`                        | web app on `@miragon/modeler-shell` (`web` host)      | yes |
-| `apps/vscode`                        | VS Code custom editor (`ide` host)                    | yes |
-| `apps/orca`                          | Orca custom editor (`ide` host), built into `plugin/` | yes |
-| `e2e`                                | Playwright, every host                                | yes |
+| Package                              | Purpose                                                                                | DOM |
+| ------------------------------------ | -------------------------------------------------------------------------------------- | --- |
+| `@miragon/__NOTATION__-schema-model` | data model, zod validation, the empty document                                         | no  |
+| `@miragon/__NOTATION__-dsl`          | `.__EXT__` text ↔ model (lossless round trip); `./notation`: the notation's descriptor | no  |
+| `@miragon/__NOTATION__-renderer`     | diagram-js viewer and modeler, the contract factories                                  | yes |
+| `apps/ide-editor`                    | the editor both IDE apps mount (`mountIdeEditor`)                                      | yes |
+| `apps/webapp`                        | web app on `@miragon/modeler-shell` (`web` host)                                       | yes |
+| `apps/vscode`                        | VS Code custom editor (`ide` host)                                                     | yes |
+| `apps/orca`                          | Orca custom editor (`ide` host), built into `plugin/`                                  | yes |
+| `e2e`                                | Playwright, every host                                                                 | yes |
 
 **P1, the DOM boundary:** `schema-model` and `dsl` never import `diagram-js`, `tiny-svg`, `min-dom`
-or use `window`/`document`, and take only types from `@miragon/modeler-api`. No package under
+or use `window`/`document`, and take only types from `@miragon/modeler-api`, but for the DSL's notation entry (`packages/dsl/src/notation/`), which builds the descriptor on the contract's merge functions and `ModelOutline`. No package under
 `packages/` imports `@miragon/modeler-shell`; only the apps and `e2e` mount it. Enforced twice:
-ESLint (`npm run lint`) and dependency-cruiser (`npm run depcruise`).
+Oxlint (`npm run lint`) and dependency-cruiser (`npm run depcruise`).
+
+## Architecture
+
+The rules are the Miragon modeler suite's [architecture rules](https://github.com/Miragon/modeler-suite/blob/main/docs/architecture/rules.md); `npm run depcruise` holds the folder rules.
+
+- **The notation's descriptor** (`@miragon/__NOTATION__-dsl/notation`, [`packages/dsl/src/notation/`](packages/dsl/src/notation/index.ts)): the example, `newModelText`, the merge, the findings with codes (`node-unreadable`, `statement-unknown`, `diagram-unreadable`), the outline and the themes. The renderer, the web app, the extension's diagnostics (the shell's `NotationDiagnostics`), the Orca editor's merge and the e2e test pages read it; no app keeps a copy of the example. Its unit tests run `registerNotationConformance` and `registerMergeConformance`. A finding code is API: renaming a released one is a breaking change.
+- **The schema model** holds read-only data (`readonly` fields and arrays); the importer, the exporter, the merge and the DSL build new data and never change it.
+- **The renderer** builds on `@miragon/modeler-diagram-js`: `ReadOnly` extends its `EditLock`, `DomainModeling` keeps its `PropertyCommands` private and offers one method per intent, the palette takes its hover tooltip teardown, the shortcut chips its `ShortcutKeys`, the contract adapter its `SelectionListeners`, `ViewboxState`, `appearanceSurface` and `destroyedError`. Its folders stand in layers, inner first, each reached through its `index.ts` ([`.dependency-cruiser.cjs`](.dependency-cruiser.cjs)): `model` and `theme`, `draw`, `io`, `gestures`, `modeling`, `read-only` and `rules`, `label-editing`, `keyboard`, `menu` and `palette`, `viewer`, and `collaborative`, which only `src/index.ts` reaches. The root of `src` holds only `index.ts`. A new folder joins a layer; one that needs an outer layer moves. `./menu` is an entry without diagram-js for the menu and the shortcut rows.
+- **The apps** are thin: the web app is the shell's `startWebModeler` around a `DiagramCanvas` ([`apps/webapp/src/`](apps/webapp/src/main.ts)), both IDE apps mount the one `IdeEditorDefinition` of `apps/ide-editor`, and the extension's diagnostics are the shell's `NotationDiagnostics`.
+- **e2e** drives every host through the page objects and test pages of `@miragon/modeler-shell/testing` (`WebAppPage`, `VsCodeWebviewPage`, `OrcaPage`, `VsCodeWebviewTestPage`, `OrcaEditorTestPage`, `LabelEditor`, `ShortcutsDialog`, `ShippedWebview`, `ShippedOrcaEditor`) and reaches the apps by name (`./webview`, `./editor-options`, `./editor`); what is left in `e2e/` is the notation's own.
 
 ## Commands
 
@@ -39,7 +49,7 @@ Node `^22.22.2 || >=24.15.0` (`engines`; CI runs the floor, Node 22.22.2), npm.
 - `npm run test:orca:docker`: the plugin in a real Orca inside a Linux container.
   `npm run test:orca` needs the extracted Orca in `ORCA_APP` and a display (CI: `xvfb-run -a`);
   never run it on a Mac, where Orca's window takes the focus.
-- `npm run lint` (ESLint + every tsconfig) · `npm run format` · `npm run depcruise`
+- `npm run lint` (Oxlint + every tsconfig) · `npm run format` · `npm run depcruise`
 - `npm run dev:webapp` (also `npm run dev`): the web app through Portless at a named `.localhost`
   URL; Portless needs Node 24.15.0 or later. `npm run dev:webapp:plain` serves plain Vite on
   `127.0.0.1:5180` (`PORT` overrides it) on Node 22 as well. `npm run dev:vscode` watches the
@@ -53,7 +63,7 @@ Build the packages before the tests: workspace dependencies resolve to `dist`.
   squash commit release-please reads.
 - Every new `@deprecated` gets an issue that names its target version as a number, filed by the
   pull request that adds it ([`CONTRIBUTING.md`](CONTRIBUTING.md#commits-and-releases)).
-- Exact pins everywhere, internal `@miragon/__NOTATION__-*` deps included; the only ranges are the
+- Exact pins everywhere, internal `@miragon/__NOTATION__-*` deps and `@miragon/modeler-api`, `@miragon/modeler-shell` and `@miragon/modeler-diagram-js` included; the only ranges are the
   consumer-shared peers (`zod`, `diagram-js`, `didi`, `tiny-svg`), each mirrored by an exact
   devDependency. See [`.claude/rules/package-json-fixed-versions.md`](.claude/rules/package-json-fixed-versions.md).
 - The text round trip stays lossless: unknown lines survive (`passthrough`), the serializer is a
@@ -68,10 +78,10 @@ Build the packages before the tests: workspace dependencies resolve to `dist`.
   finished; a `destroy()` from any listener, also while a drag starts, drops or is cancelled or a
   command runs, tears the diagram down once the handler of that input has returned, or the
   host's call that reached the listener (`elements.reveal`, an import's clear), and no
-  delivery calls a listener after `destroy()` or one an earlier listener of it unsubscribed. `THEMES`
-  ([`themes.ts`](packages/renderer/src/themes.ts), for Node code
-  `@miragon/__NOTATION__-renderer/themes`) is the one list of themes: the contract's `appearance`,
-  the shell in both apps and the theme bridge read it.
+  delivery calls a listener after `destroy()` or one an earlier listener of it unsubscribed. The
+  descriptor's `themes` ([`themes.ts`](packages/dsl/src/notation/themes.ts), the renderer's
+  `THEMES`) is the one list of themes: the contract's `appearance`, the shell in both apps and the
+  theme bridge read it.
 - CI: `ci-ok` is the merge gate, so a new job in `ci.yml` goes into its `needs`. `ci-ok` and the
   PR title check `validate-pr-title` are the checks for the `main` ruleset to require, not the
   single jobs. The VS Code smoke test runs in every CI run, every week, and before each publish of

@@ -14,16 +14,17 @@ updates:
       prefix: 'chore'
       include: 'scope'
     cooldown:
-      default-days: 3
+      default-days: 7
     ignore:
       # @types/vscode must stay <= engines.vscode (^1.96.0) or `vsce package` fails.
+      # dependency-cruiser parses TypeScript below 7.0 or from 7.1 on: 7.0 would leave the sources
+      # uncruised.
+      - dependency-name: 'typescript'
+        versions:
+          - '>=7.0.0 <7.1.0'
       - dependency-name: '@types/vscode'
         update-types:
           - 'version-update:semver-minor'
-          - 'version-update:semver-major'
-      # typescript-eslint caps its typescript peer below the next major, which breaks `npm ci`.
-      - dependency-name: 'typescript'
-        update-types:
           - 'version-update:semver-major'
     groups:
       # The shared contract and chrome change what users see and what the release says (a 0.x
@@ -60,7 +61,7 @@ updates:
       prefix: 'chore'
       include: 'scope'
     cooldown:
-      default-days: 3
+      default-days: 7
     groups:
       github-actions:
         applies-to: version-updates

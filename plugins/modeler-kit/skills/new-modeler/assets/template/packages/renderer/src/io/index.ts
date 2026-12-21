@@ -10,6 +10,8 @@ export const ioModule: ModuleDeclaration = {
 };
 
 export { default as ContentBounds } from './ContentBounds.js';
+export { default as Exporter } from './Exporter.js';
+export { default as Importer } from './Importer.js';
 export { saveSVG } from './saveSvg.js';
 export { ROOT_ID, type Bounds, type RootBusinessObject } from './types.js';
 export type { ImportConfig } from './Importer.js';

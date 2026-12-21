@@ -2,7 +2,6 @@ import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal
 import geistLatinExt from '@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2?dataurl';
 import {
   COLORS,
-  THEMES,
   createCollaborativeModeler,
   diagramMenu,
   diagramShortcuts,
@@ -11,7 +10,7 @@ import {
 } from '@miragon/__NOTATION__-renderer';
 import { GEIST_UNICODE_RANGES, svgToPng, type GeistFace } from '@miragon/modeler-shell/export';
 import type { IdeEditorDefinition } from '@miragon/modeler-shell/ide';
-import { withExampleInserted } from './examples.js';
+import { diagramNotation } from '@miragon/__NOTATION__-dsl/notation';
 
 // An SVG drawn as an image loads no file, and the frame's CSP lets the script fetch none: the PNG
 // export gets Geist as data: URLs, the subsets a Latin label needs.
@@ -20,11 +19,6 @@ const GEIST: GeistFace[] = [
   { src: geistLatin, unicodeRange: GEIST_UNICODE_RANGES.latin },
 ];
 
-/** Two texts of one diagram: only the line breaks and the whitespace at either end differ. */
-function sameDiagramText(a: string, b: string): boolean {
-  return a.replace(/\r\n/g, '\n').trim() === b.replace(/\r\n/g, '\n').trim();
-}
-
 /**
  * The diagram as an IDE editor, shared by the VS Code webview and the Orca editor. Undo and redo
  * keys stay with the host's document history when it has one (guide §13.5), and the shell's
@@ -32,7 +26,7 @@ function sameDiagramText(a: string, b: string): boolean {
  */
 export const diagramEditor: IdeEditorDefinition<CollaborativeDiagram> = {
   name: '__DISPLAY_NAME__ diagram',
-  themes: THEMES,
+  themes: diagramNotation.themes,
   createModeler: ({ additionalModules, undoRedoKeys, fitInsets }) =>
     createCollaborativeModeler({
       additionalModules,
@@ -51,7 +45,9 @@ export const diagramEditor: IdeEditorDefinition<CollaborativeDiagram> = {
       showKeyboardShortcuts: () =>
         void context.shell.showShortcutsDialog(diagramShortcuts(context.shell)),
     }),
-  sameText: sameDiagramText,
+  // Two texts of one diagram: only the line breaks and the whitespace at either end differ.
+  sameText: (text, exported) =>
+    text.replace(/\r\n/g, '\n').trim() === exported.replace(/\r\n/g, '\n').trim(),
   exports: {
     png: {
       suggestedName: 'diagram.png',
@@ -78,5 +74,5 @@ export const diagramEditor: IdeEditorDefinition<CollaborativeDiagram> = {
       produce: (modeler) => ({ data: modeler.diagram.saveSVG().svg }),
     },
   },
-  withExampleInserted,
+  withExampleInserted: diagramNotation.withExampleInserted,
 };

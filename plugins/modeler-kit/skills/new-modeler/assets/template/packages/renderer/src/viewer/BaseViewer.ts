@@ -4,14 +4,12 @@ import type EventBus from 'diagram-js/lib/core/EventBus';
 import type { EventBusEventCallback } from 'diagram-js/lib/core/EventBus';
 import type { ModuleDeclaration } from 'didi';
 import type { CollaborativeModelerOptions } from '@miragon/modeler-api';
+import { CssLength } from '@miragon/modeler-diagram-js';
 import { parseText, serializeText } from '@miragon/__NOTATION__-dsl';
 import { validateDocument, type DiagramDocument } from '@miragon/__NOTATION__-schema-model';
-import type Gestures from './gestures/Gestures.js';
-import type ContentBounds from './io/ContentBounds.js';
-import type Exporter from './io/Exporter.js';
-import type Importer from './io/Importer.js';
-import { saveSVG } from './io/saveSvg.js';
-import type LabelEditing from './label-editing/LabelEditing.js';
+import type { Gestures } from '../gestures/index.js';
+import { saveSVG, type ContentBounds, type Exporter, type Importer } from '../io/index.js';
+import type { LabelEditing } from '../label-editing/index.js';
 
 /** The contract's factory options (`freeArea`, `fitOnImport`, `undoRedoKeys`) plus the engine's. */
 export interface DiagramOptions extends CollaborativeModelerOptions {
@@ -48,8 +46,8 @@ export abstract class BaseViewer {
   constructor(private readonly options: DiagramOptions = {}) {
     this.container = options.container ?? document.createElement('div');
     this.container.classList.add(CONTAINER_CLASS);
-    this.container.style.width = cssSize(options.width ?? '100%');
-    this.container.style.height = cssSize(options.height ?? '100%');
+    this.container.style.width = CssLength.of(options.width ?? '100%');
+    this.container.style.height = CssLength.of(options.height ?? '100%');
   }
 
   get<T>(name: string): T {
@@ -143,8 +141,4 @@ export abstract class BaseViewer {
     });
     return this.diagram;
   }
-}
-
-function cssSize(value: number | string): string {
-  return typeof value === 'number' ? `${value}px` : value;
 }

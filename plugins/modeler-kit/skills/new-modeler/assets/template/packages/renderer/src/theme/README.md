@@ -16,4 +16,5 @@ Each `--add` also rewrites the checksums in `.miragon/brand-assets.sha256`, whic
 option to update. Never edit, reformat or add a header to the copies.
 
 `../assets/__NOTATION__.css` imports the token CSS in a cascade layer and `cd-canvas.css` after
-`diagram-js.css`; `../draw/styles.ts` reads the light roles from the JSON.
+`diagram-js.css`; `../draw/styles.ts` reads the light roles from the JSON
+through `index.ts`, which also holds the themes the canvas draws in.
