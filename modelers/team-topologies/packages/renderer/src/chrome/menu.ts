@@ -1,9 +1,4 @@
-/*
- * The diagram's entries of the chrome menu (guide §5.4), the same in every host. The types mirror
- * the menu groups of `@miragon/modeler-shell` structurally, so an app hands the result to the
- * shell as it is while the renderer never imports the shell. The Model group's "Legend" checkbox
- * is the shell's own, added with its legend.
- */
+// The types mirror the shell's menu groups structurally, so the renderer never imports the shell.
 
 /** The icons the guide gives these entries (guide §5.14, the shell's common set). */
 export type DiagramMenuIcon = "file-image" | "file-code-corner" | "keyboard";
@@ -42,10 +37,7 @@ export interface DiagramExport {
   readonly shortcut?: string | undefined;
 }
 
-/**
- * The exports a host offers, in the guide's order: PNG first (the more frequent target), then SVG,
- * then the document itself where the host is not the file (the web app).
- */
+/** PNG first, then SVG, then the document where the host is not the file (the web app). */
 export interface DiagramExports {
   readonly png: DiagramExport;
   readonly svg: DiagramExport;
@@ -67,54 +59,70 @@ export const JSON_EXPORT_LABEL = "Export as JSON";
 /** The key the web app opens the shortcuts dialog with, listed in the dialog's View group. */
 export const SHORTCUTS_DIALOG_KEY = "?";
 
-function exportEntry(
-  id: string,
-  label: string,
-  action: DiagramExport,
-  icon?: DiagramMenuIcon,
-): DiagramMenuAction {
-  return {
-    kind: "action",
-    id,
-    label,
-    ...(icon ? { icon } : {}),
-    ...(action.shortcut ? { shortcut: action.shortcut } : {}),
-    onSelect: () => action.onSelect(),
-  };
+class DiagramMenuGroups {
+  readonly #actions: DiagramMenuActions;
+
+  constructor(actions: DiagramMenuActions) {
+    this.#actions = actions;
+  }
+
+  static #exportEntry(
+    id: string,
+    label: string,
+    action: DiagramExport,
+    icon?: DiagramMenuIcon,
+  ): DiagramMenuAction {
+    return {
+      kind: "action",
+      id,
+      label,
+      ...(icon ? { icon } : {}),
+      ...(action.shortcut ? { shortcut: action.shortcut } : {}),
+      onSelect: () => action.onSelect(),
+    };
+  }
+
+  groups(): DiagramMenu {
+    const actions = this.#actions;
+    const { editTitle, exports, shortcutsKey } = actions;
+    return {
+      model: editTitle
+        ? [
+            {
+              kind: "dialog",
+              id: "diagram-title",
+              label: "Diagram title…",
+              onSelect: () => editTitle(),
+            },
+          ]
+        : [],
+      export: [
+        DiagramMenuGroups.#exportEntry("export-png", "Export as PNG", exports.png, "file-image"),
+        DiagramMenuGroups.#exportEntry(
+          "export-svg",
+          "Export as SVG",
+          exports.svg,
+          "file-code-corner",
+        ),
+        ...(exports.json
+          ? [DiagramMenuGroups.#exportEntry("export-json", JSON_EXPORT_LABEL, exports.json)]
+          : []),
+      ],
+      help: [
+        {
+          kind: "dialog",
+          id: "keyboard-shortcuts",
+          label: "Keyboard shortcuts…",
+          icon: "keyboard",
+          ...(shortcutsKey ? { shortcut: shortcutsKey } : {}),
+          onSelect: () => actions.showKeyboardShortcuts(),
+        },
+      ],
+    };
+  }
 }
 
-/**
- * The menu groups of the diagram (guide §5.4): Model with "Diagram title…" where the host renames
- * the diagram (it changes the document, so a read-only canvas disables it), Export with PNG first,
- * Help with the shortcuts dialog.
- */
+/** The menu groups (guide §5.4); a read-only canvas disables "Diagram title…". */
 export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
-  const { editTitle, exports, shortcutsKey } = actions;
-  return {
-    model: editTitle
-      ? [
-          {
-            kind: "dialog",
-            id: "diagram-title",
-            label: "Diagram title…",
-            onSelect: () => editTitle(),
-          },
-        ]
-      : [],
-    export: [
-      exportEntry("export-png", "Export as PNG", exports.png, "file-image"),
-      exportEntry("export-svg", "Export as SVG", exports.svg, "file-code-corner"),
-      ...(exports.json ? [exportEntry("export-json", JSON_EXPORT_LABEL, exports.json)] : []),
-    ],
-    help: [
-      {
-        kind: "dialog",
-        id: "keyboard-shortcuts",
-        label: "Keyboard shortcuts…",
-        icon: "keyboard",
-        ...(shortcutsKey ? { shortcut: shortcutsKey } : {}),
-        onSelect: () => actions.showKeyboardShortcuts(),
-      },
-    ],
-  };
+  return new DiagramMenuGroups(actions).groups();
 }

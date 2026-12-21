@@ -1,20 +1,18 @@
-import { emptyDocument } from "./factory";
-import { serializeDocument } from "./serialize";
+import { Topology } from "./topology.js";
 
 /**
- * A title is one line of text: each run of white space, control characters (line breaks, U+2028
- * and U+2029 among them) and halves of a broken surrogate pair becomes one space, and the ends
- * go. A file on disk could not hold half a surrogate pair.
+ * A new, empty team topology with a title. Its text is exactly what `Topology.text()` writes for
+ * it, so the first save of a model created from it changes nothing. The title becomes one line:
+ * each run of white space, control characters and broken surrogate halves becomes one space.
  */
-function oneLineTitle(title: string): string {
-  return title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
-}
+export class NewTopology {
+  readonly #oneLineTitle: string;
 
-/**
- * The text of a new, empty team topology with this title: exactly what `serializeDocument` writes
- * for it, so the first save of a model created from it changes nothing. The title becomes one
- * line.
- */
-export function newModelText(title: string): string {
-  return serializeDocument(emptyDocument(oneLineTitle(title)));
+  constructor(title: string) {
+    this.#oneLineTitle = title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
+  }
+
+  text(): string {
+    return Topology.empty(this.#oneLineTitle).text();
+  }
 }

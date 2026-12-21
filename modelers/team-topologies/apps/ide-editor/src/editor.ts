@@ -1,38 +1,35 @@
+// First: the webview CSP forbids eval, which Zod probes for when the schemas are built.
+import "./zod-jitless.js";
 import {
   TEAM_TOPOLOGIES_THEMES,
   createCollaborativeModeler,
   diagramMenu,
   diagramShortcuts,
   isTtElement,
-  parseDocumentText,
   renderLegend,
   type CollaborativeTeamTopologiesModeler,
   type Modeler,
   type TtReadOnly,
 } from "@miragon/team-topologies-renderer";
-import { serializeDocument } from "@miragon/team-topologies-schema-model";
+import { Topology } from "@miragon/team-topologies-schema-model";
 import { makeRoomForLegend, mountInspector } from "@miragon/team-topologies-ui";
 import type { ShellHandle } from "@miragon/modeler-shell";
 import type { IdeEditorDefinition } from "@miragon/modeler-shell/ide";
-import { withExampleInserted } from "./examples.js";
-import { embedSvg, svgToEmbeddedPng } from "./io.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+import { EmbeddedDocument } from "./io.js";
 
 type TeamTopologiesEditor = IdeEditorDefinition<CollaborativeTeamTopologiesModeler> & {
   /**
-   * Commits the inspector field the user is typing in: it commits on blur, and a save shortcut
-   * moves no focus, so the save would miss text the user can see. Only while this document has
-   * focus; otherwise the field blurred already, and refocusing it would pull the focus back.
+   * A save shortcut moves no focus, so the field would not commit; only while this document has the
+   * focus, as refocusing the field would pull the focus back.
    */
   commitPanelDraft(shell: ShellHandle): void;
 };
 
-const diagramOf = (modeler: CollaborativeTeamTopologiesModeler): Modeler =>
-  modeler.diagram as Modeler;
-
 export async function embeddedPng(modeler: CollaborativeTeamTopologiesModeler) {
   let fontFallback = false;
-  const { svg } = diagramOf(modeler).saveSVG();
-  const data = await svgToEmbeddedPng(svg, modeler.exportText(), {
+  const { svg } = (modeler.diagram as Modeler).saveSVG();
+  const data = await new EmbeddedDocument(svg, modeler.exportText()).inPng({
     onFontFallback: () => {
       fontFallback = true;
     },
@@ -40,13 +37,10 @@ export async function embeddedPng(modeler: CollaborativeTeamTopologiesModeler) {
   return { data, fontFallback };
 }
 
-/**
- * The Team Topologies diagram as an IDE editor, shared by the VS Code webview and the Orca editor:
- * one per mount, as it keeps the inspector it mounts. Exports embed the document, so a picture
- * opens again as the diagram.
- */
+/** The diagram as an IDE editor for VS Code and Orca, one per mount; exports embed the document. */
 export function createDiagramEditor(): TeamTopologiesEditor {
   let inspector: ReturnType<typeof mountInspector> | undefined;
+  const diagramOf = (modeler: CollaborativeTeamTopologiesModeler) => modeler.diagram as Modeler;
   return {
     name: "Team Topologies diagram",
     themes: TEAM_TOPOLOGIES_THEMES,
@@ -74,7 +68,7 @@ export function createDiagramEditor(): TeamTopologiesEditor {
       }),
     sameText(text, exported) {
       try {
-        return serializeDocument(parseDocumentText(text)) === exported;
+        return Topology.parse(text).text() === exported;
       } catch {
         return false;
       }
@@ -91,17 +85,20 @@ export function createDiagramEditor(): TeamTopologiesEditor {
         mimeType: "image/svg+xml",
         failure: "Couldn't export the SVG. Try again, or export as PNG.",
         produce: (modeler) => ({
-          data: embedSvg(diagramOf(modeler).saveSVG().svg, modeler.exportText()),
+          data: new EmbeddedDocument(
+            diagramOf(modeler).saveSVG().svg,
+            modeler.exportText(),
+          ).inSvg(),
         }),
       },
     },
-    withExampleInserted: (text) => withExampleInserted(text) ?? text,
+    withExampleInserted: teamTopologiesNotation.withExampleInserted,
     shellOptions: (modeler, host) => ({
       legend: {
         render: renderLegend,
         open: host.state.legendOpen,
         onToggle: (open) => {
-          if (open) makeRoomForLegend(diagramOf(modeler));
+          if (open) makeRoomForLegend(diagramOf(modeler).get("selection"));
           host.state.writeLegendOpen(open);
         },
       },

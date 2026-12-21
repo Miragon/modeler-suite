@@ -1,19 +1,8 @@
 /**
- * In-place label editing: a borderless, transparent <textarea> laid exactly over
- * the element's label area, in the label's own font, size, alignment and
- * wrapping, scaled with the zoom. The rendered label is hidden meanwhile, so the
- * text never shows twice. Enter (or clicking elsewhere) commits through
- * `ttModeling.updateLabel` — one undo step; Shift+Enter inserts a line break;
- * Escape discards. Double-click any element to edit its label.
- *
- * A change of the view (a host's `setViewState` or fit, a wheel zoom or scroll) never commits: the
- * editor stays open with what was typed and follows its element, because a host may change the
- * view while the user types, and only the user's own gestures end an edit (law L5 of the
- * `@miragon/modeler-api` contract).
- *
- * An import replaces every element, so an edit open while one runs is taken down without a commit
- * and reopened, with what was typed, on the element with the same id (hosts re-import remote
- * states while the user types). Under the read-only lock no editor opens.
+ * In-place label editing: a transparent `<textarea>` over the label, in its font and wrapping, while
+ * the drawn label hides. Enter or a click elsewhere commits one undo step, Shift+Enter breaks the
+ * line, Escape discards. A change of the view never commits (law L5 of the contract). An import
+ * takes an open edit down and reopens it on the element with the same id.
  */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
@@ -25,12 +14,12 @@ import {
   isTtFlow,
   isTtInteraction,
   type TtElement,
-} from "../model/di-types.js";
-import type TtModeling from "../modeling/TtModeling.js";
+} from "../model/index.js";
+import type { TtModeling } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT, type TtReadOnly } from "../read-only/index.js";
-import { LINE_HEIGHT, labelLayout } from "../draw/label-layout.js";
-import { FONT } from "../draw/styles.js";
-import { isKeyOnHiddenTarget } from "../keyboard/TtKeyboard.js";
+import { LabelPlacement, LINE_HEIGHT } from "../draw/index.js";
+import { FONT } from "../draw/index.js";
+import { isImeCompositionKey, isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
 
 /** Canvas marker that hides the rendered label while its editor is open. */
 const EDITING_MARKER = "tt-label-editing";
@@ -38,28 +27,10 @@ const EDITING_MARKER = "tt-label-editing";
 /** Narrow shapes (small interaction glyphs) still get an editor wide enough to type in. */
 const MIN_EDITOR_WIDTH = 96;
 
-/**
- * Enter and Escape that confirm or cancel an IME candidate belong to the composition. `isComposing`
- * alone misses Safari: it sends the confirming Enter after `compositionend`, with `isComposing`
- * false and the `keyCode` 229 that every engine gives a key the IME took.
- */
-function isImeCompositionKey(event: KeyboardEvent): boolean {
-  return event.isComposing || event.keyCode === 229;
-}
-
-function editorName(element: TtElement): string {
-  if (isTtAnnotation(element)) return "Annotation text";
-  if (isTtInteraction(element)) return "Interaction label";
-  if (isTtFlow(element)) return "Flow label";
-  return "Team name";
-}
-
 interface ActiveEdit {
   commit: () => void;
   cleanup: () => void;
-  /** Lays the editor over its element again, after the view changed. */
   place: () => void;
-  /** The element and what was typed so far, to reopen the edit after an import. */
   snapshot: () => SuspendedEdit;
 }
 
@@ -78,6 +49,7 @@ export default class TtLabelEditing {
   private resumeTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly readOnly: TtReadOnly | null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -97,8 +69,7 @@ export default class TtLabelEditing {
     eventBus.on(READ_ONLY_CHANGED_EVENT, (event: { readOnly?: boolean }) => {
       if (event.readOnly) this.cancel();
     });
-    // Before the canvas tears down: a field still open would blur, commit onto the destroyed
-    // diagram and queue a focus on it.
+    // A field still open would blur and commit onto the destroyed diagram.
     eventBus.on("diagram.destroy", () => {
       clearTimeout(this.resumeTimer);
       this.suspended = null;
@@ -106,11 +77,7 @@ export default class TtLabelEditing {
     });
   }
 
-  /**
-   * Takes an open edit down WITHOUT committing it, for an import that replaces the diagram: its
-   * element is about to go, so a commit would land on a removed shape. `resumeAfterImport` brings
-   * the editor back with the typed text.
-   */
+  /** Takes an open edit down without a commit: the import is about to remove its element. */
   suspend(): void {
     clearTimeout(this.resumeTimer);
     if (!this.active) return;
@@ -118,11 +85,7 @@ export default class TtLabelEditing {
     this.active.cleanup();
   }
 
-  /**
-   * Reopens a suspended edit on the element with the same id, if the imported diagram still has
-   * it. Deferred to the next task, so the host's own work around the import (restoring its view,
-   * moving the focus) is done before the editor takes the focus back.
-   */
+  /** In the next task, so the host's work around the import (its view, the focus) is done first. */
   resumeAfterImport(): void {
     clearTimeout(this.resumeTimer);
     if (!this.suspended) return;
@@ -147,7 +110,7 @@ export default class TtLabelEditing {
     this.active?.commit();
     if (this.readOnly?.isReadOnly()) return;
 
-    const layout = labelLayout(element);
+    const layout = new LabelPlacement(element).layout();
     const centred = layout.align === "center";
     const width = centred ? Math.max(layout.box.width, MIN_EDITOR_WIDTH) : layout.box.width;
     const left = element.x + layout.box.x + (layout.box.width - width) / 2;
@@ -156,7 +119,7 @@ export default class TtLabelEditing {
     editor.className = "tt-label-editor";
     editor.value = resumed ? resumed.value : (element.ttLabel ?? "");
     editor.rows = 1;
-    editor.setAttribute("aria-label", editorName(element));
+    editor.setAttribute("aria-label", TtLabelEditing.editorName(element));
     Object.assign(editor.style, {
       fontFamily: FONT.family,
       fontWeight: layout.fontWeight,
@@ -168,7 +131,6 @@ export default class TtLabelEditing {
 
     let top = 0;
     let boxHeight = 0;
-    // Grow with the text; centred labels stay vertically centred like the rendered ones.
     const fitToContent = () => {
       editor.style.height = "0px";
       const contentHeight = editor.scrollHeight;
@@ -217,7 +179,6 @@ export default class TtLabelEditing {
       cleanup();
       if (changed) this.modeling.updateLabel(element, value);
     };
-    // Removing the focused editor would drop focus to the page; keep keyboard users on the canvas.
     const onKey = (e: KeyboardEvent) => {
       if (isImeCompositionKey(e) || isKeyOnHiddenTarget(e)) return;
       if (e.key === "Enter" && !e.shiftKey) {
@@ -246,5 +207,12 @@ export default class TtLabelEditing {
 
   cancel(): void {
     this.active?.cleanup();
+  }
+
+  private static editorName(element: TtElement): string {
+    if (isTtAnnotation(element)) return "Annotation text";
+    if (isTtInteraction(element)) return "Interaction label";
+    if (isTtFlow(element)) return "Flow label";
+    return "Team name";
   }
 }

@@ -65,7 +65,7 @@ blur commits, Escape discards (law L5 of `@miragon/modeler-api` 1.2).
 document cannot be saved (an invalid file); selection, zoom, pan, copy and export stay.
 `setReadOnly(true, { delayMs: 800 })` locks at once and marks the palette (`aria-disabled`) only
 after the delay, so typing beside the canvas does not flicker; `isReadOnlyShown()` tells whether
-the marks show. `READ_ONLY_CHANGED_EVENT` carries `{ readOnly, shown }`.
+the marks show. `READ_ONLY_CHANGED_EVENT` carries `{ readOnly, shown, reasons }`.
 
 All three share a common base (`TtBaseViewer`) with the same import/export and lifecycle API.
 
@@ -74,12 +74,15 @@ All three share a common base (`TtBaseViewer`) with the same import/export and l
 ```ts
 import { Modeler } from "@miragon/team-topologies-renderer";
 import "@miragon/team-topologies-renderer/assets/team-topologies.css";
-import { SAMPLE_DOCUMENT } from "@miragon/team-topologies-schema-model";
+import { Topology } from "@miragon/team-topologies-schema-model";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 
 const modeler = new Modeler({ container: document.querySelector("#canvas")! });
 
 // Load a document (resets the undo history and fits the viewport)
-const { warnings } = modeler.importDocument(SAMPLE_DOCUMENT);
+const { warnings } = modeler.importDocument(
+  Topology.parse(teamTopologiesNotation.exampleText).document,
+);
 
 // Read the live canvas back as the canonical model
 const doc = modeler.exportDocument();
@@ -158,7 +161,7 @@ resize (from the press on its handle), connect, lasso drag or palette create unt
 cancel; `onChange(listener)` reports each change once and may run inside `importText`, so queue
 the next import instead of starting it there.
 
-`appearance` (contract 1.5): `themes` is `TEAM_TOPOLOGIES_THEMES` (`["light"]`);
+`appearance` (contract 1.5): `themes` is `TEAM_TOPOLOGIES_THEMES` (`["light"]`, the notation descriptor's list);
 `set({ theme, contrast })` writes `data-cd-theme` and, for `contrast: "high"`,
 `data-cd-kontrast="hoch"` on the container, so the canvas follows the request, not the page. View
 state only: no change event, identical exports. Under high contrast, the official contours below
@@ -291,11 +294,9 @@ const removeLegend = renderLegend(legendBody);
 - **Palette icon generators:** `teamIconSvg(type)`, `interactionIconSvg(mode)`, `flowIconSvg()`,
   `annotationIconSvg()`: WYSIWYG SVG glyphs matching what the canvas draws. The annotation glyph
   strokes in `currentColor`.
-- **Functional icons:** `iconMarkup(icon, { size?, strokeWidth?, className? })` returns inline SVG
-  markup (Lucide style: 24 × 24 grid, stroke 2.5, `currentColor`) for the bundled Lucide nodes of
-  the canvas chrome: `ICON_PENCIL`, `ICON_TRASH`, `ICON_LINK` and `ICON_MESSAGE_SQUARE_PLUS` (context
-  pad) and `ICON_SQUARE_DASHED_MOUSE_POINTER` (lasso). The icons of a host's chrome (menu, zoom,
-  close) come from `@miragon/modeler-shell`.
+- **Functional icons:** the bundled Lucide nodes (`IconNode`) of the canvas chrome: `ICON_PENCIL`, `ICON_TRASH`, `ICON_LINK` and `ICON_MESSAGE_SQUARE_PLUS` (context
+  pad) and `ICON_SQUARE_DASHED_MOUSE_POINTER` (lasso), for a host that draws them with the shell's `iconMarkup`. The icons of a host's chrome
+  (menu, zoom, close) come from `@miragon/modeler-shell`.
 - **Design tokens:** `MIRAGON` (the Miragon colours by name) and `CD_TOKENS` (the same values keyed
   by their `--cd-*` CSS name), for host code that paints outside CSS.
 - **Chrome content** ([Around the canvas](#around-the-canvas)): `diagramMenu`, `diagramShortcuts`,

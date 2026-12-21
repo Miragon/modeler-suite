@@ -2,7 +2,6 @@ import { afterAll, afterEach, describe, expect, test } from "vitest";
 import {
   attachedHost,
   registerConformance,
-  registerMergeConformance,
   type ConformanceHarness,
   type GestureKind,
   type HeldGesture,
@@ -22,15 +21,15 @@ import {
   type TtElementFactory,
   type TtLabelEditing,
   type TtModeling,
-  mergeTeamTopologiesText,
 } from "@miragon/team-topologies-renderer";
-import onlineShop from "../../../../example/sample.tt?raw";
-import rideHailing from "../../../../plugins/team-topologies-modeler/skills/tt-format/examples/ride-hailing.tt?raw";
+import rideHailing from "./fixtures/ride-hailing.tt?raw";
 import onlineShopLoose from "./fixtures/online-shop.loose.tt?raw";
 import onlineShopV2 from "./fixtures/online-shop.v2.tt?raw";
 import onlineShopForeign from "./fixtures/online-shop.foreign.tt?raw";
-import { TEAM_TOPOLOGIES_MERGE_FIXTURES } from "./support/merge-fixtures.js";
-import { holdGesture, paletteEntry, Pointer, type Point } from "./support/pointer.js";
+import { paletteEntry, Pointer, type Point } from "./support/pointer.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+
+const onlineShop = teamTopologiesNotation.exampleText;
 
 const hostWrappers: HTMLElement[] = [];
 
@@ -106,7 +105,7 @@ const FREE_SPOT: Point = { x: 1120, y: 120 };
  */
 function startGesture(modeler: CollaborativeModeler, kind: GestureKind): HeldGesture {
   const diagram = modelerOf(modeler);
-  const held = holdGesture(diagram, kind);
+  const held = new Pointer(diagram).holdGesture(kind);
   if (kind !== "createOffCanvas") return held;
   const pointer = new Pointer(diagram);
   return {
@@ -269,9 +268,4 @@ describe("Team Topologies implements the collaborative-modeler contract", () => 
   afterAll(() => {
     expect(advisories).toEqual([]);
   });
-});
-
-// The merge an IDE host (Orca) calls when an agent writes the file under the user's unsaved edits.
-describe("Team Topologies merges an outside write into a draft", () => {
-  registerMergeConformance(mergeTeamTopologiesText, TEAM_TOPOLOGIES_MERGE_FIXTURES, test);
 });

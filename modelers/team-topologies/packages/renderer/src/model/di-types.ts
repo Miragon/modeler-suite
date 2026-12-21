@@ -1,17 +1,6 @@
 /**
- * diagram-js runtime model for the Team Topologies notation. Every element is a
- * placed, resizable SHAPE discriminated by `ttKind`:
- *  - `team`        — one of the four team types (label inside the box)
- *  - `interaction` — a mode glyph (parallelogram / triangle / circle),
- *                    overlaid on the boundary between teams
- *  - `flow`        — the "flow of change" arrow guide
- *  - `annotation`  — a free-text note (BPMN-style open bracket)
- *
- * The only connection is the `association`: the dashed connector from an
- * annotation to the element it is attached to.
- *
- * These runtime properties are the source of truth while editing; the exporter
- * rebuilds the canonical `TtDocument` from them.
+ * The canvas's model: shapes told apart by `ttKind`, and the `association` from an annotation as the
+ * only connection. The exporter builds the `TtDocument` from them.
  */
 
 import type { Connection, Shape } from "diagram-js/lib/model/Types";
@@ -21,7 +10,7 @@ import type {
   TeamType,
 } from "@miragon/team-topologies-schema-model";
 
-export type TtKind = "team" | "interaction" | "flow" | "annotation";
+type TtKind = "team" | "interaction" | "flow" | "annotation";
 
 /** What every Team Topologies shape carries beyond its geometry. */
 interface TtShape extends Shape {
@@ -71,33 +60,30 @@ const SHAPE_KINDS: ReadonlySet<string> = new Set<TtKind>([
   "annotation",
 ]);
 
-function kindOf(el: unknown): string | undefined {
-  return typeof el === "object" && el !== null
-    ? ((el as { ttKind?: unknown }).ttKind as string | undefined)
-    : undefined;
-}
+/** Anything of the canvas, read for the `ttKind` it may carry. */
+type CanvasValue = { readonly ttKind?: unknown } | null | undefined;
 
 export function isTtElement(el: unknown): el is TtElement {
-  const kind = kindOf(el);
-  return kind !== undefined && SHAPE_KINDS.has(kind);
+  const kind = (el as CanvasValue)?.ttKind;
+  return typeof kind === "string" && SHAPE_KINDS.has(kind);
 }
 
 export function isTtTeam(el: unknown): el is TtTeam {
-  return kindOf(el) === "team";
+  return (el as CanvasValue)?.ttKind === "team";
 }
 
 export function isTtInteraction(el: unknown): el is TtInteraction {
-  return kindOf(el) === "interaction";
+  return (el as CanvasValue)?.ttKind === "interaction";
 }
 
 export function isTtFlow(el: unknown): el is TtFlow {
-  return kindOf(el) === "flow";
+  return (el as CanvasValue)?.ttKind === "flow";
 }
 
 export function isTtAnnotation(el: unknown): el is TtAnnotation {
-  return kindOf(el) === "annotation";
+  return (el as CanvasValue)?.ttKind === "annotation";
 }
 
 export function isTtAssociation(el: unknown): el is TtAssociation {
-  return kindOf(el) === "association";
+  return (el as CanvasValue)?.ttKind === "association";
 }

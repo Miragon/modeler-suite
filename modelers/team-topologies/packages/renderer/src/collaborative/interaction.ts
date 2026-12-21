@@ -1,78 +1,66 @@
 import type { InteractionSurface } from "@miragon/modeler-api";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Dragging from "diagram-js/lib/features/dragging/Dragging";
-import { isGesture, type DragContext } from "../gestures.js";
+import { type DragContext, Gesture } from "../viewer/index.js";
 
 /** Ahead of every other listener of these drag events, so each of them reads the new value. */
 const FIRST = 100_000;
 
-/**
- * diagram-js marks a drag active right before its first `drag.move`, and has dropped it before
- * `drag.ended` and `drag.canceled`. `drag.init` corrects a value a failed cleanup left behind.
- */
+/** `drag.init` corrects a value a failed cleanup left behind. */
 const CHANGING_EVENTS = ["drag.init", "drag.move", "drag.ended", "drag.canceled"];
 
-export interface TrackedInteraction {
+/** The contract's `interaction` surface over diagram-js's dragging; a viewer has none and stays false. */
+export class InteractionTracker {
+  readonly #listeners = new Set<(active: boolean) => void>();
+  #stopped = false;
+  #reported = false;
   readonly surface: InteractionSurface;
-  /** Ends every delivery, also the one diagram-js's own cancel on destroy would make. */
-  stop(): void;
-}
 
-/**
- * The contract's `interaction` surface, read from diagram-js's dragging service: true from a
- * gesture's start until its drop or cancel. A viewer has no dragging service and stays false.
- */
-export function trackInteraction(
-  eventBus: EventBus,
-  dragging: Dragging | null,
-): TrackedInteraction {
-  const listeners = new Set<(active: boolean) => void>();
-  let stopped = false;
-  let reported = false;
-
-  const active = (): boolean => !stopped && isGesture(dragging?.context() as DragContext);
-
-  const report = (): void => {
-    const now = active();
-    if (stopped || now === reported) return;
-    reported = now;
-    for (const listener of [...listeners]) {
-      // An earlier listener may have destroyed the modeler, which drops every listener, or
-      // unsubscribed this one during the same delivery.
-      if (listeners.has(listener)) deliver(listener, now);
-    }
-  };
-
-  if (dragging) eventBus.on(CHANGING_EVENTS, FIRST, report);
-
-  return {
-    surface: {
-      active,
-      onChange(listener) {
-        if (stopped) return () => undefined;
-        listeners.add(listener);
+  constructor(
+    eventBus: EventBus,
+    private readonly dragging: Dragging | null,
+  ) {
+    this.surface = {
+      active: () => this.#active(),
+      onChange: (listener) => {
+        if (this.#stopped) return () => undefined;
+        this.#listeners.add(listener);
         return () => {
-          listeners.delete(listener);
+          this.#listeners.delete(listener);
         };
       },
-    },
-    stop() {
-      stopped = true;
-      listeners.clear();
-    },
-  };
-}
+    };
+    if (dragging) eventBus.on(CHANGING_EVENTS, FIRST, () => this.#report());
+  }
 
-/**
- * A host's listener runs inside diagram-js's drag or inside an import's cancel: an error it throws
- * would abort that half-way, so it surfaces on its own instead.
- */
-function deliver(listener: (active: boolean) => void, active: boolean): void {
-  try {
-    listener(active);
-  } catch (error) {
-    queueMicrotask(() => {
-      throw error;
-    });
+  /** Ends every delivery, also the one diagram-js's own cancel on destroy would make. */
+  stop(): void {
+    this.#stopped = true;
+    this.#listeners.clear();
+  }
+
+  #active(): boolean {
+    return !this.#stopped && new Gesture(this.dragging?.context() as DragContext).isUnderway();
+  }
+
+  #report(): void {
+    const now = this.#active();
+    if (this.#stopped || now === this.#reported) return;
+    this.#reported = now;
+    for (const listener of [...this.#listeners]) {
+      // An earlier listener may have destroyed the modeler or unsubscribed this one.
+      if (this.#listeners.has(listener)) InteractionTracker.#deliver(listener, now);
+    }
+  }
+
+  /** An error thrown inside diagram-js's drag would abort it half-way, so it surfaces on its own. */
+  static #deliver(listener: (active: boolean) => void, active: boolean): void {
+    try {
+      listener(active);
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
   }
 }

@@ -1,10 +1,7 @@
-/**
- * Factory helpers for constructing well-formed model objects with the correct
- * notation defaults (sizes, labels). Kept DOM-free.
- */
+/** Model objects with the notation's default sizes and labels. */
 
 import { nanoid } from "nanoid";
-import { ANNOTATION_SPEC, FLOW_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation";
+import { ANNOTATION_SPEC, FLOW_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation.js";
 import type {
   FlowShape,
   InteractionMode,
@@ -13,9 +10,7 @@ import type {
   TeamNode,
   TeamType,
   TextAnnotation,
-  TtDocument,
-} from "./types";
-import { DOCUMENT_VERSION } from "./types";
+} from "./types.js";
 
 export function newId(prefix: string): string {
   return `${prefix}_${nanoid(8)}`;
@@ -82,17 +77,5 @@ export function createTextAnnotation(
     position,
     size: overrides.size ?? { ...ANNOTATION_SPEC.defaultSize },
     attachedTo: overrides.attachedTo,
-  };
-}
-
-/** An empty document with sensible defaults. */
-export function emptyDocument(title = "Untitled team topology"): TtDocument {
-  return {
-    version: DOCUMENT_VERSION,
-    title,
-    nodes: [],
-    interactions: [],
-    flows: [],
-    annotations: [],
   };
 }

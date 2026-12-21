@@ -1,15 +1,8 @@
 /**
- * Keeps the context pad inside the free area: the canvas container minus the `freeArea.insets` a
- * host passes (contract option of `@miragon/modeler-api` 1.2), the whole container without them.
- * diagram-js puts the pad right of its element, top-aligned, and never looks at the edges, so for
- * a shape in the bottom right corner the vertical pad would run under the host's bottom chrome or
- * out of the container. Here a pad that would pass the right edge flips to the left of its
- * element, one that would pass the bottom moves up and one above the top moves down; where the
- * free area is too small, its top left corner wins, so the first entries stay reachable.
- *
- * diagram-js writes the pad's position in a task of its own. The pad moves in the microtask right
- * after that write, before the page paints, so it never shows where diagram-js put it. A resized
- * container, which diagram-js gives no new position, places it again from diagram-js's last one.
+ * Keeps the context pad inside the free area, which diagram-js never looks at: past the right edge
+ * it flips left of its element, past the bottom it moves up; too small an area keeps its top left
+ * corner. It moves in the microtask after diagram-js's write, so it never shows where diagram-js put
+ * it.
  */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
@@ -26,10 +19,7 @@ const PLACEMENT_TASK = "ttContextPad#keepInsideFreeArea";
 const AFTER_DIAGRAM_JS = 250;
 
 export interface TtContextPadConfig {
-  /**
-   * The part of the canvas no host chrome covers. Only `insets` name a rectangle; with `center`
-   * alone, or without the option, the pad keeps inside the whole container.
-   */
+  /** Only `insets` name a rectangle; otherwise the pad keeps inside the whole container. */
   freeArea?: FreeArea | undefined;
 }
 
@@ -49,16 +39,6 @@ interface Box {
   top: number;
   right: number;
   bottom: number;
-}
-
-function isConnection(target: Element | Element[]): boolean {
-  return !Array.isArray(target) && "waypoints" in target;
-}
-
-function positionOf(html: HTMLElement): Position | undefined {
-  const left = parseFloat(html.style.left);
-  const top = parseFloat(html.style.top);
-  return Number.isFinite(left) && Number.isFinite(top) ? { left, top } : undefined;
 }
 
 export default class TtContextPadPlacement {
@@ -90,7 +70,7 @@ export default class TtContextPadPlacement {
     this.stopFollowing();
     this.openPad = pad;
     const positionWrites = new MutationObserver(() => {
-      this.diagramJsPosition = positionOf(pad.html);
+      this.diagramJsPosition = TtContextPadPlacement.positionOf(pad.html);
       this.keepInsideFreeArea();
     });
     positionWrites.observe(pad.html, { attributes: true, attributeFilter: ["style"] });
@@ -145,7 +125,7 @@ export default class TtContextPadPlacement {
     let left = from.left;
     if (left + width > free.right) {
       // A connection's pad sits at its end point, so it flips around that point.
-      const anchorLeft = isConnection(pad.target) ? left - gap : target.left;
+      const anchorLeft = TtContextPadPlacement.isConnection(pad.target) ? left - gap : target.left;
       const flipped = anchorLeft - gap - width;
       const flippedFits = flipped >= free.left && flipped + width <= free.right;
       left = flippedFits ? flipped : free.right - width;
@@ -157,7 +137,7 @@ export default class TtContextPadPlacement {
   }
 
   private moveTo(html: HTMLElement, position: Position): void {
-    const current = positionOf(html);
+    const current = TtContextPadPlacement.positionOf(html);
     if (current?.left === position.left && current.top === position.top) return;
     html.style.left = `${position.left}px`;
     html.style.top = `${position.top}px`;
@@ -189,5 +169,15 @@ export default class TtContextPadPlacement {
         : elementBox;
     }
     return box;
+  }
+
+  private static isConnection(target: Element | Element[]): boolean {
+    return !Array.isArray(target) && "waypoints" in target;
+  }
+
+  private static positionOf(html: HTMLElement): Position | undefined {
+    const left = parseFloat(html.style.left);
+    const top = parseFloat(html.style.top);
+    return Number.isFinite(left) && Number.isFinite(top) ? { left, top } : undefined;
   }
 }

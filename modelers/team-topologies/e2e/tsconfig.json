@@ -6,9 +6,17 @@
     "types": ["node"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
+      "@miragon/team-topologies-schema-model/notation": [
+        "../packages/schema-model/src/notation/index.ts"
+      ],
       "@miragon/team-topologies-schema-model": ["../packages/schema-model/src/index.ts"],
+      "@miragon/team-topologies-renderer/shortcuts": [
+        "../packages/renderer/src/chrome/shortcuts.ts"
+      ],
+      "@miragon/team-topologies-renderer/theme/cd-tokens.generated.json": [
+        "../packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/team-topologies-renderer": ["../packages/renderer/src/index.ts"],
       "@miragon/team-topologies-ui": ["../packages/ui/src/index.ts"]
     }

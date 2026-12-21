@@ -1,15 +1,12 @@
 /**
- * A small but complete example diagram exercising all four team types, all three
- * interaction modes (as placed shapes overlaying the team boundaries), a
- * flow-of-change element and an attached annotation. The stream-aligned teams
- * are stacked as parallel lanes along the flow of change, as in the Team
- * Topologies book: side by side on the flow they would read as hand-offs. Ids are
- * fixed so the fixture serialises stably.
+ * An example with every team type, interaction mode, a flow and an attached annotation. The
+ * stream-aligned teams are parallel lanes along the flow, as in the book: side by side they would
+ * read as hand-offs. Its ids are fixed, so the sample serializes stably.
  */
 
-import { DOCUMENT_VERSION } from "./types";
-import type { TtDocument } from "./types";
-import { ANNOTATION_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation";
+import { DOCUMENT_VERSION } from "./types.js";
+import type { TtDocument } from "./types.js";
+import { ANNOTATION_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation.js";
 
 const s = TEAM_TYPE_SPECS;
 const i = INTERACTION_MODE_SPECS;

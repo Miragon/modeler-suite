@@ -1,9 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-/**
- * A colour input that commits once when the picker closes (the native `change` event), so one pick
- * is one undo step and one autosave.
- */
+/** Commits once when the picker closes (`change`), so one pick is one undo step. */
 export function ColorField({
   label,
   value,

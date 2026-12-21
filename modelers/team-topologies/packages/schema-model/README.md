@@ -22,9 +22,9 @@ npm install @miragon/team-topologies-schema-model
   strokes, as data.
 - **Document model** `TtDocument`: `version`, `title`, `nodes`, `interactions`, `flows`,
   `annotations`.
-- **Validation and migration:** `parseDocument()` (Zod) upgrades older versions, then validates.
+- **Validation and migration:** `Topology.parse(text)` (Zod) upgrades older versions, then validates.
 - **Deterministic serialization** for clean diffs and stable share URLs.
-- **Factories** and a complete example, `SAMPLE_DOCUMENT`.
+- **Factories**, and a complete example as the notation's `exampleText`.
 
 ## The document format
 
@@ -108,65 +108,83 @@ notation, so they carry no notation colours).
 
 ```ts
 import {
-  emptyDocument,
+  Topology,
   createTeamNode,
   createInteractionShape,
-  serializeDocument,
-  parseDocument,
-  SAMPLE_DOCUMENT,
 } from "@miragon/team-topologies-schema-model";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 
-// Build a document with the factories (notation defaults applied automatically)
-const doc = emptyDocument("Online shop");
-doc.nodes.push(createTeamNode("stream-aligned", { x: 560, y: 202 }));
-doc.interactions.push(createInteractionShape("x-as-a-service", { x: 636, y: 286 }));
+// Build a document with the factories (notation defaults applied automatically); it is read-only
+const doc = {
+  ...Topology.empty("Online shop").document,
+  nodes: [createTeamNode("stream-aligned", { x: 560, y: 202 })],
+  interactions: [createInteractionShape("x-as-a-service", { x: 636, y: 286 })],
+};
 
 // Serialize deterministically (sorted, rounded, version-stamped): diff- and URL-stable
-const json = serializeDocument(doc);
+const json = Topology.of(doc).text();
 
-// Validate + migrate anything untrusted (file / URL / localStorage)
-const result = parseDocument(JSON.parse(json));
-if (result.ok) {
-  console.log(result.document.title);
-} else {
-  console.error(result.error);
-}
+// Validate + migrate anything untrusted (file / URL / localStorage); throws on an invalid document
+console.log(Topology.parse(json).document.title);
 
 // A ready-made example topology
-console.log(SAMPLE_DOCUMENT.title);
+console.log(Topology.parse(teamTopologiesNotation.exampleText).document.title);
 ```
 
 ### API surface
 
-| Export                                                                                                                      | Purpose                                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `TtDocument`, `TeamNode`, `InteractionShape`, `FlowShape`, `TextAnnotation`, `Position`, `Size`                             | The document model types.                                                                             |
-| `TeamType`, `InteractionMode`, `TEAM_TYPES`, `INTERACTION_MODES`                                                            | The notation's discriminator unions + their value lists.                                              |
-| `TEAM_TYPE_SPECS`, `INTERACTION_MODE_SPECS`, `FLOW_SPEC`, `ANNOTATION_SPEC`, `dashArray()`                                  | The visual notation spec (shapes, colours, strokes) as data.                                          |
-| `documentSchema`, `teamNodeSchema`, `interactionSchema`, `flowSchema`, `annotationSchema`                                   | Zod schemas for each shape.                                                                           |
-| `parseDocument()`, `ParseResult`, `DocumentIssue`, `MAX_NESTING_DEPTH`                                                      | Validate **and migrate** unknown input into a `TtDocument`; a failure lists each issue with its path. |
-| `serializeDocument()`, `canonicalize()`                                                                                     | Deterministic JSON serialization (sorted, rounded, fixed key order).                                  |
-| `newModelText(title)`                                                                                                       | The text of a new, empty document with that title, as `serializeDocument()` writes it; one line.      |
-| `foreignFields()`, `withForeignFields()`, `DOCUMENT_FIELDS`, `TEAM_NODE_FIELDS`, …                                          | The fields a document carries beyond the known ones.                                                  |
-| `documentIdProblems()`, `DIAGRAM_ROOT_ID`, `associationId()`                                                                | The id rules (unique, not reserved).                                                                  |
-| `emptyDocument()`, `createTeamNode()`, `createInteractionShape()`, `createFlowShape()`, `createTextAnnotation()`, `newId()` | Factories with notation defaults + id generation.                                                     |
-| `SAMPLE_DOCUMENT`                                                                                                           | A complete example topology.                                                                          |
-| `DOCUMENT_VERSION`                                                                                                          | The current document version (`3`).                                                                   |
+| Export                                                                                                   | Purpose                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Topology` (`Topology.of(document)`, `Topology.parse(text)`, `Topology.empty(title)`)                    | The diagram with what it can do: its text (`text(pretty)`), its id problems (`idProblems()`), its teams by type, the teams an interaction lies on, a changed copy. `parse` validates **and migrates** a text and throws on an invalid one; a blank text is an empty diagram. |
+| `TtDocument`, `TeamNode`, `InteractionShape`, `FlowShape`, `TextAnnotation`, `Position`, `Size`          | The document model types, read-only.                                                                                                                                                                                                                                         |
+| `TeamType`, `InteractionMode`, `TEAM_TYPES`, `INTERACTION_MODES`                                         | The notation's discriminator unions + their value lists.                                                                                                                                                                                                                     |
+| `TEAM_TYPE_SPECS`, `INTERACTION_MODE_SPECS`, `FLOW_SPEC`, `ANNOTATION_SPEC`, `dashArray()`               | The visual notation spec (shapes, colours, strokes) as data.                                                                                                                                                                                                                 |
+| `documentSchema`, `teamNodeSchema`, `interactionSchema`, `flowSchema`, `annotationSchema`                | Zod schemas for each shape.                                                                                                                                                                                                                                                  |
+| `MAX_NESTING_DEPTH`                                                                                      | The nesting limit a validation enforces; its issues reach a host as `teamTopologiesNotation.findings(text)`.                                                                                                                                                                 |
+| `canonicalize()`                                                                                         | The canonical copy `Topology.text()` serializes (sorted, rounded, fixed key order).                                                                                                                                                                                          |
+| `foreignFields()`, `withForeignFields()`, `DOCUMENT_FIELDS`, `TEAM_NODE_FIELDS`, …                       | The fields a document carries beyond the known ones.                                                                                                                                                                                                                         |
+| `DIAGRAM_ROOT_ID`, `associationId()`                                                                     | The id rules (unique, not reserved); `Topology.idProblems()` lists the breaks.                                                                                                                                                                                               |
+| `createTeamNode()`, `createInteractionShape()`, `createFlowShape()`, `createTextAnnotation()`, `newId()` | Factories with notation defaults + id generation.                                                                                                                                                                                                                            |
+| `DOCUMENT_VERSION`                                                                                       | The current document version (`3`).                                                                                                                                                                                                                                          |
+
+### The notation, for a host without a canvas
+
+`@miragon/team-topologies-schema-model/notation` exports `teamTopologiesNotation`, the
+`NotationDescriptor` of [`@miragon/modeler-api`](../../../../packages/api/README.md#the-notation-descriptor)
+that Confluence, the VS Code extension and agents read instead of the renderer: its names, the
+`.tt` and `.ttm.json` suffixes, the themes the canvas draws in (light only), the example and
+`withExampleInserted`, `newModelText(title)` (the text of a new, empty diagram, its title on one line), the three-way merge of two edits (the title and every other
+field one by one, teams, interactions, flows and annotations by id; a conflict throws a
+`MergeConflictError`), the findings with their codes and ranges (errors where the text is no valid
+diagram, warnings where an annotation's connector is dropped) and the outline (the teams by type,
+each interaction with the teams it lies on).
+
+```ts
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+
+teamTopologiesNotation.findings(text); // [{ code: "team-type-unknown", severity: "error", line, column, … }]
+teamTopologiesNotation.merge(lastSynced, external, draft); // the merged .tt text
+```
+
+The codes of the findings: `json-unreadable`, `document-unreadable`, `nesting-outside-limits`,
+`field-missing`, `team-type-unknown`, `interaction-mode-unknown`, `colour-unreadable`,
+`value-unreadable`, `id-duplicate`, `id-reserved` (errors), `annotation-target-not-found` and
+`annotation-target-not-allowed` (warnings).
 
 ## Determinism & migrations
 
-- **Determinism:** `serializeDocument()` runs `canonicalize()` first: arrays are sorted by `id`,
+- **Determinism:** `Topology.text()` runs `canonicalize()` first: arrays are sorted by `id`,
   coordinates are rounded to two decimals, optional fields with no value are dropped, and keys are
   written in a fixed order. The same logical diagram always produces byte-identical JSON, which is
   what makes Git diffs small and share URLs stable. The pretty form (the default) is the file on
-  disk and ends with a line break; the compact form (`serializeDocument(doc, false)`) has none.
-- **Unknown fields** (e.g. a vendor's `"x-vendor"`) pass `parseDocument()` untouched and are
+  disk and ends with a line break; the compact form (`text(false)`) has none.
+- **Unknown fields** (e.g. a vendor's `"x-vendor"`) pass `Topology.parse()` untouched and are
   written after the known fields, sorted by name, so another tool's data survives a save. Objects
   and arrays nest at most 100 levels (`MAX_NESTING_DEPTH`); deeper documents are refused with an
   issue at each first too-deep level (at most 100).
-- **Ids:** `parseDocument()` rejects ids that would collide on the canvas: duplicates, `tt-root`
+- **Ids:** `Topology.parse()` rejects ids that would collide on the canvas: duplicates, `tt-root`
   (`DIAGRAM_ROOT_ID`), `__implicitroot…`, `assoc_<annotation id>` (`associationId()`) and built-in
-  object property names (`constructor`, `__proto__`, …). `documentIdProblems()` lists them.
+  object property names (`constructor`, `__proto__`, …). `Topology.idProblems()` lists them.
 - **Migrations:** `1 → 2` drops the legacy `showFlowOfChange` flag and interactions without
   geometry (from version 2 on, such an interaction is refused instead); `2 → 3` adds an empty
   `annotations` list, which is not written back. Issue paths count in the input.

@@ -9,3 +9,4 @@ export const ttKeyboardModule: ModuleDeclaration = {
 
 export { default as TtKeyboard } from "./TtKeyboard.js";
 export type { TtKeyboardConfig } from "./TtKeyboard.js";
+export { CanvasFocus } from "./canvasFocus.js";

@@ -1,13 +1,9 @@
-/**
- * The box around the diagram's content, which a host fits its view to and an SVG export frames, and
- * the renderer's own fit for hosts without chrome that fits (unlike diagram-js `fit-viewport`, it
- * keeps the strip under the floating palette free, so no element starts hidden behind it).
- */
+/** The content's box and a fit that, unlike `fit-viewport`, keeps the strip under the palette free. */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
-import { labelTextBox } from "../draw/label-layout.js";
-import { isTtElement } from "../model/di-types.js";
+import { LabelPlacement } from "../draw/index.js";
+import { isTtElement } from "../model/index.js";
 
 /** Up to this container width the palette sits on its own row below the host's top chrome. */
 const NARROW_LAYOUT_MAX_WIDTH = 760;
@@ -26,38 +22,14 @@ export interface ContentBounds {
   maxY: number;
 }
 
-/**
- * The tight box around every element and its label text in diagram coordinates, `undefined`
- * while the canvas holds none. Read from the elements' geometry and the label layout rather than
- * measured on the SVG, so zoom and scroll, at which a browser lays text out differently, never
- * change it.
- */
-export function diagramContentBounds(elementRegistry: ElementRegistry): ContentBounds | undefined {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  const include = (x: number, y: number, width: number, height: number) => {
-    minX = Math.min(minX, x);
-    minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x + width);
-    maxY = Math.max(maxY, y + height);
-  };
-  for (const element of elementRegistry.getAll()) {
-    const shape = element as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };
-    if (
-      typeof shape.x !== "number" ||
-      typeof shape.y !== "number" ||
-      typeof shape.width !== "number" ||
-      typeof shape.height !== "number"
-    ) {
-      continue;
-    }
-    include(shape.x, shape.y, shape.width, shape.height);
-    const text = isTtElement(element) ? labelTextBox(element) : undefined;
-    if (text) include(shape.x + text.x, shape.y + text.y, text.width, text.height);
-  }
-  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : undefined;
+/** What places the fitted content vertically in the viewport. */
+interface ViewboxFit {
+  readonly bounds: ContentBounds;
+  readonly contentHeight: number;
+  readonly scale: number;
+  readonly viewportHeight: number;
+  readonly topInset: number;
+  readonly narrow: boolean;
 }
 
 export default class TtViewport {
@@ -68,12 +40,7 @@ export default class TtViewport {
     private readonly elementRegistry: ElementRegistry,
   ) {}
 
-  /**
-   * Fit every element into view, zooming in no further than 100 %: the fit of `importDocument`
-   * (the contract's `fitOnImport`).
-   *
-   * @internal A host fits through its chrome, so this fit may change in any release.
-   */
+  /** @internal The fit of `importDocument`; a host fits through its chrome, so it may change. */
   fit(): void {
     const bounds = this.contentBounds();
     if (!bounds) return;
@@ -102,34 +69,63 @@ export default class TtViewport {
     }
     this.canvas.viewbox({
       x: bounds.minX + contentWidth / 2 - viewportWidth / 2 / scale,
-      y: this.viewboxTop(bounds, contentHeight, scale, viewportHeight, topInset, narrow),
+      y: this.viewboxTop({ bounds, contentHeight, scale, viewportHeight, topInset, narrow }),
       width: viewportWidth / scale,
       height: viewportHeight / scale,
     });
   }
 
   /**
-   * On a narrow (portrait) canvas the content is centred in the free band below the palette: the
-   * band is tall, and a diagram pinned to its top would slide under the top chrome on the first
-   * zoom step around the viewport centre. Wider hosts keep it at the top, because their lower left
-   * corner tends to hold an overlay of their own, such as a legend.
+   * A narrow canvas centres the content in the band below the palette, or the first zoom step would
+   * slide it under the top chrome; a wider one keeps it at the top, clear of a legend below.
    */
-  private viewboxTop(
-    bounds: ContentBounds,
-    contentHeight: number,
-    scale: number,
-    viewportHeight: number,
-    topInset: number,
-    narrow: boolean,
-  ): number {
+  private viewboxTop({
+    bounds,
+    contentHeight,
+    scale,
+    viewportHeight,
+    topInset,
+    narrow,
+  }: ViewboxFit): number {
     if (!narrow) return bounds.minY - topInset / scale;
     const freeHeight = viewportHeight - topInset - PADDING;
     const slack = Math.max(0, freeHeight - contentHeight * scale);
     return bounds.minY - (topInset + slack / 2) / scale;
   }
 
-  /** The tight box around every element and its label text (`diagramContentBounds`). */
   contentBounds(): ContentBounds | undefined {
-    return diagramContentBounds(this.elementRegistry);
+    return TtViewport.contentBoundsOf(this.elementRegistry);
+  }
+
+  /**
+   * The box around every element and its label text, read from geometry and label layout rather
+   * than the SVG, so zoom and scroll never change it.
+   */
+  static contentBoundsOf(elementRegistry: ElementRegistry): ContentBounds | undefined {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const include = (x: number, y: number, width: number, height: number) => {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + width);
+      maxY = Math.max(maxY, y + height);
+    };
+    for (const element of elementRegistry.getAll()) {
+      const shape = element as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };
+      if (
+        typeof shape.x !== "number" ||
+        typeof shape.y !== "number" ||
+        typeof shape.width !== "number" ||
+        typeof shape.height !== "number"
+      ) {
+        continue;
+      }
+      include(shape.x, shape.y, shape.width, shape.height);
+      const text = isTtElement(element) ? new LabelPlacement(element).textBox() : undefined;
+      if (text) include(shape.x + text.x, shape.y + text.y, text.width, text.height);
+    }
+    return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : undefined;
   }
 }

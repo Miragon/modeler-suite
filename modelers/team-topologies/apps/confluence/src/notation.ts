@@ -1,16 +1,17 @@
-import type { ConfluenceNotation } from "@miragon/modeler-confluence/server";
-import { mergeTeamTopologiesText } from "@miragon/team-topologies-renderer";
-import { EXAMPLE_MAP } from "team-topologies-ide-editor/examples";
-import { TopologyReading } from "./topology-reading.js";
+import { ConfluenceNotation } from "@miragon/modeler-confluence/server";
+import { teamTopologiesNotation as notation } from "@miragon/team-topologies-schema-model/notation";
 
-/** Team Topologies in Confluence: what the shared host, MCP tools and page export need of it. */
-export const confluenceNotation: ConfluenceNotation = {
+/** An agent's save is refused for the errors only: a dangling annotation is a warning, and saves. */
+export const confluenceNotation = ConfluenceNotation.of({
   moduleKey: "team-topology",
-  name: "Team Topology",
-  collectionName: "Team Topologies",
-  fileSuffix: ".tt",
-  exampleText: EXAMPLE_MAP,
-  merge: mergeTeamTopologiesText,
-  findings: (text) => new TopologyReading(text).findings(),
-  outline: (text) => new TopologyReading(text).outline(),
-};
+  notation,
+  refusals: (text) =>
+    notation
+      .findings(text)
+      .filter((finding) => finding.severity === "error")
+      .map(({ line, column, message }) =>
+        column === undefined
+          ? `line ${line}: ${message}`
+          : `line ${line}, column ${column}: ${message}`,
+      ),
+});

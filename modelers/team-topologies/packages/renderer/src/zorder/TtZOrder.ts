@@ -1,14 +1,6 @@
 /**
- * Enforces a fixed stacking order regardless of creation order, by reordering
- * the element graphics within the canvas layer. Back → front:
- *
- *   flow  <  stream-aligned / platform  <  complicated-subsystem  <  enabling
- *         <  interactions  <  annotations  <  annotation connectors
- *
- * So interaction glyphs always read on top of teams; enabling teams sit above the
- * complicated-subsystem teams, which in turn sit above the stream-aligned /
- * platform base teams they overlap. Annotation connectors come last so no shape
- * they cross on the way to their element hides them.
+ * A fixed stacking order, back to front: flow, stream-aligned and platform, complicated-subsystem,
+ * enabling, interactions, annotations, annotation connectors (no shape they cross hides them).
  */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
@@ -23,25 +15,7 @@ import {
   isTtTeam,
   type TtAssociation,
   type TtElement,
-} from "../model/di-types.js";
-
-/** Lower = further back. */
-function tier(el: TtElement | TtAssociation): number {
-  if (isTtFlow(el)) return 0;
-  if (isTtTeam(el)) {
-    if (el.teamType === "enabling") return 3;
-    if (el.teamType === "complicated-subsystem") return 2;
-    return 1; // stream-aligned, platform
-  }
-  if (isTtInteraction(el)) return 4;
-  if (isTtAnnotation(el)) return 5;
-  if (isTtAssociation(el)) return 6;
-  return 1;
-}
-
-function isOrdered(el: unknown): el is TtElement | TtAssociation {
-  return isTtElement(el) || isTtAssociation(el);
-}
+} from "../model/index.js";
 
 export default class TtZOrder {
   static $inject = ["eventBus", "canvas", "elementRegistry"];
@@ -70,13 +44,31 @@ export default class TtZOrder {
   reorder(): void {
     const ordered = this.elementRegistry
       .getAll()
-      .filter(isOrdered)
-      .sort((a, b) => tier(a) - tier(b));
+      .filter(TtZOrder.isOrdered)
+      .sort((a, b) => TtZOrder.tier(a) - TtZOrder.tier(b));
     for (const el of ordered) {
       const gfx = this.canvas.getGraphics(el) as SVGElement | undefined;
       const wrapper = gfx?.parentNode as (Node & ChildNode) | null;
       const layer = wrapper?.parentNode as (Node & { appendChild(n: Node): Node }) | null;
       if (wrapper && layer) layer.appendChild(wrapper);
     }
+  }
+
+  /** Lower = further back. */
+  private static tier(el: TtElement | TtAssociation): number {
+    if (isTtFlow(el)) return 0;
+    if (isTtTeam(el)) {
+      if (el.teamType === "enabling") return 3;
+      if (el.teamType === "complicated-subsystem") return 2;
+      return 1; // stream-aligned, platform
+    }
+    if (isTtInteraction(el)) return 4;
+    if (isTtAnnotation(el)) return 5;
+    if (isTtAssociation(el)) return 6;
+    return 1;
+  }
+
+  private static isOrdered(el: unknown): el is TtElement | TtAssociation {
+    return isTtElement(el) || isTtAssociation(el);
   }
 }

@@ -7,8 +7,8 @@ import {
   gotoApp,
   renameElement,
   roundTripDocument,
-  startBlankCanvas,
   type PaletteAction,
+  webApp,
 } from "./support/modeler";
 
 /**
@@ -21,7 +21,7 @@ import {
 test.describe("modelling interactions", () => {
   test.beforeEach(async ({ page }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
   });
 
   const TEAM_CASES: ReadonlyArray<{ action: PaletteAction; type: string }> = [

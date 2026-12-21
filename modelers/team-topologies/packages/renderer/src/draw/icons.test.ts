@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import * as renderer from "../index.js";
-import { ICON_PENCIL, ICON_X, iconMarkup, type IconNode } from "./icons.js";
+import { ICON_PENCIL, ICON_X, IconMarkup, type IconNode } from "./icons.js";
 
-describe("iconMarkup", () => {
+describe("IconMarkup", () => {
   it("renders a Lucide icon as decorative inline SVG", () => {
-    expect(iconMarkup(ICON_X)).toBe(
+    expect(new IconMarkup(ICON_X).svg()).toBe(
       '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"' +
         ' fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"' +
         ' stroke-linejoin="round" aria-hidden="true" focusable="false">' +
@@ -18,13 +18,13 @@ describe("iconMarkup", () => {
       ["path", { d: "M5 12h14", onload: "alert(1)" }],
       ['path onload="alert(1)"', { d: "M0 0" }],
     ];
-    const markup = iconMarkup(hostile);
+    const markup = new IconMarkup(hostile).svg();
     expect(markup).not.toMatch(/script|onload/);
     expect(markup).toContain('<path d="M5 12h14"/>');
   });
 
   it("escapes attribute values and the class name", () => {
-    const markup = iconMarkup([["path", { d: `"><img src=x onerror='a'>` }]], {
+    const markup = new IconMarkup([["path", { d: `"><img src=x onerror='a'>` }]]).svg({
       className: `x" onclick="a`,
     });
     expect(markup).toContain('class="x&quot; onclick=&quot;a"');
@@ -36,14 +36,14 @@ describe("iconMarkup", () => {
       size: number;
       strokeWidth: number;
     };
-    const markup = iconMarkup(ICON_PENCIL, options);
+    const markup = new IconMarkup(ICON_PENCIL).svg(options);
     expect(markup).toContain('width="16" height="16"');
     expect(markup).toContain('stroke-width="2.5"');
     expect(markup).not.toContain("onload");
   });
 
   it("keeps explicit sizes", () => {
-    expect(iconMarkup(ICON_PENCIL, { size: 24, strokeWidth: 2 })).toContain(
+    expect(new IconMarkup(ICON_PENCIL).svg({ size: 24, strokeWidth: 2 })).toContain(
       'width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"',
     );
   });

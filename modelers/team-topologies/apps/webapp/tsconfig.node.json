@@ -3,7 +3,12 @@
   "compilerOptions": {
     "lib": ["ES2023"],
     "types": ["node"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@miragon/team-topologies-schema-model/notation": [
+        "../../packages/schema-model/src/notation/index.ts"
+      ]
+    }
   },
   "include": ["vite.config.ts"]
 }

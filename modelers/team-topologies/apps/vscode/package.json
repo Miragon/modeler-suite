@@ -40,6 +40,11 @@
     "tt"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/diagramEditorOptions.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:teamTopologies.editor",
@@ -278,12 +283,8 @@
     "@miragon/modeler-shell": "0.18.0",
     "@miragon/team-topologies-renderer": "0.25.0",
     "@miragon/team-topologies-schema-model": "0.25.0",
-    "@miragon/team-topologies-ui": "0.25.0",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
-    "jsonc-parser": "3.3.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
     "team-topologies-ide-editor": "0.25.0",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"
@@ -293,6 +294,6 @@
     "@types/vscode": "1.96.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

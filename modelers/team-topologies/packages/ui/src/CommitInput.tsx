@@ -1,11 +1,7 @@
-/**
- * Text input/textarea that holds a local draft and only commits on blur or
- * Enter, so store updates (and undo snapshots) happen once per edit, not per
- * keystroke. Escape restores the committed value.
- */
+/** A field that commits its draft on blur or Enter, one undo step per edit; Escape restores it. */
 
 import { useEffect, useState } from "react";
-import { isImeCompositionKey } from "./imeComposition";
+import { ImeKeyPress } from "./imeKeyPress";
 
 export interface CommitInputProps {
   value: string;
@@ -38,7 +34,7 @@ export function CommitInput({
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (isImeCompositionKey(event.nativeEvent)) return;
+    if (new ImeKeyPress(event.nativeEvent).belongsToComposition()) return;
     if (event.key === "Escape" && draft !== value) {
       event.preventDefault();
       setDraft(value);

@@ -1,11 +1,6 @@
 /**
- * The notation legend for a host's legend card (the modeler shell's `legend.render`, or a panel of
- * the host's own): each shape of the notation with its name and a short explanation, grouped into
- * team types, interaction modes and the other elements. Driven by the notation spec and drawn with
- * the palette's glyphs, so it shows the official notation colours and can never drift from what
- * the canvas draws. `legendGroups` is DOM-free data; `renderLegend` turns it into rows with the
- * shell's row, preview and separator classes next to its own, which the renderer's stylesheet lays
- * out the same, so the rows look alike with and without the shell.
+ * The notation legend, from the notation spec and the palette's glyphs, so it never drifts from the
+ * canvas. Its rows carry the shell's classes next to their own, so they look alike without the shell.
  */
 
 import {
@@ -16,12 +11,7 @@ import {
   type InteractionMode,
   type TeamType,
 } from "@miragon/team-topologies-schema-model";
-import {
-  annotationIconSvg,
-  flowIconSvg,
-  interactionIconSvg,
-  teamIconSvg,
-} from "../draw/palette-icons.js";
+import { annotationIconSvg, flowIconSvg, interactionIconSvg, teamIconSvg } from "../draw/index.js";
 
 export interface LegendRow {
   /** The palette's glyph as SVG markup, so legend and palette always show the same shape. */

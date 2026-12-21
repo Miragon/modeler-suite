@@ -1,28 +1,14 @@
-/**
- * @miragon/team-topologies-renderer — a framework-agnostic diagram-js modeler for the Team
- * Topologies notation. React-free and DOM-dependent, so it can be embedded
- * as-is in any host (the web app, or later a VS Code webview). Depends only on
- * diagram-js and @miragon/team-topologies-schema-model.
- */
+/** @miragon/team-topologies-renderer: the notation on diagram-js, without React, for any host. */
 
 import "./assets/team-topologies.css";
 
 // Viewer layering
-export { Viewer } from "./Viewer.js";
-export { NavigatedViewer } from "./NavigatedViewer.js";
-export { Modeler } from "./Modeler.js";
-export { TtBaseViewer } from "./TtBaseViewer.js";
-export type { TtViewerOptions, ImportOptions, EventCallback } from "./TtBaseViewer.js";
+export { Viewer, NavigatedViewer, Modeler, TtBaseViewer } from "./viewer/index.js";
+export type { TtViewerOptions, ImportOptions, EventCallback } from "./viewer/index.js";
 
 // The collaborative-modeler contract of @miragon/modeler-api
-export {
-  TEAM_TOPOLOGIES_NOTATION,
-  createCollaborativeModeler,
-  createCollaborativeViewer,
-  mergeTeamTopologiesText,
-  parseDocumentText,
-} from "./collaborative/index.js";
-export { TEAM_TOPOLOGIES_THEMES } from "./theme/themes.js";
+export { createCollaborativeModeler, createCollaborativeViewer } from "./collaborative/index.js";
+export { TEAM_TOPOLOGIES_THEMES } from "./theme/index.js";
 export type {
   CollaborativeTeamTopologiesModeler,
   CollaborativeTeamTopologiesOptions,
@@ -32,7 +18,8 @@ export type {
 // Modules (for additionalModules / extension) + their services
 export { ttModelModule, TtElementFactory } from "./model/index.js";
 export { ttDrawModule, TeamTopologiesRenderer } from "./draw/index.js";
-export { ioModule, TtImporter, TtExporter, TtViewport, saveSVG, ROOT_ID } from "./io/index.js";
+export { ioModule, TtImporter, TtExporter, TtViewport, saveSVG } from "./io/index.js";
+export { ROOT_ID } from "./model/index.js";
 export { ttModelingModule, TtModeling, TtLayouter } from "./modeling/index.js";
 export { ttRulesModule, TtRules } from "./rules/index.js";
 export {
@@ -41,7 +28,7 @@ export {
   TtAssociationBehavior,
 } from "./behaviors/index.js";
 export { ttPaletteModule, TtPaletteProvider } from "./palette/index.js";
-export type { TtPaletteConfig, Point } from "./palette/TtPaletteProvider.js";
+export type { TtPaletteConfig, Point } from "./palette/index.js";
 export { ttContextPadModule, TtContextPadProvider } from "./context-pad/index.js";
 export { ttLabelEditingModule, TtLabelEditing } from "./label-editing/index.js";
 export { ttKeyboardModule, TtKeyboard } from "./keyboard/index.js";
@@ -58,7 +45,7 @@ export {
   isTtFlow,
   isTtAnnotation,
   isTtAssociation,
-} from "./model/di-types.js";
+} from "./model/index.js";
 export type {
   TtElement,
   TtTeam,
@@ -66,30 +53,24 @@ export type {
   TtFlow,
   TtAnnotation,
   TtAssociation,
-} from "./model/di-types.js";
-export type { ImportWarning, RootBusinessObject } from "./io/index.js";
+} from "./model/index.js";
+export type { ImportWarning, RootBusinessObject } from "./model/index.js";
 
 // Miragon design tokens (pure data) — for host code that paints outside CSS, e.g. canvas exports.
 export { MIRAGON, CD_TOKENS } from "./theme/index.js";
 
-// Functional icons as SVG markup (context pad, palette tools).
+// Functional icons (context pad, palette tools) as Lucide nodes.
 export {
   ICON_LINK,
   ICON_MESSAGE_SQUARE_PLUS,
   ICON_PENCIL,
   ICON_SQUARE_DASHED_MOUSE_POINTER,
   ICON_TRASH,
-  iconMarkup,
-} from "./draw/icons.js";
-export type { IconMarkupOptions, IconNode } from "./draw/icons.js";
+} from "./draw/index.js";
+export type { IconNode } from "./draw/index.js";
 
 // Palette glyphs — reusable for host chrome (e.g. the legend).
-export {
-  teamIconSvg,
-  interactionIconSvg,
-  flowIconSvg,
-  annotationIconSvg,
-} from "./draw/palette-icons.js";
+export { teamIconSvg, interactionIconSvg, flowIconSvg, annotationIconSvg } from "./draw/index.js";
 
 // What a host's chrome shows around the canvas, typed structurally (a modeler-shell handle fits):
 // the menu entries, the shortcut groups, the title dialog and the legend rows.

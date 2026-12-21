@@ -4,10 +4,10 @@ import {
   createInteractionShape,
   createTeamNode,
   createTextAnnotation,
-  emptyDocument,
-} from "./factory";
-import { ANNOTATION_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation";
-import { DOCUMENT_VERSION } from "./types";
+} from "./factory.js";
+import { ANNOTATION_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation.js";
+import { DOCUMENT_VERSION } from "./types.js";
+import { Topology } from "./topology.js";
 
 describe("factory", () => {
   it("creates a team node with notation defaults", () => {
@@ -53,7 +53,7 @@ describe("factory", () => {
   });
 
   it("creates an empty document", () => {
-    const doc = emptyDocument("My map");
+    const doc = Topology.empty("My map").document;
     expect(doc).toMatchObject({
       version: DOCUMENT_VERSION,
       title: "My map",

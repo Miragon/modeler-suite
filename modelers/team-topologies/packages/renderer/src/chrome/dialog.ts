@@ -1,12 +1,10 @@
 /**
- * The modeler's own dialogs in a host's chrome (guide §8, "Modeler dialogs" of the modeler shell's
- * API): a native modal <dialog> in the chrome's root, so the browser keeps the focus inside it and
- * closes it on Escape, and its top layer puts it above every island. Built on the first open and
- * kept (closed) afterwards; `destroy()` removes it, because the chrome removes only what it added
- * itself. The renderer's stylesheet styles it, so a host without the modeler shell gets it as is.
+ * The modeler's own dialogs (guide §8): a native modal `<dialog>` in the chrome's root, built on the
+ * first open; `destroy()` removes it, as the chrome removes only what it added.
  */
 
-import { ICON_X, iconMarkup } from "../draw/icons.js";
+import { ChromeElement } from "@miragon/modeler-diagram-js";
+import { ICON_X, IconMarkup } from "../draw/index.js";
 
 /** What a dialog needs of the chrome around the diagram; a `@miragon/modeler-shell` handle fits. */
 export interface DialogChrome {
@@ -37,56 +35,85 @@ export interface ChromeDialogSpec {
   afterOpen?(): void;
 }
 
-export function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const created = document.createElement(tag);
-  created.className = className;
-  if (text !== undefined) created.textContent = text;
-  return created;
-}
+/** A modal <dialog> in the chrome's root and the parts it is built of. */
+export class ModalDialog implements ChromeDialog {
+  readonly #chrome: DialogChrome;
+  readonly #spec: ChromeDialogSpec;
+  #dialog: HTMLDialogElement | undefined;
+  #opener: Element | null = null;
 
-function header(chrome: DialogChrome, spec: ChromeDialogSpec, onClose: () => void): HTMLElement {
-  const head = element("header", "tt-dialog__header");
-  const title = element("h2", "tt-dialog__title", spec.title);
-  title.id = spec.titleId;
-  const close = element("button", "tt-dialog__close");
-  close.type = "button";
-  close.setAttribute("aria-label", chrome.messages.close);
-  close.innerHTML = iconMarkup(ICON_X);
-  close.addEventListener("click", onClose);
-  head.append(title, close);
-  return head;
-}
+  constructor(chrome: DialogChrome, spec: ChromeDialogSpec) {
+    this.#chrome = chrome;
+    this.#spec = spec;
+  }
 
-function canTakeFocus(target: Element | null): target is HTMLElement | SVGElement {
-  if (!(target instanceof HTMLElement || target instanceof SVGElement)) return false;
-  return target.isConnected && target !== target.ownerDocument.body;
-}
+  static button(label: string, primary: boolean): HTMLButtonElement {
+    const className = primary
+      ? "tt-dialog__button tt-dialog__button--primary"
+      : "tt-dialog__button";
+    const created = ChromeElement.of("button", className, label);
+    created.type = primary ? "submit" : "button";
+    return created;
+  }
 
-export function createChromeDialog(chrome: DialogChrome, spec: ChromeDialogSpec): ChromeDialog {
-  let dialog: HTMLDialogElement | undefined;
-  let opener: Element | null = null;
+  static #canTakeFocus(target: Element | null): target is HTMLElement | SVGElement {
+    if (!(target instanceof HTMLElement || target instanceof SVGElement)) return false;
+    return target.isConnected && target !== target.ownerDocument.body;
+  }
+
+  // Own properties, not methods: a host may take the dialog's functions apart from it.
+  readonly open = (): void => {
+    this.#dialog ??= this.#build();
+    if (this.#dialog.open) return;
+    this.#opener = this.#dialog.ownerDocument.activeElement;
+    this.#spec.beforeOpen?.();
+    this.#dialog.showModal();
+    this.#spec.afterOpen?.();
+  };
+
+  readonly close = (): void => {
+    this.#dialog?.close();
+  };
+
+  readonly isOpen = (): boolean => this.#dialog?.open === true;
+
+  readonly destroy = (): void => {
+    this.#dialog?.remove();
+    this.#dialog = undefined;
+    this.#opener = null;
+  };
+
+  #header(onClose: () => void): HTMLElement {
+    const head = ChromeElement.of("header", "tt-dialog__header");
+    const title = ChromeElement.of("h2", "tt-dialog__title", this.#spec.title);
+    title.id = this.#spec.titleId;
+    const close = ChromeElement.of("button", "tt-dialog__close");
+    close.type = "button";
+    close.setAttribute("aria-label", this.#chrome.messages.close);
+    close.innerHTML = new IconMarkup(ICON_X).svg();
+    close.addEventListener("click", onClose);
+    head.append(title, close);
+    return head;
+  }
 
   /** Back to the control that opened the dialog (the menu trigger after a menu entry). */
-  function returnFocus(): void {
-    const target = opener;
-    opener = null;
-    if (canTakeFocus(target)) {
+  #returnFocus(): void {
+    const target = this.#opener;
+    this.#opener = null;
+    if (ModalDialog.#canTakeFocus(target)) {
       target.focus({ preventScroll: true });
       if (target.ownerDocument.activeElement === target) return;
     }
-    if (!chrome.menu.trigger.hidden) chrome.menu.trigger.focus({ preventScroll: true });
+    const { trigger } = this.#chrome.menu;
+    if (!trigger.hidden) trigger.focus({ preventScroll: true });
   }
 
-  function build(): HTMLDialogElement {
-    const created = element("dialog", `tt-dialog ${spec.className}`);
-    created.setAttribute("aria-labelledby", spec.titleId);
+  #build(): HTMLDialogElement {
+    const created = ChromeElement.of("dialog", `tt-dialog ${this.#spec.className}`);
+    created.setAttribute("aria-labelledby", this.#spec.titleId);
     const close = (): void => created.close();
-    const panel = element("div", "tt-dialog__panel");
-    panel.append(header(chrome, spec, close), ...spec.content(close));
+    const panel = ChromeElement.of("div", "tt-dialog__panel");
+    panel.append(this.#header(close), ...this.#spec.content(close));
     created.append(panel);
     // A click on the backdrop targets the <dialog> itself, but so does a text selection that
     // started in a field and ended outside the panel; only a press that began there closes it.
@@ -98,28 +125,8 @@ export function createChromeDialog(chrome: DialogChrome, spec: ChromeDialogSpec)
       if (event.target === created && pressedOnBackdrop) created.close();
       pressedOnBackdrop = false;
     });
-    created.addEventListener("close", returnFocus);
-    chrome.root.append(created);
+    created.addEventListener("close", () => this.#returnFocus());
+    this.#chrome.root.append(created);
     return created;
   }
-
-  return {
-    open() {
-      dialog ??= build();
-      if (dialog.open) return;
-      opener = dialog.ownerDocument.activeElement;
-      spec.beforeOpen?.();
-      dialog.showModal();
-      spec.afterOpen?.();
-    },
-    close() {
-      dialog?.close();
-    },
-    isOpen: () => dialog?.open === true,
-    destroy() {
-      dialog?.remove();
-      dialog = undefined;
-      opener = null;
-    },
-  };
 }

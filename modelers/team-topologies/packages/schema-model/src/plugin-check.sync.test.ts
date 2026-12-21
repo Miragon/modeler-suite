@@ -4,12 +4,16 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ANNOTATION_SPEC, FLOW_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation";
-import { SAMPLE_DOCUMENT } from "./sample";
-import { MAX_NESTING_DEPTH, parseDocument } from "./schema";
-import { serializeDocument } from "./serialize";
-import { DOCUMENT_VERSION, INTERACTION_MODES, TEAM_TYPES } from "./types";
-import type { Size, TtDocument } from "./types";
+import { ANNOTATION_SPEC, FLOW_SPEC, INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "./notation.js";
+import { SAMPLE_DOCUMENT } from "./sample.js";
+import { DocumentParser, MAX_NESTING_DEPTH } from "./schema.js";
+import { DOCUMENT_VERSION, INTERACTION_MODES, TEAM_TYPES } from "./types.js";
+import type { Size as DocumentSize, TtDocument } from "./types.js";
+import { Topology } from "./topology.js";
+
+/** A document a test changes in place before it hands it on. */
+type Draft<T> = T extends object ? { -readonly [K in keyof T]: Draft<T[K]> } : T;
+type Size = Draft<DocumentSize>;
 
 /**
  * Drift guard: the Claude Code plugin ships a dependency-free checker
@@ -54,8 +58,8 @@ const notationEntry = ({ label, defaultSize, minSize }: NotationEntry): Notation
   minSize,
 });
 
-function sampleCopy(): TtDocument {
-  return structuredClone(SAMPLE_DOCUMENT);
+function sampleCopy(): Draft<TtDocument> {
+  return structuredClone(SAMPLE_DOCUMENT) as Draft<TtDocument>;
 }
 
 describe("plugin checker ↔ schema-model", () => {
@@ -84,20 +88,20 @@ describe("plugin checker ↔ schema-model", () => {
     const { version, title, nodes, interactions, flows, annotations } = scrambled;
     const keysReordered = { annotations, flows, interactions, nodes, title, version };
 
-    expect(checker.formatDocument(keysReordered)).toBe(serializeDocument(scrambled));
+    expect(checker.formatDocument(keysReordered)).toBe(Topology.of(scrambled).text());
 
     const withoutAnnotations = { ...sampleCopy(), annotations: [] };
-    expect(checker.formatDocument(withoutAnnotations)).toBe(serializeDocument(withoutAnnotations));
+    expect(checker.formatDocument(withoutAnnotations)).toBe(Topology.of(withoutAnnotations).text());
   });
 
   it("keeps unknown fields exactly like serializeDocument", () => {
-    const withForeign = JSON.parse(serializeDocument(SAMPLE_DOCUMENT)) as Record<string, unknown>;
+    const withForeign = JSON.parse(Topology.of(SAMPLE_DOCUMENT).text()) as Record<string, unknown>;
     withForeign["x-vendor"] = { keep: "me", order: { b: 1, a: 2 } };
     (withForeign.nodes as Record<string, unknown>[])[0]!["x-owner"] = "team-a";
     (withForeign.annotations as Record<string, unknown>[])[0]!["x-source"] = ["wiki"];
-    const parsed = parseDocument(withForeign);
+    const parsed = new DocumentParser(withForeign).result();
     if (!parsed.ok) throw new Error(parsed.error);
-    expect(checker.formatDocument(withForeign)).toBe(serializeDocument(parsed.document));
+    expect(checker.formatDocument(withForeign)).toBe(Topology.of(parsed.document).text());
     expect(checker.checkDocument(withForeign).warnings.map(({ path }) => path)).toEqual([
       "x-vendor",
       "nodes[0] (team_checkout).x-owner",
@@ -106,7 +110,7 @@ describe("plugin checker ↔ schema-model", () => {
   });
 
   it("accepts the sample without findings", () => {
-    const result = checker.checkDocument(JSON.parse(serializeDocument(SAMPLE_DOCUMENT)));
+    const result = checker.checkDocument(JSON.parse(Topology.of(SAMPLE_DOCUMENT).text()));
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
   });
@@ -158,9 +162,9 @@ describe("plugin checker ↔ schema-model", () => {
 
   for (const [name, breakDocument] of Object.entries(invalidDocuments)) {
     it(`rejects ${name} like parseDocument does`, () => {
-      const document = JSON.parse(serializeDocument(SAMPLE_DOCUMENT)) as Record<string, unknown>;
+      const document = JSON.parse(Topology.of(SAMPLE_DOCUMENT).text()) as Record<string, unknown>;
       breakDocument(document);
-      expect(parseDocument(document).ok).toBe(false);
+      expect(new DocumentParser(document).result().ok).toBe(false);
       expect(checker.checkDocument(document).errors).not.toEqual([]);
     });
   }
@@ -168,9 +172,9 @@ describe("plugin checker ↔ schema-model", () => {
   for (const exampleFile of readdirSync(examplesDirectory)) {
     it(`ships ${exampleFile} valid, clean and canonical`, () => {
       const text = readFileSync(join(examplesDirectory, exampleFile), "utf8");
-      const parsed = parseDocument(JSON.parse(text));
+      const parsed = new DocumentParser(JSON.parse(text)).result();
       if (!parsed.ok) throw new Error(parsed.error);
-      expect(text).toBe(serializeDocument(parsed.document));
+      expect(text).toBe(Topology.of(parsed.document).text());
       const result = checker.checkDocument(JSON.parse(text));
       expect(result.errors).toEqual([]);
       expect(result.warnings).toEqual([]);
@@ -188,7 +192,7 @@ describe("plugin checker ↔ schema-model", () => {
       annotations: [],
     });
 
-    expect(parseDocument(withEdge(1)).ok).toBe(true);
+    expect(new DocumentParser(withEdge(1)).result().ok).toBe(true);
     expect(checker.checkDocument(withEdge(1)).errors).toEqual([
       {
         path: "interactions[0] (edge_1)",
@@ -196,7 +200,7 @@ describe("plugin checker ↔ schema-model", () => {
       },
     ]);
 
-    const current = parseDocument(withEdge(DOCUMENT_VERSION));
+    const current = new DocumentParser(withEdge(DOCUMENT_VERSION)).result();
     if (current.ok) throw new Error("expected the document to be refused");
     expect(current.issues.map(({ path }) => path.join("."))).toEqual([
       "interactions.0.position",
@@ -212,7 +216,7 @@ describe("plugin checker ↔ schema-model", () => {
     document.nodes[0]!.fill = "#abc";
     document.nodes[0]!.stroke = "#A1B2C3";
     document.interactions[0]!.label = "API";
-    expect(parseDocument(document).ok).toBe(true);
+    expect(new DocumentParser(document).result().ok).toBe(true);
     expect(checker.checkDocument(document).errors).toEqual([]);
   });
 
@@ -229,11 +233,11 @@ describe("plugin checker ↔ schema-model", () => {
     expect(checker.MAX_NESTING_DEPTH).toBe(MAX_NESTING_DEPTH);
 
     const atTheLimit = withVendorData(MAX_NESTING_DEPTH - 1);
-    expect(parseDocument(atTheLimit).ok).toBe(true);
+    expect(new DocumentParser(atTheLimit).result().ok).toBe(true);
     expect(checker.checkDocument(atTheLimit).errors).toEqual([]);
 
     const oneLevelTooDeep = withVendorData(MAX_NESTING_DEPTH);
-    const refused = parseDocument(oneLevelTooDeep);
+    const refused = new DocumentParser(oneLevelTooDeep).result();
     if (refused.ok) throw new Error("expected the document to be refused");
     const tooDeepPath = ["x-vendor", ...Array<number>(MAX_NESTING_DEPTH - 1).fill(0)];
     expect(refused.issues.map(({ path }) => path)).toEqual([tooDeepPath]);
@@ -259,10 +263,10 @@ describe("plugin checker ↔ schema-model", () => {
 
     const sameErrorPaths = (vendorData: unknown): string[] => {
       const document = { ...sampleCopy(), "x-vendor": vendorData };
-      const refused = parseDocument(document);
+      const refused = new DocumentParser(document).result();
       if (refused.ok) throw new Error("expected the document to be refused");
       const checkerPaths = checker.checkDocument(document).errors.map(({ path }) => path);
-      expect(checkerPaths).toEqual(refused.issues.map(({ path }) => pathLabel(path)));
+      expect(checkerPaths).toEqual(refused.issues.map(({ path }) => pathLabel([...path])));
       return checkerPaths;
     };
     expect(sameErrorPaths(tooDeepAtTheLast)).toHaveLength(100);
@@ -376,7 +380,7 @@ describe("plugin checker: a platform under stacked stream-aligned lanes", () => 
   });
 
   it("reads the sample's platform as serving all three lanes", () => {
-    const result = checker.checkDocument(JSON.parse(serializeDocument(SAMPLE_DOCUMENT)));
+    const result = checker.checkDocument(JSON.parse(Topology.of(SAMPLE_DOCUMENT).text()));
     expect(result.readings.filter((reading) => reading.startsWith("x-as-a-service"))).toEqual([
       'x-as-a-service  "Cloud Platform" → "Order Fulfilment"',
       'x-as-a-service  "Cloud Platform" → "Checkout & Payments"  (stacked above "Order Fulfilment")',

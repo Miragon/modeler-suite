@@ -57,7 +57,7 @@ projects:
 
 In `vscode-webview` the kit's `csp` case walks the production bundle. With `?host` the page also
 runs `registerModelerEditor` with `DIAGRAM_EDITOR_OPTIONS` and the pill counts of
-`documentProblems`, so `document-sync.spec.ts` checks edits in both directions, a read-only
+the notation's `findings`, so `document-sync.spec.ts` checks edits in both directions, a read-only
 document and the pill. The WebKit projects run only `focus-hand-back.spec.ts`, since Safari does
 not focus a clicked button.
 

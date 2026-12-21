@@ -1,4 +1,5 @@
-import { createChromeDialog, element, type ChromeDialog, type DialogChrome } from "./dialog.js";
+import { ChromeElement } from "@miragon/modeler-diagram-js";
+import { ModalDialog, type ChromeDialog, type DialogChrome } from "./dialog.js";
 
 const DIALOG_CLASS = "tt-title-dialog";
 const TITLE_ID = "tt-title-dialog-title";
@@ -13,13 +14,6 @@ export interface DiagramTitle {
 export type TitleDialogChrome = DialogChrome;
 export type TitleDialog = ChromeDialog;
 
-function button(label: string, primary: boolean): HTMLButtonElement {
-  const className = primary ? "tt-dialog__button tt-dialog__button--primary" : "tt-dialog__button";
-  const created = element("button", className, label);
-  created.type = primary ? "submit" : "button";
-  return created;
-}
-
 /**
  * The "Diagram title…" dialog of the Model group. Guide §5.4 keeps form fields out of the menu and
  * puts no title field next to it, so the title is edited here: one field, Cancel and Apply. Enter
@@ -30,7 +24,7 @@ export function createTitleDialog(
   chrome: TitleDialogChrome,
   diagramTitle: DiagramTitle,
 ): TitleDialog {
-  const field = element("input", "tt-dialog__input");
+  const field = ChromeElement.of("input", "tt-dialog__input");
   field.id = FIELD_ID;
   field.type = "text";
   field.autocomplete = "off";
@@ -38,13 +32,13 @@ export function createTitleDialog(
   field.enterKeyHint = "done";
   // showModal() focuses the first focusable element, which would be the header's Close button.
   field.autofocus = true;
-  const apply = button("Apply", true);
+  const apply = ModalDialog.button("Apply", true);
   const syncApply = (): void => {
     apply.disabled = field.value.trim() === "";
   };
   field.addEventListener("input", syncApply);
 
-  return createChromeDialog(chrome, {
+  return new ModalDialog(chrome, {
     className: DIALOG_CLASS,
     titleId: TITLE_ID,
     title: "Diagram title",
@@ -56,16 +50,16 @@ export function createTitleDialog(
       field.select();
     },
     content(close) {
-      const form = element("form", "tt-dialog__form");
+      const form = ChromeElement.of("form", "tt-dialog__form");
       form.noValidate = true;
-      const body = element("div", "tt-dialog__body");
-      const label = element("label", "tt-dialog__field");
-      const caption = element("span", "tt-dialog__label", "Title");
+      const body = ChromeElement.of("div", "tt-dialog__body");
+      const label = ChromeElement.of("label", "tt-dialog__field");
+      const caption = ChromeElement.of("span", "tt-dialog__label", "Title");
       label.htmlFor = FIELD_ID;
       label.append(caption, field);
       body.append(label);
-      const footer = element("div", "tt-dialog__footer");
-      const cancel = button("Cancel", false);
+      const footer = ChromeElement.of("div", "tt-dialog__footer");
+      const cancel = ModalDialog.button("Cancel", false);
       cancel.addEventListener("click", close);
       footer.append(cancel, apply);
       form.append(body, footer);

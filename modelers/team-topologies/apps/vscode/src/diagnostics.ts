@@ -1,39 +1,47 @@
 import * as vscode from "vscode";
-import { documentProblems } from "./problems.js";
+import { NotationDiagnostics } from "@miragon/modeler-shell/vscode/extension";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 
-export const DIAGNOSTIC_COLLECTION_NAME = "team-topologies";
+const DIAGNOSTIC_COLLECTION_NAME = "team-topologies";
 
-interface TextPositions {
-  positionAt(offset: number): vscode.Position;
+export type TopologyDiagnosticsLike = Pick<
+  NotationDiagnostics<vscode.Uri, vscode.Range, vscode.Diagnostic>,
+  "refresh" | "clear" | "dispose"
+>;
+
+/** The notation's findings of a `.tt` / `.ttm.json` text at their place, for the Problems view. */
+export class TopologyDiagnostics extends NotationDiagnostics<
+  vscode.Uri,
+  vscode.Range,
+  vscode.Diagnostic
+> {
+  constructor() {
+    super(vscode, teamTopologiesNotation, DIAGNOSTIC_COLLECTION_NAME);
+  }
 }
 
-/** The document's problems as VS Code diagnostics, located in `positions` (the text document). */
-export function documentDiagnostics(text: string, positions: TextPositions): vscode.Diagnostic[] {
-  return documentProblems(text).map((problem) => {
-    const diagnostic = new vscode.Diagnostic(
-      new vscode.Range(
-        positions.positionAt(problem.offset),
-        positions.positionAt(problem.offset + problem.length),
-      ),
-      problem.message,
-      problem.severity === "error"
-        ? vscode.DiagnosticSeverity.Error
-        : vscode.DiagnosticSeverity.Warning,
+/** A `.tt.png` has no lines to point into, so each finding sits at the start of the file. */
+export class EmbeddedTopologyDiagnostics extends NotationDiagnostics<
+  vscode.Uri,
+  vscode.Range,
+  vscode.Diagnostic
+> {
+  constructor() {
+    super(
+      vscode,
+      {
+        findings: (text) =>
+          teamTopologiesNotation.findings(text).map(({ code, severity, message }) => ({
+            code,
+            severity,
+            message,
+            line: 1,
+            column: 1,
+            endLine: 1,
+            endColumn: 1,
+          })),
+      },
+      DIAGNOSTIC_COLLECTION_NAME,
     );
-    diagnostic.source = DIAGNOSTIC_COLLECTION_NAME;
-    return diagnostic;
-  });
-}
-
-/** The pill's summary: how many problems, how many of them errors. */
-export function problemCounts(diagnostics: readonly vscode.Diagnostic[]): {
-  count: number;
-  errors: number;
-} {
-  return {
-    count: diagnostics.length,
-    errors: diagnostics.filter(
-      (diagnostic) => diagnostic.severity === vscode.DiagnosticSeverity.Error,
-    ).length,
-  };
+  }
 }

@@ -13,7 +13,7 @@ A Team Topologies diagram is one small JSON document. The
 the web app, the VS Code extension (`miragon-gmbh.team-topologies-modeler`) and designIQ; the
 reference implementation is
 [`@miragon/team-topologies-schema-model`](https://www.npmjs.com/package/@miragon/team-topologies-schema-model)
-(`parseDocument`, `serializeDocument`). `.tt` and `.ttm.json` are the same format.
+(`Topology.parse(text)`, `Topology.of(document).text()`). `.tt` and `.ttm.json` are the same format.
 
 Two properties shape how you write it:
 

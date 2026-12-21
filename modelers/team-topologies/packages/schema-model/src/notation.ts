@@ -1,20 +1,10 @@
 /**
- * The Team Topologies visual notation, encoded as data.
- *
- * Colours, shapes and stroke styles follow the official
- * "Team-Shape-Templates" specification published by Team Topologies
- * (https://github.com/TeamTopologies/Team-Shape-Templates):
- *
- *  - Team shapes are SOLID outlines (long-lived structures).
- *  - Interaction-mode shapes are 50% transparent with DASHED outlines
- *    (short-lived interactions).
- *  - Each element is distinguished by SHAPE as well as colour, so the
- *    notation stays readable for people with colour-vision deficiency.
- *
- * This module is pure data — it must not import the rendering layer.
+ * The notation as data, after the official Team-Shape-Templates
+ * (https://github.com/TeamTopologies/Team-Shape-Templates): teams solid, interactions translucent
+ * and dashed, each told apart by shape as well as colour for colour-vision deficiency.
  */
 
-import type { InteractionMode, Size, TeamType } from "./types";
+import type { InteractionMode, Size, TeamType } from "./types.js";
 
 export type TeamShape = "rounded-rect-horizontal" | "rounded-rect-vertical" | "octagon" | "rect";
 
@@ -23,58 +13,58 @@ export type InteractionGlyph = "parallelogram" | "triangle" | "circle";
 export type StrokeStyle = "solid" | "dashed" | "dotted";
 
 export interface TeamTypeSpec {
-  type: TeamType;
+  readonly type: TeamType;
   /** Short display name. */
-  label: string;
+  readonly label: string;
   /** One-line purpose, shown in the palette and inspector. */
-  description: string;
-  shape: TeamShape;
-  fill: string;
-  stroke: string;
-  strokeStyle: StrokeStyle;
-  strokeWidth: number;
+  readonly description: string;
+  readonly shape: TeamShape;
+  readonly fill: string;
+  readonly stroke: string;
+  readonly strokeStyle: StrokeStyle;
+  readonly strokeWidth: number;
   /** Default size when a node of this type is created. */
-  defaultSize: Size;
+  readonly defaultSize: Size;
   /** Minimum size enforced by the resizer. */
-  minSize: Size;
+  readonly minSize: Size;
 }
 
 export interface InteractionModeSpec {
-  mode: InteractionMode;
-  label: string;
-  description: string;
-  shape: InteractionGlyph;
-  fill: string;
-  stroke: string;
-  strokeStyle: StrokeStyle;
-  strokeWidth: number;
+  readonly mode: InteractionMode;
+  readonly label: string;
+  readonly description: string;
+  readonly shape: InteractionGlyph;
+  readonly fill: string;
+  readonly stroke: string;
+  readonly strokeStyle: StrokeStyle;
+  readonly strokeWidth: number;
   /**
    * The templates' fill opacity (short-lived → translucent). The renderer premixes the fill over
    * white at it and draws it opaque.
    */
-  opacity: number;
+  readonly opacity: number;
   /** Whether direction is semantically meaningful (the X-as-a-Service triangle). */
-  directional: boolean;
+  readonly directional: boolean;
   /** Default size when a shape of this mode is created. */
-  defaultSize: Size;
+  readonly defaultSize: Size;
   /** Minimum size enforced by the resizer. */
-  minSize: Size;
+  readonly minSize: Size;
 }
 
 /** The left-to-right "flow of change" guide, a placeable annotation element. */
 export interface FlowSpec {
-  label: string;
-  fill: string;
-  stroke: string;
-  strokeStyle: StrokeStyle;
-  strokeWidth: number;
-  defaultSize: Size;
-  minSize: Size;
+  readonly label: string;
+  readonly fill: string;
+  readonly stroke: string;
+  readonly strokeStyle: StrokeStyle;
+  readonly strokeWidth: number;
+  readonly defaultSize: Size;
+  readonly minSize: Size;
 }
 
 // The official notation colours (Team-Shape-Templates, above): foreign notation, guide §10.6.
 // brand-lint-disable
-export const TEAM_TYPE_SPECS: Record<TeamType, TeamTypeSpec> = {
+export const TEAM_TYPE_SPECS: Readonly<Record<TeamType, TeamTypeSpec>> = {
   "stream-aligned": {
     type: "stream-aligned",
     label: "Stream-aligned",
@@ -128,7 +118,7 @@ export const TEAM_TYPE_SPECS: Record<TeamType, TeamTypeSpec> = {
   },
 };
 
-export const INTERACTION_MODE_SPECS: Record<InteractionMode, InteractionModeSpec> = {
+export const INTERACTION_MODE_SPECS: Readonly<Record<InteractionMode, InteractionModeSpec>> = {
   collaboration: {
     mode: "collaboration",
     label: "Collaboration",
@@ -176,10 +166,7 @@ export const INTERACTION_MODE_SPECS: Record<InteractionMode, InteractionModeSpec
   },
 };
 
-/**
- * The "flow of change" guide — a placeable dashed arrow (left-to-right).
- * Not a team or interaction: a standalone annotation element.
- */
+/** The "flow of change" guide: a placeable dashed arrow, left to right, neither team nor interaction. */
 export const FLOW_SPEC: FlowSpec = {
   label: "Flow of change",
   fill: "transparent",
@@ -191,14 +178,11 @@ export const FLOW_SPEC: FlowSpec = {
 };
 // brand-lint-enable
 
-/**
- * A text annotation — not part of the Team Topologies notation, so it carries
- * no colours here; the renderer draws it in the neutral brand ink.
- */
+/** A text annotation: no part of the notation, so it has no colours; the renderer draws it in ink. */
 export interface AnnotationSpec {
-  label: string;
-  defaultSize: Size;
-  minSize: Size;
+  readonly label: string;
+  readonly defaultSize: Size;
+  readonly minSize: Size;
 }
 
 export const ANNOTATION_SPEC: AnnotationSpec = {
