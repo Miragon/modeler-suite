@@ -279,6 +279,46 @@ The extension owns file, document, history and mode; the webview shows canvas an
   `vscode.setState` under `modelerShell`, written 250 ms after the view rests; a stored view wins
   over the first fit. The smoke driver's hidden step checks a background tab in a real VS Code, its
   reload step Developer: Reload Window (see below).
+- **Presence (after 0.17.0, `registerModelerEditor`'s `presence`, `connectPresenceBridge`).**
+  designIQ's VS Code extension owns the room, its connection, the sharing setting and the
+  sanitizing; the shell only carries its versioned API (`design-iq-api.d.ts`, vendored with its
+  declarations unchanged) between the extension host and the page.
+  - _The lookup_ is the `.d.ts`'s recipe: activate designIQ only for a `designiq:` document, ask an
+    already active designIQ about any document (a later designIQ may answer a `file:` document with
+    its local agents), and take every miss as "no presence", never as an error. While an editor
+    holds no handle it looks again when its panel becomes visible: a restored window can open the
+    editor before designIQ is active. No `extensionDependencies`: designIQ is private and VSIX-only.
+  - _Visibility, not focus._ The handle publishes while the panel is visible, `publish(null)` when
+    it is hidden and `dispose()` when it closes. Losing the focus withdraws nothing: a person who
+    clicks into a terminal still has the diagram in front of them.
+  - _Replay._ A hidden retained webview misses messages and a reloaded one forgets them, so the
+    extension posts the peers only while the panel is visible and posts the last snapshot again on
+    every `ready` and when the panel becomes visible. It keeps the page's last canvas and publishes
+    it again on show, without the pointer, which stood where it was before the panel went. A
+    `ready` withdraws it: a reloaded page starts with nothing selected, and the old page's
+    selection would otherwise stay in the room until the person selected something.
+  - _The page posts nothing before the extension has spoken._ The extension posts `presence.peers`
+    only once it holds a handle, and the page posts `presence.publish` only after its first
+    delivery, with the canvas set last: an editor without a room sends no message per selection or
+    pointer move. Neither message goes through the document sync, so presence never causes an
+    import or an undo step.
+  - _An HTML overlay, not an SVG layer._ The diagram-js editors draw the peers on a `div` beside the
+    canvas's `<svg>`, positioned from `elements.bounds` (diagram coordinates) and the viewbox. A
+    layer inside the SVG would be in every export that serializes the canvas (Wardley Maps'
+    `saveSvg` strips a fixed list of layers and would keep it); beside it no export can take it
+    along, and it never reaches the pointer.
+  - _Quiet imports and exports._ An import clears and selects again, a picture export hides the
+    selection; both run inside `quiet`, which publishes nothing on the way and the selection the
+    task left once after it, so peers never see the selection blink.
+  - _Reselect by surface ids._ After an import the editor selects again by the canvas ids and by
+    the element surface's ids it had: an element created or renamed on the canvas keeps its canvas
+    id until the import gives it the document's (Wardley Maps), and its selection would otherwise
+    be lost, published as empty and drawn on no peer.
+  - _Not done:_ no per-modeler setting to hide the peers (the owner decided against one; sharing is
+    designIQ's `designiq.presence.shareSelection`); no pointers on the diagram-js canvases, only
+    selections (the board alone shares and draws pointers, through its renderer's presence); no
+    roster of who is in the room; and Wardley Maps' explore mode still outlines a peer's
+    selection on components it hides, since `elements.bounds` answers for them.
 
 ## PNG export
 

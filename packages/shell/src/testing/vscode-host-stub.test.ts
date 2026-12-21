@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { DESIGN_IQ_EXTENSION_ID } from "../vscode/extension/index.js";
 import { createVsCodeHostStub } from "./vscode-host-stub.js";
 
 describe("createVsCodeHostStub: text documents", () => {
@@ -164,5 +165,61 @@ describe("createVsCodeHostStub: custom editors", () => {
     ]);
     expect(host.vscode.window.activeColorTheme.kind).toBe(2);
     expect(themes).toHaveBeenCalledWith({ kind: 2 });
+  });
+});
+
+describe("createVsCodeHostStub: designIQ", () => {
+  it("installs designIQ, inactive, under its extension id", async () => {
+    const host = createVsCodeHostStub();
+    const extension = host.vscode.extensions?.getExtension(DESIGN_IQ_EXTENSION_ID);
+    expect(extension).toBe(host.designIq?.extension);
+    expect(extension?.isActive).toBe(false);
+    expect(host.vscode.extensions?.getExtension("miragon-gmbh.other")).toBeUndefined();
+    await extension?.activate();
+    expect(host.designIq?.activations).toBe(1);
+  });
+
+  it("passes its options to designIQ, or leaves designIQ out", () => {
+    expect(createVsCodeHostStub({ designIq: { active: true } }).designIq?.extension.isActive).toBe(
+      true,
+    );
+    const without = createVsCodeHostStub({ designIq: false });
+    expect(without.designIq).toBeUndefined();
+    expect(without.vscode.extensions?.getExtension(DESIGN_IQ_EXTENSION_ID)).toBeUndefined();
+  });
+
+  it("opens a document under another scheme, by which designIQ finds its room", async () => {
+    const host = createVsCodeHostStub({ designIq: { active: true } });
+    const live = host.openTextDocument("/maps/a.wmap", "a\n", { scheme: "designiq" });
+    const local = host.openTextDocument("/maps/a.wmap", "b\n");
+    expect(live.uri.scheme).toBe("designiq");
+    expect(String(live.uri)).toBe("designiq:///maps/a.wmap");
+    expect(String(local.uri)).toBe("file:///maps/a.wmap");
+    expect(live.getText()).toBe("a\n");
+    expect(local.getText()).toBe("b\n");
+    const exported = host.designIq?.extension.exports;
+    expect(exported?.v1?.presence(live.uri)).toBeDefined();
+    expect(exported?.v1?.presence(local.uri)).toBeUndefined();
+  });
+
+  it("fires a view state change for focus and for visibility alike", async () => {
+    const host = createVsCodeHostStub();
+    host.vscode.window.registerCustomEditorProvider("modeler.editor", {
+      resolveCustomTextEditor: () => undefined,
+    });
+    const panel = await host.openCustomEditor(
+      "modeler.editor",
+      host.openTextDocument("/a.wmap", "a\n"),
+    );
+    const states: Array<{ visible: boolean; active: boolean }> = [];
+    panel.onDidChangeViewState(() => states.push({ visible: panel.visible, active: panel.active }));
+    panel.setActive(false);
+    panel.setVisible(false);
+    panel.setVisible(true);
+    expect(states).toEqual([
+      { visible: true, active: false },
+      { visible: false, active: false },
+      { visible: true, active: false },
+    ]);
   });
 });

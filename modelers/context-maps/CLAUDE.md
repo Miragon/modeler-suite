@@ -198,8 +198,9 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   `@miragon/modeler-shell/vscode/extension` (sync, echo suppression, minimal line edits, undo
   through the document, "Insert example", the problems pill, a refused edit shown as the document
   again), handing it `withExampleInserted`, the findings of `problems.ts` (with its scanner for a
-  text too deep for jsonc-parser) as `diagnostics.refresh` and `clear`, the export, and an
-  `onDidOpen` that reports the panel to `ActivePanels`. The `.cm.png` editor
+  text too deep for jsonc-parser) as `diagnostics.refresh` and `clear`, the export,
+  `presence: {}` (designIQ's live presence, the shell's API.md) and an `onDidOpen` that reports
+  the panel to `ActivePanels`. The `.cm.png` editor
   (`CmPngEditorProvider.ts`, a binary custom document with its own undo, save and backup) stays
   outside the plumbing (#170), reports to the same `ActivePanels` and speaks the same messages.
   `ActivePanels`, not the registration's `runCommand` and `revealActiveDocument`, which know only

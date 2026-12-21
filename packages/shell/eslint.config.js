@@ -18,7 +18,6 @@ export default sharedPackageEslintConfig(
   }),
   grandfatheredCeilings("src/testing/vscode-electron/keys.ts", { functionLines: 162 }),
   grandfatheredCeilings("src/testing/vscode-electron/reload.ts", { functionLines: 160 }),
-  grandfatheredCeilings("src/testing/vscode-host-stub.ts", { functionLines: 237 }),
+  grandfatheredCeilings("src/testing/vscode-host-stub.ts", { functionLines: 185 }),
   grandfatheredCeilings("src/testing/web-checks.ts", { fileLines: 1078 }),
-  grandfatheredCeilings("src/vscode/extension/modeler-editor.ts", { functionLines: 160 }),
 );

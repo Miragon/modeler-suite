@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { DesignIqStubOptions } from "../../testing/design-iq-stub.js";
 import {
   createVsCodeHostStub,
   type StubTextDocument,
@@ -8,6 +9,8 @@ import {
 } from "../../testing/vscode-host-stub.js";
 import {
   APPEARANCE_MESSAGE_TYPE,
+  PRESENCE_PEERS_MESSAGE_TYPE,
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
   registerModelerEditor,
   type ModelerEditorOptions,
   type ProblemCounts,
@@ -427,6 +430,14 @@ describe("registerModelerEditor: notifications and the modeler's own messages", 
     expect(messagesOf(panel, "exported")).toHaveLength(1);
   });
 
+  it("keeps the page's presence from the modeler: the presence bridge alone takes it", async () => {
+    const seen: string[] = [];
+    const { open } = setup({ onMessage: (message) => void seen.push(message.type) });
+    const { panel } = await open();
+    await panel.receive({ type: "presence.publish", canvas: { selection: ["a"] } });
+    expect(seen).toEqual([]);
+  });
+
   it.each<[string, Partial<ModelerEditorOptions<StubTextDocument>>]>([
     [
       "diagnostics.refresh",
@@ -537,5 +548,144 @@ describe("registerModelerEditor: the focused editor", () => {
     expect(registration.revealActiveDocument()).toBe(a.document.uri);
 
     expect(a.panel.revealed).toEqual([]);
+  });
+});
+
+describe("registerModelerEditor: designIQ's presence", () => {
+  const LIVE_PATH = "/maps/a.wmap";
+  const ROOM = "designiq:///maps/a.wmap";
+  const GRACE = {
+    clientId: 2,
+    user: { name: "Grace", color: "#29408b", colorSlot: 2, kind: "human" as const },
+    canvas: { cursor: { x: 1, y: 2 }, selection: ["a"] },
+  };
+
+  /** An editor on a document of `scheme`; designIQ installed and inactive unless `stub` says so. */
+  async function openWith(
+    options: Partial<ModelerEditorOptions<StubTextDocument>>,
+    { scheme = "designiq", stub }: { scheme?: string; stub?: DesignIqStubOptions | false } = {},
+  ) {
+    const host = createVsCodeHostStub({ designIq: stub });
+    const getExtension = vi.spyOn(host.vscode.extensions!, "getExtension");
+    const registration = registerModelerEditor<StubTextDocument>(
+      host.vscode,
+      { extensionUri: host.extensionUri },
+      { viewType: VIEW_TYPE, title: "Wardley Map", themes: ["light"], ...options },
+    );
+    const document = host.openTextDocument(LIVE_PATH, MAP, { scheme });
+    const panel = await host.openCustomEditor(VIEW_TYPE, document);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { host, registration, document, panel, getExtension };
+  }
+
+  it("takes no handle and looks nothing up without the option", async () => {
+    const { host, panel, getExtension } = await openWith({});
+    await panel.receive({ type: "ready" });
+    expect(getExtension).not.toHaveBeenCalled();
+    expect(host.designIq?.activations).toBe(0);
+    expect(messagesOf(panel, PRESENCE_PEERS_MESSAGE_TYPE)).toEqual([]);
+  });
+
+  it("takes one handle on a designiq: document, and subscribes with the modeler's cursors option", async () => {
+    const selections = await openWith({ presence: {} });
+    expect(selections.host.designIq?.handles.map((handle) => handle.uri)).toEqual([ROOM]);
+    expect(selections.host.designIq?.handles[0]?.subscriptions).toEqual([{}]);
+
+    const board = await openWith({ presence: { cursors: true } });
+    expect(board.host.designIq?.handles[0]?.subscriptions).toEqual([{ cursors: true }]);
+    board.host.designIq?.setPeers(ROOM, [GRACE]);
+    expect(messagesOf(board.panel, PRESENCE_PEERS_MESSAGE_TYPE).at(-1)).toEqual({
+      type: PRESENCE_PEERS_MESSAGE_TYPE,
+      peers: [GRACE],
+    });
+  });
+
+  it("posts the peers after init when the webview is ready", async () => {
+    const { host, panel } = await openWith({ presence: {} });
+    host.designIq?.setPeers(ROOM, [GRACE]);
+    await panel.receive({ type: "ready" });
+    const types = panel.posted.map((message) => (message as { type: string }).type);
+    expect(types.slice(types.indexOf("init"))).toEqual(["init", PRESENCE_PEERS_MESSAGE_TYPE]);
+  });
+
+  it("neither activates designIQ nor takes a handle for a file: document", async () => {
+    const { host, panel } = await openWith({ presence: {} }, { scheme: "file" });
+    expect(host.designIq?.activations).toBe(0);
+    expect(host.designIq?.handles).toEqual([]);
+    await panel.receive({ type: "ready" });
+    expect(messagesOf(panel, PRESENCE_PEERS_MESSAGE_TYPE)).toEqual([]);
+  });
+
+  it.each<[string, DesignIqStubOptions | false]>([
+    ["without designIQ", false],
+    ["with a designIQ that exports nothing", { exports: "nothing" }],
+    ["with a designIQ without v1", { exports: "no-v1" }],
+    ["with a designIQ that fails to activate", { failsToActivate: true }],
+  ])("opens, syncs and shows no peers %s", async (_name, stub) => {
+    const { host, document, panel } = await openWith({ presence: {} }, { stub });
+    await panel.receive({ type: "ready" });
+    await panel.receive({ type: PRESENCE_PUBLISH_MESSAGE_TYPE, canvas: { selection: ["a"] } });
+    await panel.receive({ type: "edit", text: "title B\n" });
+    expect(messagesOf(panel, "init")).toEqual([{ type: "init", text: MAP }]);
+    expect(document.getText()).toBe("title B\n");
+    expect(messagesOf(panel, PRESENCE_PEERS_MESSAGE_TYPE)).toEqual([]);
+    expect(host.listenerErrors).toEqual([]);
+  });
+
+  it("writes nothing into the document and its history for any presence message", async () => {
+    const { host, document, panel } = await openWith({ presence: { cursors: true } });
+    await panel.receive({ type: "ready" });
+    host.designIq?.setPeers(ROOM, [GRACE]);
+    await panel.receive({
+      type: PRESENCE_PUBLISH_MESSAGE_TYPE,
+      canvas: { selection: ["a"], cursor: { x: 1, y: 2 } },
+    });
+    await panel.receive({ type: PRESENCE_PUBLISH_MESSAGE_TYPE, canvas: null });
+    await panel.receive({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [GRACE] });
+
+    expect(host.appliedEdits).toEqual([]);
+    expect(host.undo(document)).toBe(false);
+    expect(document.getText()).toBe(MAP);
+    expect(updatesOf(panel)).toEqual([]);
+    expect(messagesOf(panel, "init")).toHaveLength(1);
+    expect(host.designIq?.handles[0]?.published).toEqual([
+      null,
+      { selection: ["a"], cursor: { x: 1, y: 2 } },
+      null,
+    ]);
+  });
+
+  it("withdraws when hidden, publishes again when revealed, and keeps it through a focus change", async () => {
+    const { host, registration, document, panel } = await openWith({ presence: {} });
+    await panel.receive({ type: PRESENCE_PUBLISH_MESSAGE_TYPE, canvas: { selection: ["a"] } });
+    panel.setActive(false);
+    panel.setVisible(false);
+    host.designIq?.setPeers(ROOM, [GRACE]);
+    expect(registration.revealActiveDocument()).toBe(document.uri);
+    expect(host.designIq?.handles[0]?.published).toEqual([
+      null,
+      { selection: ["a"] },
+      null,
+      { selection: ["a"] },
+    ]);
+    expect(messagesOf(panel, PRESENCE_PEERS_MESSAGE_TYPE).at(-1)).toMatchObject({
+      peers: [{ clientId: 2 }],
+    });
+  });
+
+  it("disposes the handle with the editor", async () => {
+    const { host, panel } = await openWith({ presence: {} });
+    panel.dispose();
+    expect(host.designIq?.handles[0]?.disposed).toBe(true);
+  });
+
+  it("asks an active designIQ again about a file: document when its editor shows again", async () => {
+    const { host, panel } = await openWith({ presence: {} }, { scheme: "file" });
+    await host.designIq?.extension.activate();
+    panel.setActive(false);
+    panel.setVisible(false);
+    panel.setVisible(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(host.designIq?.asked).toEqual(["file:///maps/a.wmap"]);
   });
 });

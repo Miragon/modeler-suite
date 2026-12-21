@@ -12,5 +12,6 @@ export const DIAGRAM_EDITOR_OPTIONS = {
   viewType: DIAGRAM_VIEW_TYPE,
   title: "Team Topologies Diagram",
   themes: TEAM_TOPOLOGIES_THEMES,
+  presence: {},
   insertExample: withExampleInserted,
 } satisfies ModelerEditorOptions;

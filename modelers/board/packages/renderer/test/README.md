@@ -134,7 +134,8 @@ the modeler's `CLAUDE.md`.
   on `.board-toolbar` and `display: none` on its Zoom group (the toolbar starts at the margin,
   the Zoom group has no box, the Done control keeps its size and its place, the toolbar's top
   and bottom edge are where they were); the arrows derived from `host.references`; the
-  presence layer (a peer's cursor, name, colour and outline; this person's pointer and
+  presence layer (a peer's cursor, name, colour and outline; a peer without a pointer named
+  above its first outlined node, the same size at every zoom; this person's pointer and
   selection published, the cursor taken back inside an armed editor, null when the board
   goes).
 - `images.browser.test.tsx`: the image port as a host fills it. A `store` that returns at once

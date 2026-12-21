@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeCanvas, FakeEventBus, FrameQueue } from "../../test/support/diagram-js.js";
 import { cleanup, installFakes, setContainerSize } from "../../test/support/dom.js";
+import type { PresenceCanvas, PresencePeer, PresenceSurface } from "../core/index.js";
 import { orcaEditorHost } from "../orca/webview/index.js";
 import { installOrcaEditorStub, type OrcaStubWindow } from "../testing/orca-stub.js";
 import { vsCodeEditorHost, type VsCodeEditorApi } from "../vscode/webview/index.js";
@@ -10,6 +11,7 @@ import {
   type IdeEditorContext,
   type IdeEditorDefinition,
   type IdeEditorHost,
+  type IdeElementsSurface,
   type IdeModelerOptions,
 } from "./index.js";
 
@@ -25,9 +27,18 @@ interface FakeModeler {
   onContentChanged(listener: () => void): void;
   contentBounds(): { x: number; y: number; width: number; height: number };
   userEdit(text: string): void;
+  readonly bus: FakeEventBus;
+  elements?: IdeElementsSurface | undefined;
 }
 
-function fakeModeler(options: IdeModelerOptions): FakeModeler {
+/** What a test adds to the fake modeler: diagram-js services, and a step of every import. */
+interface FakeModelerExtras {
+  services?: Record<string, unknown>;
+  elements?: IdeElementsSurface | undefined;
+  onImport?(text: string): void;
+}
+
+function fakeModeler(options: IdeModelerOptions, extras: FakeModelerExtras = {}): FakeModeler {
   const bus = new FakeEventBus();
   const canvas = new FakeCanvas(bus);
   const listeners: Array<() => void> = [];
@@ -36,14 +47,18 @@ function fakeModeler(options: IdeModelerOptions): FakeModeler {
     eventBus: bus,
     elementRegistry: { get: () => undefined },
     modelerShell: { attachShell: () => () => undefined },
+    ...extras.services,
   };
   const modeler: FakeModeler = {
     diagram: { container: canvas.container, get: <T>(name: string) => services[name] as T },
     options,
     locks: [],
     text: "",
+    bus,
+    elements: extras.elements,
     async importText(text) {
       if (text.includes("broken")) throw new Error("not importable");
+      extras.onImport?.(text);
       modeler.text = text;
     },
     exportText: () => modeler.text,
@@ -62,14 +77,14 @@ type TestDefinition = IdeEditorDefinition<FakeModeler> & {
   lastContext?: IdeEditorContext<FakeModeler>;
 };
 
-function definition(): TestDefinition {
+function definition(extras?: FakeModelerExtras): TestDefinition {
   const created: FakeModeler[] = [];
   const board: TestDefinition = {
     created,
     name: "Test board",
     themes: ["light"],
     createModeler(options) {
-      const modeler = fakeModeler(options);
+      const modeler = fakeModeler(options, extras);
       created.push(modeler);
       return modeler;
     },
@@ -291,5 +306,165 @@ describe("mountIdeEditor in Orca", () => {
     expect(document.documentElement.getAttribute("data-cd-theme")).toBe("dark");
     orca.setColorScheme("light");
     expect(document.documentElement.getAttribute("data-cd-theme")).toBe("light");
+  });
+});
+
+describe("mountIdeEditor: presence", () => {
+  interface Shape {
+    id: string;
+  }
+
+  /**
+   * A diagram whose elements carry a canvas id and a document id: an element created on the canvas
+   * keeps its canvas id until the next import, which registers it under the document's id.
+   */
+  function presenceDiagram() {
+    const registered = new Map<string, Shape>();
+    const documentIdOf = new Map<string, string>();
+    let selected: Shape[] = [];
+    const listeners = new Set<(ids: string[]) => void>();
+    const surfaceIds = (): string[] => selected.map(({ id }) => documentIdOf.get(id) ?? id);
+    const selection = {
+      get: () => [...selected],
+      select(shapes: Shape[] | null) {
+        selected = shapes ?? [];
+        for (const listener of listeners) listener(surfaceIds());
+      },
+    };
+    const elements: IdeElementsSurface = {
+      selection: surfaceIds,
+      onSelection(listener) {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+    const register = (canvasId: string, documentId = canvasId): Shape => {
+      const shape = { id: canvasId };
+      registered.set(canvasId, shape);
+      if (documentId !== canvasId) documentIdOf.set(canvasId, documentId);
+      return shape;
+    };
+    const extras: FakeModelerExtras = {
+      services: { selection, elementRegistry: { get: (id: string) => registered.get(id) } },
+      elements,
+      onImport(text) {
+        selection.select(null);
+        registered.clear();
+        documentIdOf.clear();
+        for (const id of text.split(/\s+/).filter(Boolean)) register(id);
+      },
+    };
+    return { extras, selection, register, registered };
+  }
+
+  function presenceHost() {
+    const published: Array<PresenceCanvas | null> = [];
+    const presence: PresenceSurface = {
+      setLocal: (canvas) => void published.push(canvas),
+      onRemote(listener: (peers: PresencePeer[]) => void) {
+        listener([]);
+        return () => undefined;
+      },
+    };
+    const posted: Array<Record<string, unknown>> = [];
+    const api: VsCodeEditorApi = {
+      postMessage: (message) => void posted.push(message as Record<string, unknown>),
+      getState: () => undefined,
+      setState: () => undefined,
+    };
+    return { host: { ...vsCodeEditorHost({}, api), presence }, published, posted };
+  }
+
+  async function mounted(picture?: () => { data: string }) {
+    const diagram = presenceDiagram();
+    const { host, published, posted } = presenceHost();
+    const board = definition(diagram.extras);
+    const exports = picture
+      ? { ...board.exports, png: { ...board.exports.png!, picture: true, produce: picture } }
+      : board.exports;
+    appRoot();
+    const editor = mountIdeEditor(host, { ...board, exports });
+    window.postMessage({ type: "init", text: "a b\n" }, "*");
+    await editor.ready;
+    const [modeler] = board.created as [FakeModeler];
+    return { ...diagram, board, editor, modeler, published, posted };
+  }
+
+  it("publishes no empty selection while an import clears and reselects", async () => {
+    const { selection, registered, editor, published } = await mounted();
+    selection.select([registered.get("a")!]);
+    const before = published.length;
+    expect(published.at(-1)).toEqual({ selection: ["a"] });
+
+    window.postMessage({ type: "update", text: "a b c\n" }, "*");
+    await vi.waitFor(async () => {
+      await (await editor.document).imported();
+      expect(registered.has("c")).toBe(true);
+    });
+    expect(selection.get().map(({ id }) => id)).toEqual(["a"]);
+    expect(published).toHaveLength(before);
+  });
+
+  it("reselects by the document's ids an element that had a canvas id before the import", async () => {
+    const { selection, register, registered, editor, published } = await mounted();
+    selection.select([register("shape_7", "c")]);
+    expect(published.at(-1)).toEqual({ selection: ["c"] });
+    const before = published.length;
+
+    window.postMessage({ type: "update", text: "a b c\n" }, "*");
+    await vi.waitFor(async () => {
+      await (await editor.document).imported();
+      expect(registered.has("c")).toBe(true);
+    });
+    expect(selection.get().map(({ id }) => id)).toEqual(["c"]);
+    expect(published).toHaveLength(before);
+  });
+
+  it("publishes the selection an import leaves when it differs", async () => {
+    const { selection, registered, editor, published } = await mounted();
+    selection.select([registered.get("a")!, registered.get("b")!]);
+    const before = published.length;
+
+    window.postMessage({ type: "update", text: "b c\n" }, "*");
+    await vi.waitFor(async () => {
+      await (await editor.document).imported();
+      expect(registered.has("c")).toBe(true);
+    });
+    expect(published.slice(before)).toEqual([{ selection: ["b"] }]);
+  });
+
+  it("publishes nothing for a picture export, which hides the selection while it runs", async () => {
+    const hidden: string[][] = [];
+    const { selection, registered, published, posted } = await mounted(() => {
+      hidden.push(selection.get().map(({ id }) => id));
+      return { data: "picture" };
+    });
+    selection.select([registered.get("b")!]);
+    const before = published.length;
+
+    window.postMessage({ type: "command", name: "exportPng" }, "*");
+    await vi.waitFor(() => expect(posted.at(-1)).toMatchObject({ type: "export" }));
+    expect(hidden).toEqual([[]]);
+    expect(selection.get().map(({ id }) => id)).toEqual(["b"]);
+    expect(published).toHaveLength(before);
+  });
+
+  it("reselects a picture export's selection by canvas ids, which a renamed element's document id may name another", async () => {
+    const { selection, register, registered, posted } = await mounted(() => ({ data: "picture" }));
+    const renamed = register("b_old", "b");
+    selection.select([renamed]);
+
+    window.postMessage({ type: "command", name: "exportPng" }, "*");
+    await vi.waitFor(() => expect(posted.at(-1)).toMatchObject({ type: "export" }));
+    expect(registered.get("b")).toBeDefined();
+    expect(selection.get().map(({ id }) => id)).toEqual(["b_old"]);
+  });
+
+  it("leaves the room and removes the peers' layer with the diagram", async () => {
+    const { modeler, published } = await mounted();
+    expect(modeler.diagram.container.querySelector(".cd-shell-presence")).not.toBeNull();
+    modeler.bus.fire("diagram.destroy");
+    expect(published.at(-1)).toBeNull();
+    expect(document.querySelector(".cd-shell-presence")).toBeNull();
   });
 });

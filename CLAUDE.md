@@ -241,7 +241,9 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
   mode-independent tokens (radii, shadows, motion). The one fixed value is guide §8's fill
   of a primary and a destructive button: `--cd-blau` (hover `--cd-blau-link`) and `--cd-danger`,
   with `--cd-weiss` text in both modes, as the dialogs of Wardley Maps, Team Topologies, Context
-  Maps and C4 use it. The canvas draws light, exports stay light.
+  Maps and C4 use it. Beside it, the name chip of a designIQ peer (the shell's presence overlay
+  and the board's presence layer) sets `--cd-weiss` text on the peer's own colour, which designIQ
+  tunes for white text, as designIQ draws it. The canvas draws light, exports stay light.
 - The official notation colours of Team Topologies (`notation.ts` in its `schema-model`) stay as
   they are, for fidelity to the official templates. Its strokes below 3:1 on the canvas ground are
   an accepted exception, recorded in guide §10.6 since release 1.22.0; the modeler's
