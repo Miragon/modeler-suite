@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { platformKeys } from "./launch.js";
 import type { ReduceMotionSetting } from "./motion.js";
-import { checkReload, type ReloadCheckOptions, type ReloadSession } from "./reload.js";
+import { ReloadCheck, type ReloadCheckOptions, type ReloadSession } from "./reload.js";
 import type { CanvasFacts, ViewFacts } from "./webview.js";
 
 const ORIGINAL: CanvasFacts = { shapes: 3, connections: 1, positions: ["0,0", "100,0", "200,0"] };
@@ -133,11 +133,11 @@ function fakeVsCode(options: FakeOptions = {}) {
   return { session, keys, written, pressed, dirty: () => edited && !saved };
 }
 
-describe("checkReload", () => {
+describe("ReloadCheck.run", () => {
   it("sees the reload bring back the saved edit, the view and the legend under reduced motion", async () => {
     const vscode = fakeVsCode();
 
-    const { result, failures } = await checkReload(vscode.session, OPTIONS);
+    const { result, failures } = await ReloadCheck.run(vscode.session, OPTIONS);
 
     expect(failures).toEqual([]);
     expect(result).toEqual({
@@ -155,7 +155,10 @@ describe("checkReload", () => {
   });
 
   it("leaves the legend out for a modeler without one", async () => {
-    const { result, failures } = await checkReload(fakeVsCode({ noLegend: true }).session, OPTIONS);
+    const { result, failures } = await ReloadCheck.run(
+      fakeVsCode({ noLegend: true }).session,
+      OPTIONS,
+    );
 
     expect(failures).toEqual([]);
     expect(result.before).toEqual({ zoom: 84, dirty: false });
@@ -163,7 +166,7 @@ describe("checkReload", () => {
   });
 
   it("leaves the legend out, and says so, for a legend without a menu entry", async () => {
-    const { result, failures } = await checkReload(
+    const { result, failures } = await ReloadCheck.run(
       fakeVsCode({ legendWithoutMenuEntry: true }).session,
       OPTIONS,
     );
@@ -178,7 +181,10 @@ describe("checkReload", () => {
   });
 
   it("fails a first fit that wins over the stored view", async () => {
-    const { failures } = await checkReload(fakeVsCode({ fitsAfterReload: true }).session, OPTIONS);
+    const { failures } = await ReloadCheck.run(
+      fakeVsCode({ fitsAfterReload: true }).session,
+      OPTIONS,
+    );
 
     expect(failures).toEqual([
       "the reload did not restore the view: zoom 84% at -30, -20 before, zoom 62% at 0, 0 after, the fit: the stored view has to win over the first fit",
@@ -186,13 +192,16 @@ describe("checkReload", () => {
   });
 
   it("fails a legend that is not as it was stored", async () => {
-    const { failures } = await checkReload(fakeVsCode({ forgetsLegend: true }).session, OPTIONS);
+    const { failures } = await ReloadCheck.run(
+      fakeVsCode({ forgetsLegend: true }).session,
+      OPTIONS,
+    );
 
     expect(failures).toEqual(["the legend is closed after the reload, it was open before"]);
   });
 
   it("fails a webview that shows the fixture of the start instead of the saved document", async () => {
-    const { failures } = await checkReload(
+    const { failures } = await ReloadCheck.run(
       fakeVsCode({ showsStartFixture: true }).session,
       OPTIONS,
     );
@@ -203,7 +212,7 @@ describe("checkReload", () => {
   });
 
   it("fails a document VS Code calls changed after the reload", async () => {
-    const { failures, result } = await checkReload(
+    const { failures, result } = await ReloadCheck.run(
       fakeVsCode({ dirtyAfterReload: true }).session,
       OPTIONS,
     );
@@ -215,7 +224,7 @@ describe("checkReload", () => {
   });
 
   it("fails a document VS Code calls changed a moment after the reload showed the canvas", async () => {
-    const { failures, result } = await checkReload(
+    const { failures, result } = await ReloadCheck.run(
       fakeVsCode({ dirtyLateAfterReloadMs: 10 }).session,
       { ...OPTIONS, graceMs: 40 },
     );
@@ -227,13 +236,16 @@ describe("checkReload", () => {
   });
 
   it("names a save that left the redone edit unsaved", async () => {
-    const { failures } = await checkReload(fakeVsCode({ saveDoesNothing: true }).session, OPTIONS);
+    const { failures } = await ReloadCheck.run(
+      fakeVsCode({ saveDoesNothing: true }).session,
+      OPTIONS,
+    );
 
     expect(failures).toEqual(["Control+s left the redone edit unsaved before the reload"]);
   });
 
   it("fails a webview that starts without reduced motion", async () => {
-    const { result, failures } = await checkReload(
+    const { result, failures } = await ReloadCheck.run(
       fakeVsCode({ startsWithMotion: true }).session,
       OPTIONS,
     );
@@ -247,18 +259,22 @@ describe("checkReload", () => {
 
   it("ends with the reload's own failure, and with one when nothing was reloaded", async () => {
     expect(
-      (await checkReload(fakeVsCode({ reloadFails: "the menu never came back" }).session, OPTIONS))
-        .failures,
+      (
+        await ReloadCheck.run(
+          fakeVsCode({ reloadFails: "the menu never came back" }).session,
+          OPTIONS,
+        )
+      ).failures,
     ).toEqual(["the menu never came back"]);
     expect(
-      (await checkReload(fakeVsCode({ keepsWebview: true }).session, OPTIONS)).failures,
+      (await ReloadCheck.run(fakeVsCode({ keepsWebview: true }).session, OPTIONS)).failures,
     ).toEqual([
       "Developer: Reload Window left the webview's document as it was, so it restored nothing",
     ]);
   });
 
   it("names a redo that brought nothing back, which leaves the reload no saved edit", async () => {
-    const { failures, result } = await checkReload(
+    const { failures, result } = await ReloadCheck.run(
       fakeVsCode({ redoDoesNothing: true }).session,
       OPTIONS,
     );

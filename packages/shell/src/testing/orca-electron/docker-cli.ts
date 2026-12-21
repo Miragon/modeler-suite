@@ -4,7 +4,7 @@ import {
   ORCA_SMOKE_DOCKER_USAGE,
   parseOrcaSmokeDockerArguments,
   runOrcaSmokeInDocker,
-} from "./docker.js";
+} from "./orca-docker.js";
 
 try {
   const parsed = parseOrcaSmokeDockerArguments(process.argv.slice(2));

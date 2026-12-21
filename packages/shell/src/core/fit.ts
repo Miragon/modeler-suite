@@ -27,8 +27,8 @@ export function fitViewbox(
   const hasHeight = bounds.height > 0;
   if (!hasWidth && !hasHeight) return undefined;
 
-  const horizontal = freeExtent(container.width, insets.left, insets.right);
-  const vertical = freeExtent(container.height, insets.top, insets.bottom);
+  const horizontal = new FreeAxis(container.width, insets.left, insets.right);
+  const vertical = new FreeAxis(container.height, insets.top, insets.bottom);
   const contentWidth = hasWidth ? bounds.width : 0;
   const contentHeight = hasHeight ? bounds.height : 0;
   const scale = Math.min(
@@ -46,13 +46,18 @@ export function fitViewbox(
   return Object.values(box).every(Number.isFinite) && scale > 0 ? box : undefined;
 }
 
-function freeExtent(
-  total: number,
-  before: number,
-  after: number,
-): { start: number; extent: number } {
-  const extent = total - before - after;
-  return extent > 0 ? { start: before, extent } : { start: 0, extent: total };
+/**
+ * The free part of a container axis that the insets leave, the whole axis when they leave none.
+ */
+class FreeAxis {
+  readonly start: number;
+  readonly extent: number;
+
+  constructor(total: number, before: number, after: number) {
+    const extent = total - before - after;
+    this.start = extent > 0 ? before : 0;
+    this.extent = extent > 0 ? extent : total;
+  }
 }
 
 /**
@@ -63,8 +68,8 @@ function freeExtent(
  */
 export function freeRectCenter(container: Size, insets: Insets): Point | undefined {
   if (!(container.width > 0 && container.height > 0)) return undefined;
-  const horizontal = freeExtent(container.width, insets.left, insets.right);
-  const vertical = freeExtent(container.height, insets.top, insets.bottom);
+  const horizontal = new FreeAxis(container.width, insets.left, insets.right);
+  const vertical = new FreeAxis(container.height, insets.top, insets.bottom);
   return {
     x: horizontal.start + horizontal.extent / 2,
     y: vertical.start + vertical.extent / 2,
@@ -179,32 +184,34 @@ export function interpolateViewbox(
 
 /** `--cd-ease`, `cubic-bezier(0.4, 0, 0.2, 1)`, as a function of time 0…1. */
 export function easeStandard(progress: number): number {
-  return STANDARD_EASING(progress);
+  return STANDARD_EASING.at(progress);
 }
 
-const STANDARD_EASING = cubicBezier(0.4, 0, 0.2, 1);
+/**
+ * A CSS `cubic-bezier(x1, y1, x2, y2)` timing function (`x1`, `x2` within 0…1, so x(t) is monotone).
+ */
+class CubicBezier {
+  readonly #curveX: CubicPolynomial;
+  readonly #curveY: CubicPolynomial;
 
-/** A CSS `cubic-bezier(x1, y1, x2, y2)` timing function (`x1`, `x2` within 0…1, so x(t) is monotone). */
-function cubicBezier(x1: number, y1: number, x2: number, y2: number): (progress: number) => number {
-  const polynomial = (first: number, second: number) => {
-    const c = 3 * first;
-    const b = 3 * (second - first) - c;
-    const a = 1 - c - b;
-    return {
-      at: (t: number): number => ((a * t + b) * t + c) * t,
-      slope: (t: number): number => (3 * a * t + 2 * b) * t + c,
-    };
-  };
-  const curveX = polynomial(x1, x2);
-  const curveY = polynomial(y1, y2);
-  const precision = 1e-7;
+  constructor(x1: number, y1: number, x2: number, y2: number) {
+    this.#curveX = new CubicPolynomial(x1, x2);
+    this.#curveY = new CubicPolynomial(y1, y2);
+  }
 
-  const parameterFor = (x: number): number => {
+  /** The eased value at time `progress` (0…1). */
+  at(progress: number): number {
+    if (!(progress > 0)) return 0;
+    if (progress >= 1) return 1;
+    return this.#curveY.at(this.#parameterFor(progress));
+  }
+
+  #parameterFor(x: number): number {
     let t = x;
     for (let iteration = 0; iteration < 8; iteration++) {
-      const error = curveX.at(t) - x;
-      if (Math.abs(error) < precision) return t;
-      const slope = curveX.slope(t);
+      const error = this.#curveX.at(t) - x;
+      if (Math.abs(error) < CubicBezier.#precision) return t;
+      const slope = this.#curveX.slope(t);
       if (Math.abs(slope) < 1e-6) break;
       t -= error / slope;
       if (t < 0 || t > 1) break;
@@ -214,18 +221,39 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): (progress:
     let high = 1;
     t = x;
     for (let iteration = 0; iteration < 60; iteration++) {
-      const value = curveX.at(t);
-      if (Math.abs(value - x) < precision) break;
+      const value = this.#curveX.at(t);
+      if (Math.abs(value - x) < CubicBezier.#precision) break;
       if (value < x) low = t;
       else high = t;
       t = (low + high) / 2;
     }
     return t;
-  };
+  }
 
-  return (progress) => {
-    if (!(progress > 0)) return 0;
-    if (progress >= 1) return 1;
-    return curveY.at(parameterFor(progress));
-  };
+  static readonly #precision = 1e-7;
 }
+
+/**
+ * One coordinate of a cubic Bézier from (0, 0) to (1, 1) with the control values `first` and `second`.
+ */
+class CubicPolynomial {
+  readonly #a: number;
+  readonly #b: number;
+  readonly #c: number;
+
+  constructor(first: number, second: number) {
+    this.#c = 3 * first;
+    this.#b = 3 * (second - first) - this.#c;
+    this.#a = 1 - this.#c - this.#b;
+  }
+
+  at(t: number): number {
+    return ((this.#a * t + this.#b) * t + this.#c) * t;
+  }
+
+  slope(t: number): number {
+    return (3 * this.#a * t + 2 * this.#b) * t + this.#c;
+  }
+}
+
+const STANDARD_EASING = new CubicBezier(0.4, 0, 0.2, 1);

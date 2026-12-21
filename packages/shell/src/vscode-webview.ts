@@ -1,2 +1,34 @@
 // "@miragon/modeler-shell/vscode/webview": the webview side.
-export * from "./vscode/webview/index.js";
+export {
+  APPEARANCE_MESSAGE_TYPE,
+  applyAppearance,
+  connectAppearance,
+  connectDocumentSync,
+  connectReducedMotion,
+  ExportedBlob,
+  isAppearanceMessage,
+  isTypedMessage,
+  mountVsCodeShell,
+  SHELL_STATE_KEY,
+  ShellStateStore,
+  vsCodeEditorHost,
+} from "./vscode/webview/index.js";
+export type {
+  AppearanceListenerOptions,
+  AppearanceMessage,
+  DocumentHostMessage,
+  DocumentImportContext,
+  DocumentSync,
+  DocumentSyncApi,
+  DocumentSyncOptions,
+  DocumentWebviewMessage,
+  PersistableView,
+  PersistViewOptions,
+  ProblemCounts,
+  ShellWebviewState,
+  TypedMessage,
+  VsCodeEditorApi,
+  VsCodeEditorHostOptions,
+  VsCodeShellOptions,
+  WebviewStateApi,
+} from "./vscode/webview/index.js";

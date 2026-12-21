@@ -52,10 +52,14 @@ export interface StubTextEdit {
 }
 
 class StubWorkspaceEdit implements WorkspaceEditLike {
-  readonly edits: StubTextEdit[] = [];
+  readonly #edits: StubTextEdit[] = [];
+
+  get edits(): readonly StubTextEdit[] {
+    return this.#edits;
+  }
 
   replace(uri: UriLike, range: RangeLike, text: string): void {
-    this.edits.push({ uri, range, text });
+    this.#edits.push({ uri, range, text });
   }
 }
 
@@ -165,259 +169,358 @@ export interface VsCodeHostStub {
   setColorThemeKind(kind: number): void;
 }
 
-function offsetOf(lines: readonly string[], eol: EndOfLine, position: PositionLike): number {
-  let offset = 0;
-  for (let line = 0; line < position.line; line++)
-    offset += (lines[line] ?? "").length + eol.length;
-  return offset + position.character;
+/**
+ * Offsets and line breaks of a stub document's text, in the line break the document keeps.
+ */
+class StubText {
+  readonly #eol: EndOfLine;
+
+  constructor(eol: EndOfLine) {
+    this.#eol = eol;
+  }
+
+  /** `text` with `edit` applied. */
+  edited(text: string, edit: StubTextEdit): string {
+    const lines = text.split(/\r\n|\n/);
+    const start = this.#offsetOf(lines, edit.range.start);
+    const end = this.#offsetOf(lines, edit.range.end);
+    return text.slice(0, start) + this.withLineBreak(edit.text) + text.slice(end);
+  }
+
+  /** Inserted text takes the document's line break, as in VS Code. */
+  withLineBreak(text: string): string {
+    return text.replace(/\r\n|\n/g, this.#eol);
+  }
+
+  #offsetOf(lines: readonly string[], position: PositionLike): number {
+    let offset = 0;
+    for (let line = 0; line < position.line; line++)
+      offset += (lines[line] ?? "").length + this.#eol.length;
+    return offset + position.character;
+  }
 }
 
-/** Inserted text takes the document's line break, as in VS Code. */
-function withLineBreak(text: string, eol: EndOfLine): string {
-  return text.replace(/\r\n|\n/g, eol);
-}
+type ViewStateChange = {
+  readonly webviewPanel: { readonly visible: boolean; readonly active: boolean };
+};
 
-/** A fake `vscode` for the document plumbing, in Node or in a test page. */
-export function createVsCodeHostStub(): VsCodeHostStub {
-  const listenerErrors: unknown[] = [];
-  const reportListenerError = (error: unknown): void => {
-    listenerErrors.push(error);
-    console.error("@miragon/modeler-shell VS Code host stub: an event listener threw", error);
-  };
-  const documents = new Map<string, DocumentState>();
-  const providers = new Map<string, CustomTextEditorProviderLike>();
-  const documentChanged = new Emitter<TextDocumentChangeEventLike>(reportListenerError);
-  const themeChanged = new Emitter<ColorThemeLike>(reportListenerError);
-  const configurationChanged = new Emitter<{ affectsConfiguration(section: string): boolean }>(
-    reportListenerError,
-  );
-  const appliedEdits: StubTextEdit[] = [];
-  const executedCommands: Array<{ command: string; args: readonly unknown[] }> = [];
-  const notifications: Array<{ severity: "info" | "error"; message: string }> = [];
-  let held: Array<() => void> | undefined;
-  let colorThemeKind = 1;
+/**
+ * A custom editor's webview panel, as VS Code hands it to the provider.
+ */
+class StubPanel implements StubWebviewPanel {
+  readonly webview: WebviewLike;
+  readonly #posted: unknown[] = [];
+  readonly #revealed: { viewColumn: number | undefined; preserveFocus: boolean }[] = [];
+  readonly #received: Emitter<unknown>;
+  readonly #viewStateChanged: Emitter<ViewStateChange>;
+  readonly #disposed: Emitter<void>;
+  readonly onDidChangeViewState: Emitter<ViewStateChange>["event"];
+  readonly onDidDispose: Emitter<void>["event"];
+  #active: boolean;
+  #visible = true;
+  #isDisposed = false;
 
-  function stateOf(uri: UriLike): DocumentState | undefined {
-    return documents.get(uri.toString());
-  }
-
-  function setText(state: DocumentState, text: string, change: unknown): void {
-    state.text = text;
-    documentChanged.fire({ document: state.document, contentChanges: [change] });
-  }
-
-  function applyNow(edit: StubWorkspaceEdit): boolean {
-    const states = edit.edits.map((each) => stateOf(each.uri));
-    if (states.some((state) => !state || state.document.readOnly)) return false;
-    edit.edits.forEach((each, index) => {
-      const state = states[index]!;
-      const { eol } = state.document;
-      const lines = state.text.split(/\r\n|\n/);
-      const start = offsetOf(lines, eol, each.range.start);
-      const end = offsetOf(lines, eol, each.range.end);
-      const before = state.text;
-      const after = before.slice(0, start) + withLineBreak(each.text, eol) + before.slice(end);
-      state.undoStack.push(before);
-      state.redoStack.length = 0;
-      appliedEdits.push(each);
-      setText(state, after, { range: each.range, text: each.text });
-    });
-    return true;
-  }
-
-  const vscode: VsCodeEditorLike = {
-    window: {
-      get activeColorTheme() {
-        return { kind: colorThemeKind };
-      },
-      onDidChangeActiveColorTheme: themeChanged.event,
-      registerCustomEditorProvider(
-        viewType: string,
-        provider: CustomTextEditorProviderLike,
-        _options?: CustomEditorRegistrationOptions,
-      ) {
-        providers.set(viewType, provider);
-        return {
-          dispose: () => {
-            if (providers.get(viewType) === provider) providers.delete(viewType);
-          },
-        };
-      },
-      showInformationMessage(message: string) {
-        notifications.push({ severity: "info", message });
-        return Promise.resolve(undefined);
-      },
-      showErrorMessage(message: string) {
-        notifications.push({ severity: "error", message });
-        return Promise.resolve(undefined);
-      },
-    },
-    workspace: {
-      getConfiguration: () => ({ get: () => undefined }),
-      onDidChangeConfiguration: configurationChanged.event,
-      onDidChangeTextDocument: documentChanged.event,
-      applyEdit(edit: WorkspaceEditLike) {
-        if (!(edit instanceof StubWorkspaceEdit)) {
-          return Promise.reject(
-            new Error("The edit was not built with this stub's WorkspaceEdit."),
-          );
-        }
-        if (!held) return Promise.resolve(applyNow(edit));
-        const queue = held;
-        return new Promise<boolean>((resolve) => queue.push(() => resolve(applyNow(edit))));
-      },
-    },
-    commands: {
-      executeCommand(command: string, ...args: unknown[]) {
-        executedCommands.push({ command, args });
-        return Promise.resolve(undefined);
-      },
-    },
-    Uri: {
-      joinPath: (base: UriLike, ...segments: string[]) =>
-        new StubUri(base.scheme, [base.path.replace(/\/$/, ""), ...segments].join("/")),
-    },
-    Range: StubRange,
-    WorkspaceEdit: StubWorkspaceEdit,
-  };
-
-  function createPanel(active: boolean, deliver: ((message: unknown) => void) | undefined) {
-    const posted: unknown[] = [];
-    const received = new Emitter<unknown>(reportListenerError);
-    const viewStateChanged = new Emitter<{
-      readonly webviewPanel: { readonly visible: boolean; readonly active: boolean };
-    }>(reportListenerError);
-    const disposed = new Emitter<void>(reportListenerError);
-    let isDisposed = false;
-    const webview: WebviewLike = {
+  constructor(
+    active: boolean,
+    deliver: ((message: unknown) => void) | undefined,
+    reportListenerError: (error: unknown) => void,
+  ) {
+    this.#active = active;
+    this.#received = new Emitter<unknown>(reportListenerError);
+    this.#viewStateChanged = new Emitter<ViewStateChange>(reportListenerError);
+    this.#disposed = new Emitter<void>(reportListenerError);
+    this.onDidChangeViewState = this.#viewStateChanged.event;
+    this.onDidDispose = this.#disposed.event;
+    const posted = this.#posted;
+    const isDisposed = () => this.#isDisposed;
+    this.webview = {
       options: {},
       html: "",
       cspSource: "vscode-webview://stub",
       asWebviewUri: (uri) => new StubUri("vscode-webview", uri.path),
       postMessage(message) {
-        if (isDisposed) return Promise.resolve(false);
+        if (isDisposed()) return Promise.resolve(false);
         posted.push(message);
         deliver?.(message);
         return Promise.resolve(true);
       },
-      onDidReceiveMessage: received.event,
+      onDidReceiveMessage: this.#received.event,
     };
-    const revealed: { viewColumn: number | undefined; preserveFocus: boolean }[] = [];
-    const panel: StubWebviewPanel = {
-      webview,
-      active,
-      visible: true,
-      posted,
-      revealed,
-      onDidChangeViewState: viewStateChanged.event,
-      onDidDispose: disposed.event,
-      async receive(message) {
-        await Promise.all(received.fire(message));
+  }
+
+  get active(): boolean {
+    return this.#active;
+  }
+
+  get visible(): boolean {
+    return this.#visible;
+  }
+
+  get posted(): readonly unknown[] {
+    return this.#posted;
+  }
+
+  get revealed(): StubWebviewPanel["revealed"] {
+    return this.#revealed;
+  }
+
+  async receive(message: unknown): Promise<void> {
+    await Promise.all(this.#received.fire(message));
+  }
+
+  setActive(next: boolean): void {
+    this.#active = next;
+    this.#viewStateChanged.fire({ webviewPanel: this });
+  }
+
+  setVisible(next: boolean): void {
+    this.#visible = next;
+    this.#viewStateChanged.fire({ webviewPanel: this });
+  }
+
+  reveal(viewColumn?: number, preserveFocus = false): void {
+    if (this.#isDisposed) return;
+    this.#revealed.push({ viewColumn, preserveFocus });
+    const active = this.#active || !preserveFocus;
+    if (this.#visible && this.#active === active) return;
+    this.#visible = true;
+    this.#active = active;
+    this.#viewStateChanged.fire({ webviewPanel: this });
+  }
+
+  dispose(): void {
+    if (this.#isDisposed) return;
+    this.#isDisposed = true;
+    this.#disposed.fire();
+  }
+}
+
+/**
+ * The fake extension host: its documents, custom editors, edits and what the extension did.
+ */
+class StubHost implements VsCodeHostStub {
+  readonly vscode: VsCodeEditorLike;
+  readonly extensionUri: UriLike = new StubUri("file", "/extension");
+  readonly #listenerErrors: unknown[] = [];
+  readonly #documents = new Map<string, DocumentState>();
+  readonly #providers = new Map<string, CustomTextEditorProviderLike>();
+  readonly #documentChanged: Emitter<TextDocumentChangeEventLike>;
+  readonly #themeChanged: Emitter<ColorThemeLike>;
+  readonly #appliedEdits: StubTextEdit[] = [];
+  readonly #executedCommands: Array<{ command: string; args: readonly unknown[] }> = [];
+  readonly #notifications: Array<{ severity: "info" | "error"; message: string }> = [];
+  #held: Array<() => void> | undefined;
+  #colorThemeKind = 1;
+
+  constructor() {
+    this.#documentChanged = new Emitter(this.#reportListenerError);
+    this.#themeChanged = new Emitter(this.#reportListenerError);
+    this.vscode = this.#namespace();
+  }
+
+  get appliedEdits(): readonly StubTextEdit[] {
+    return this.#appliedEdits;
+  }
+
+  get executedCommands(): VsCodeHostStub["executedCommands"] {
+    return this.#executedCommands;
+  }
+
+  get notifications(): VsCodeHostStub["notifications"] {
+    return this.#notifications;
+  }
+
+  get listenerErrors(): readonly unknown[] {
+    return this.#listenerErrors;
+  }
+
+  openTextDocument(
+    path: string,
+    text: string,
+    options: { eol?: EndOfLine | undefined } = {},
+  ): StubTextDocument {
+    const eol: EndOfLine = options.eol ?? (/\r\n/.exec(text) ? "\r\n" : "\n");
+    const uri = new StubUri("file", path);
+    const lines = (): string[] => state.text.split(/\r\n|\n/);
+    const document: StubTextDocument = {
+      uri,
+      eol,
+      readOnly: false,
+      get lineCount() {
+        return lines().length;
       },
-      setActive(next) {
-        (panel as { active: boolean }).active = next;
-        viewStateChanged.fire({ webviewPanel: panel });
+      lineAt(line) {
+        const lineText = lines()[line];
+        if (lineText === undefined) throw new Error(`Illegal value for \`line\`: ${line}`);
+        return { text: lineText };
       },
-      setVisible(next) {
-        (panel as { visible: boolean }).visible = next;
-        viewStateChanged.fire({ webviewPanel: panel });
-      },
-      reveal(viewColumn, preserveFocus = false) {
-        if (isDisposed) return;
-        revealed.push({ viewColumn, preserveFocus });
-        const active = panel.active || !preserveFocus;
-        if (panel.visible && panel.active === active) return;
-        (panel as { visible: boolean }).visible = true;
-        (panel as { active: boolean }).active = active;
-        viewStateChanged.fire({ webviewPanel: panel });
-      },
-      dispose() {
-        if (isDisposed) return;
-        isDisposed = true;
-        disposed.fire();
-      },
+      getText: () => state.text,
     };
+    const state: DocumentState = {
+      document,
+      text: new StubText(eol).withLineBreak(text),
+      undoStack: [],
+      redoStack: [],
+    };
+    this.#documents.set(uri.toString(), state);
+    return document;
+  }
+
+  async openCustomEditor(
+    viewType: string,
+    document: StubTextDocument,
+    options: OpenCustomEditorOptions = {},
+  ): Promise<StubWebviewPanel> {
+    const provider = this.#providers.get(viewType);
+    if (!provider) throw new Error(`No custom editor is registered for ${viewType}.`);
+    const panel = new StubPanel(options.active ?? true, options.deliver, this.#reportListenerError);
+    await provider.resolveCustomTextEditor(document, panel, {});
     return panel;
   }
 
-  return {
-    vscode,
-    extensionUri: new StubUri("file", "/extension"),
-    openTextDocument(path, text, options = {}) {
-      const eol: EndOfLine = options.eol ?? (/\r\n/.exec(text) ? "\r\n" : "\n");
-      const uri = new StubUri("file", path);
-      const lines = (): string[] => state.text.split(/\r\n|\n/);
-      const document: StubTextDocument = {
-        uri,
-        eol,
-        readOnly: false,
-        get lineCount() {
-          return lines().length;
-        },
-        lineAt(line) {
-          const lineText = lines()[line];
-          if (lineText === undefined) throw new Error(`Illegal value for \`line\`: ${line}`);
-          return { text: lineText };
-        },
-        getText: () => state.text,
-      };
-      const state: DocumentState = {
-        document,
-        text: withLineBreak(text, eol),
-        undoStack: [],
-        redoStack: [],
-      };
-      documents.set(uri.toString(), state);
-      return document;
-    },
-    async openCustomEditor(viewType, document, options = {}) {
-      const provider = providers.get(viewType);
-      if (!provider) throw new Error(`No custom editor is registered for ${viewType}.`);
-      const panel = createPanel(options.active ?? true, options.deliver);
-      await provider.resolveCustomTextEditor(document, panel, {});
-      return panel;
-    },
-    replaceText(document, text) {
-      const state = stateOf(document.uri);
-      if (!state) throw new Error(`${document.uri.toString()} is not open.`);
-      state.undoStack.push(state.text);
-      state.redoStack.length = 0;
-      setText(state, withLineBreak(text, document.eol), { text });
-    },
-    undo(document) {
-      const state = stateOf(document.uri);
-      const before = state?.undoStack.pop();
-      if (!state || before === undefined) return false;
-      state.redoStack.push(state.text);
-      setText(state, before, { undo: true });
-      return true;
-    },
-    redo(document) {
-      const state = stateOf(document.uri);
-      const after = state?.redoStack.pop();
-      if (!state || after === undefined) return false;
-      state.undoStack.push(state.text);
-      setText(state, after, { redo: true });
-      return true;
-    },
-    save(document) {
-      documentChanged.fire({ document, contentChanges: [] });
-    },
-    holdEdits() {
-      const queue: Array<() => void> = [];
-      held = queue;
-      return () => {
-        if (held === queue) held = undefined;
-        for (const apply of queue.splice(0)) apply();
-      };
-    },
-    appliedEdits,
-    executedCommands,
-    notifications,
-    listenerErrors,
-    setColorThemeKind(kind) {
-      colorThemeKind = kind;
-      themeChanged.fire({ kind });
-    },
+  replaceText(document: StubTextDocument, text: string): void {
+    const state = this.#stateOf(document.uri);
+    if (!state) throw new Error(`${document.uri.toString()} is not open.`);
+    state.undoStack.push(state.text);
+    state.redoStack.length = 0;
+    this.#setText(state, new StubText(document.eol).withLineBreak(text), { text });
+  }
+
+  undo(document: StubTextDocument): boolean {
+    const state = this.#stateOf(document.uri);
+    const before = state?.undoStack.pop();
+    if (!state || before === undefined) return false;
+    state.redoStack.push(state.text);
+    this.#setText(state, before, { undo: true });
+    return true;
+  }
+
+  redo(document: StubTextDocument): boolean {
+    const state = this.#stateOf(document.uri);
+    const after = state?.redoStack.pop();
+    if (!state || after === undefined) return false;
+    state.undoStack.push(state.text);
+    this.#setText(state, after, { redo: true });
+    return true;
+  }
+
+  save(document: StubTextDocument): void {
+    this.#documentChanged.fire({ document, contentChanges: [] });
+  }
+
+  holdEdits(): () => void {
+    const queue: Array<() => void> = [];
+    this.#held = queue;
+    return () => {
+      if (this.#held === queue) this.#held = undefined;
+      for (const apply of queue.splice(0)) apply();
+    };
+  }
+
+  setColorThemeKind(kind: number): void {
+    this.#colorThemeKind = kind;
+    this.#themeChanged.fire({ kind });
+  }
+
+  readonly #reportListenerError = (error: unknown): void => {
+    this.#listenerErrors.push(error);
+    console.error("@miragon/modeler-shell VS Code host stub: an event listener threw", error);
   };
+
+  #stateOf(uri: UriLike): DocumentState | undefined {
+    return this.#documents.get(uri.toString());
+  }
+
+  #setText(state: DocumentState, text: string, change: unknown): void {
+    state.text = text;
+    this.#documentChanged.fire({ document: state.document, contentChanges: [change] });
+  }
+
+  #applyNow(edit: StubWorkspaceEdit): boolean {
+    const states = edit.edits.map((each) => this.#stateOf(each.uri));
+    if (states.some((state) => !state || state.document.readOnly)) return false;
+    edit.edits.forEach((each, index) => {
+      const state = states[index]!;
+      const before = state.text;
+      const after = new StubText(state.document.eol).edited(before, each);
+      state.undoStack.push(before);
+      state.redoStack.length = 0;
+      this.#appliedEdits.push(each);
+      this.#setText(state, after, { range: each.range, text: each.text });
+    });
+    return true;
+  }
+
+  #applyEdit(edit: WorkspaceEditLike): Promise<boolean> {
+    if (!(edit instanceof StubWorkspaceEdit)) {
+      return Promise.reject(new Error("The edit was not built with this stub's WorkspaceEdit."));
+    }
+    if (!this.#held) return Promise.resolve(this.#applyNow(edit));
+    const queue = this.#held;
+    return new Promise<boolean>((resolve) => queue.push(() => resolve(this.#applyNow(edit))));
+  }
+
+  #registerCustomEditorProvider(
+    viewType: string,
+    provider: CustomTextEditorProviderLike,
+  ): DisposableLike {
+    const providers = this.#providers;
+    providers.set(viewType, provider);
+    return {
+      dispose: () => {
+        if (providers.get(viewType) === provider) providers.delete(viewType);
+      },
+    };
+  }
+
+  #namespace(): VsCodeEditorLike {
+    const activeColorTheme = (): ColorThemeLike => ({ kind: this.#colorThemeKind });
+    const configurationChanged = new Emitter<{ affectsConfiguration(section: string): boolean }>(
+      this.#reportListenerError,
+    );
+    return {
+      window: {
+        get activeColorTheme() {
+          return activeColorTheme();
+        },
+        onDidChangeActiveColorTheme: this.#themeChanged.event,
+        registerCustomEditorProvider: (
+          viewType: string,
+          provider: CustomTextEditorProviderLike,
+          _options?: CustomEditorRegistrationOptions,
+        ) => this.#registerCustomEditorProvider(viewType, provider),
+        showInformationMessage: (message: string) => {
+          this.#notifications.push({ severity: "info", message });
+          return Promise.resolve(undefined);
+        },
+        showErrorMessage: (message: string) => {
+          this.#notifications.push({ severity: "error", message });
+          return Promise.resolve(undefined);
+        },
+      },
+      workspace: {
+        getConfiguration: () => ({ get: () => undefined }),
+        onDidChangeConfiguration: configurationChanged.event,
+        onDidChangeTextDocument: this.#documentChanged.event,
+        applyEdit: (edit: WorkspaceEditLike) => this.#applyEdit(edit),
+      },
+      commands: {
+        executeCommand: (command: string, ...args: unknown[]) => {
+          this.#executedCommands.push({ command, args });
+          return Promise.resolve(undefined);
+        },
+      },
+      Uri: {
+        joinPath: (base: UriLike, ...segments: string[]) =>
+          new StubUri(base.scheme, [base.path.replace(/\/$/, ""), ...segments].join("/")),
+      },
+      Range: StubRange,
+      WorkspaceEdit: StubWorkspaceEdit,
+    };
+  }
+}
+
+/** A fake `vscode` for the document plumbing, in Node or in a test page. */
+export function createVsCodeHostStub(): VsCodeHostStub {
+  return new StubHost();
 }

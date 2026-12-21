@@ -1,23 +1,24 @@
-export type { AppearanceListenerOptions } from "./appearance.js";
-export { applyAppearance, connectAppearance, connectReducedMotion } from "./appearance.js";
-export type { VsCodeShellOptions } from "./mount.js";
-export { mountVsCodeShell } from "./mount.js";
+export type { AppearanceListenerOptions } from "./vscode-appearance.js";
+export { applyAppearance, connectAppearance, connectReducedMotion } from "./vscode-appearance.js";
+export type { VsCodeShellOptions } from "./vscode-mount.js";
+export { mountVsCodeShell } from "./vscode-mount.js";
 export type {
   PersistViewOptions,
   PersistableView,
   ShellWebviewState,
   WebviewStateApi,
 } from "./state.js";
-export { SHELL_STATE_KEY, persistView, readShellState, writeShellState } from "./state.js";
+export { SHELL_STATE_KEY, ShellStateStore } from "./state.js";
 export type {
   DocumentImportContext,
   DocumentSync,
   DocumentSyncApi,
   DocumentSyncOptions,
-} from "./document-sync.js";
-export { connectDocumentSync } from "./document-sync.js";
+} from "./vscode-document-sync.js";
+export { connectDocumentSync } from "./vscode-document-sync.js";
 export type { VsCodeEditorApi, VsCodeEditorHostOptions } from "./editor-host.js";
 export { vsCodeEditorHost } from "./editor-host.js";
+export { ExportedBlob } from "./exported-blob.js";
 export type {
   AppearanceMessage,
   DocumentHostMessage,
@@ -25,9 +26,4 @@ export type {
   ProblemCounts,
   TypedMessage,
 } from "../protocol.js";
-export {
-  APPEARANCE_MESSAGE_TYPE,
-  appearanceMessage,
-  isAppearanceMessage,
-  isTypedMessage,
-} from "../protocol.js";
+export { APPEARANCE_MESSAGE_TYPE, isAppearanceMessage, isTypedMessage } from "../protocol.js";

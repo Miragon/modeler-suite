@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { platformKeys } from "./launch.js";
 import {
-  checkMotion,
-  workbenchMotionOf,
-  writeWorkbenchSetting,
+  MotionCheck,
   type MotionCheckOptions,
   type MotionSession,
   type ReduceMotionSetting,
@@ -98,11 +96,11 @@ function fakeVsCode(options: FakeOptions = {}) {
   return { session, written, pressed, keys };
 }
 
-describe("checkMotion", () => {
+describe("MotionCheck.run", () => {
   it("sees the setting reach the webview, a fit that jumps under it and one that glides without", async () => {
     const vscode = fakeVsCode();
 
-    const { result, failures } = await checkMotion(vscode.session, OPTIONS);
+    const { result, failures } = await MotionCheck.run(vscode.session, OPTIONS);
 
     expect(failures).toEqual([]);
     expect(result).toEqual({ reducedFitViews: 2, enabledFitViews: GLIDE_FRAMES + 1 });
@@ -116,7 +114,7 @@ describe("checkMotion", () => {
   });
 
   it("fails a fit that glides under reduced motion", async () => {
-    const { result, failures } = await checkMotion(
+    const { result, failures } = await MotionCheck.run(
       fakeVsCode({ glidesWhenReduced: true }).session,
       OPTIONS,
     );
@@ -128,18 +126,20 @@ describe("checkMotion", () => {
   });
 
   it("names a webview that does not mirror the setting, and one whose mirror stays", async () => {
-    expect((await checkMotion(fakeVsCode({ noMirror: true }).session, OPTIONS)).failures).toEqual([
+    expect(
+      (await MotionCheck.run(fakeVsCode({ noMirror: true }).session, OPTIONS)).failures,
+    ).toEqual([
       "with workbench.reduceMotion \"on\", the webview's <html> has no cd-shell-reduce-motion, the shell's mirror of vscode-reduce-motion",
     ]);
     expect(
-      (await checkMotion(fakeVsCode({ mirrorSticks: true }).session, OPTIONS)).failures,
+      (await MotionCheck.run(fakeVsCode({ mirrorSticks: true }).session, OPTIONS)).failures,
     ).toEqual([
       "with workbench.reduceMotion \"off\", the webview's <html> still has cd-shell-reduce-motion, the shell's mirror of vscode-reduce-motion",
     ]);
   });
 
   it("names VS Code's webview when its body never gets the class", async () => {
-    const { result, failures } = await checkMotion(
+    const { result, failures } = await MotionCheck.run(
       fakeVsCode({ noBodyClass: true }).session,
       OPTIONS,
     );
@@ -154,7 +154,7 @@ describe("checkMotion", () => {
   it("fails when VS Code never applies the setting, and skips the fit it would have checked", async () => {
     const vscode = fakeVsCode({ ignoresSetting: "on" });
 
-    const { result, failures } = await checkMotion(vscode.session, OPTIONS);
+    const { result, failures } = await MotionCheck.run(vscode.session, OPTIONS);
 
     expect(failures).toEqual([
       'VS Code did not apply workbench.reduceMotion "on": .monaco-workbench never showed reduced motion',
@@ -164,7 +164,10 @@ describe("checkMotion", () => {
   });
 
   it("says so when the zoom keys left nothing for the fit to do", async () => {
-    const { failures } = await checkMotion(fakeVsCode({ zoomKeysIgnored: true }).session, OPTIONS);
+    const { failures } = await MotionCheck.run(
+      fakeVsCode({ zoomKeysIgnored: true }).session,
+      OPTIONS,
+    );
 
     expect(failures).toEqual([
       "under reduced motion, Control+Equal and Control+Minus left the zoom as it was, so Shift+Digit1 had nothing to fit",
@@ -174,7 +177,7 @@ describe("checkMotion", () => {
   it("ends at once when the canvas takes no focus", async () => {
     const vscode = fakeVsCode({ canvasRefusesFocus: true });
 
-    expect((await checkMotion(vscode.session, OPTIONS)).failures).toEqual([
+    expect((await MotionCheck.run(vscode.session, OPTIONS)).failures).toEqual([
       "the canvas <svg> did not take the focus",
     ]);
     expect(vscode.written).toEqual([]);
@@ -183,18 +186,22 @@ describe("checkMotion", () => {
 
 describe("workbenchMotionOf", () => {
   it("reads both spellings of VS Code's classes", () => {
-    expect(workbenchMotionOf(["monaco-workbench", "reduce-motion"])).toBe("reduced");
-    expect(workbenchMotionOf(["monaco-workbench", "enable-motion"])).toBe("enabled");
-    expect(workbenchMotionOf(["monaco-workbench", "monaco-reduce-motion"])).toBe("reduced");
-    expect(workbenchMotionOf(["monaco-workbench", "monaco-enable-motion"])).toBe("enabled");
-    expect(workbenchMotionOf(["monaco-workbench"])).toBeUndefined();
+    expect(MotionCheck.workbenchMotionOf(["monaco-workbench", "reduce-motion"])).toBe("reduced");
+    expect(MotionCheck.workbenchMotionOf(["monaco-workbench", "enable-motion"])).toBe("enabled");
+    expect(MotionCheck.workbenchMotionOf(["monaco-workbench", "monaco-reduce-motion"])).toBe(
+      "reduced",
+    );
+    expect(MotionCheck.workbenchMotionOf(["monaco-workbench", "monaco-enable-motion"])).toBe(
+      "enabled",
+    );
+    expect(MotionCheck.workbenchMotionOf(["monaco-workbench"])).toBeUndefined();
   });
 });
 
 describe("writeWorkbenchSetting", () => {
   it("writes again when VS Code missed a write, until the workbench shows it", async () => {
     let writes = 0;
-    const outcome = await writeWorkbenchSetting({
+    const outcome = await MotionCheck.writeWorkbenchSetting({
       write: async () => {
         writes += 1;
       },
@@ -208,7 +215,7 @@ describe("writeWorkbenchSetting", () => {
   });
 
   it("gives up after the timeout", async () => {
-    const outcome = await writeWorkbenchSetting({
+    const outcome = await MotionCheck.writeWorkbenchSetting({
       write: async () => undefined,
       applied: async () => false,
       timeoutMs: 50,

@@ -3,7 +3,7 @@ import {
   ariaKeyShortcutsFromLabel,
   type ShellMessages,
 } from "../../core/index.js";
-import { createElement } from "../element.js";
+import { ElementFactory } from "../element.js";
 import type { EmptyStateOptions, FileMenuAction } from "../types.js";
 
 export interface EmptyStateContext {
@@ -23,7 +23,7 @@ export interface EmptyStateContext {
   onLeave(): void;
 }
 
-export interface EmptyStateController {
+interface EmptyStateController {
   /** The `<section data-chrome="empty-state">`. */
   readonly element: HTMLElement;
   isShown(): boolean;
@@ -40,16 +40,8 @@ const KOMET_SIZE = "64";
 const CONTINUES_PRERENDERED_ATTRIBUTE = "data-continues-prerendered";
 
 /**
- * Takes the static start screen of index.html (`webStartMarkup`, its script included) out of the
- * page; whether there was one. The web host owns its document, so the page holds at most this one.
- */
-function removePrerenderedStart(ownerDocument: Document): boolean {
-  const prerendered = [...ownerDocument.querySelectorAll(`[${PRERENDERED_ATTRIBUTE}]`)];
-  for (const element of prerendered) element.remove();
-  return prerendered.length > 0;
-}
-
-/**
+ * The web app's start screen without a document.
+ *
  * `<section class="cd-shell-empty-state" data-chrome="empty-state" aria-labelledby>` (guide §8):
  * centred in the container, `min(400px, 100cqw − 24px)` wide, glass, `shadow-2`, radius `lg`,
  * padding `32px 40px`, content centred with 16px gaps: `<img src=komet width=64 height=64
@@ -62,68 +54,101 @@ function removePrerenderedStart(ownerDocument: Document): boolean {
  * `setShown(true)`. It takes the place of the static start screen of index.html, if the page has
  * one, and continues it without its rise-in.
  */
-export function createEmptyState(context: EmptyStateContext): EmptyStateController {
-  const { ownerDocument, messages, options, dropHint, open, titleId, onLeave } = context;
+export class WebEmptyState implements EmptyStateController {
+  readonly element: HTMLElement;
+  readonly #context: EmptyStateContext;
+  readonly #elements: ElementFactory;
+  readonly #newDiagram: HTMLButtonElement;
 
-  const button = (
-    variant: "primary" | "ghost",
-    label: string,
-    run: () => void,
-  ): HTMLButtonElement => {
-    const element = createElement(
-      ownerDocument,
+  constructor(context: EmptyStateContext) {
+    const { ownerDocument, messages, options, titleId } = context;
+    this.#context = context;
+    this.#elements = new ElementFactory(ownerDocument);
+    const elements = this.#elements;
+    const onShowExample = options.onShowExample;
+    this.#newDiagram = this.#button("primary", messages.newDiagram, () => options.onNewDiagram());
+    this.element = elements.create(
+      "section",
+      { class: "cd-shell-empty-state", "data-chrome": "empty-state", "aria-labelledby": titleId },
+      // Dragging the mark would start an image drag that some browsers carry as a file.
+      elements.create("img", {
+        class: "cd-shell-empty-state-mark",
+        src: options.komet,
+        width: KOMET_SIZE,
+        height: KOMET_SIZE,
+        alt: "",
+        draggable: "false",
+      }),
+      elements.create("h1", { class: "cd-shell-empty-state-title", id: titleId }, options.title),
+      elements.create("p", { class: "cd-shell-empty-state-text" }, options.text),
+      elements.create(
+        "div",
+        { class: "cd-shell-empty-state-actions" },
+        this.#newDiagram,
+        onShowExample && this.#button("ghost", messages.showExample, () => onShowExample()),
+      ),
+      this.#hintParagraph(),
+    );
+    this.element.hidden = true;
+    // The static card was there at the first paint: this one continues it instead of rising in again.
+    if (WebEmptyState.#removePrerenderedStart(ownerDocument)) {
+      this.element.setAttribute(CONTINUES_PRERENDERED_ATTRIBUTE, "");
+    }
+  }
+
+  isShown(): boolean {
+    return !this.element.hidden;
+  }
+
+  setShown(shown: boolean): void {
+    this.element.hidden = !shown;
+    // Once the card goes, the next start screen rises in as usual.
+    if (!shown) this.element.removeAttribute(CONTINUES_PRERENDERED_ATTRIBUTE);
+  }
+
+  focus(): void {
+    this.#newDiagram.focus({ preventScroll: true });
+  }
+
+  destroy(): void {
+    this.element.remove();
+  }
+
+  /**
+   * Takes the static start screen of index.html (`webStartMarkup`, its script included) out of the
+   * page; whether there was one. The web host owns its document, so the page holds at most this one.
+   */
+  static #removePrerenderedStart(ownerDocument: Document): boolean {
+    const prerendered = [...ownerDocument.querySelectorAll(`[${PRERENDERED_ATTRIBUTE}]`)];
+    for (const element of prerendered) element.remove();
+    return prerendered.length > 0;
+  }
+
+  #button(variant: "primary" | "ghost", label: string, run: () => void): HTMLButtonElement {
+    const element = this.#elements.create(
       "button",
       { type: "button", class: "cd-shell-button", "data-variant": variant },
       label,
     );
     element.addEventListener("click", () => {
-      onLeave();
+      this.#context.onLeave();
       run();
     });
     return element;
-  };
+  }
 
-  const onShowExample = options.onShowExample;
-  const newDiagram = button("primary", messages.newDiagram, () => options.onNewDiagram());
-  const element = createElement(
-    ownerDocument,
-    "section",
-    { class: "cd-shell-empty-state", "data-chrome": "empty-state", "aria-labelledby": titleId },
-    // Dragging the mark would start an image drag that some browsers carry as a file.
-    createElement(ownerDocument, "img", {
-      class: "cd-shell-empty-state-mark",
-      src: options.komet,
-      width: KOMET_SIZE,
-      height: KOMET_SIZE,
-      alt: "",
-      draggable: "false",
-    }),
-    createElement(
-      ownerDocument,
-      "h1",
-      { class: "cd-shell-empty-state-title", id: titleId },
-      options.title,
-    ),
-    createElement(ownerDocument, "p", { class: "cd-shell-empty-state-text" }, options.text),
-    createElement(
-      ownerDocument,
-      "div",
-      { class: "cd-shell-empty-state-actions" },
-      newDiagram,
-      onShowExample && button("ghost", messages.showExample, () => onShowExample()),
-    ),
-    hintParagraph(),
-  );
-
-  function hintParagraph(): HTMLElement | undefined {
+  #hintParagraph(): HTMLElement | undefined {
+    const { messages, dropHint, open } = this.#context;
+    const elements = this.#elements;
     const hasDropHint = dropHint !== undefined && dropHint !== "";
     if (!hasDropHint && !open) return undefined;
-    const paragraph = createElement(ownerDocument, "p", { class: "cd-shell-empty-state-hint" });
+    const paragraph = elements.create("p", {
+      class: "cd-shell-empty-state-hint",
+    });
     if (hasDropHint) paragraph.append(dropHint);
     if (!open) return paragraph;
     const shortcut = open.shortcut?.trim();
-    const link = createElement(
-      ownerDocument,
+    const link = elements.create(
       "button",
       {
         type: "button",
@@ -135,24 +160,14 @@ export function createEmptyState(context: EmptyStateContext): EmptyStateControll
     );
     link.addEventListener("click", () => open.onSelect());
     if (hasDropHint) {
-      paragraph.append(
-        " ",
-        createElement(ownerDocument, "span", { "aria-hidden": "true" }, "·"),
-        " ",
-      );
+      paragraph.append(" ", elements.create("span", { "aria-hidden": "true" }, "·"), " ");
     }
     // The link and its chip wrap as one: a chip alone on a line names no action.
-    const openItem = createElement(
-      ownerDocument,
-      "span",
-      { class: "cd-shell-empty-state-open-item" },
-      link,
-    );
+    const openItem = elements.create("span", { class: "cd-shell-empty-state-open-item" }, link);
     if (shortcut) {
       openItem.append(
         " ",
-        createElement(
-          ownerDocument,
+        elements.create(
           "kbd",
           { class: "cd-shell-empty-state-key", "aria-hidden": "true" },
           shortcut,
@@ -162,25 +177,4 @@ export function createEmptyState(context: EmptyStateContext): EmptyStateControll
     paragraph.append(openItem);
     return paragraph;
   }
-  element.hidden = true;
-  // The static card was there at the first paint: this one continues it instead of rising in again.
-  if (removePrerenderedStart(ownerDocument)) {
-    element.setAttribute(CONTINUES_PRERENDERED_ATTRIBUTE, "");
-  }
-
-  return {
-    element,
-    isShown: () => !element.hidden,
-    setShown(shown) {
-      element.hidden = !shown;
-      // Once the card goes, the next start screen rises in as usual.
-      if (!shown) element.removeAttribute(CONTINUES_PRERENDERED_ATTRIBUTE);
-    },
-    focus() {
-      newDiagram.focus({ preventScroll: true });
-    },
-    destroy() {
-      element.remove();
-    },
-  };
 }

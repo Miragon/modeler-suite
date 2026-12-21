@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  closedProblems,
-  dialogRingProblems,
-  forcedDialogProblems,
-  shortcutsDialogProblems,
-  trapProblems,
-  viewRowProblems,
   type ChromeTooltip,
+  OpenDialog,
+  ShortcutsDialogCheck,
+  DialogFocus,
 } from "./dialog-checks.js";
 import type {
   DialogChipFacts,
@@ -129,15 +126,15 @@ function withDialog(change: (dialog: Dialog) => void): ShellDialogFacts {
 
 const NORMAL = { tooltips: TOOLTIPS, highContrast: false };
 
-describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
+describe("ShortcutsDialogCheck.problems (guide §5.4, §5.6, §8)", () => {
   it("passes the dialog of the guide", () => {
-    expect(shortcutsDialogProblems(facts(), NORMAL)).toEqual([]);
+    expect(new ShortcutsDialogCheck(facts()).problems(NORMAL)).toEqual([]);
   });
 
   it("fails when no shell dialog opened", () => {
-    expect(shortcutsDialogProblems({ ...facts(), open: 0, dialog: null }, NORMAL)).toEqual([
-      expect.stringMatching(/opened no dialog\.cd-shell-dialog/),
-    ]);
+    expect(
+      new ShortcutsDialogCheck({ ...facts(), open: 0, dialog: null }).problems(NORMAL),
+    ).toEqual([expect.stringMatching(/opened no dialog\.cd-shell-dialog/)]);
   });
 
   it("fails a dialog outside the top layer and a focus left outside", () => {
@@ -149,7 +146,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
       inDialog: false,
       onMenuTrigger: true,
     };
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(/focus is on button\.cd-shell-menu-trigger, outside the dialog/),
       expect.stringMatching(/not modal; it opens with showModal\(\)/),
     ]);
@@ -159,7 +156,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
     const changed = withDialog((dialog) => {
       dialog.backdrop.filter = "blur(3px)";
     });
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(/backdrop filters "blur\(3px\)", expected blur\(3px\) grayscale\(1\)/),
     ]);
   });
@@ -172,7 +169,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
       dialog.boxShadow = "none";
       dialog.box = { left: 340, top: 150, width: 600, height: 600 };
     });
-    const problems = shortcutsDialogProblems(changed, NORMAL);
+    const problems = new ShortcutsDialogCheck(changed).problems(NORMAL);
     expect(problems).toEqual([
       expect.stringMatching(/panel is rgb\(250, 250, 250\), expected --cd-ui-flaeche-hoch/),
       expect.stringMatching(
@@ -190,7 +187,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
     const changed = withDialog((dialog) => {
       dialog.box = { left: 360, top: 0, width: 560, height: 900 };
     });
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(
         /900px high in a 900px high shell root and a 900px high window, expected at most 868px: 100% - 32px/,
       ),
@@ -203,14 +200,14 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
       dialog.shown = { left: 700, top: 100, right: 1180, bottom: 500 };
       dialog.box = { left: 716, top: 116, width: 448, height: 368 };
     });
-    expect(shortcutsDialogProblems(embedded, NORMAL)).toEqual([]);
+    expect(new ShortcutsDialogCheck(embedded).problems(NORMAL)).toEqual([]);
 
     const byWindow = withDialog((dialog) => {
       dialog.container = { width: 480, height: 400 };
       dialog.shown = { left: 700, top: 100, right: 1180, bottom: 500 };
       dialog.box = { left: 360, top: 100, width: 560, height: 700 };
     });
-    expect(shortcutsDialogProblems(byWindow, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(byWindow).problems(NORMAL)).toEqual([
       expect.stringMatching(
         /560px wide in a 480px wide shell root and a 1280px wide window, expected 448px: .* \(guide §5\.1, §8\)/,
       ),
@@ -227,8 +224,12 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         dialog.box = { left: 360, width: 560, ...box };
       });
 
-    expect(shortcutsDialogProblems(tallContainer({ top: 16, height: 668 }), NORMAL)).toEqual([]);
-    expect(shortcutsDialogProblems(tallContainer({ top: -379, height: 1458 }), NORMAL)).toEqual([
+    expect(
+      new ShortcutsDialogCheck(tallContainer({ top: 16, height: 668 })).problems(NORMAL),
+    ).toEqual([]);
+    expect(
+      new ShortcutsDialogCheck(tallContainer({ top: -379, height: 1458 })).problems(NORMAL),
+    ).toEqual([
       expect.stringMatching(
         /1458px high in a 1600px high shell root and a 700px high window, expected at most 668px/,
       ),
@@ -240,7 +241,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
       dialog.shown = { left: 0, top: 0, right: 400, bottom: 900 };
       dialog.box = { left: -80, top: 250, width: 560, height: 400 };
     });
-    expect(shortcutsDialogProblems(wide, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(wide).problems(NORMAL)).toEqual([
       expect.stringMatching(
         /560px wide in a 800px wide shell root and a 400px wide window, expected 368px/,
       ),
@@ -255,7 +256,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         dialog.shown = offset;
         dialog.box = { left: 640, top: 250, width: 560, height: 400 };
       });
-      expect(shortcutsDialogProblems(over, NORMAL)).toEqual([]);
+      expect(new ShortcutsDialogCheck(over).problems(NORMAL)).toEqual([]);
     });
 
     it("fails a dialog in the window's centre where the container has room for it", () => {
@@ -263,7 +264,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         dialog.shown = { left: 400, top: 100, right: 1280, bottom: 800 };
         dialog.box = { left: 360, top: 250, width: 560, height: 400 };
       });
-      expect(shortcutsDialogProblems(inWindow, NORMAL)).toEqual([
+      expect(new ShortcutsDialogCheck(inWindow).problems(NORMAL)).toEqual([
         expect.stringMatching(
           /centred at 640, 450, expected the centre of the part of the shell root that shows, which has room for it with 16px around it \(840, 450\)/,
         ),
@@ -275,7 +276,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         dialog.shown = offset;
         dialog.box = { left: 640, top: 290, width: 560, height: 400 };
       });
-      expect(shortcutsDialogProblems(low, NORMAL)).toEqual([
+      expect(new ShortcutsDialogCheck(low).problems(NORMAL)).toEqual([
         expect.stringMatching(/centred at 920, 490, expected the centre .* \(920, 450\)/),
       ]);
     });
@@ -286,13 +287,13 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         dialog.shown = small;
         dialog.box = { left: 360, top: 250, width: 560, height: 400 };
       });
-      expect(shortcutsDialogProblems(inWindow, NORMAL)).toEqual([]);
+      expect(new ShortcutsDialogCheck(inWindow).problems(NORMAL)).toEqual([]);
 
       const overContainer = withDialog((dialog) => {
         dialog.shown = small;
         dialog.box = { left: 620, top: 100, width: 560, height: 400 };
       });
-      expect(shortcutsDialogProblems(overContainer, NORMAL)).toEqual([
+      expect(new ShortcutsDialogCheck(overContainer).problems(NORMAL)).toEqual([
         expect.stringMatching(
           /centred at 900, 300, expected the centre of the window, the part of the shell root that shows having no room for it with 16px around it \(640, 450\)/,
         ),
@@ -305,21 +306,21 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
           dialog.shown = { left: 100, top: 100, right: 100 + width, bottom: 100 + height };
           dialog.box = { left: 360, top: 250, width: 560, height: 400 };
         });
-      expect(shortcutsDialogProblems(tight(592, 432), NORMAL)).toEqual([
+      expect(new ShortcutsDialogCheck(tight(592, 432)).problems(NORMAL)).toEqual([
         expect.stringMatching(/expected the centre of the part of the shell root that shows/),
       ]);
-      expect(shortcutsDialogProblems(tight(591, 431), NORMAL)).toEqual([
+      expect(new ShortcutsDialogCheck(tight(591, 431)).problems(NORMAL)).toEqual([
         expect.stringMatching(/expected the centre of the part of the shell root that shows/),
       ]);
-      expect(shortcutsDialogProblems(tight(590, 432), NORMAL)).toEqual([]);
-      expect(shortcutsDialogProblems(tight(592, 430), NORMAL)).toEqual([]);
+      expect(new ShortcutsDialogCheck(tight(590, 432)).problems(NORMAL)).toEqual([]);
+      expect(new ShortcutsDialogCheck(tight(592, 430)).problems(NORMAL)).toEqual([]);
     });
 
     it("expects the window's centre where nothing of the container shows", () => {
       const nothing = withDialog((dialog) => {
         dialog.shown = null;
       });
-      expect(shortcutsDialogProblems(nothing, NORMAL)).toEqual([]);
+      expect(new ShortcutsDialogCheck(nothing).problems(NORMAL)).toEqual([]);
     });
   });
 
@@ -329,7 +330,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
       dialog.bodyPadding = "16px";
       dialog.title = { fontSize: "16px", fontWeight: "700" };
     });
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(/title is 16px\/700, expected 21px\/600/),
       expect.stringMatching(/header's padding is 16px, expected 16px 16px 8px 24px/),
       expect.stringMatching(/body's padding is 16px, expected 8px 24px 24px/),
@@ -346,7 +347,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         background: "rgb(1, 2, 3)",
       };
     });
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(/Close has no accessible name/),
       expect.stringMatching(/Close is 24 × 32, expected 32 × 32/),
       expect.stringMatching(/Close shows no 16px icon/),
@@ -362,7 +363,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         rows: [{ chromeKey: null, action: "Undo", rowHeader: false, keys: [] }],
       };
     });
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(/group "Edit": the table is not labelled by the group's heading/),
       expect.stringMatching(/the row "Undo" has no <th scope="row">/),
       expect.stringMatching(/the row "Undo" shows no key chip/),
@@ -377,7 +378,7 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
         chip("L", { color: "rgb(0, 0, 0)" }),
       ];
     });
-    expect(shortcutsDialogProblems(changed, NORMAL)).toEqual([
+    expect(new ShortcutsDialogCheck(changed).problems(NORMAL)).toEqual([
       expect.stringMatching(
         /the chip "⌘Z" has font monospace, shadow rgb\(0, 0, 0\) 0px 1px 0px 0px; a chip is the tooltip's/,
       ),
@@ -386,7 +387,9 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
 
   it("in high contrast asks for no shadow and the contour border, and leaves the tables alone", () => {
     const shadowed = facts();
-    expect(shortcutsDialogProblems(shadowed, { tooltips: TOOLTIPS, highContrast: true })).toEqual([
+    expect(
+      new ShortcutsDialogCheck(shadowed).problems({ tooltips: TOOLTIPS, highContrast: true }),
+    ).toEqual([
       expect.stringMatching(
         /the top, right, bottom, left border is 1px solid rgb\(230, 226, 226\), expected 1px solid --cd-ui-kontur/,
       ),
@@ -399,9 +402,9 @@ describe("shortcutsDialogProblems (guide §5.4, §5.6, §8)", () => {
       }
       dialog.chips = [chip("⌘+", { border: line(ROLES.kontur) })];
     });
-    expect(shortcutsDialogProblems(contrast, { tooltips: TOOLTIPS, highContrast: true })).toEqual(
-      [],
-    );
+    expect(
+      new ShortcutsDialogCheck(contrast).problems({ tooltips: TOOLTIPS, highContrast: true }),
+    ).toEqual([]);
   });
 });
 
@@ -411,7 +414,7 @@ describe("viewRowProblems (guide §5.4, §5.8)", () => {
   it("fails without the chrome's rows", () => {
     const changed = dialog();
     changed.groups[0] = { ...viewGroup(), rows: [viewGroup().rows[4]!] };
-    expect(viewRowProblems(changed, TOOLTIPS)).toEqual([
+    expect(new OpenDialog(changed).viewRowProblems(TOOLTIPS)).toEqual([
       expect.stringMatching(/no group holds the chrome's zoom and fit keys/),
     ]);
   });
@@ -423,7 +426,7 @@ describe("viewRowProblems (guide §5.4, §5.8)", () => {
       ...viewGroup(),
       rows: [rows[4]!, rows[1]!, rows[0]!, rows[2]!, rows[3]!],
     };
-    expect(viewRowProblems(changed, TOOLTIPS)).toEqual([
+    expect(new OpenDialog(changed).viewRowProblems(TOOLTIPS)).toEqual([
       expect.stringMatching(
         /the chrome's rows are zoomOut, zoomIn, zoomToActual, fit, expected zoomIn, zoomOut, zoomToActual, fit at the top of the View group "View"/,
       ),
@@ -436,7 +439,7 @@ describe("viewRowProblems (guide §5.4, §5.8)", () => {
       row.chromeKey === "fit" ? { ...row, keys: ["Shift+1"] } : row,
     );
     changed.groups[0] = { ...viewGroup(), rows };
-    expect(viewRowProblems(changed, TOOLTIPS)).toEqual([
+    expect(new OpenDialog(changed).viewRowProblems(TOOLTIPS)).toEqual([
       expect.stringMatching(
         /the View row of fit says "Fit to view" with "Shift\+1", but its tooltip says "Fit to view" with "⇧1"/,
       ),
@@ -448,7 +451,7 @@ describe("viewRowProblems (guide §5.4, §5.8)", () => {
     changed.groups[1]!.rows = [
       { chromeKey: null, action: "Zoom in", rowHeader: true, keys: ["⌘+"] },
     ];
-    expect(viewRowProblems(changed, TOOLTIPS)).toEqual([
+    expect(new OpenDialog(changed).viewRowProblems(TOOLTIPS)).toEqual([
       expect.stringMatching(
         /"Zoom in" shows twice, as the chrome's row and as a row of group "Edit"/,
       ),
@@ -467,23 +470,22 @@ describe("focus checks (guide §8, §12)", () => {
   });
 
   it("keeps the focus inside on Tab", () => {
-    expect(trapProblems("Tab × 2", focus({}))).toEqual([]);
-    expect(trapProblems("Tab × 2", focus({ inDialog: false, description: "<body>" }))).toEqual([
-      expect.stringMatching(/after Tab × 2 the focus is on <body>, outside the dialog/),
-    ]);
-    expect(trapProblems("Tab × 2", focus({ open: false }))).toEqual([
+    expect(new DialogFocus(focus({})).trapProblems("Tab × 2")).toEqual([]);
+    expect(
+      new DialogFocus(focus({ inDialog: false, description: "<body>" })).trapProblems("Tab × 2"),
+    ).toEqual([expect.stringMatching(/after Tab × 2 the focus is on <body>, outside the dialog/)]);
+    expect(new DialogFocus(focus({ open: false })).trapProblems("Tab × 2")).toEqual([
       "shortcuts dialog: Tab × 2 closed the dialog",
     ]);
   });
 
   it("rings the focus in --cd-ui-fokus, 3px in high contrast", () => {
-    expect(dialogRingProblems(focus({}), ROLES.fokus, false)).toEqual([]);
-    expect(dialogRingProblems(focus({}), ROLES.fokus, true)).toEqual([
+    expect(new DialogFocus(focus({})).ringProblems(ROLES.fokus, false)).toEqual([]);
+    expect(new DialogFocus(focus({})).ringProblems(ROLES.fokus, true)).toEqual([
       expect.stringMatching(/solid 2px in rgb\(30, 70, 200\), expected solid 3px in --cd-ui-fokus/),
     ]);
     expect(
-      dialogRingProblems(
-        focus({ outline: { width: 0, style: "none", color: "" } }),
+      new DialogFocus(focus({ outline: { width: 0, style: "none", color: "" } })).ringProblems(
         ROLES.fokus,
         false,
       ),
@@ -491,12 +493,16 @@ describe("focus checks (guide §8, §12)", () => {
   });
 
   it("closes and hands the focus back to the menu trigger", () => {
-    expect(closedProblems("Escape", focus({ open: false, onMenuTrigger: true }))).toEqual([]);
-    expect(closedProblems("Escape", focus({}))).toEqual([
+    expect(
+      new DialogFocus(focus({ open: false, onMenuTrigger: true })).closedProblems("Escape"),
+    ).toEqual([]);
+    expect(new DialogFocus(focus({})).closedProblems("Escape")).toEqual([
       "shortcuts dialog: Escape does not close it (guide §8)",
     ]);
     expect(
-      closedProblems("a click on the backdrop", focus({ open: false, description: "<body>" })),
+      new DialogFocus(focus({ open: false, description: "<body>" })).closedProblems(
+        "a click on the backdrop",
+      ),
     ).toEqual([
       expect.stringMatching(
         /after a click on the backdrop the focus is on <body>, expected back on the menu trigger/,
@@ -505,7 +511,7 @@ describe("focus checks (guide §8, §12)", () => {
   });
 });
 
-describe("forcedDialogProblems (guide §5.14)", () => {
+describe("ShortcutsDialogCheck.forcedColorsProblems (guide §5.14)", () => {
   const system: SystemColorFacts = {
     canvas: "rgb(255, 255, 255)",
     canvasText: "rgb(0, 0, 0)",
@@ -519,8 +525,8 @@ describe("forcedDialogProblems (guide §5.14)", () => {
         dialog.border[side] = line(system.canvasText);
       }
     });
-    expect(forcedDialogProblems(forced, system)).toEqual([]);
-    expect(forcedDialogProblems(facts(), system)).toEqual([
+    expect(new ShortcutsDialogCheck(forced).forcedColorsProblems(system)).toEqual([]);
+    expect(new ShortcutsDialogCheck(facts()).forcedColorsProblems(system)).toEqual([
       expect.stringMatching(
         /has its top, right, bottom, left border as 1px solid rgb\(230, 226, 226\), expected CanvasText/,
       ),

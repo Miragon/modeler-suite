@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  checkHidden,
-  themeWhileHidden,
-  type HiddenCheckOptions,
-  type HiddenSession,
-} from "./hidden.js";
+import { HiddenCheck, type HiddenCheckOptions, type HiddenSession } from "./hidden.js";
 import { platformKeys } from "./launch.js";
-import { VSCODE_COLOR_THEMES, workbenchThemeClass, type VsCodeColorTheme } from "./themes.js";
+import { VSCODE_COLOR_THEMES, type VsCodeColorTheme } from "./themes.js";
 import type { CanvasFacts, ContainerSize, KeyRecord, ViewFacts } from "./webview.js";
+import { VsCodeThemeKind } from "../vscode-theme-kind.js";
 
 const [LIGHT, DARK, HIGH_CONTRAST_DARK, HIGH_CONTRAST_LIGHT] = VSCODE_COLOR_THEMES as [
   VsCodeColorTheme,
@@ -128,7 +124,7 @@ function fakeVsCode(options: FakeOptions = {}) {
     webviewShown: async () => untitled === undefined || options.webviewStaysShown === true,
     textEditorActive: async () => untitled !== undefined,
     dirty: async () => Boolean(untitled),
-    workbenchThemeType: async () => workbenchThemeClass(workbenchTheme.kind),
+    workbenchThemeType: async () => VsCodeThemeKind.of(workbenchTheme.kind).workbenchClass(),
     switchTheme: async (theme) => {
       workbenchTheme = theme;
       if (untitled !== undefined) sizes.push(...(options.sizesWhileHidden ?? []));
@@ -140,11 +136,11 @@ function fakeVsCode(options: FakeOptions = {}) {
   return { session, keys, prompts: () => prompts, untitledOpen: () => untitled !== undefined };
 }
 
-describe("checkHidden", () => {
+describe("HiddenCheck.run", () => {
   it("sees the hidden editor keep its webview, its view and its selection, and take the theme on return", async () => {
     const vscode = fakeVsCode();
 
-    const { result, failures } = await checkHidden(vscode.session, OPTIONS);
+    const { result, failures } = await HiddenCheck.run(vscode.session, OPTIONS);
 
     expect(failures).toEqual([]);
     expect(result).toEqual({
@@ -158,7 +154,7 @@ describe("checkHidden", () => {
   });
 
   it("reports the sizes the canvas container reported while hidden", async () => {
-    const { result, failures } = await checkHidden(
+    const { result, failures } = await HiddenCheck.run(
       fakeVsCode({ sizesWhileHidden: [{ width: 0, height: 0 }] }).session,
       OPTIONS,
     );
@@ -168,7 +164,7 @@ describe("checkHidden", () => {
   });
 
   it("fails a hidden webview that takes the keys pressed in the editor in front of it", async () => {
-    const { failures } = await checkHidden(
+    const { failures } = await HiddenCheck.run(
       fakeVsCode({ hiddenWebviewTakesKeys: true }).session,
       OPTIONS,
     );
@@ -180,17 +176,18 @@ describe("checkHidden", () => {
 
   it("fails a refit and a lost selection once the tab is back", async () => {
     expect(
-      (await checkHidden(fakeVsCode({ refitsOnReturn: true }).session, OPTIONS)).failures,
+      (await HiddenCheck.run(fakeVsCode({ refitsOnReturn: true }).session, OPTIONS)).failures,
     ).toEqual([
       "after the tab came back, the view moved: zoom 84% at 12, -8 before, zoom 62% at 0, 0",
     ]);
     expect(
-      (await checkHidden(fakeVsCode({ dropsSelectionOnReturn: true }).session, OPTIONS)).failures,
+      (await HiddenCheck.run(fakeVsCode({ dropsSelectionOnReturn: true }).session, OPTIONS))
+        .failures,
     ).toEqual(["after the tab came back, the selection lost shape-a, shape-b, shape-c"]);
   });
 
   it("names a select all that selected nothing, which leaves the hidden tab no selection to keep", async () => {
-    const { failures, result } = await checkHidden(
+    const { failures, result } = await HiddenCheck.run(
       fakeVsCode({ selectAllDoesNothing: true }).session,
       OPTIONS,
     );
@@ -202,7 +199,7 @@ describe("checkHidden", () => {
   });
 
   it("fails a webview that comes back as a new document", async () => {
-    const { failures, result } = await checkHidden(
+    const { failures, result } = await HiddenCheck.run(
       fakeVsCode({ rebuildsWebview: true }).session,
       OPTIONS,
     );
@@ -214,7 +211,7 @@ describe("checkHidden", () => {
   });
 
   it("fails a webview that does not take the theme switched while it was hidden", async () => {
-    const { failures } = await checkHidden(
+    const { failures } = await HiddenCheck.run(
       fakeVsCode({ missesThemeWhileHidden: true }).session,
       OPTIONS,
     );
@@ -227,7 +224,7 @@ describe("checkHidden", () => {
   it("fails, and closes the untitled editor again, when VS Code keeps showing the webview over it", async () => {
     const vscode = fakeVsCode({ webviewStaysShown: true });
 
-    const { failures } = await checkHidden(vscode.session, OPTIONS);
+    const { failures } = await HiddenCheck.run(vscode.session, OPTIONS);
 
     expect(failures).toEqual([
       "VS Code still shows the modeler's webview with the untitled text editor in front of it",
@@ -236,7 +233,7 @@ describe("checkHidden", () => {
   });
 
   it("names the key when no untitled editor opens", async () => {
-    const { failures } = await checkHidden(fakeVsCode({ noNewFile: true }).session, OPTIONS);
+    const { failures } = await HiddenCheck.run(fakeVsCode({ noNewFile: true }).session, OPTIONS);
 
     expect(failures).toEqual([
       "Control+KeyN did not open an untitled text editor in front of the modeler's editor",
@@ -246,8 +243,8 @@ describe("checkHidden", () => {
 
 describe("themeWhileHidden", () => {
   it("takes the first theme of another type than the workbench shows", () => {
-    expect(themeWhileHidden(VSCODE_COLOR_THEMES, "vs")).toBe(DARK);
-    expect(themeWhileHidden(VSCODE_COLOR_THEMES, "hc-light")).toBe(LIGHT);
-    expect(themeWhileHidden([HIGH_CONTRAST_DARK], "hc-black")).toBe(LIGHT);
+    expect(HiddenCheck.themeWhileHidden(VSCODE_COLOR_THEMES, "vs")).toBe(DARK);
+    expect(HiddenCheck.themeWhileHidden(VSCODE_COLOR_THEMES, "hc-light")).toBe(LIGHT);
+    expect(HiddenCheck.themeWhileHidden([HIGH_CONTRAST_DARK], "hc-black")).toBe(LIGHT);
   });
 });

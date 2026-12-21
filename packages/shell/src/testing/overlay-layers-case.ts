@@ -1,41 +1,21 @@
 import { TOOLTIP_DELAY_MS } from "../core/index.js";
+import { HOVER_MARGIN_MS, LIGHT, PARK, POLL_MS } from "./case-tools.js";
+import { CaseOutcome } from "./case-outcome.js";
+import { CaseSizes } from "./case-sizes.js";
+import { OVERLAY_LAYER_LIMIT, type OverlayLayerFacts, OverlayLayers } from "./checks.js";
 import {
-  DEFAULT_SIZES,
-  HOVER_MARGIN_MS,
-  LIGHT,
-  PARK,
-  POLL_MS,
-  assertHooksConsistent,
-  closeByEscape,
-  fail,
-  finish,
-  openHarness,
-  pollUntil,
-} from "./case-tools.js";
-import { OVERLAY_LAYER_LIMIT, overlayLayerProblems, type OverlayLayerFacts } from "./checks.js";
-import {
-  canvasLayersProbe,
-  contextPadEntriesProbe,
-  emptyCanvasSpotProbe,
-  holdWindowOpenProbe,
-  labelEditorProbe,
-  selectablesProbe,
-  selectedIdsProbe,
   type CanvasLayerFacts,
   type CanvasLayersFacts,
   type ContextPadEntryFacts,
   type SelectableFacts,
-} from "./facts.js";
+  DiagramProbes,
+} from "./diagram-facts.js";
 import { DEFAULT_ROOT } from "./geometry.js";
 import type { ShellConformanceCase, ShellConformanceHarness, ShellSkip } from "./harness.js";
 import type { PageLike } from "./page.js";
-import {
-  canvasKeyProbe,
-  inPage,
-  removeInjectedProbe,
-  settle,
-  type CanvasKey,
-} from "./page-tools.js";
+import { type CanvasKey, PageProbes } from "./page-tools.js";
+import { HarnessHooks } from "./harness-hooks.js";
+import { KitPage } from "./kit-page.js";
 
 /** Room for an overlay to go once the pointer left its element (a hover tooltip). */
 const LAYER_WAIT_MS = TOOLTIP_DELAY_MS + HOVER_MARGIN_MS;
@@ -65,207 +45,248 @@ const DELETING_ENTRY = /delete|remove/i;
  */
 const MAX_SELECTED = 12;
 
-async function layers(
-  page: PageLike,
-  root: string,
-  host: ShellConformanceHarness["host"],
-): Promise<CanvasLayersFacts> {
-  const facts = await inPage(page, canvasLayersProbe, { root, limit: OVERLAY_LAYER_LIMIT });
-  if (!facts) fail("overlayLayers", host, [`no .djs-container inside the shell root "${root}"`]);
-  return facts;
-}
-
-const viewOf = async (page: PageLike, root: string): Promise<string | null> =>
-  (await inPage(page, labelEditorProbe, { root }))?.view ?? null;
-
-/** Dispatches `key` at the canvas; whether the view changed within `ZOOM_WAIT_MS`. */
-async function zoomBy(page: PageLike, root: string, key: CanvasKey): Promise<boolean> {
-  const before = await viewOf(page, root);
-  await inPage(page, canvasKeyProbe, { root, key });
-  const after = await pollUntil(
-    page,
-    () => viewOf(page, root),
-    (view) => view !== before,
-    ZOOM_WAIT_MS,
-  );
-  return after !== before;
+/** The arguments of `reachEntry`. */
+interface EntryReach {
+  readonly page: KitPage;
+  readonly root: string;
+  readonly target: { id: string; kind: SelectableFacts["kind"] };
+  readonly pad: string;
+  readonly action: string;
 }
 
 /**
- * Watches `before` for `AFTER_ZOOM_WATCH_MS` after the view changed: which of them never closed,
- * and which closed and showed again.
+ * The overlay layers case's reads and steps on one page and the shell root in it.
  */
-async function watchAfterZoom(
-  page: PageLike,
-  root: string,
-  host: ShellConformanceHarness["host"],
-  before: readonly CanvasLayerFacts[],
-): Promise<NonNullable<OverlayLayerFacts["afterZoom"]>> {
-  const closed = new Set<string>();
-  const back = new Map<string, CanvasLayerFacts>();
-  let latest: CanvasLayerFacts[];
-  for (let waited = 0; ; waited += POLL_MS) {
-    latest = (await layers(page, root, host)).layers;
-    for (const layer of before) {
-      const shown = latest.find((candidate) => candidate.description === layer.description);
-      if (!shown) closed.add(layer.description);
-      else if (closed.has(layer.description)) back.set(layer.description, shown);
+class OverlayLayerSteps<P extends PageLike = PageLike> {
+  readonly #page: KitPage<P>;
+  readonly #root: string;
+
+  constructor(page: KitPage<P>, root: string) {
+    this.#page = page;
+    this.#root = root;
+  }
+
+  async #layers(host: ShellConformanceHarness["host"]): Promise<CanvasLayersFacts> {
+    const page = this.#page;
+    const root = this.#root;
+    const facts = await page.inPage(DiagramProbes.canvasLayersProbe, {
+      root,
+      limit: OVERLAY_LAYER_LIMIT,
+    });
+    if (!facts)
+      throw new CaseOutcome("overlayLayers", host).error([
+        `no .djs-container inside the shell root "${root}"`,
+      ]);
+    return facts;
+  }
+
+  async #viewOf(): Promise<string | null> {
+    const page = this.#page;
+    const root = this.#root;
+    return (await page.inPage(DiagramProbes.labelEditorProbe, { root }))?.view ?? null;
+  }
+
+  /** Dispatches `key` at the canvas; whether the view changed within `ZOOM_WAIT_MS`. */
+  async #zoomBy(key: CanvasKey): Promise<boolean> {
+    const page = this.#page;
+    const root = this.#root;
+    const before = await this.#viewOf();
+    await page.inPage(PageProbes.canvasKeyProbe, { root, key });
+    const after = await page.pollUntil(
+      () => this.#viewOf(),
+      (view) => view !== before,
+      ZOOM_WAIT_MS,
+    );
+    return after !== before;
+  }
+
+  /**
+   * Watches `before` for `AFTER_ZOOM_WATCH_MS` after the view changed: which of them never closed,
+   * and which closed and showed again.
+   */
+  async #watchAfterZoom(
+    host: ShellConformanceHarness["host"],
+    before: readonly CanvasLayerFacts[],
+  ): Promise<NonNullable<OverlayLayerFacts["afterZoom"]>> {
+    const page = this.#page;
+    const closed = new Set<string>();
+    const back = new Map<string, CanvasLayerFacts>();
+    let latest: CanvasLayerFacts[];
+    for (let waited = 0; ; waited += POLL_MS) {
+      latest = (await this.#layers(host)).layers;
+      for (const layer of before) {
+        const shown = latest.find((candidate) => candidate.description === layer.description);
+        if (!shown) closed.add(layer.description);
+        else if (closed.has(layer.description)) back.set(layer.description, shown);
+      }
+      if (waited >= AFTER_ZOOM_WATCH_MS) break;
+      await page.waitForTimeout(POLL_MS);
     }
-    if (waited >= AFTER_ZOOM_WATCH_MS) break;
-    await page.waitForTimeout(POLL_MS);
+    return {
+      stays: latest.filter((layer) => !closed.has(layer.description)),
+      back: [...back.values()],
+    };
   }
-  return {
-    stays: latest.filter((layer) => !closed.has(layer.description)),
-    back: [...back.values()],
-  };
-}
 
-/**
- * The layers above the limit in the state the page is in, with the pointer parked, and what became
- * of them after a zoom at the canvas (Cmd/Ctrl+Plus, else Cmd/Ctrl+Minus); the zoom is undone
- * afterwards.
- */
-async function layerProblems<P extends PageLike>(
-  page: P,
-  harness: ShellConformanceHarness<P>,
-  root: string,
-  state: string,
-): Promise<string[]> {
-  await page.mouse.move(PARK.x, PARK.y);
-  const before = await pollUntil(
+  /**
+   * The layers above the limit in the state the page is in, with the pointer parked, and what became
+   * of them after a zoom at the canvas (Cmd/Ctrl+Plus, else Cmd/Ctrl+Minus); the zoom is undone
+   * afterwards.
+   */
+  async layerProblems(harness: ShellConformanceHarness<P>, state: string): Promise<string[]> {
+    const page = this.#page;
+    await page.mouse.move(PARK.x, PARK.y);
+    const before = await page.pollUntil(
+      () => this.#layers(harness.host),
+      (facts) => facts.layers.length === 0,
+      LAYER_WAIT_MS,
+    );
+    if (before.layers.length === 0) return [];
+    let undo: CanvasKey | undefined;
+    if (await this.#zoomBy(ZOOM_IN)) undo = ZOOM_OUT;
+    else if (await this.#zoomBy(ZOOM_OUT)) undo = ZOOM_IN;
+    let afterZoom: OverlayLayerFacts["afterZoom"] = null;
+    if (undo) {
+      afterZoom = await this.#watchAfterZoom(harness.host, before.layers);
+      await this.#zoomBy(undo);
+    }
+    await page.settle();
+    return new OverlayLayers({
+      state,
+      palette: before.palette,
+      before: before.layers,
+      afterZoom,
+    }).problems();
+  }
+
+  selectables(): Promise<SelectableFacts[]> {
+    const page = this.#page;
+    const root = this.#root;
+    return page.inPage(DiagramProbes.selectablesProbe, { root });
+  }
+
+  async #selectable(id: string): Promise<SelectableFacts | undefined> {
+    return (await this.selectables()).find((candidate) => candidate.id === id);
+  }
+
+  static async #click(page: KitPage, point: { x: number; y: number }): Promise<void> {
+    await page.mouse.click(point.x, point.y);
+    await page.settle();
+  }
+
+  /** Takes the selection off `id`: a click on an empty spot of the canvas, else on `id` itself. */
+  async #deselect(id: string): Promise<void> {
+    const page = this.#page;
+    const root = this.#root;
+    const spot = await page.inPage(DiagramProbes.emptyCanvasSpotProbe, { root });
+    if (spot) return OverlayLayerSteps.#click(page, spot);
+    const element = await this.#selectable(id);
+    if (element) await OverlayLayerSteps.#click(page, element.client);
+  }
+
+  async #isSelected(id: string): Promise<boolean> {
+    const page = this.#page;
+    const root = this.#root;
+    return (await page.inPage(DiagramProbes.selectedIdsProbe, { root })).includes(id);
+  }
+
+  /**
+   * Selects `id` with a click unless it is selected; `afresh` takes a selection off first, so the
+   * click opens its context pad anew (an entry may have closed it and kept the selection). `false`
+   * when no pointer reaches `id` any more or a click does not select it.
+   */
+  async select(id: string, afresh = false): Promise<boolean> {
+    const page = this.#page;
+    if (await this.#isSelected(id)) {
+      if (!afresh) return true;
+      await this.#deselect(id);
+    }
+    // The first click may select a neighbour instead, as seen once an entry had added an element.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const element = await this.#selectable(id);
+      if (!element) return false;
+      await OverlayLayerSteps.#click(page, element.client);
+      if (await this.#isSelected(id)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The elements to select: the first shape and the first connection, then the others spread evenly
+   * from the first to the last up to `MAX_SELECTED`, since a document often lists its elements by
+   * kind.
+   */
+  static selectionOrder(found: readonly SelectableFacts[]): SelectableFacts[] {
+    const first = (["shape", "connection"] as const)
+      .map((kind) => found.find((element) => element.kind === kind))
+      .filter((element): element is SelectableFacts => element !== undefined);
+    const others = found.filter((element) => !first.includes(element));
+    const room = Math.max(0, MAX_SELECTED - first.length);
+    if (others.length <= room) return [...first, ...others];
+    const step = (others.length - 1) / Math.max(1, room - 1);
+    return [
+      ...first,
+      ...Array.from({ length: room }, (_, index) => others[Math.round(index * step)]!),
+    ];
+  }
+
+  async padActions(): Promise<string[]> {
+    const page = this.#page;
+    const root = this.#root;
+    return (await page.inPage(DiagramProbes.contextPadEntriesProbe, { root })).map(
+      (entry) => entry.action,
+    );
+  }
+
+  /** One kind of context pad: shape or connection, and its set of entries. */
+  static padKind(kind: SelectableFacts["kind"], actions: readonly string[]): string {
+    return `${kind}: ${[...actions].sort().join(" ")}`;
+  }
+
+  async #padEntry(action: string): Promise<ContextPadEntryFacts | undefined> {
+    const page = this.#page;
+    const root = this.#root;
+    return (await page.inPage(DiagramProbes.contextPadEntriesProbe, { root })).find(
+      (candidate) => candidate.action === action,
+    );
+  }
+
+  /**
+   * Entry `action` of the context pad `pad`, shown for a click: on `target`, its pad opened anew when
+   * an earlier entry closed it, else on another element with that pad, since an earlier entry may
+   * have replaced `target` or changed its pad. `null` when no element shows it.
+   */
+  static async reachEntry({
     page,
-    () => layers(page, root, harness.host),
-    (facts) => facts.layers.length === 0,
-    LAYER_WAIT_MS,
-  );
-  if (before.layers.length === 0) return [];
-  let undo: CanvasKey | undefined;
-  if (await zoomBy(page, root, ZOOM_IN)) undo = ZOOM_OUT;
-  else if (await zoomBy(page, root, ZOOM_OUT)) undo = ZOOM_IN;
-  let afterZoom: OverlayLayerFacts["afterZoom"] = null;
-  if (undo) {
-    afterZoom = await watchAfterZoom(page, root, harness.host, before.layers);
-    await zoomBy(page, root, undo);
+    root,
+    target,
+    pad,
+    action,
+  }: EntryReach): Promise<{ id: string; entry: ContextPadEntryFacts } | null> {
+    for (const afresh of [false, true]) {
+      if (!(await new OverlayLayerSteps(page, root).select(target.id, afresh))) break;
+      const entry = await new OverlayLayerSteps(page, root).#padEntry(action);
+      if (entry) return { id: target.id, entry };
+    }
+    const others = OverlayLayerSteps.selectionOrder(
+      (await new OverlayLayerSteps(page, root).selectables()).filter(
+        (element) => element.kind === target.kind && element.id !== target.id,
+      ),
+    );
+    for (const other of others) {
+      if (!(await new OverlayLayerSteps(page, root).select(other.id, true))) continue;
+      if (
+        OverlayLayerSteps.padKind(
+          other.kind,
+          await new OverlayLayerSteps(page, root).padActions(),
+        ) !== pad
+      )
+        continue;
+      const entry = await new OverlayLayerSteps(page, root).#padEntry(action);
+      if (entry) return { id: other.id, entry };
+    }
+    return null;
   }
-  await settle(page);
-  return overlayLayerProblems({
-    state,
-    palette: before.palette,
-    before: before.layers,
-    afterZoom,
-  });
-}
-
-const selectables = (page: PageLike, root: string): Promise<SelectableFacts[]> =>
-  inPage(page, selectablesProbe, { root });
-
-const selectable = async (
-  page: PageLike,
-  root: string,
-  id: string,
-): Promise<SelectableFacts | undefined> =>
-  (await selectables(page, root)).find((candidate) => candidate.id === id);
-
-async function click(page: PageLike, point: { x: number; y: number }): Promise<void> {
-  await page.mouse.click(point.x, point.y);
-  await settle(page);
-}
-
-/** Takes the selection off `id`: a click on an empty spot of the canvas, else on `id` itself. */
-async function deselect(page: PageLike, root: string, id: string): Promise<void> {
-  const spot = await inPage(page, emptyCanvasSpotProbe, { root });
-  if (spot) return click(page, spot);
-  const element = await selectable(page, root, id);
-  if (element) await click(page, element.client);
-}
-
-const isSelected = async (page: PageLike, root: string, id: string): Promise<boolean> =>
-  (await inPage(page, selectedIdsProbe, { root })).includes(id);
-
-/**
- * Selects `id` with a click unless it is selected; `afresh` takes a selection off first, so the
- * click opens its context pad anew (an entry may have closed it and kept the selection). `false`
- * when no pointer reaches `id` any more or a click does not select it.
- */
-async function select(page: PageLike, root: string, id: string, afresh = false): Promise<boolean> {
-  if (await isSelected(page, root, id)) {
-    if (!afresh) return true;
-    await deselect(page, root, id);
-  }
-  // The first click may select a neighbour instead, as seen once an entry had added an element.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const element = await selectable(page, root, id);
-    if (!element) return false;
-    await click(page, element.client);
-    if (await isSelected(page, root, id)) return true;
-  }
-  return false;
-}
-
-/**
- * The elements to select: the first shape and the first connection, then the others spread evenly
- * from the first to the last up to `MAX_SELECTED`, since a document often lists its elements by
- * kind.
- */
-function selectionOrder(found: readonly SelectableFacts[]): SelectableFacts[] {
-  const first = (["shape", "connection"] as const)
-    .map((kind) => found.find((element) => element.kind === kind))
-    .filter((element): element is SelectableFacts => element !== undefined);
-  const others = found.filter((element) => !first.includes(element));
-  const room = Math.max(0, MAX_SELECTED - first.length);
-  if (others.length <= room) return [...first, ...others];
-  const step = (others.length - 1) / Math.max(1, room - 1);
-  return [
-    ...first,
-    ...Array.from({ length: room }, (_, index) => others[Math.round(index * step)]!),
-  ];
-}
-
-const padActions = async (page: PageLike, root: string): Promise<string[]> =>
-  (await inPage(page, contextPadEntriesProbe, { root })).map((entry) => entry.action);
-
-/** One kind of context pad: shape or connection, and its set of entries. */
-const padKind = (kind: SelectableFacts["kind"], actions: readonly string[]): string =>
-  `${kind}: ${[...actions].sort().join(" ")}`;
-
-const padEntry = async (
-  page: PageLike,
-  root: string,
-  action: string,
-): Promise<ContextPadEntryFacts | undefined> =>
-  (await inPage(page, contextPadEntriesProbe, { root })).find(
-    (candidate) => candidate.action === action,
-  );
-
-/**
- * Entry `action` of the context pad `pad`, shown for a click: on `target`, its pad opened anew when
- * an earlier entry closed it, else on another element with that pad, since an earlier entry may
- * have replaced `target` or changed its pad. `null` when no element shows it.
- */
-async function reachEntry(
-  page: PageLike,
-  root: string,
-  target: { id: string; kind: SelectableFacts["kind"] },
-  pad: string,
-  action: string,
-): Promise<{ id: string; entry: ContextPadEntryFacts } | null> {
-  for (const afresh of [false, true]) {
-    if (!(await select(page, root, target.id, afresh))) break;
-    const entry = await padEntry(page, root, action);
-    if (entry) return { id: target.id, entry };
-  }
-  const others = selectionOrder(
-    (await selectables(page, root)).filter(
-      (element) => element.kind === target.kind && element.id !== target.id,
-    ),
-  );
-  for (const other of others) {
-    if (!(await select(page, root, other.id, true))) continue;
-    if (padKind(other.kind, await padActions(page, root)) !== pad) continue;
-    const entry = await padEntry(page, root, action);
-    if (entry) return { id: other.id, entry };
-  }
-  return null;
 }
 
 /**
@@ -277,22 +298,28 @@ async function reachEntry(
  */
 export const overlayLayersCase: ShellConformanceCase = {
   name: "overlayLayers",
-  async run<P extends PageLike>(page: P, harness: ShellConformanceHarness<P>) {
-    assertHooksConsistent("overlayLayers", harness, ["labelEditor"]);
+  async run<P extends PageLike>(rawPage: P, harness: ShellConformanceHarness<P>) {
+    const page = KitPage.of(rawPage);
+    HarnessHooks.of(harness).assertConsistent("overlayLayers", ["labelEditor"]);
     const root = harness.root ?? DEFAULT_ROOT;
-    const size = (harness.sizes ?? DEFAULT_SIZES)[0] ?? DEFAULT_SIZES[0]!;
+    const size = new CaseSizes(harness.sizes).first();
     const problems: string[] = [];
     const skipped: ShellSkip[] = [];
-    await openHarness(page, harness, { size, requested: LIGHT });
-    await settle(page);
-    problems.push(...(await layerProblems(page, harness, root, "as opened")));
+    await page.open(harness, { size, requested: LIGHT });
+    await page.settle();
+    problems.push(...(await new OverlayLayerSteps(page, root).layerProblems(harness, "as opened")));
 
     const labelEditor = harness.labelEditor;
     if (labelEditor) {
-      await labelEditor.open(page);
-      await settle(page);
-      problems.push(...(await layerProblems(page, harness, root, "with the label editor open")));
-      await closeByEscape(page);
+      await labelEditor.open(page.raw);
+      await page.settle();
+      problems.push(
+        ...(await new OverlayLayerSteps(page, root).layerProblems(
+          harness,
+          "with the label editor open",
+        )),
+      );
+      await page.closeByEscape();
     } else if (!harness.absent?.includes("labelEditor")) {
       skipped.push({
         hook: "labelEditor",
@@ -300,7 +327,9 @@ export const overlayLayersCase: ShellConformanceCase = {
       });
     }
 
-    const candidates = selectionOrder(await selectables(page, root));
+    const candidates = OverlayLayerSteps.selectionOrder(
+      await new OverlayLayerSteps(page, root).selectables(),
+    );
     if (candidates.length === 0) {
       skipped.push({
         hook: "open",
@@ -312,16 +341,19 @@ export const overlayLayersCase: ShellConformanceCase = {
     // entry and kind, since a connection's entry may do something else than a shape's of that name.
     const pads = new Set<string>();
     const clicked = new Set<string>();
-    await inPage(page, holdWindowOpenProbe, null);
+    await page.inPage(DiagramProbes.holdWindowOpenProbe, null);
     try {
       for (const element of candidates) {
-        if (!(await select(page, root, element.id, true))) continue;
-        const actions = await padActions(page, root);
-        const pad = padKind(element.kind, actions);
+        if (!(await new OverlayLayerSteps(page, root).select(element.id, true))) continue;
+        const actions = await new OverlayLayerSteps(page, root).padActions();
+        const pad = OverlayLayerSteps.padKind(element.kind, actions);
         if (pads.has(pad)) continue;
         pads.add(pad);
         problems.push(
-          ...(await layerProblems(page, harness, root, `with "${element.id}" selected`)),
+          ...(await new OverlayLayerSteps(page, root).layerProblems(
+            harness,
+            `with "${element.id}" selected`,
+          )),
         );
         let targetId = element.id;
         for (const action of actions) {
@@ -329,7 +361,7 @@ export const overlayLayersCase: ShellConformanceCase = {
           if (DELETING_ENTRY.test(action) || clicked.has(entryKey)) continue;
           clicked.add(entryKey);
           const target = { id: targetId, kind: element.kind };
-          const reached = await reachEntry(page, root, target, pad, action);
+          const reached = await OverlayLayerSteps.reachEntry({ page, root, target, pad, action });
           if (!reached) {
             problems.push(
               `canvas: context-pad entry "${action}" of "${targetId}" could not be clicked: once the earlier entries had been clicked, neither that ${element.kind} nor another with its context pad showed it, so the layers it opens were not verified`,
@@ -338,21 +370,19 @@ export const overlayLayersCase: ShellConformanceCase = {
           }
           targetId = reached.id;
           await page.mouse.click(reached.entry.client.x, reached.entry.client.y);
-          await settle(page);
+          await page.settle();
           problems.push(
-            ...(await layerProblems(
-              page,
+            ...(await new OverlayLayerSteps(page, root).layerProblems(
               harness,
-              root,
               `after a click on context-pad entry "${action}" of "${reached.id}"`,
             )),
           );
-          await closeByEscape(page);
+          await page.closeByEscape();
         }
       }
     } finally {
-      await inPage(page, removeInjectedProbe, null);
+      await page.inPage(PageProbes.removeInjectedProbe, null);
     }
-    return finish("overlayLayers", harness.host, problems, skipped);
+    return new CaseOutcome("overlayLayers", harness.host).finish(problems, skipped);
   },
 };

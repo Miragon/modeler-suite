@@ -6,4 +6,4 @@ export const DEMO_START = {
   title: "Demo Modeler",
   text: "Start a new diagram, or explore the example.",
   dropHint: "Or drop a .demo or .json file here",
-};
+} as const;

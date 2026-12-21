@@ -1,26 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import {
-  documentMarkedProbe,
-  focusCanvasProbe,
-  focusFrameProbe,
-  installKeyRecorderProbe,
-  installSizeRecorderProbe,
-  legendOpenProbe,
-  markDocumentProbe,
-  selectedElementsProbe,
-  takeKeyRecordsProbe,
-  takeSizeRecordsProbe,
-  takeViewFramesProbe,
-  toggleLegendProbe,
-  viewFactsProbe,
-  watchViewFramesProbe,
-  webviewFrameShownProbe,
-  webviewMotionProbe,
-  workbenchFocusProbe,
-  zoomReadoutProbe,
-} from "./webview.js";
+import { WebviewProbes } from "./webview.js";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -40,8 +21,8 @@ describe("installKeyRecorderProbe", () => {
       if (event.code === "Equal") event.preventDefault();
       if (event.defaultPrevented && SHELL_KEYS.has(event.code)) event.stopPropagation();
     });
-    installKeyRecorderProbe();
-    installKeyRecorderProbe();
+    WebviewProbes.installKeyRecorderProbe();
+    WebviewProbes.installKeyRecorderProbe();
   });
 
   it("records what was handled and what reached the window, once per key", () => {
@@ -55,13 +36,13 @@ describe("installKeyRecorderProbe", () => {
     keydown(canvas, { key: "c", code: "KeyC", ctrlKey: true });
     keydown(canvas, { key: "s", code: "KeyS", ctrlKey: true });
 
-    expect(takeKeyRecordsProbe()).toEqual([
+    expect(WebviewProbes.takeKeyRecordsProbe()).toEqual([
       { key: "=", code: "Equal", handled: true, reachedWindow: false },
       { key: "a", code: "KeyA", handled: true, reachedWindow: false },
       { key: "c", code: "KeyC", handled: true, reachedWindow: true },
       { key: "s", code: "KeyS", handled: false, reachedWindow: true },
     ]);
-    expect(takeKeyRecordsProbe()).toEqual([]);
+    expect(WebviewProbes.takeKeyRecordsProbe()).toEqual([]);
   });
 
   it("leaves handled unknown for a key stopped before the document", () => {
@@ -70,7 +51,7 @@ describe("installKeyRecorderProbe", () => {
 
     keydown(root, { key: "-", code: "Minus", metaKey: true });
 
-    expect(takeKeyRecordsProbe()).toEqual([
+    expect(WebviewProbes.takeKeyRecordsProbe()).toEqual([
       { key: "-", code: "Minus", handled: null, reachedWindow: false },
     ]);
   });
@@ -82,13 +63,13 @@ describe("focusCanvasProbe", () => {
       '<p>chrome text</p><div class="djs-container"><svg tabindex="0"></svg></div>';
     document.getSelection()?.selectAllChildren(document.body);
 
-    expect(focusCanvasProbe()).toBe(true);
+    expect(WebviewProbes.focusCanvasProbe()).toBe(true);
     expect(document.activeElement).toBe(document.querySelector(".djs-container > svg"));
     expect(document.getSelection()?.toString()).toBe("");
   });
 
   it("is false without a canvas", () => {
-    expect(focusCanvasProbe()).toBe(false);
+    expect(WebviewProbes.focusCanvasProbe()).toBe(false);
   });
 });
 
@@ -100,13 +81,13 @@ describe("zoomReadoutProbe and selectedElementsProbe", () => {
       '<g class="djs-element"></g></svg>',
     ].join("");
 
-    expect(zoomReadoutProbe()).toBe("86%");
-    expect(selectedElementsProbe()).toBe(2);
+    expect(WebviewProbes.zoomReadoutProbe()).toBe("86%");
+    expect(WebviewProbes.selectedElementsProbe()).toBe(2);
   });
 
   it("read nothing without a zoom panel or a selection", () => {
-    expect(zoomReadoutProbe()).toBeNull();
-    expect(selectedElementsProbe()).toBe(0);
+    expect(WebviewProbes.zoomReadoutProbe()).toBeNull();
+    expect(WebviewProbes.selectedElementsProbe()).toBe(0);
   });
 });
 
@@ -130,7 +111,7 @@ describe("viewFactsProbe", () => {
     ].join("");
     viewportWithMatrix({ a: 0.84, e: 12.4, f: -8 });
 
-    expect(viewFactsProbe()).toEqual({
+    expect(WebviewProbes.viewFactsProbe()).toEqual({
       scale: 0.84,
       translateX: 12.4,
       translateY: -8,
@@ -143,7 +124,7 @@ describe("viewFactsProbe", () => {
     document.body.innerHTML =
       '<div class="djs-container"><svg><g class="viewport"></g></svg></div>';
     viewportWithMatrix(null);
-    expect(viewFactsProbe()).toEqual({
+    expect(WebviewProbes.viewFactsProbe()).toEqual({
       scale: 1,
       translateX: 0,
       translateY: 0,
@@ -152,7 +133,7 @@ describe("viewFactsProbe", () => {
     });
 
     document.body.replaceChildren();
-    expect(viewFactsProbe().elements).toEqual([]);
+    expect(WebviewProbes.viewFactsProbe().elements).toEqual([]);
   });
 });
 
@@ -166,21 +147,21 @@ describe("workbenchFocusProbe", () => {
     ].join("");
 
     document.querySelector<HTMLElement>(".monaco-list")!.focus();
-    expect(workbenchFocusProbe()).toEqual({
+    expect(WebviewProbes.workbenchFocusProbe()).toEqual({
       webview: false,
       sideBar: true,
       where: "workbench.parts.sidebar",
     });
 
     document.querySelector<HTMLElement>("iframe")!.focus();
-    expect(workbenchFocusProbe()).toEqual({
+    expect(WebviewProbes.workbenchFocusProbe()).toEqual({
       webview: true,
       sideBar: false,
       where: "iframe.webview.ready",
     });
 
     document.querySelector<HTMLElement>("button")!.focus();
-    expect(workbenchFocusProbe()).toMatchObject({ webview: false, sideBar: false });
+    expect(WebviewProbes.workbenchFocusProbe()).toMatchObject({ webview: false, sideBar: false });
   });
 });
 
@@ -193,13 +174,13 @@ describe("webviewMotionProbe", () => {
   it("reads VS Code's class on <body> and the shell's mirror on <html> apart", () => {
     const classes = { body: "vscode-reduce-motion", html: "cd-shell-reduce-motion" };
     const html = document.documentElement;
-    expect(webviewMotionProbe(html, classes)).toEqual({ body: false, html: false });
+    expect(WebviewProbes.webviewMotionProbe(html, classes)).toEqual({ body: false, html: false });
 
     document.body.classList.add("vscode-reduce-motion");
-    expect(webviewMotionProbe(html, classes)).toEqual({ body: true, html: false });
+    expect(WebviewProbes.webviewMotionProbe(html, classes)).toEqual({ body: true, html: false });
 
     html.classList.add("cd-shell-reduce-motion");
-    expect(webviewMotionProbe(html, classes)).toEqual({ body: true, html: true });
+    expect(WebviewProbes.webviewMotionProbe(html, classes)).toEqual({ body: true, html: true });
   });
 });
 
@@ -214,7 +195,7 @@ describe("watchViewFramesProbe and takeViewFramesProbe", () => {
       value: { baseVal: { consolidate: () => ({ matrix }) } },
     });
 
-    expect(watchViewFramesProbe()).toBe(true);
+    expect(WebviewProbes.watchViewFramesProbe()).toBe(true);
     await frame();
     Object.assign(matrix, { a: 0.8, d: 0.8, e: 10 });
     await frame();
@@ -223,21 +204,25 @@ describe("watchViewFramesProbe and takeViewFramesProbe", () => {
     await frame();
     await frame();
 
-    expect(takeViewFramesProbe()).toEqual(["1 1 0 0", "0.8 0.8 10 0", "0.62 0.62 24.5 0"]);
-    expect(takeViewFramesProbe()).toEqual([]);
+    expect(WebviewProbes.takeViewFramesProbe()).toEqual([
+      "1 1 0 0",
+      "0.8 0.8 10 0",
+      "0.62 0.62 24.5 0",
+    ]);
+    expect(WebviewProbes.takeViewFramesProbe()).toEqual([]);
   });
 
   it("is false without a canvas", () => {
-    expect(watchViewFramesProbe()).toBe(false);
-    expect(takeViewFramesProbe()).toEqual([]);
+    expect(WebviewProbes.watchViewFramesProbe()).toBe(false);
+    expect(WebviewProbes.takeViewFramesProbe()).toEqual([]);
   });
 });
 
 describe("markDocumentProbe", () => {
   it("leaves a mark only a new document lacks", () => {
-    expect(documentMarkedProbe()).toBe(false);
-    markDocumentProbe();
-    expect(documentMarkedProbe()).toBe(true);
+    expect(WebviewProbes.documentMarkedProbe()).toBe(false);
+    WebviewProbes.markDocumentProbe();
+    expect(WebviewProbes.documentMarkedProbe()).toBe(true);
   });
 });
 
@@ -258,20 +243,20 @@ describe("installSizeRecorderProbe", () => {
         observe(): void {}
       },
     );
-    expect(installSizeRecorderProbe()).toBe(false);
+    expect(WebviewProbes.installSizeRecorderProbe()).toBe(false);
 
     document.body.innerHTML = '<div class="djs-container"></div>';
-    expect(installSizeRecorderProbe()).toBe(true);
-    expect(installSizeRecorderProbe()).toBe(true);
+    expect(WebviewProbes.installSizeRecorderProbe()).toBe(true);
+    expect(WebviewProbes.installSizeRecorderProbe()).toBe(true);
     expect(observers).toHaveLength(1);
 
     observers[0]!([{ contentRect: { width: 899.6, height: 600 } }]);
     observers[0]!([{ contentRect: { width: 0, height: 0 } }]);
-    expect(takeSizeRecordsProbe()).toEqual([
+    expect(WebviewProbes.takeSizeRecordsProbe()).toEqual([
       { width: 900, height: 600 },
       { width: 0, height: 0 },
     ]);
-    expect(takeSizeRecordsProbe()).toEqual([]);
+    expect(WebviewProbes.takeSizeRecordsProbe()).toEqual([]);
   });
 });
 
@@ -301,33 +286,33 @@ describe("legendOpenProbe and toggleLegendProbe", () => {
 
   it("toggles the legend through its menu entry and closes the menu again", () => {
     shellWithLegend();
-    expect(legendOpenProbe()).toBe(false);
+    expect(WebviewProbes.legendOpenProbe()).toBe(false);
 
-    expect(toggleLegendProbe()).toBe(true);
-    expect(legendOpenProbe()).toBe(true);
+    expect(WebviewProbes.toggleLegendProbe()).toBe(true);
+    expect(WebviewProbes.legendOpenProbe()).toBe(true);
     expect(document.querySelector('[data-chrome="menu"]')!.getAttribute("aria-expanded")).toBe(
       "false",
     );
 
-    expect(toggleLegendProbe()).toBe(false);
-    expect(legendOpenProbe()).toBe(false);
+    expect(WebviewProbes.toggleLegendProbe()).toBe(false);
+    expect(WebviewProbes.legendOpenProbe()).toBe(false);
   });
 
   it("is null without a legend", () => {
     document.body.innerHTML = '<button data-chrome="menu" aria-expanded="false"></button>';
-    expect(legendOpenProbe()).toBeNull();
-    expect(toggleLegendProbe()).toBeNull();
+    expect(WebviewProbes.legendOpenProbe()).toBeNull();
+    expect(WebviewProbes.toggleLegendProbe()).toBeNull();
   });
 });
 
 describe("focusFrameProbe", () => {
   it("focuses the webview frame, and is false without one", () => {
-    expect(focusFrameProbe("iframe.webview")).toBe(false);
+    expect(WebviewProbes.focusFrameProbe("iframe.webview")).toBe(false);
 
     document.body.innerHTML =
       '<button>Explorer</button><iframe class="webview" srcdoc=""></iframe>';
     document.querySelector("button")!.focus();
-    expect(focusFrameProbe("iframe.webview")).toBe(true);
+    expect(WebviewProbes.focusFrameProbe("iframe.webview")).toBe(true);
     expect(document.activeElement).toBe(document.querySelector("iframe"));
   });
 });
@@ -343,15 +328,15 @@ describe("webviewFrameShownProbe", () => {
   }
 
   it("tells a shown frame from one VS Code hid or gave no size", () => {
-    expect(webviewFrameShownProbe("iframe.webview")).toBeUndefined();
+    expect(WebviewProbes.webviewFrameShownProbe("iframe.webview")).toBeUndefined();
 
     frameOf({ width: 900, height: 600 }, true);
-    expect(webviewFrameShownProbe("iframe.webview")).toBe(true);
+    expect(WebviewProbes.webviewFrameShownProbe("iframe.webview")).toBe(true);
 
     frameOf({ width: 900, height: 600 }, false);
-    expect(webviewFrameShownProbe("iframe.webview")).toBe(false);
+    expect(WebviewProbes.webviewFrameShownProbe("iframe.webview")).toBe(false);
 
     frameOf({ width: 0, height: 0 }, true);
-    expect(webviewFrameShownProbe("iframe.webview")).toBe(false);
+    expect(WebviewProbes.webviewFrameShownProbe("iframe.webview")).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import type { IdeEditorHost } from "../../ide/index.js";
 import type { OrcaTextMerge } from "./api.js";
-import { connectOrcaDocumentSync } from "./document-sync.js";
-import { mountOrcaShell } from "./mount.js";
+import { connectOrcaDocumentSync } from "./orca-document-sync.js";
+import { mountOrcaShell } from "./orca-mount.js";
 import { saveExport } from "./save-export.js";
 
 export interface OrcaEditorHostOptions {
@@ -11,23 +11,27 @@ export interface OrcaEditorHostOptions {
   debounceMs?: number | undefined;
 }
 
-/** Orca keeps one store per plugin, not per file, so these are the modeler's preferences. */
-const STATE_PREFIX = "miragon.modeler.";
+/**
+ * Values the Orca editor host keeps in the frame's storage, under one prefix.
+ */
+class FrameStorage {
+  constructor(private readonly prefix: string) {}
 
-function storedValue(key: string): unknown {
-  try {
-    const raw = localStorage.getItem(STATE_PREFIX + key);
-    return raw === null ? undefined : (JSON.parse(raw) as unknown);
-  } catch {
-    return undefined;
+  read(key: string): unknown {
+    try {
+      const raw = localStorage.getItem(this.prefix + key);
+      return raw === null ? undefined : (JSON.parse(raw) as unknown);
+    } catch {
+      return undefined;
+    }
   }
-}
 
-function storeValue(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(STATE_PREFIX + key, JSON.stringify(value));
-  } catch {
-    // A frame without storage keeps the preference for the session only.
+  write(key: string, value: unknown): void {
+    try {
+      localStorage.setItem(this.prefix + key, JSON.stringify(value));
+    } catch {
+      // A frame without storage keeps the preference for the session only.
+    }
   }
 }
 
@@ -40,16 +44,18 @@ const LEGEND_KEY = "legendOpen";
  * plugin. The canvas owns undo, and Orca has neither diagnostics nor palette commands for an editor.
  */
 export function orcaEditorHost(options: OrcaEditorHostOptions): IdeEditorHost {
-  const legendOpen = storedValue(LEGEND_KEY);
+  // Orca keeps one store per plugin, not per file, so these are the modeler's preferences.
+  const storage = new FrameStorage("miragon.modeler.");
+  const legendOpen = storage.read(LEGEND_KEY);
   return {
     kind: "orca",
     canvasOwnsHistory: true,
     state: {
       view: undefined,
       legendOpen: typeof legendOpen === "boolean" ? legendOpen : undefined,
-      writeLegendOpen: (open) => storeValue(LEGEND_KEY, open),
-      read: storedValue,
-      write: storeValue,
+      writeLegendOpen: (open) => storage.write(LEGEND_KEY, open),
+      read: (key) => storage.read(key),
+      write: (key, value) => storage.write(key, value),
       persistView: () => () => undefined,
     },
     mountShell: (root, shellOptions) => mountOrcaShell(root, shellOptions),

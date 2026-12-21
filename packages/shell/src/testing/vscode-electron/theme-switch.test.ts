@@ -2,15 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   THEME_RETRY_AFTER_MS,
-  describeWorkbenchTheme,
-  detourTheme,
-  missedThemeSwitch,
-  switchWorkbenchTheme,
-  workbenchThemeKey,
-  workbenchThemeOf,
+  ThemeSwitch,
   type WorkbenchThemeSwitchOptions,
 } from "./theme-switch.js";
-import { VSCODE_COLOR_THEMES, workbenchThemeClass, type VsCodeColorTheme } from "./themes.js";
+import { VSCODE_COLOR_THEMES, type VsCodeColorTheme } from "./themes.js";
+import { VsCodeThemeKind } from "../vscode-theme-kind.js";
 
 const [LIGHT, DARK, HIGH_CONTRAST, HIGH_CONTRAST_LIGHT] = VSCODE_COLOR_THEMES as [
   VsCodeColorTheme,
@@ -35,7 +31,7 @@ const OTHER_CLASSES =
 function workbenchClasses(theme: VsCodeColorTheme): string[] {
   return [
     ...OTHER_CLASSES.split(" "),
-    workbenchThemeClass(theme.kind),
+    VsCodeThemeKind.of(theme.kind).workbenchClass(),
     OWN_CLASSES[theme.name]!,
     "fullscreen",
   ];
@@ -43,7 +39,7 @@ function workbenchClasses(theme: VsCodeColorTheme): string[] {
 
 const NAMES: ReadonlyMap<string, string> = new Map(
   VSCODE_COLOR_THEMES.map((theme) => [
-    workbenchThemeKey(workbenchThemeOf(workbenchClasses(theme))),
+    ThemeSwitch.workbenchThemeKey(ThemeSwitch.workbenchThemeOf(workbenchClasses(theme))),
     theme.name,
   ]),
 );
@@ -95,7 +91,7 @@ async function runSwitch(
   options: Omit<WorkbenchThemeSwitchOptions, "writeSettings" | "readWorkbench">,
 ) {
   const lines: string[] = [];
-  const pending = switchWorkbenchTheme({
+  const pending = ThemeSwitch.switchWorkbenchTheme({
     ...options,
     writeSettings: vsCode.writeSettings,
     readWorkbench: vsCode.readWorkbench,
@@ -176,7 +172,7 @@ describe("switchWorkbenchTheme", () => {
     expect(outcome.switched).toBe(false);
     expect(outcome.written).toEqual([DARK.name, DARK.name, HIGH_CONTRAST.name, DARK.name]);
     expect(outcome.ms).toBe(30_000);
-    expect(missedThemeSwitch(DARK, outcome, NAMES)).toBe(
+    expect(ThemeSwitch.missedThemeSwitch(DARK, outcome, NAMES)).toBe(
       "Default Dark Modern: the workbench never switched (no .vs-dark): requested Default Dark Modern, " +
         "VS Code shows Default Light Modern (.vs.vscode-theme-defaults-themes-light_modern-json) after 30.0 s, " +
         "though the driver wrote the setting 4 times " +
@@ -243,7 +239,7 @@ describe("switchWorkbenchTheme", () => {
     ]);
     expect(outcome.switched).toBe(false);
     expect(outcome.ms).toBe(30_000);
-    expect(missedThemeSwitch(DARK, outcome, NAMES)).toContain(
+    expect(ThemeSwitch.missedThemeSwitch(DARK, outcome, NAMES)).toContain(
       "requested Default Dark Modern, VS Code shows Default High Contrast " +
         "(.hc-black.vscode-theme-defaults-themes-hc_black-json) after 30.0 s",
     );
@@ -261,10 +257,10 @@ describe("detourTheme", () => {
   it("is a default theme of neither the requested kind nor the shown one", () => {
     for (const requested of VSCODE_COLOR_THEMES) {
       for (const shownType of [undefined, "vs", "vs-dark", "hc-black", "hc-light"]) {
-        const detour = detourTheme(requested.kind, shownType);
+        const detour = ThemeSwitch.detourTheme(requested.kind, shownType);
         expect(VSCODE_COLOR_THEMES).toContain(detour);
         expect(detour.kind).not.toBe(requested.kind);
-        expect(workbenchThemeClass(detour.kind)).not.toBe(shownType);
+        expect(VsCodeThemeKind.of(detour.kind).workbenchClass()).not.toBe(shownType);
       }
     }
   });
@@ -272,30 +268,33 @@ describe("detourTheme", () => {
 
 describe("workbenchThemeOf", () => {
   it("reads the type class and the theme's own class that VS Code adds right after it", () => {
-    expect(workbenchThemeOf(workbenchClasses(HIGH_CONTRAST_LIGHT))).toEqual({
+    expect(ThemeSwitch.workbenchThemeOf(workbenchClasses(HIGH_CONTRAST_LIGHT))).toEqual({
       type: "hc-light",
       id: "vscode-theme-defaults-themes-hc_light-json",
     });
   });
 
   it("has neither without a theme class", () => {
-    expect(workbenchThemeOf(OTHER_CLASSES.split(" "))).toEqual({ type: undefined, id: undefined });
-    expect(workbenchThemeOf([])).toEqual({ type: undefined, id: undefined });
+    expect(ThemeSwitch.workbenchThemeOf(OTHER_CLASSES.split(" "))).toEqual({
+      type: undefined,
+      id: undefined,
+    });
+    expect(ThemeSwitch.workbenchThemeOf([])).toEqual({ type: undefined, id: undefined });
   });
 });
 
 describe("describeWorkbenchTheme", () => {
   it("names a theme the run showed before, and gives the classes of any other", () => {
-    expect(describeWorkbenchTheme({ type: "vs", id: OWN_CLASSES[LIGHT.name] }, NAMES)).toBe(
-      "Default Light Modern (.vs.vscode-theme-defaults-themes-light_modern-json)",
-    );
     expect(
-      describeWorkbenchTheme(
+      ThemeSwitch.describeWorkbenchTheme({ type: "vs", id: OWN_CLASSES[LIGHT.name] }, NAMES),
+    ).toBe("Default Light Modern (.vs.vscode-theme-defaults-themes-light_modern-json)");
+    expect(
+      ThemeSwitch.describeWorkbenchTheme(
         { type: "vs-dark", id: "vscode-theme-defaults-themes-2026-dark-json" },
         NAMES,
       ),
     ).toBe(".vs-dark.vscode-theme-defaults-themes-2026-dark-json");
-    expect(describeWorkbenchTheme({ type: undefined, id: undefined }, NAMES)).toBe(
+    expect(ThemeSwitch.describeWorkbenchTheme({ type: undefined, id: undefined }, NAMES)).toBe(
       "no theme class on .monaco-workbench",
     );
   });
@@ -303,7 +302,7 @@ describe("describeWorkbenchTheme", () => {
 
 describe("missedThemeSwitch", () => {
   it("keeps the wording modelers match a missed switch by", () => {
-    const message = missedThemeSwitch(
+    const message = ThemeSwitch.missedThemeSwitch(
       HIGH_CONTRAST_LIGHT,
       {
         switched: false,

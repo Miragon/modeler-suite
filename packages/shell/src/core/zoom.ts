@@ -19,35 +19,49 @@ export function canZoomIn(zoom: number): boolean {
  * maximumFractionDigits: 0 })`, so English "86%", German "86 %" (with U+00A0).
  */
 export function formatPercent(zoom: number, lang: string): string {
-  return numberFormat(lang, "percent").format(zoom);
+  return NumberFormats.numberFormat(lang, "percent").format(zoom);
 }
 
 /** Any other number in the chrome ("2 problems"), via `Intl.NumberFormat(lang)`. */
 export function formatNumber(value: number, lang: string): string {
-  return numberFormat(lang, "decimal").format(value);
+  return NumberFormats.numberFormat(lang, "decimal").format(value);
 }
 
 const FALLBACK_LANG = "en";
-const formats = new Map<string, Intl.NumberFormat>();
 
-// The readout formats on every animation frame of a zoom, so each formatter is built once. A
-// language tag Intl rejects (an empty `lang=""`, a typo) falls back to English, the shell's default
-// language, instead of breaking the chrome.
-function numberFormat(lang: string, style: "percent" | "decimal"): Intl.NumberFormat {
-  const key = `${style}|${lang}`;
-  let format = formats.get(key);
-  if (!format) {
+/**
+ * The readout formats on every animation frame of a zoom, so each formatter is built once. A
+ * language tag Intl rejects (an empty `lang=""`, a typo) falls back to English, the shell's default
+ * language, instead of breaking the chrome.
+ */
+class NumberFormats {
+  readonly #built = new Map<string, Intl.NumberFormat>();
+
+  of(lang: string, style: "percent" | "decimal"): Intl.NumberFormat {
+    const key = `${style}|${lang}`;
+    const built = this.#built.get(key);
+    if (built) return built;
+    const format = NumberFormats.#build(lang, style);
+    this.#built.set(key, format);
+    return format;
+  }
+
+  static #build(lang: string, style: "percent" | "decimal"): Intl.NumberFormat {
     const options: Intl.NumberFormatOptions =
       style === "percent" ? { style, maximumFractionDigits: 0 } : { style };
     try {
-      format = new Intl.NumberFormat(lang, options);
+      return new Intl.NumberFormat(lang, options);
     } catch {
-      format = new Intl.NumberFormat(FALLBACK_LANG, options);
+      return new Intl.NumberFormat(FALLBACK_LANG, options);
     }
-    formats.set(key, format);
   }
-  return format;
+
+  static numberFormat(lang: string, style: "percent" | "decimal"): Intl.NumberFormat {
+    return numberFormats.of(lang, style);
+  }
 }
+
+const numberFormats = new NumberFormats();
 
 export interface ZoomReadout {
   /** "86%" */

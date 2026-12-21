@@ -5,9 +5,9 @@ import {
   type ProblemCounts,
   type TypedMessage,
 } from "../protocol.js";
-import { createDocumentWriter } from "./document-writer.js";
+import { createDocumentWriter, type DocumentWriter } from "./document-writer.js";
 import { renderWebviewHtml } from "./html.js";
-import { connectThemeBridge, currentAppearance } from "./theme-bridge.js";
+import { connectThemeBridge, currentAppearance, type ThemeBridgeOptions } from "./theme-bridge.js";
 import type {
   DisposableLike,
   EditorWebviewPanelLike,
@@ -101,12 +101,228 @@ interface OpenEditor<Uri extends UriLike> {
 
 const PROBLEMS_VIEW_COMMAND = "workbench.actions.view.problems";
 
-function summaryOf(counts: ProblemCounts): string {
-  return `${counts.count}:${counts.errors}`;
+/**
+ * What one editor's problems pill shows, as the extension last posted it.
+ */
+class PostedProblems {
+  // Undefined until the webview is ready: before, it has no pill to keep in step.
+  #summary: string | undefined;
+
+  constructor(private readonly post: (message: DocumentHostMessage) => PromiseLike<boolean>) {}
+
+  /** Posts the counts whatever the pill showed: a reloaded webview has forgotten it. */
+  reset(counts: ProblemCounts): PromiseLike<boolean> {
+    this.#summary = PostedProblems.#summaryOf(counts);
+    return this.post({ type: "problems", count: counts.count, errors: counts.errors });
+  }
+
+  /** Posts the counts once the webview is ready and they changed. */
+  refresh(counts: ProblemCounts): void {
+    if (this.#summary === undefined || this.#summary === PostedProblems.#summaryOf(counts)) return;
+    void this.reset(counts);
+  }
+
+  static #summaryOf(counts: ProblemCounts): string {
+    return `${counts.count}:${counts.errors}`;
+  }
 }
 
-function problemsMessage(counts: ProblemCounts): DocumentHostMessage {
-  return { type: "problems", count: counts.count, errors: counts.errors };
+/**
+ * The open editors of one registration and the order they were focused in.
+ */
+class OpenEditors<Uri extends UriLike> {
+  readonly #byDocument = new Map<string, OpenEditor<Uri>>();
+  /** The open editors, the one focused last first. */
+  readonly #focusOrder: OpenEditor<Uri>[] = [];
+  #focused: OpenEditor<Uri> | undefined;
+
+  add(key: string, entry: OpenEditor<Uri>): void {
+    this.#byDocument.set(key, entry);
+    if (entry.panel.active) {
+      this.#focused = entry;
+      this.#focusOrder.unshift(entry);
+    } else {
+      this.#focusOrder.push(entry);
+    }
+  }
+
+  viewStateChanged(entry: OpenEditor<Uri>): void {
+    if (entry.panel.active) {
+      this.#focused = entry;
+      this.#forget(entry);
+      this.#focusOrder.unshift(entry);
+    } else if (this.#focused === entry) {
+      this.#focused = undefined;
+    }
+  }
+
+  remove(key: string, entry: OpenEditor<Uri>): void {
+    if (this.#byDocument.get(key) === entry) this.#byDocument.delete(key);
+    if (this.#focused === entry) this.#focused = undefined;
+    this.#forget(entry);
+  }
+
+  lastFocused(): OpenEditor<Uri> | undefined {
+    return this.#focusOrder[0];
+  }
+
+  /** The editor of `uri`, or without `uri` the focused one. */
+  target(uri: UriLike | undefined): OpenEditor<Uri> | undefined {
+    return uri ? this.#byDocument.get(uri.toString()) : this.#focused;
+  }
+
+  #forget(entry: OpenEditor<Uri>): void {
+    const index = this.#focusOrder.indexOf(entry);
+    if (index !== -1) this.#focusOrder.splice(index, 1);
+  }
+}
+
+/** What every editor of one registration shares. */
+interface EditorSetup<Document extends TextDocumentLike, Message extends TypedMessage> {
+  readonly vscode: VsCodeEditorLike;
+  readonly extensionUri: UriLike;
+  readonly options: ModelerEditorOptions<Document, Message>;
+  readonly bridgeOptions: ThemeBridgeOptions;
+  readonly editors: OpenEditors<Document["uri"]>;
+}
+
+/**
+ * One open editor: its webview, the writes of its edits, its problems and its messages.
+ */
+class DocumentEditor<Document extends TextDocumentLike, Message extends TypedMessage> {
+  readonly #setup: EditorSetup<Document, Message>;
+  readonly #document: Document;
+  readonly #panel: EditorWebviewPanelLike;
+  readonly #key: string;
+  readonly #writer: DocumentWriter;
+  readonly #editor: ModelerEditor<Document>;
+  readonly #entry: OpenEditor<Document["uri"]>;
+  readonly #postedProblems: PostedProblems;
+  readonly #subscriptions: DisposableLike[] = [];
+
+  constructor(
+    setup: EditorSetup<Document, Message>,
+    document: Document,
+    panel: EditorWebviewPanelLike,
+  ) {
+    this.#setup = setup;
+    this.#document = document;
+    this.#panel = panel;
+    this.#key = document.uri.toString();
+    const writer = (this.#writer = createDocumentWriter(setup.vscode, document));
+    const post = (message: unknown): PromiseLike<boolean> => panel.webview.postMessage(message);
+    this.#editor = { document, panel, post, written: () => writer.settled() };
+    this.#entry = { uri: document.uri, panel };
+    this.#postedProblems = new PostedProblems(post);
+  }
+
+  /** Shows the editor and keeps it in step until its panel closes. */
+  open(): void {
+    const { vscode, options, editors } = this.#setup;
+    const panel = this.#panel;
+    this.#writeHtml();
+    editors.add(this.#key, this.#entry);
+    this.#subscriptions.push(
+      connectThemeBridge(vscode, panel, this.#setup.bridgeOptions),
+      vscode.workspace.onDidChangeTextDocument((event) => {
+        if (event.document.uri.toString() !== this.#key) return;
+        // A save or a dirty-state change fires without a content change: nothing to sync.
+        if (event.contentChanges.length === 0) return;
+        // The sync first: a modeler's diagnostics that throw keep neither a change from the canvas
+        // nor an echo in the writer, where it would swallow a later change back to that text.
+        if (!this.#writer.consumeEcho()) this.#resync();
+        this.#refreshProblems();
+      }),
+      panel.webview.onDidReceiveMessage((message) =>
+        isTypedMessage(message) ? this.#answer(message) : undefined,
+      ),
+      panel.onDidChangeViewState(() => editors.viewStateChanged(this.#entry)),
+    );
+    panel.onDidDispose(() => this.#close());
+    // A hook that throws fails the editor in VS Code: nothing of it may stay focused or reachable.
+    try {
+      options.diagnostics?.refresh(this.#document);
+      const opened = options.onDidOpen?.(this.#editor);
+      if (opened) this.#subscriptions.push(opened);
+    } catch (error) {
+      this.#close();
+      throw error;
+    }
+  }
+
+  #writeHtml(): void {
+    const { vscode, extensionUri, options } = this.#setup;
+    const { webview } = this.#panel;
+    const bundle = vscode.Uri.joinPath(extensionUri, options.bundleDirectory ?? "dist");
+    webview.options = { enableScripts: true, localResourceRoots: [bundle] };
+    const asset = (file: string): string =>
+      webview.asWebviewUri(vscode.Uri.joinPath(bundle, file)).toString();
+    webview.html = renderWebviewHtml({
+      cspSource: webview.cspSource,
+      scriptUri: asset(options.script ?? "webview.js"),
+      styleUris: (options.styles ?? ["webview.css"]).map(asset),
+      title: options.title,
+      lang: options.lang ?? "en",
+      appearance: currentAppearance(vscode, this.#setup.bridgeOptions),
+      inlineStyles: options.inlineStyles,
+    });
+  }
+
+  #post(message: DocumentHostMessage): PromiseLike<boolean> {
+    return this.#editor.post(message);
+  }
+
+  #refreshProblems(): void {
+    const { diagnostics } = this.#setup.options;
+    if (diagnostics) this.#postedProblems.refresh(diagnostics.refresh(this.#document));
+  }
+
+  #resync(): void {
+    void this.#post({ type: "update", text: this.#document.getText() });
+  }
+
+  async #answer(message: TypedMessage): Promise<unknown> {
+    const { vscode, options } = this.#setup;
+    const { diagnostics, insertExample } = options;
+    switch (message.type) {
+      case "ready": {
+        await this.#post({ type: "init", text: this.#document.getText() });
+        if (!diagnostics) return undefined;
+        // A reloaded webview sends `ready` again.
+        return this.#postedProblems.reset(diagnostics.refresh(this.#document));
+      }
+      case "edit":
+        return this.#writeEdit(message.text);
+      case "insertExample":
+        if (!insertExample) return undefined;
+        return this.#writer.write(insertExample, { suppressEcho: false });
+      case "showProblems":
+        return vscode.commands.executeCommand(PROBLEMS_VIEW_COMMAND);
+      case "info":
+        if (typeof message.message !== "string") return undefined;
+        return vscode.window.showInformationMessage(message.message);
+      case "error":
+        if (typeof message.message !== "string") return undefined;
+        return vscode.window.showErrorMessage(message.message);
+      default:
+        return options.onMessage?.(message as Message, this.#editor);
+    }
+  }
+
+  async #writeEdit(text: unknown): Promise<undefined> {
+    if (typeof text !== "string") return undefined;
+    const written = await this.#writer.write(() => text, { suppressEcho: true });
+    // The canvas already shows the change: when the document refused it, show the document
+    // again, unless a newer edit is queued, whose outcome decides instead.
+    if (!written && this.#writer.pending === 0) this.#resync();
+    return undefined;
+  }
+
+  #close(): void {
+    for (const subscription of this.#subscriptions.splice(0)) subscription.dispose();
+    this.#setup.options.diagnostics?.clear?.(this.#document);
+    this.#setup.editors.remove(this.#key, this.#entry);
+  }
 }
 
 /**
@@ -126,151 +342,20 @@ export function registerModelerEditor<
   context: { readonly extensionUri: UriLike },
   options: ModelerEditorOptions<Document, Message>,
 ): ModelerEditorRegistration<Document> {
-  const bridgeOptions = { themes: options.themes, settingKey: options.settingKey };
-  const { diagnostics, insertExample } = options;
-  type Entry = OpenEditor<Document["uri"]>;
-  const editorsByDocument = new Map<string, Entry>();
-  /** The open editors, the one focused last first. */
-  const focusOrder: Entry[] = [];
-  let focused: Entry | undefined;
-
-  const forget = (editor: Entry): void => {
-    const index = focusOrder.indexOf(editor);
-    if (index !== -1) focusOrder.splice(index, 1);
+  const editors = new OpenEditors<Document["uri"]>();
+  const setup: EditorSetup<Document, Message> = {
+    vscode,
+    extensionUri: context.extensionUri,
+    options,
+    bridgeOptions: { themes: options.themes, settingKey: options.settingKey },
+    editors,
   };
-
-  function writeHtml(panel: EditorWebviewPanelLike): void {
-    const { webview } = panel;
-    const bundle = vscode.Uri.joinPath(context.extensionUri, options.bundleDirectory ?? "dist");
-    webview.options = { enableScripts: true, localResourceRoots: [bundle] };
-    const asset = (file: string): string =>
-      webview.asWebviewUri(vscode.Uri.joinPath(bundle, file)).toString();
-    webview.html = renderWebviewHtml({
-      cspSource: webview.cspSource,
-      scriptUri: asset(options.script ?? "webview.js"),
-      styleUris: (options.styles ?? ["webview.css"]).map(asset),
-      title: options.title,
-      lang: options.lang ?? "en",
-      appearance: currentAppearance(vscode, bridgeOptions),
-      inlineStyles: options.inlineStyles,
-    });
-  }
-
-  function open(document: Document, panel: EditorWebviewPanelLike): void {
-    writeHtml(panel);
-    const key = document.uri.toString();
-    const writer = createDocumentWriter(vscode, document);
-    const post = (message: unknown): PromiseLike<boolean> => panel.webview.postMessage(message);
-    const editor: ModelerEditor<Document> = {
-      document,
-      panel,
-      post,
-      written: () => writer.settled(),
-    };
-    const entry: Entry = { uri: document.uri, panel };
-    editorsByDocument.set(key, entry);
-    if (panel.active) {
-      focused = entry;
-      focusOrder.unshift(entry);
-    } else {
-      focusOrder.push(entry);
-    }
-
-    // Undefined until the webview is ready: before, it has no pill to keep in step.
-    let postedProblems: string | undefined;
-    const refreshProblems = (): void => {
-      if (!diagnostics) return;
-      const counts = diagnostics.refresh(document);
-      if (postedProblems === undefined || postedProblems === summaryOf(counts)) return;
-      postedProblems = summaryOf(counts);
-      void post(problemsMessage(counts));
-    };
-
-    const resync = (): void => void post({ type: "update", text: document.getText() });
-
-    async function answer(message: TypedMessage): Promise<unknown> {
-      switch (message.type) {
-        case "ready": {
-          await post({ type: "init", text: document.getText() });
-          if (!diagnostics) return undefined;
-          // A reloaded webview sends `ready` again and has forgotten what its pill showed.
-          const counts = diagnostics.refresh(document);
-          postedProblems = summaryOf(counts);
-          return post(problemsMessage(counts));
-        }
-        case "edit": {
-          if (typeof message.text !== "string") return undefined;
-          const text = message.text;
-          const written = await writer.write(() => text, { suppressEcho: true });
-          // The canvas already shows the change: when the document refused it, show the document
-          // again, unless a newer edit is queued, whose outcome decides instead.
-          if (!written && writer.pending === 0) resync();
-          return undefined;
-        }
-        case "insertExample":
-          if (!insertExample) return undefined;
-          return writer.write(insertExample, { suppressEcho: false });
-        case "showProblems":
-          return vscode.commands.executeCommand(PROBLEMS_VIEW_COMMAND);
-        case "info":
-          if (typeof message.message !== "string") return undefined;
-          return vscode.window.showInformationMessage(message.message);
-        case "error":
-          if (typeof message.message !== "string") return undefined;
-          return vscode.window.showErrorMessage(message.message);
-        default:
-          return options.onMessage?.(message as Message, editor);
-      }
-    }
-
-    const subscriptions: DisposableLike[] = [
-      connectThemeBridge(vscode, panel, bridgeOptions),
-      vscode.workspace.onDidChangeTextDocument((event) => {
-        if (event.document.uri.toString() !== key) return;
-        // A save or a dirty-state change fires without a content change: nothing to sync.
-        if (event.contentChanges.length === 0) return;
-        // The sync first: a modeler's diagnostics that throw keep neither a change from the canvas
-        // nor an echo in the writer, where it would swallow a later change back to that text.
-        if (!writer.consumeEcho()) resync();
-        refreshProblems();
-      }),
-      panel.webview.onDidReceiveMessage((message) =>
-        isTypedMessage(message) ? answer(message) : undefined,
-      ),
-      panel.onDidChangeViewState(() => {
-        if (panel.active) {
-          focused = entry;
-          forget(entry);
-          focusOrder.unshift(entry);
-        } else if (focused === entry) {
-          focused = undefined;
-        }
-      }),
-    ];
-    const close = (): void => {
-      for (const subscription of subscriptions.splice(0)) subscription.dispose();
-      diagnostics?.clear?.(document);
-      if (editorsByDocument.get(key) === entry) editorsByDocument.delete(key);
-      if (focused === entry) focused = undefined;
-      forget(entry);
-    };
-    panel.onDidDispose(close);
-    // A hook that throws fails the editor in VS Code: nothing of it may stay focused or reachable.
-    try {
-      diagnostics?.refresh(document);
-      const opened = options.onDidOpen?.(editor);
-      if (opened) subscriptions.push(opened);
-    } catch (error) {
-      close();
-      throw error;
-    }
-  }
-
   const registration = vscode.window.registerCustomEditorProvider(
     options.viewType,
     {
       // VS Code hands its own documents to the provider it registered: `Document` is their type.
-      resolveCustomTextEditor: (document, panel) => open(document as Document, panel),
+      resolveCustomTextEditor: (document, panel) =>
+        new DocumentEditor(setup, document as Document, panel).open(),
     },
     {
       // A hidden tab keeps document, view and selection (and may report 0 × 0 meanwhile).
@@ -281,13 +366,13 @@ export function registerModelerEditor<
 
   return {
     revealActiveDocument() {
-      const last = focusOrder[0];
+      const last = editors.lastFocused();
       if (!last) return undefined;
       if (!last.panel.active) last.panel.reveal(undefined, false);
       return last.uri;
     },
     runCommand(name, uri) {
-      const editor = uri ? editorsByDocument.get(uri.toString()) : focused;
+      const editor = editors.target(uri);
       if (!editor) return false;
       void editor.panel.webview.postMessage({
         type: "command",

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  SmokeFailures,
-  VSCODE_SMOKE_STEPS,
   formatVsCodeSmoke,
-  missingChrome,
-  sameAppearance,
   screenshotFileName,
+  SmokeFailures,
+  SmokeReport,
+  VSCODE_SMOKE_STEPS,
   type VsCodeSmokeResult,
 } from "./result.js";
 import { VSCODE_COLOR_THEMES } from "./themes.js";
+import { ShellAppearance } from "../../core/index.js";
 
 const [light, dark, highContrastDark] = VSCODE_COLOR_THEMES as [
   (typeof VSCODE_COLOR_THEMES)[number],
@@ -51,23 +51,27 @@ describe("VSCODE_SMOKE_STEPS", () => {
 describe("missingChrome", () => {
   it("is undefined when every expected island is visible", () => {
     expect(
-      missingChrome(["menu", "zoom"], { menu: true, zoom: true, palette: false }),
+      SmokeReport.missingChrome(["menu", "zoom"], { menu: true, zoom: true, palette: false }),
     ).toBeUndefined();
   });
 
   it("names the islands that are missing or hidden", () => {
-    expect(missingChrome(["menu", "palette", "zoom"], { menu: true, palette: false })).toBe(
+    expect(
+      SmokeReport.missingChrome(["menu", "palette", "zoom"], { menu: true, palette: false }),
+    ).toBe(
       `the shell's chrome is incomplete: [data-chrome="palette"], [data-chrome="zoom"] not visible`,
     );
   });
 });
 
-describe("sameAppearance", () => {
+describe("ShellAppearance.equals", () => {
   it("compares both attributes", () => {
-    expect(sameAppearance({ theme: "light" }, { theme: "light" })).toBe(true);
-    expect(sameAppearance({ theme: "light", kontrast: "hoch" }, { theme: "light" })).toBe(false);
-    expect(sameAppearance({ theme: "light" }, { theme: "dark" })).toBe(false);
-    expect(sameAppearance({ theme: "light" }, undefined)).toBe(false);
+    expect(ShellAppearance.of({ theme: "light" }).equals({ theme: "light" })).toBe(true);
+    expect(
+      ShellAppearance.of({ theme: "light", kontrast: "hoch" }).equals({ theme: "light" }),
+    ).toBe(false);
+    expect(ShellAppearance.of({ theme: "light" }).equals({ theme: "dark" })).toBe(false);
+    expect(ShellAppearance.of({ theme: "light" }).equals(undefined)).toBe(false);
   });
 });
 

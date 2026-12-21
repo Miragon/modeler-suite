@@ -1,29 +1,11 @@
-import { LISTING_IMAGE_FILE, robotsTxt, sitemapXml, type WebListing } from "./listing.js";
-import { webNotFoundPage, type NotFoundPageOptions } from "./not-found-page.js";
+import { LISTING_IMAGE_FILE } from "./listing.js";
 import { PRERENDERED_ATTRIBUTE, START_MARKER } from "./start.js";
 
-/** The marker in `index.html` that the head markup of `webListingMarkup` replaces. */
+/** The marker in `index.html` that the head markup of `WebListingSite.headMarkup` replaces. */
 export const LISTING_MARKER = "<!-- miragon-listing -->";
 
 /** The page Netlify answers an unknown path with, with status 404 and no configuration. */
 export const NOT_FOUND_FILE = "404.html";
-
-/**
- * The text files the web app's build writes beside `index.html`, by file name: `robots.txt`,
- * `sitemap.xml` when the listing has an address, and `404.html`. The listing's image is a file of
- * the modeler and stays with the build that copies it to `LISTING_IMAGE_FILE`.
- */
-export function webListingFiles(
-  listing: WebListing,
-  notFound: NotFoundPageOptions,
-): Readonly<Record<string, string>> {
-  const sitemap = sitemapXml(listing);
-  return {
-    "robots.txt": robotsTxt(listing),
-    ...(sitemap === undefined ? {} : { "sitemap.xml": sitemap }),
-    [NOT_FOUND_FILE]: webNotFoundPage(listing, notFound),
-  };
-}
 
 /**
  * What a built web app lacks of its listing, for its `check-build.mjs`: `html` is the built
@@ -38,11 +20,12 @@ export function webListingBuildProblems(html: string, files: readonly string[]):
   if (!/<meta name="description" content="[^"]+">/.test(html)) {
     problems.push("index.html has no description");
   }
-  if (!holdsSoftwareApplication(html)) {
+  const page = new BuiltListingPage(html);
+  if (!page.holdsSoftwareApplication()) {
     problems.push("index.html has no SoftwareApplication JSON-LD");
   }
   if (html.includes(START_MARKER)) problems.push("index.html still has the start screen marker");
-  else if (!holdsStaticHeading(html)) {
+  else if (!page.holdsStaticHeading()) {
     problems.push("index.html has no static start screen with a heading");
   }
   const required = [
@@ -57,27 +40,36 @@ export function webListingBuildProblems(html: string, files: readonly string[]):
   return problems;
 }
 
-/** Whether the static start screen has a heading with text, found by position. */
-function holdsStaticHeading(html: string): boolean {
-  const wrapper = html.indexOf(PRERENDERED_ATTRIBUTE);
-  if (wrapper === -1) return false;
-  const heading = html.indexOf("<h1", wrapper);
-  if (heading === -1) return false;
-  const textStart = html.indexOf(">", heading) + 1;
-  const textEnd = html.indexOf("</h1>", textStart);
-  return textStart > 0 && textEnd !== -1 && html.slice(textStart, textEnd).trim() !== "";
-}
+/**
+ * What a built `index.html` holds of its listing.
+ */
+class BuiltListingPage {
+  constructor(private readonly html: string) {}
 
-function holdsSoftwareApplication(html: string): boolean {
-  // Found by position, not by a regular expression: a built page is no input to backtrack on.
-  const opening = '<script type="application/ld+json">';
-  const start = html.indexOf(opening);
-  const end = start === -1 ? -1 : html.indexOf("</script>", start + opening.length);
-  if (end === -1) return false;
-  const json = html.slice(start + opening.length, end);
-  try {
-    return (JSON.parse(json) as { "@type"?: unknown })["@type"] === "SoftwareApplication";
-  } catch {
-    return false;
+  /** Whether the static start screen has a heading with text, found by position. */
+  holdsStaticHeading(): boolean {
+    const html = this.html;
+    const wrapper = html.indexOf(PRERENDERED_ATTRIBUTE);
+    if (wrapper === -1) return false;
+    const heading = html.indexOf("<h1", wrapper);
+    if (heading === -1) return false;
+    const textStart = html.indexOf(">", heading) + 1;
+    const textEnd = html.indexOf("</h1>", textStart);
+    return textStart > 0 && textEnd !== -1 && html.slice(textStart, textEnd).trim() !== "";
+  }
+
+  holdsSoftwareApplication(): boolean {
+    const html = this.html;
+    // Found by position, not by a regular expression: a built page is no input to backtrack on.
+    const opening = '<script type="application/ld+json">';
+    const start = html.indexOf(opening);
+    const end = start === -1 ? -1 : html.indexOf("</script>", start + opening.length);
+    if (end === -1) return false;
+    const json = html.slice(start + opening.length, end);
+    try {
+      return (JSON.parse(json) as { "@type"?: unknown })["@type"] === "SoftwareApplication";
+    } catch {
+      return false;
+    }
   }
 }

@@ -22,12 +22,7 @@ export function resolveAppearance(requested: Appearance, themes: readonly Theme[
     );
   }
   const theme = themes.includes(requested.theme) ? requested.theme : fallback;
-  return withKontrast(theme, requested.kontrast);
-}
-
-// Appearances arrive through postMessage and settings, so only the one known value passes.
-function withKontrast(theme: Theme, kontrast: unknown): Appearance {
-  return kontrast === "hoch" ? { theme, kontrast } : { theme };
+  return ShellAppearance.of({ theme, kontrast: requested.kontrast }).plain();
 }
 
 /**
@@ -61,7 +56,7 @@ export function requestedAppearance(
 ): Appearance {
   const fromKind = appearanceFromColorThemeKind(kind);
   const theme = setting === "light" || setting === "dark" ? setting : fromKind.theme;
-  return withKontrast(theme, fromKind.kontrast);
+  return ShellAppearance.of({ theme, kontrast: fromKind.kontrast }).plain();
 }
 
 /**
@@ -99,9 +94,42 @@ export interface AppearanceAttributes {
   "data-cd-kontrast"?: Kontrast;
 }
 
-/** The attributes for `<html>` (own document) or the modeler container (foreign page). */
-export function appearanceAttributes(appearance: Appearance): AppearanceAttributes {
-  return appearance.kontrast === "hoch"
-    ? { "data-cd-theme": appearance.theme, "data-cd-kontrast": "hoch" }
-    : { "data-cd-theme": appearance.theme };
+/**
+ * An appearance as the shell writes it: plain and JSON-safe (only the one known `kontrast` passes,
+ * no `kontrast: undefined` key), as the attributes of `<html>` or the modeler container, and
+ * compared by both attributes.
+ */
+export class ShellAppearance {
+  private constructor(
+    readonly theme: Theme,
+    readonly kontrast: Kontrast | undefined,
+  ) {}
+
+  static of(appearance: Appearance): ShellAppearance {
+    return new ShellAppearance(
+      appearance.theme,
+      appearance.kontrast === "hoch" ? appearance.kontrast : undefined,
+    );
+  }
+
+  /** The plain appearance, without a `kontrast` key when there is none. */
+  plain(): Appearance {
+    return this.kontrast ? { theme: this.theme, kontrast: this.kontrast } : { theme: this.theme };
+  }
+
+  /** The attributes for `<html>` (own document) or the modeler container (foreign page). */
+  attributes(): AppearanceAttributes {
+    return this.kontrast
+      ? { "data-cd-theme": this.theme, "data-cd-kontrast": this.kontrast }
+      : { "data-cd-theme": this.theme };
+  }
+
+  /** Whether `other` shows the same, both attributes. */
+  equals(other: Appearance | undefined): boolean {
+    return (
+      other !== undefined &&
+      other.theme === this.theme &&
+      (other.kontrast === "hoch" ? "hoch" : undefined) === this.kontrast
+    );
+  }
 }

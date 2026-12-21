@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { StubWindow } from "./vscode-stub.js";
-import { installVsCodeWebviewStubFromScript } from "./vscode-stub-script.js";
+import { VsCodeStubScript } from "./vscode-stub-script.js";
 
 afterEach(() => {
   const html = document.documentElement;
@@ -12,14 +12,14 @@ afterEach(() => {
   delete (window as StubWindow).__modelerShellVsCodeStub;
 });
 
-describe("installVsCodeWebviewStubFromScript", () => {
+describe("VsCodeStubScript.install", () => {
   it("installs the stub with the options of its script's data-options", () => {
     const script = document.createElement("script");
     script.setAttribute(
       "data-options",
       JSON.stringify({ requested: { theme: "dark" }, themes: ["light", "dark"], lang: "de" }),
     );
-    const stub = installVsCodeWebviewStubFromScript(script);
+    const stub = new VsCodeStubScript(script).install();
     expect(stub.kind).toBe(2);
     expect(document.documentElement.getAttribute("lang")).toBe("de");
     expect(document.documentElement.getAttribute("data-cd-theme")).toBe("dark");
@@ -27,10 +27,10 @@ describe("installVsCodeWebviewStubFromScript", () => {
   });
 
   it("refuses a script without options", () => {
-    expect(() => installVsCodeWebviewStubFromScript(null)).toThrow(
+    expect(() => new VsCodeStubScript(null).install()).toThrow(
       "@miragon/modeler-shell: the VS Code stub's <script> carries no data-options",
     );
-    expect(() => installVsCodeWebviewStubFromScript(document.createElement("script"))).toThrow(
+    expect(() => new VsCodeStubScript(document.createElement("script")).install()).toThrow(
       /carries no data-options/,
     );
   });

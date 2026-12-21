@@ -13,7 +13,7 @@ export interface WebDemoHarnessOptions {
 }
 
 /** What the web demo opens and rejects (its `dropZone.accept`: `.demo`, `.json`, `application/json`). */
-export const WEB_DROP: DropFixtures = {
+const WEB_DROP: DropFixtures = {
   accepted: { name: "board.json", type: "application/json", text: '{ "boxes": 3 }' },
   // no MIME type: the drag cannot be told apart before the drop, so the drop itself rejects it
   rejected: { name: "notes.md", type: "", text: "# Notes" },

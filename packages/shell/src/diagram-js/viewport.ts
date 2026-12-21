@@ -1,4 +1,5 @@
 import {
+  KeyPress,
   FIT_ANIMATION_MS,
   REDUCED_MOTION_CLASS,
   VIEW_TOLERANCE,
@@ -10,7 +11,6 @@ import {
   fitViewbox,
   freeRectCenter,
   interpolateViewbox,
-  matchChromeKey,
   sameView,
   type Bounds,
   type Insets,
@@ -201,7 +201,7 @@ export class DiagramViewport implements Viewport {
     if (direction < 0 ? !canZoomOut(zoom) : !canZoomIn(zoom)) return;
     const zoomScroll = this.zoomScroll();
     if (zoomScroll) zoomScroll.stepZoom(direction);
-    else this.canvas.zoom(stepOnRaster(zoom, direction));
+    else this.canvas.zoom(DiagramViewport.stepOnRaster(zoom, direction));
   }
 
   zoomToActual(): void {
@@ -222,7 +222,7 @@ export class DiagramViewport implements Viewport {
 
   canFit(): boolean {
     if (this.destroyed) return false;
-    this.fittable ??= hasExtent(this.options.contentBounds());
+    this.fittable ??= DiagramViewport.hasExtent(this.options.contentBounds());
     return this.fittable;
   }
 
@@ -287,7 +287,7 @@ export class DiagramViewport implements Viewport {
     if (this.destroyed) return undefined;
     if (this.pendingView) return { ...this.pendingView };
     const size = this.canvas.getSize();
-    if (!hasSize(size)) return undefined;
+    if (!DiagramViewport.hasSize(size)) return undefined;
     const { x, y, scale } = this.canvas.viewbox();
     // The getter caches `outer` until the next change; the size is read fresh.
     return { x, y, width: size.width / scale, height: size.height / scale };
@@ -336,7 +336,7 @@ export class DiagramViewport implements Viewport {
     if (insets[side] === fitted.insets[side]) return false;
     if (INSET_SIDES.some((other) => other !== side && insets[other] !== fitted.insets[other]))
       return false;
-    if (!sameBounds(this.options.contentBounds(), fitted.bounds)) return false;
+    if (!DiagramViewport.sameBounds(this.options.contentBounds(), fitted.bounds)) return false;
     return this.fitTo(this.animation !== undefined);
   }
 
@@ -391,12 +391,12 @@ export class DiagramViewport implements Viewport {
   }
 
   private animate(from: ScaledViewbox, target: ScaledViewbox): void {
-    this.reference = toView(target);
+    this.reference = DiagramViewport.toView(target);
     const animation = { frame: 0 };
     const startedAt = performance.now();
     const step = (timestamp: number): void => {
       if (this.animation !== animation) return;
-      if (!hasSize(this.canvas.getSize())) {
+      if (!DiagramViewport.hasSize(this.canvas.getSize())) {
         // Hidden mid-animation: fit again once the container is back.
         this.cancelAnimation();
         this.autoFitDue = true;
@@ -448,7 +448,7 @@ export class DiagramViewport implements Viewport {
   /** Shows a restored view now, or once the container has a size. */
   private show(viewbox: Bounds): void {
     this.fitted = undefined;
-    if (hasSize(this.canvas.getSize())) {
+    if (DiagramViewport.hasSize(this.canvas.getSize())) {
       this.pendingView = undefined;
       this.write(viewbox);
     } else {
@@ -570,7 +570,7 @@ export class DiagramViewport implements Viewport {
 
   private readonly onKeyInput = (event: KeyboardEvent): void => {
     this.importing = false;
-    if (matchChromeKey(event)) this.cancelAnimation();
+    if (KeyPress.of(event).chromeKey()) this.cancelAnimation();
   };
 
   private readonly onResizeObserved = (): void => {
@@ -588,7 +588,7 @@ export class DiagramViewport implements Viewport {
   private onResize(): void {
     if (this.destroyed) return;
     const size = this.canvas.getSize();
-    if (!hasSize(size)) return;
+    if (!DiagramViewport.hasSize(size)) return;
     const changed = this.lastSize?.width !== size.width || this.lastSize.height !== size.height;
     if (!changed && !this.pendingView && !this.autoFitDue && !this.emptyViewDue) return;
     this.lastSize = { width: size.width, height: size.height };
@@ -616,32 +616,32 @@ export class DiagramViewport implements Viewport {
   private readonly notify = (): void => {
     for (const listener of [...this.listeners]) listener();
   };
-}
 
-function toView(box: ScaledViewbox): View {
-  return { x: box.x, y: box.y, scale: box.scale };
-}
+  private static toView(box: ScaledViewbox): View {
+    return { x: box.x, y: box.y, scale: box.scale };
+  }
 
-function hasSize(size: Size): boolean {
-  return size.width > 0 && size.height > 0;
-}
+  private static hasSize(size: Size): boolean {
+    return size.width > 0 && size.height > 0;
+  }
 
-function hasExtent(bounds: Bounds | undefined): boolean {
-  return bounds !== undefined && (bounds.width > 0 || bounds.height > 0);
-}
+  private static hasExtent(bounds: Bounds | undefined): boolean {
+    return bounds !== undefined && (bounds.width > 0 || bounds.height > 0);
+  }
 
-function sameBounds(bounds: Bounds | undefined, other: Bounds): boolean {
-  return (
-    bounds !== undefined &&
-    bounds.x === other.x &&
-    bounds.y === other.y &&
-    bounds.width === other.width &&
-    bounds.height === other.height
-  );
-}
+  private static sameBounds(bounds: Bounds | undefined, other: Bounds): boolean {
+    return (
+      bounds !== undefined &&
+      bounds.x === other.x &&
+      bounds.y === other.y &&
+      bounds.width === other.width &&
+      bounds.height === other.height
+    );
+  }
 
-/** `ZoomScroll#_zoom` for a diagram without `zoomScroll`: snap to the raster, one step, cap. */
-function stepOnRaster(zoom: number, direction: 1 | -1): number {
-  const level = Math.round(Math.log10(zoom) / ZOOM_STEP) * ZOOM_STEP + ZOOM_STEP * direction;
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 10 ** level));
+  /** `ZoomScroll#_zoom` for a diagram without `zoomScroll`: snap to the raster, one step, cap. */
+  private static stepOnRaster(zoom: number, direction: 1 | -1): number {
+    const level = Math.round(Math.log10(zoom) / ZOOM_STEP) * ZOOM_STEP + ZOOM_STEP * direction;
+    return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 10 ** level));
+  }
 }

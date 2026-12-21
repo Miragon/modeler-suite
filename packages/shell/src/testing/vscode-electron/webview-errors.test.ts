@@ -3,12 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   WEBVIEW_ERRORS_SHOWN,
-  describeWebviewErrors,
-  isOwnWebviewUrl,
-  topStackUrl,
-  watchWebviewErrors,
   type WebviewConsoleMessage,
   type WebviewErrorEvents,
+  WebviewErrors,
   type WebviewOwner,
 } from "./webview-errors.js";
 
@@ -56,35 +53,51 @@ function fakePage() {
 
 describe("isOwnWebviewUrl", () => {
   it("takes the files of the extension's folder that a webview loaded", () => {
-    expect(isOwnWebviewUrl(BUNDLE, OWNER)).toBe(true);
+    expect(WebviewErrors.isOwnWebviewUrl(BUNDLE, OWNER)).toBe(true);
     expect(
-      isOwnWebviewUrl(`https://file+.vscode-resource.vscode-cdn.net${EXTENSION_FOLDER}`, OWNER),
+      WebviewErrors.isOwnWebviewUrl(
+        `https://file+.vscode-resource.vscode-cdn.net${EXTENSION_FOLDER}`,
+        OWNER,
+      ),
     ).toBe(true);
   });
 
   it("takes the documents of the extension's webview, whatever the case of its id", () => {
-    expect(isOwnWebviewUrl(HOST_PAGE, OWNER)).toBe(true);
+    expect(WebviewErrors.isOwnWebviewUrl(HOST_PAGE, OWNER)).toBe(true);
     expect(
-      isOwnWebviewUrl(HOST_PAGE.replace(EXTENSION_ID, EXTENSION_ID.toUpperCase()), OWNER),
+      WebviewErrors.isOwnWebviewUrl(
+        HOST_PAGE.replace(EXTENSION_ID, EXTENSION_ID.toUpperCase()),
+        OWNER,
+      ),
     ).toBe(true);
   });
 
   it("leaves out the workbench, other extensions' webviews and other folders", () => {
-    expect(isOwnWebviewUrl(WORKBENCH, OWNER)).toBe(false);
-    expect(isOwnWebviewUrl(OTHER_BUNDLE, OWNER)).toBe(false);
+    expect(WebviewErrors.isOwnWebviewUrl(WORKBENCH, OWNER)).toBe(false);
+    expect(WebviewErrors.isOwnWebviewUrl(OTHER_BUNDLE, OWNER)).toBe(false);
     expect(
-      isOwnWebviewUrl(HOST_PAGE.replace(EXTENSION_ID, "vscode.markdown-language-features"), OWNER),
+      WebviewErrors.isOwnWebviewUrl(
+        HOST_PAGE.replace(EXTENSION_ID, "vscode.markdown-language-features"),
+        OWNER,
+      ),
     ).toBe(false);
-    expect(isOwnWebviewUrl(BUNDLE.replace("/extension/", "/extension-old/"), OWNER)).toBe(false);
-    expect(isOwnWebviewUrl(`https://example.com${EXTENSION_FOLDER}/dist/webview.js`, OWNER)).toBe(
-      false,
-    );
+    expect(
+      WebviewErrors.isOwnWebviewUrl(BUNDLE.replace("/extension/", "/extension-old/"), OWNER),
+    ).toBe(false);
+    expect(
+      WebviewErrors.isOwnWebviewUrl(
+        `https://example.com${EXTENSION_FOLDER}/dist/webview.js`,
+        OWNER,
+      ),
+    ).toBe(false);
   });
 
   it("leaves out what is no URL, and a webview document when the extension has no id", () => {
-    expect(isOwnWebviewUrl("", OWNER)).toBe(false);
-    expect(isOwnWebviewUrl("<anonymous>", OWNER)).toBe(false);
-    expect(isOwnWebviewUrl(HOST_PAGE, { ...OWNER, extensionId: undefined })).toBe(false);
+    expect(WebviewErrors.isOwnWebviewUrl("", OWNER)).toBe(false);
+    expect(WebviewErrors.isOwnWebviewUrl("<anonymous>", OWNER)).toBe(false);
+    expect(WebviewErrors.isOwnWebviewUrl(HOST_PAGE, { ...OWNER, extensionId: undefined })).toBe(
+      false,
+    );
   });
 
   it("decodes the URL's path and matches any of the extension's folders", () => {
@@ -93,13 +106,13 @@ describe("isOwnWebviewUrl", () => {
       extensionFolders: ["/var/folders/x y/extension", "/private/var/folders/x y/extension"],
     };
     expect(
-      isOwnWebviewUrl(
+      WebviewErrors.isOwnWebviewUrl(
         "https://file+.vscode-resource.vscode-cdn.net/private/var/folders/x%20y/extension/dist/webview.js",
         owner,
       ),
     ).toBe(true);
     expect(
-      isOwnWebviewUrl(
+      WebviewErrors.isOwnWebviewUrl(
         "https://file+.vscode-resource.vscode-cdn.net/var/folders/x%20y/extension/dist/webview.js",
         owner,
       ),
@@ -112,7 +125,7 @@ describe("isOwnWebviewUrl", () => {
       extensionFolders: ["C:\\build\\smoke\\extension"],
     };
     expect(
-      isOwnWebviewUrl(
+      WebviewErrors.isOwnWebviewUrl(
         "https://file+.vscode-resource.vscode-cdn.net/c%3A/build/smoke/extension/dist/webview.js",
         owner,
       ),
@@ -122,16 +135,20 @@ describe("isOwnWebviewUrl", () => {
 
 describe("topStackUrl", () => {
   it("is the URL of the topmost frame, without line and column", () => {
-    expect(topStackUrl(thrown("boom").stack!)).toBe(BUNDLE);
-    expect(topStackUrl(`Error: boom\n    at mount (${BUNDLE}:3:14)\n    at ${WORKBENCH}:1:1`)).toBe(
-      BUNDLE,
-    );
+    expect(WebviewErrors.topStackUrl(thrown("boom").stack!)).toBe(BUNDLE);
+    expect(
+      WebviewErrors.topStackUrl(
+        `Error: boom\n    at mount (${BUNDLE}:3:14)\n    at ${WORKBENCH}:1:1`,
+      ),
+    ).toBe(BUNDLE);
   });
 
   it("is undefined for a stack without a URL", () => {
-    expect(topStackUrl("boom")).toBeUndefined();
-    expect(topStackUrl("Error: https://example.com in the message only")).toBeUndefined();
-    expect(topStackUrl("Error: boom\n    at <anonymous>")).toBeUndefined();
+    expect(WebviewErrors.topStackUrl("boom")).toBeUndefined();
+    expect(
+      WebviewErrors.topStackUrl("Error: https://example.com in the message only"),
+    ).toBeUndefined();
+    expect(WebviewErrors.topStackUrl("Error: boom\n    at <anonymous>")).toBeUndefined();
   });
 });
 
@@ -146,7 +163,7 @@ describe("watchWebviewErrors", () => {
 
   it("collects the uncaught errors and console errors of the extension's webview, when they came", () => {
     const page = fakePage();
-    const watch = watchWebviewErrors(page, OWNER);
+    const watch = WebviewErrors.watchWebviewErrors(page, OWNER);
 
     vi.advanceTimersByTime(1_000);
     page.emit("pageerror", thrown("thrown on start"));
@@ -169,7 +186,7 @@ describe("watchWebviewErrors", () => {
 
   it("keeps a console error's own stack, and names the place of one without, 1-based", () => {
     const page = fakePage();
-    const watch = watchWebviewErrors(page, OWNER);
+    const watch = WebviewErrors.watchWebviewErrors(page, OWNER);
     const logged = `the board did not import Error: bad sticky\n    at ${BUNDLE}:406:113512`;
 
     page.emit("console", consoleMessage("error", logged, BUNDLE, 405, 113466));
@@ -183,7 +200,7 @@ describe("watchWebviewErrors", () => {
 
   it("leaves out the workbench, other webviews, other message types and errors without a stack", () => {
     const page = fakePage();
-    const watch = watchWebviewErrors(page, OWNER);
+    const watch = WebviewErrors.watchWebviewErrors(page, OWNER);
 
     page.emit(
       "console",
@@ -210,7 +227,7 @@ describe("watchWebviewErrors", () => {
 
   it("takes an error of the webview's host page, whose URL names the extension", () => {
     const page = fakePage();
-    const watch = watchWebviewErrors(page, OWNER);
+    const watch = WebviewErrors.watchWebviewErrors(page, OWNER);
 
     page.emit("console", consoleMessage("error", "Refused to load the script", HOST_PAGE));
     page.emit("pageerror", thrown("the host page threw", HOST_PAGE));
@@ -221,7 +238,7 @@ describe("watchWebviewErrors", () => {
 
   it(`counts every error and keeps the first ${WEBVIEW_ERRORS_SHOWN} of each kind`, () => {
     const page = fakePage();
-    const watch = watchWebviewErrors(page, OWNER);
+    const watch = WebviewErrors.watchWebviewErrors(page, OWNER);
 
     for (let index = 1; index <= 5; index++) page.emit("pageerror", thrown(`frame ${index}`));
 
@@ -235,7 +252,7 @@ describe("watchWebviewErrors", () => {
 
   it("stops listening on stop", () => {
     const page = fakePage();
-    const watch = watchWebviewErrors(page, OWNER);
+    const watch = WebviewErrors.watchWebviewErrors(page, OWNER);
     expect(page.listenerCount("console")).toBe(1);
     expect(page.listenerCount("pageerror")).toBe(1);
 
@@ -253,7 +270,7 @@ describe("describeWebviewErrors", () => {
 
   it("is empty without errors", () => {
     expect(
-      describeWebviewErrors({
+      WebviewErrors.describeWebviewErrors({
         uncaught: { count: 0, first: [] },
         console: { count: 0, first: [] },
       }),
@@ -265,7 +282,7 @@ describe("describeWebviewErrors", () => {
     const logged = `the board did not import\n    at ${BUNDLE}:406:113467`;
 
     expect(
-      describeWebviewErrors({
+      WebviewErrors.describeWebviewErrors({
         uncaught: { count: 1, first: [{ text: uncaught, at }] },
         console: { count: 1, first: [{ text: logged, at }] },
       }),
@@ -286,7 +303,7 @@ describe("describeWebviewErrors", () => {
       Array.from({ length: count }, (_, index) => ({ text: `${prefix} ${index + 1}`, at }));
 
     expect(
-      describeWebviewErrors({
+      WebviewErrors.describeWebviewErrors({
         uncaught: { count: 2, first: errors("Error: thrown", 2) },
         console: { count: 7, first: errors("logged", 3) },
       }),
@@ -303,7 +320,7 @@ describe("describeWebviewErrors", () => {
 
   it("names only the kinds that came", () => {
     expect(
-      describeWebviewErrors({
+      WebviewErrors.describeWebviewErrors({
         uncaught: { count: 0, first: [] },
         console: {
           count: 2,
@@ -322,7 +339,7 @@ describe("describeWebviewErrors", () => {
       ...Array.from({ length: 20 }, (_, index) => `    at f${index}`),
     ].join("\n");
 
-    const lines = describeWebviewErrors({
+    const lines = WebviewErrors.describeWebviewErrors({
       uncaught: { count: 1, first: [{ text, at }] },
       console: { count: 0, first: [] },
     }).split("\n");

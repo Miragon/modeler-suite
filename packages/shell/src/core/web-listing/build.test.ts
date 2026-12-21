@@ -1,11 +1,7 @@
+import { WebListingSite } from "./site.js";
 import { describe, expect, it } from "vitest";
-import {
-  LISTING_MARKER,
-  NOT_FOUND_FILE,
-  webListingBuildProblems,
-  webListingFiles,
-} from "./build.js";
-import { LISTING_IMAGE_FILE, parseWebListing, webListingMarkup } from "./listing.js";
+import { LISTING_MARKER, NOT_FOUND_FILE, webListingBuildProblems } from "./build.js";
+import { LISTING_IMAGE_FILE, parseWebListing } from "./listing.js";
 import { START_MARKER, webStartMarkup } from "./start.js";
 
 const listing = parseWebListing({
@@ -35,25 +31,25 @@ const start = webStartMarkup({
 const page = (markup: string, body = start): string =>
   `<html><head>${markup}</head><body><div id="app">${body}</div></body></html>`;
 
-describe("webListingFiles", () => {
+describe("WebListingSite.files", () => {
   it("writes robots.txt, the sitemap and the 404 page", () => {
-    expect(Object.keys(webListingFiles(listing, notFound)).sort()).toEqual(
+    expect(Object.keys(WebListingSite.of(listing).files(notFound)).sort()).toEqual(
       [NOT_FOUND_FILE, "robots.txt", "sitemap.xml"].sort(),
     );
   });
 
   it("writes no sitemap without an address", () => {
-    expect(Object.keys(webListingFiles(parseWebListing(unaddressed), notFound))).not.toContain(
-      "sitemap.xml",
-    );
+    expect(
+      Object.keys(WebListingSite.of(parseWebListing(unaddressed)).files(notFound)),
+    ).not.toContain("sitemap.xml");
   });
 });
 
 describe("webListingBuildProblems", () => {
-  const html = page(webListingMarkup(listing));
+  const html = page(WebListingSite.of(listing).headMarkup());
   const files = [
     "index.html",
-    ...Object.keys(webListingFiles(listing, notFound)),
+    ...Object.keys(WebListingSite.of(listing).files(notFound)),
     LISTING_IMAGE_FILE,
   ];
 
@@ -77,9 +73,9 @@ describe("webListingBuildProblems", () => {
   });
 
   it("names a page without the static start screen", () => {
-    expect(webListingBuildProblems(page(webListingMarkup(listing), ""), files)).toEqual([
-      "index.html has no static start screen with a heading",
-    ]);
+    expect(
+      webListingBuildProblems(page(WebListingSite.of(listing).headMarkup(), ""), files),
+    ).toEqual(["index.html has no static start screen with a heading"]);
   });
 
   it("refuses JSON-LD that does not parse or names another type", () => {

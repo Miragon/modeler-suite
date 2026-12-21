@@ -1,5 +1,5 @@
 import type { Appearance, ChromeIsland, Size } from "../../core/index.js";
-import { describeAppearance, type VsCodeColorTheme } from "./themes.js";
+import { ThemeAppearance, type VsCodeColorTheme } from "./themes.js";
 
 /** The steps of a run, in order; `total` spans all of them. */
 export const VSCODE_SMOKE_STEPS = [
@@ -118,7 +118,7 @@ export interface VsCodeSmokeResult {
   /** No failure. */
   ok: boolean;
   /** Every broken expectation, prefixed with its step (`save: …`). */
-  failures: string[];
+  failures: readonly string[];
   /** The VS Code version that ran. */
   vscodeVersion?: string | undefined;
   executablePath?: string | undefined;
@@ -147,34 +147,159 @@ export interface VsCodeSmokeResult {
 
 /** Collects failures per step while a run goes on. */
 export class SmokeFailures {
-  readonly list: string[] = [];
+  readonly #list: string[] = [];
+
+  get list(): readonly string[] {
+    return this.#list;
+  }
 
   add(step: VsCodeSmokeStep, message: string): void {
-    this.list.push(`${step}: ${message}`);
+    this.#list.push(`${step}: ${message}`);
   }
 
   has(step: VsCodeSmokeStep): boolean {
-    return this.list.some((failure) => failure.startsWith(`${step}: `));
+    return this.#list.some((failure) => failure.startsWith(`${step}: `));
   }
 }
 
-/** The islands of `expected` that were not visible, as a failure text; undefined when all were. */
-export function missingChrome(
-  expected: readonly ChromeIsland[],
-  chrome: ChromePresence,
-): string | undefined {
-  const missing = expected.filter((island) => chrome[island] !== true);
-  if (missing.length === 0) return undefined;
-  return `the shell's chrome is incomplete: ${missing.map((island) => `[data-chrome="${island}"]`).join(", ")} not visible`;
-}
+/**
+ * Describes a smoke run's results: the report of one result for the test log, and the lines of each
+ * step's part, which the driver logs as the step ends.
+ */
+export class SmokeReport {
+  readonly #result: VsCodeSmokeResult;
 
-/** Whether the webview shows `expected`, both attributes. */
-export function sameAppearance(expected: Appearance, observed: Appearance | undefined): boolean {
-  return (
-    observed !== undefined &&
-    observed.theme === expected.theme &&
-    observed.kontrast === expected.kontrast
-  );
+  constructor(result: VsCodeSmokeResult) {
+    this.#result = result;
+  }
+
+  /** The islands of `expected` that were not visible, as a failure text; undefined when all were. */
+  static missingChrome(
+    expected: readonly ChromeIsland[],
+    chrome: ChromePresence,
+  ): string | undefined {
+    const missing = expected.filter((island) => chrome[island] !== true);
+    if (missing.length === 0) return undefined;
+    return `the shell's chrome is incomplete: ${missing.map((island) => `[data-chrome="${island}"]`).join(", ")} not visible`;
+  }
+
+  static seconds(ms: number | undefined): string {
+    return ms === undefined ? "–" : `${(ms / 1000).toFixed(1)} s`;
+  }
+
+  private static percent(value: number | undefined): string {
+    return value === undefined ? "?" : `${value}%`;
+  }
+
+  /** One line of what the keys step saw: the readouts, the window zoom and what select all selected. */
+  static describeKeys(keys: VsCodeSmokeKeysResult): string {
+    const readouts = [keys.start, ...keys.zoom.map((entry) => entry.percent)]
+      .map(SmokeReport.percent)
+      .join(" → ");
+    const levels = (values: number[]) => (values.length > 0 ? values.join(", ") : "?");
+    return (
+      `zoom ${readouts}, window zoom level ${levels(keys.windowZoomLevels.before)} → ` +
+      `${levels(keys.windowZoomLevels.after)}, select all selected ${keys.selected}`
+    );
+  }
+
+  /** One line of what the history step saw: zoom and selection before the redo, after it and after the undo. */
+  static describeHistory(history: VsCodeSmokeHistoryResult): string {
+    const view = (entry: VsCodeSmokeHistoryView | undefined) =>
+      entry ? `${entry.zoom}% with ${entry.selected} selected` : "?";
+    return (
+      `view ${view(history.before)}, after the redo ${view(history.afterRedo)}, ` +
+      `after the undo ${view(history.afterUndo)}`
+    );
+  }
+
+  static #count(value: number | undefined): string {
+    return value === undefined ? "?" : String(value);
+  }
+
+  /** One line of what the motion step saw: the views of a fit under reduced motion and without. */
+  static describeMotion(motion: VsCodeSmokeMotionResult): string {
+    return (
+      `a fit showed ${SmokeReport.#count(motion.reducedFitViews)} views under reduced motion, ` +
+      `${SmokeReport.#count(motion.enabledFitViews)} without`
+    );
+  }
+
+  static #sizes(list: readonly Size[]): string {
+    if (list.length === 0) return "no resize";
+    return `resized to ${list.map((size) => `${size.width} × ${size.height}`).join(", ")}`;
+  }
+
+  /** One line of what the hidden step saw: the view before, while hidden and once back. */
+  static describeHidden(hidden: VsCodeSmokeHiddenResult): string {
+    const view = (entry: VsCodeSmokeHistoryView | undefined) =>
+      entry ? `${entry.zoom}% with ${entry.selected} selected` : "?";
+    return (
+      `view ${view(hidden.before)}, hidden under ${hidden.theme ?? "?"} ` +
+      `(${SmokeReport.#sizes(hidden.sizesWhileHidden)}), back at ${view(hidden.afterReturn)}`
+    );
+  }
+
+  /** One line of what the reload step saw: the editor before Developer: Reload Window and after it. */
+  static describeReload(reload: VsCodeSmokeReloadResult): string {
+    const view = (entry: VsCodeSmokeReloadView | undefined) => {
+      if (!entry) return "?";
+      const details = [entry.dirty ? "unsaved" : "saved"];
+      if (entry.legendOpen !== undefined)
+        details.push(`legend ${entry.legendOpen ? "open" : "closed"}`);
+      return `${entry.zoom}% (${details.join(", ")})`;
+    };
+    const motion =
+      reload.reducedMotionAtStart === undefined
+        ? ""
+        : `, ${reload.reducedMotionAtStart ? "with" : "without"} reduced motion at start`;
+    const legend = reload.legendWithoutMenuEntry
+      ? ", the legend not checked: it has no menu entry"
+      : "";
+    return `view ${view(reload.before)} before, ${view(reload.after)} after${motion}${legend}`;
+  }
+
+  /** A few lines for the test log: version, timings, every theme and the failures. */
+  format(): string {
+    const result = this.#result;
+    const head = [
+      `VS Code ${result.vscodeVersion ?? "(not resolved)"}`,
+      result.extensionId ?? "(unknown extension)",
+      result.viewType ?? "(no custom editor)",
+      result.ok
+        ? "ok"
+        : `${result.failures.length} failure${result.failures.length === 1 ? "" : "s"}`,
+    ].join(" · ");
+    const timings = [...VSCODE_SMOKE_STEPS, "total" as const]
+      .filter((step) => result.timings[step] !== undefined)
+      .map((step) => `${step} ${SmokeReport.seconds(result.timings[step])}`)
+      .join(" · ");
+    const themes = result.themes.map(
+      (entry) =>
+        `  ${entry.ok ? "ok    " : "FAILED"} ${entry.theme.name}: ${new ThemeAppearance(entry.observed).describe()}` +
+        ` (expected ${new ThemeAppearance(entry.expected).describe()}), ${SmokeReport.seconds(entry.ms)}` +
+        (entry.screenshot ? `, ${entry.screenshot}` : ""),
+    );
+    const keys = result.keys ? [`  keys: ${SmokeReport.describeKeys(result.keys)}`] : [];
+    const history = result.history
+      ? [`  history: ${SmokeReport.describeHistory(result.history)}`]
+      : [];
+    const motion = result.motion ? [`  motion: ${SmokeReport.describeMotion(result.motion)}`] : [];
+    const hidden = result.hidden ? [`  hidden: ${SmokeReport.describeHidden(result.hidden)}`] : [];
+    const reload = result.reload ? [`  reload: ${SmokeReport.describeReload(result.reload)}`] : [];
+    const failures = result.failures.map((failure) => `  - ${failure}`);
+    return [
+      head,
+      timings,
+      ...themes,
+      ...keys,
+      ...history,
+      ...motion,
+      ...hidden,
+      ...reload,
+      ...(failures.length > 0 ? ["failures:", ...failures] : []),
+    ].join("\n");
+  }
 }
 
 /** The screenshot file of a theme: `<name>-<theme id>.png`. */
@@ -182,117 +307,7 @@ export function screenshotFileName(name: string, theme: VsCodeColorTheme): strin
   return `${name.replace(/[^\w.-]+/g, "-")}-${theme.id}.png`;
 }
 
-function seconds(ms: number | undefined): string {
-  return ms === undefined ? "–" : `${(ms / 1000).toFixed(1)} s`;
-}
-
-function percent(value: number | undefined): string {
-  return value === undefined ? "?" : `${value}%`;
-}
-
-/** One line of what the keys step saw: the readouts, the window zoom and what select all selected. */
-export function describeKeys(keys: VsCodeSmokeKeysResult): string {
-  const readouts = [keys.start, ...keys.zoom.map((entry) => entry.percent)]
-    .map(percent)
-    .join(" → ");
-  const levels = (values: number[]) => (values.length > 0 ? values.join(", ") : "?");
-  return (
-    `zoom ${readouts}, window zoom level ${levels(keys.windowZoomLevels.before)} → ` +
-    `${levels(keys.windowZoomLevels.after)}, select all selected ${keys.selected}`
-  );
-}
-
-/** One line of what the history step saw: zoom and selection before the redo, after it and after the undo. */
-export function describeHistory(history: VsCodeSmokeHistoryResult): string {
-  const view = (entry: VsCodeSmokeHistoryView | undefined) =>
-    entry ? `${entry.zoom}% with ${entry.selected} selected` : "?";
-  return (
-    `view ${view(history.before)}, after the redo ${view(history.afterRedo)}, ` +
-    `after the undo ${view(history.afterUndo)}`
-  );
-}
-
-function count(value: number | undefined): string {
-  return value === undefined ? "?" : String(value);
-}
-
-/** One line of what the motion step saw: the views of a fit under reduced motion and without. */
-export function describeMotion(motion: VsCodeSmokeMotionResult): string {
-  return (
-    `a fit showed ${count(motion.reducedFitViews)} views under reduced motion, ` +
-    `${count(motion.enabledFitViews)} without`
-  );
-}
-
-function sizes(list: readonly Size[]): string {
-  if (list.length === 0) return "no resize";
-  return `resized to ${list.map((size) => `${size.width} × ${size.height}`).join(", ")}`;
-}
-
-/** One line of what the hidden step saw: the view before, while hidden and once back. */
-export function describeHidden(hidden: VsCodeSmokeHiddenResult): string {
-  const view = (entry: VsCodeSmokeHistoryView | undefined) =>
-    entry ? `${entry.zoom}% with ${entry.selected} selected` : "?";
-  return (
-    `view ${view(hidden.before)}, hidden under ${hidden.theme ?? "?"} ` +
-    `(${sizes(hidden.sizesWhileHidden)}), back at ${view(hidden.afterReturn)}`
-  );
-}
-
-/** One line of what the reload step saw: the editor before Developer: Reload Window and after it. */
-export function describeReload(reload: VsCodeSmokeReloadResult): string {
-  const view = (entry: VsCodeSmokeReloadView | undefined) => {
-    if (!entry) return "?";
-    const details = [entry.dirty ? "unsaved" : "saved"];
-    if (entry.legendOpen !== undefined)
-      details.push(`legend ${entry.legendOpen ? "open" : "closed"}`);
-    return `${entry.zoom}% (${details.join(", ")})`;
-  };
-  const motion =
-    reload.reducedMotionAtStart === undefined
-      ? ""
-      : `, ${reload.reducedMotionAtStart ? "with" : "without"} reduced motion at start`;
-  const legend = reload.legendWithoutMenuEntry
-    ? ", the legend not checked: it has no menu entry"
-    : "";
-  return `view ${view(reload.before)} before, ${view(reload.after)} after${motion}${legend}`;
-}
-
 /** A few lines for the test log: version, timings, every theme and the failures. */
 export function formatVsCodeSmoke(result: VsCodeSmokeResult): string {
-  const head = [
-    `VS Code ${result.vscodeVersion ?? "(not resolved)"}`,
-    result.extensionId ?? "(unknown extension)",
-    result.viewType ?? "(no custom editor)",
-    result.ok
-      ? "ok"
-      : `${result.failures.length} failure${result.failures.length === 1 ? "" : "s"}`,
-  ].join(" · ");
-  const timings = [...VSCODE_SMOKE_STEPS, "total" as const]
-    .filter((step) => result.timings[step] !== undefined)
-    .map((step) => `${step} ${seconds(result.timings[step])}`)
-    .join(" · ");
-  const themes = result.themes.map(
-    (entry) =>
-      `  ${entry.ok ? "ok    " : "FAILED"} ${entry.theme.name}: ${describeAppearance(entry.observed)}` +
-      ` (expected ${describeAppearance(entry.expected)}), ${seconds(entry.ms)}` +
-      (entry.screenshot ? `, ${entry.screenshot}` : ""),
-  );
-  const keys = result.keys ? [`  keys: ${describeKeys(result.keys)}`] : [];
-  const history = result.history ? [`  history: ${describeHistory(result.history)}`] : [];
-  const motion = result.motion ? [`  motion: ${describeMotion(result.motion)}`] : [];
-  const hidden = result.hidden ? [`  hidden: ${describeHidden(result.hidden)}`] : [];
-  const reload = result.reload ? [`  reload: ${describeReload(result.reload)}`] : [];
-  const failures = result.failures.map((failure) => `  - ${failure}`);
-  return [
-    head,
-    timings,
-    ...themes,
-    ...keys,
-    ...history,
-    ...motion,
-    ...hidden,
-    ...reload,
-    ...(failures.length > 0 ? ["failures:", ...failures] : []),
-  ].join("\n");
+  return new SmokeReport(result).format();
 }

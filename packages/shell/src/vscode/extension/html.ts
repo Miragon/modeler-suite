@@ -1,4 +1,5 @@
-import { appearanceAttributes, type Appearance } from "../../core/index.js";
+import { type Appearance } from "../../core/index.js";
+import { ShellAppearance } from "../../core/index.js";
 
 export interface WebviewHtmlOptions {
   /** `webview.cspSource` */
@@ -55,28 +56,6 @@ export function createNonce(): string {
   return nonce;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function attribute(name: string, value: string): string {
-  return `${name}="${escapeHtml(value)}"`;
-}
-
-function contentSecurityPolicy(cspSource: string, nonce: string, inlineStyles: boolean): string {
-  return [
-    "default-src 'none'",
-    `img-src ${cspSource} data: blob:`,
-    inlineStyles ? `style-src ${cspSource} 'unsafe-inline'` : `style-src ${cspSource}`,
-    `font-src ${cspSource} data:`,
-    `script-src 'nonce-${nonce}'`,
-  ].join("; ");
-}
-
 /**
  * The webview document: `<html lang class="cd-shell-document" data-cd-theme [data-cd-kontrast]>`,
  * the CSP (`default-src 'none'`, `img-src <cspSource> data: blob:`, `style-src <cspSource>` plus
@@ -86,39 +65,75 @@ function contentSecurityPolicy(cspSource: string, nonce: string, inlineStyles: b
  * value and for a `cspSource` with a `;` or `,`.
  */
 export function renderWebviewHtml(options: WebviewHtmlOptions): string {
-  const nonce = options.nonce ?? createNonce();
-  if (!CSP_NONCE.test(nonce)) {
-    throw new Error(`@miragon/modeler-shell: renderWebviewHtml got an invalid nonce "${nonce}"`);
-  }
-  if (CSP_SEPARATOR.test(options.cspSource)) {
-    throw new Error(
-      `@miragon/modeler-shell: renderWebviewHtml got an invalid cspSource "${options.cspSource}"`,
-    );
-  }
-  const appearance = appearanceAttributes(options.appearance);
-  const kontrast = appearance["data-cd-kontrast"];
-  const htmlAttributes = [
-    attribute("lang", options.lang),
-    attribute("class", "cd-shell-document"),
-    attribute("data-cd-theme", appearance["data-cd-theme"]),
-    ...(kontrast ? [attribute("data-cd-kontrast", kontrast)] : []),
-  ].join(" ");
-  const stylesheets = (options.styleUris ?? []).map(
-    (uri) => `\n    <link ${attribute("rel", "stylesheet")} ${attribute("href", uri)} />`,
-  );
+  return new WebviewHtml(options).render();
+}
 
-  return `<!doctype html>
+/**
+ * A webview's HTML page, written from its options.
+ */
+class WebviewHtml {
+  constructor(private readonly options: WebviewHtmlOptions) {}
+
+  render(): string {
+    const options = this.options;
+    const nonce = options.nonce ?? createNonce();
+    if (!CSP_NONCE.test(nonce)) {
+      throw new Error(`@miragon/modeler-shell: renderWebviewHtml got an invalid nonce "${nonce}"`);
+    }
+    if (CSP_SEPARATOR.test(options.cspSource)) {
+      throw new Error(
+        `@miragon/modeler-shell: renderWebviewHtml got an invalid cspSource "${options.cspSource}"`,
+      );
+    }
+    const appearance = ShellAppearance.of(options.appearance).attributes();
+    const kontrast = appearance["data-cd-kontrast"];
+    const htmlAttributes = [
+      WebviewHtml.#attribute("lang", options.lang),
+      WebviewHtml.#attribute("class", "cd-shell-document"),
+      WebviewHtml.#attribute("data-cd-theme", appearance["data-cd-theme"]),
+      ...(kontrast ? [WebviewHtml.#attribute("data-cd-kontrast", kontrast)] : []),
+    ].join(" ");
+    const stylesheets = (options.styleUris ?? []).map(
+      (uri) =>
+        `\n    <link ${WebviewHtml.#attribute("rel", "stylesheet")} ${WebviewHtml.#attribute("href", uri)} />`,
+    );
+
+    return `<!doctype html>
 <html ${htmlAttributes}>
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" ${attribute("content", contentSecurityPolicy(options.cspSource, nonce, options.inlineStyles !== false))} />
+    <meta http-equiv="Content-Security-Policy" ${WebviewHtml.#attribute("content", this.#contentSecurityPolicy(nonce))} />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />${stylesheets.join("")}
-    <title>${escapeHtml(options.title)}</title>
+    <title>${WebviewHtml.#escapeHtml(options.title)}</title>
   </head>
   <body>
     ${options.body ?? DEFAULT_BODY}
-    <script ${attribute("nonce", nonce)} ${attribute("src", options.scriptUri)}></script>
+    <script ${WebviewHtml.#attribute("nonce", nonce)} ${WebviewHtml.#attribute("src", options.scriptUri)}></script>
   </body>
 </html>
 `;
+  }
+
+  #contentSecurityPolicy(nonce: string): string {
+    const { cspSource, inlineStyles } = this.options;
+    return [
+      "default-src 'none'",
+      `img-src ${cspSource} data: blob:`,
+      inlineStyles !== false ? `style-src ${cspSource} 'unsafe-inline'` : `style-src ${cspSource}`,
+      `font-src ${cspSource} data:`,
+      `script-src 'nonce-${nonce}'`,
+    ].join("; ");
+  }
+
+  static #escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  static #attribute(name: string, value: string): string {
+    return `${name}="${WebviewHtml.#escapeHtml(value)}"`;
+  }
 }

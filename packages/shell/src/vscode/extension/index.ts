@@ -24,6 +24,14 @@ export type { ThemeBridgeOptions } from "./theme-bridge.js";
 export { connectThemeBridge, currentAppearance } from "./theme-bridge.js";
 export { revealFileLabel } from "./reveal.js";
 export type {
+  CustomTabInputLike,
+  TabGroupLike,
+  TabLike,
+  VsCodeClassLike,
+  VsCodeCommandTargetsLike,
+} from "./editor-command-targets.js";
+export { EditorCommandTargets } from "./editor-command-targets.js";
+export type {
   ExportKind,
   ExportToFileOptions,
   FileCommandMessageOverrides,
@@ -32,7 +40,6 @@ export type {
 } from "./file-commands.js";
 export {
   IMAGE_EXPORT_KINDS,
-  createNewDocument,
   defaultFileCommandMessages,
   exportToFile,
   registerNewDocumentCommand,
@@ -53,15 +60,23 @@ export type {
 } from "./modeler-editor.js";
 export { registerModelerEditor } from "./modeler-editor.js";
 export type {
+  DiagnosticCollectionLike,
+  DiagnosticLike,
+  NotationDiagnosticsOptions,
+  NotationDocumentLike,
+  NotationFindingLike,
+  NotationFindingsLike,
+  NotationInformationLike,
+  OpenDocumentsCheck,
+  OpenTextDocumentsLike,
+  VsCodeDiagnosticsLike,
+} from "./notation-diagnostics.js";
+export { NotationDiagnostics } from "./notation-diagnostics.js";
+export type {
   AppearanceMessage,
   DocumentHostMessage,
   DocumentWebviewMessage,
   ProblemCounts,
   TypedMessage,
 } from "../protocol.js";
-export {
-  APPEARANCE_MESSAGE_TYPE,
-  appearanceMessage,
-  isAppearanceMessage,
-  isTypedMessage,
-} from "../protocol.js";
+export { APPEARANCE_MESSAGE_TYPE, isAppearanceMessage, isTypedMessage } from "../protocol.js";

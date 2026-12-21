@@ -16,48 +16,6 @@ export interface KeyLike {
 }
 
 /**
- * Which chrome key `event` is, ignoring where it was pressed:
- * - `zoomIn`: Cmd/Ctrl + `+` or `=` (by `key`, with or without Shift), or `NumpadAdd` (by `code`);
- * - `zoomOut`: Cmd/Ctrl + `-` or `_`, or `NumpadSubtract`;
- * - `zoomToActual`: Cmd/Ctrl + `0`, or `Numpad0` (also with NumLock off);
- * - `fit`: Shift + `Digit1` (by `code`, every layout) without Cmd, Ctrl or Alt.
- * Cmd/Ctrl is `metaKey || ctrlKey` on every platform; nothing matches with `altKey` (AltGr).
- */
-export function matchChromeKey(event: KeyLike): ChromeKey | undefined {
-  if (event.altKey) return undefined;
-  if (isCommand(event)) {
-    if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") return "zoomIn";
-    if (event.key === "-" || event.key === "_" || event.code === "NumpadSubtract") return "zoomOut";
-    if (event.key === "0" || event.code === "Numpad0") return "zoomToActual";
-    return undefined;
-  }
-  return event.shiftKey && event.code === "Digit1" ? "fit" : undefined;
-}
-
-function isCommand(event: KeyLike): boolean {
-  return event.metaKey || event.ctrlKey;
-}
-
-/**
- * Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z or Cmd/Ctrl + Y, without Alt (by `key`, `code` as fallback).
- * Cmd/Ctrl + Shift + Y is not redo (VS Code toggles its Debug Console with it).
- */
-export function isUndoRedoKey(event: KeyLike): boolean {
-  if (event.altKey || !isCommand(event)) return false;
-  const letter = undoRedoLetter(event);
-  return letter === "z" || (letter === "y" && !event.shiftKey);
-}
-
-// The produced character decides on Latin layouts (QWERTZ swaps the Y and Z keys); only where the
-// layout produces no ASCII character (Cyrillic, Greek, …) the physical key stands in.
-function undoRedoLetter(event: KeyLike): string | undefined {
-  if (event.key.length === 1 && event.key.charCodeAt(0) < 0x80) return event.key.toLowerCase();
-  if (event.code === "KeyZ") return "z";
-  if (event.code === "KeyY") return "y";
-  return undefined;
-}
-
-/**
  * The elements that are text fields: every input, select list and editable text (label editor,
  * inspector, dialogs). Not the whole rule: test a key's target with `isTextField`, which also counts
  * EditContext editors and Monaco.
@@ -79,14 +37,6 @@ interface TextFieldTargetLike {
   closest(selectors: string): unknown;
 }
 
-function isElementLike(target: unknown): target is TextFieldTargetLike {
-  return (
-    typeof target === "object" &&
-    target !== null &&
-    typeof (target as { closest?: unknown }).closest === "function"
-  );
-}
-
 /**
  * Whether a key's target is a text field (guide §5.8), where the chrome keys do not act: it matches
  * `TEXT_FIELD_SELECTOR` or sits inside a match, is `isContentEditable`, edits through an
@@ -94,11 +44,13 @@ function isElementLike(target: unknown): target is TextFieldTargetLike {
  * target structurally, so it needs no DOM; `false` for `null`, `window` and `document`.
  */
 export function isTextField(target: unknown): boolean {
-  if (!isElementLike(target)) return false;
+  if (typeof target !== "object" || target === null) return false;
+  const element = target as TextFieldTargetLike;
+  if (typeof element.closest !== "function") return false;
   return (
-    target.isContentEditable === true ||
-    (target.editContext !== undefined && target.editContext !== null) ||
-    target.closest(`${TEXT_FIELD_SELECTOR}, ${CODE_EDITOR_SELECTOR}`) !== null
+    element.isContentEditable === true ||
+    (element.editContext !== undefined && element.editContext !== null) ||
+    element.closest(`${TEXT_FIELD_SELECTOR}, ${CODE_EDITOR_SELECTOR}`) !== null
   );
 }
 
@@ -132,53 +84,110 @@ export interface KeyDecision {
 }
 
 /**
- * The key rules of guide §5.8 and §13.5 in one place:
- * 1. Escape with the menu open: `closeMenu`, prevented; in the IDE host stopped whenever the menu
- *    or a dialog/popover is open. During IME composition Escape belongs to the IME: no `closeMenu`.
- * 2. Zoom keys: executed and prevented unless composing, in a text field or with a modal dialog;
- *    in the IDE host always stopped, also when not executed (VS Code must never zoom the window).
- *    Behind the web app's start screen untouched: the browser zooms the page (WCAG 1.4.4).
- * 3. Shift+1: `fit` under the same conditions; otherwise untouched (it types "!").
- * 4. IDE host, text field, undo/redo key: stopped only (the field keeps its native undo).
- * 5. IDE host, `defaultPrevented`: stopped (the canvas handled it; VS Code must not run it again).
- * Everything else passes untouched. `stopPropagation` is only ever true in the IDE host.
+ * One key event as the keymap reads it (guide §5.8, §13.5): which chrome key it is, whether it is
+ * undo or redo, and what the shell's one `keydown` listener does with it where it was pressed.
  */
-export function decideKey(event: KeyLike, context: KeyContext): KeyDecision {
-  const stop = context.host === "ide";
-  const composing = event.isComposing === true;
+export class KeyPress {
+  private constructor(private readonly event: KeyLike) {}
 
-  if (
-    event.key === "Escape" &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.shiftKey
-  ) {
-    if (context.menuOpen && !composing) {
-      return { action: "closeMenu", preventDefault: true, stopPropagation: stop };
+  static of(event: KeyLike): KeyPress {
+    return new KeyPress(event);
+  }
+
+  /**
+   * Which chrome key the event is, ignoring where it was pressed:
+   * - `zoomIn`: Cmd/Ctrl + `+` or `=` (by `key`, with or without Shift), or `NumpadAdd` (by `code`);
+   * - `zoomOut`: Cmd/Ctrl + `-` or `_`, or `NumpadSubtract`;
+   * - `zoomToActual`: Cmd/Ctrl + `0`, or `Numpad0` (also with NumLock off);
+   * - `fit`: Shift + `Digit1` (by `code`, every layout) without Cmd, Ctrl or Alt.
+   * Cmd/Ctrl is `metaKey || ctrlKey` on every platform; nothing matches with `altKey` (AltGr).
+   */
+  chromeKey(): ChromeKey | undefined {
+    const event = this.event;
+    if (event.altKey) return undefined;
+    if (this.isCommand()) {
+      if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") return "zoomIn";
+      if (event.key === "-" || event.key === "_" || event.code === "NumpadSubtract")
+        return "zoomOut";
+      if (event.key === "0" || event.code === "Numpad0") return "zoomToActual";
+      return undefined;
     }
-    if (context.menuOpen || context.dialogOpen)
+    return event.shiftKey && event.code === "Digit1" ? "fit" : undefined;
+  }
+
+  /**
+   * Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z or Cmd/Ctrl + Y, without Alt (by `key`, `code` as fallback).
+   * Cmd/Ctrl + Shift + Y is not redo (VS Code toggles its Debug Console with it).
+   */
+  isUndoRedo(): boolean {
+    if (this.event.altKey || !this.isCommand()) return false;
+    const letter = this.undoRedoLetter();
+    return letter === "z" || (letter === "y" && !this.event.shiftKey);
+  }
+
+  /**
+   * The key rules of guide §5.8 and §13.5 in one place:
+   * 1. Escape with the menu open: `closeMenu`, prevented; in the IDE host stopped whenever the menu
+   *    or a dialog/popover is open. During IME composition Escape belongs to the IME: no `closeMenu`.
+   * 2. Zoom keys: executed and prevented unless composing, in a text field or with a modal dialog;
+   *    in the IDE host always stopped, also when not executed (VS Code must never zoom the window).
+   *    Behind the web app's start screen untouched: the browser zooms the page (WCAG 1.4.4).
+   * 3. Shift+1: `fit` under the same conditions; otherwise untouched (it types "!").
+   * 4. IDE host, text field, undo/redo key: stopped only (the field keeps its native undo).
+   * 5. IDE host, `defaultPrevented`: stopped (the canvas handled it; VS Code must not run it again).
+   * Everything else passes untouched. `stopPropagation` is only ever true in the IDE host.
+   */
+  decide(context: KeyContext): KeyDecision {
+    const event = this.event;
+    const stop = context.host === "ide";
+    const composing = event.isComposing === true;
+
+    if (
+      event.key === "Escape" &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      if (context.menuOpen && !composing) {
+        return { action: "closeMenu", preventDefault: true, stopPropagation: stop };
+      }
+      if (context.menuOpen || context.dialogOpen)
+        return { preventDefault: false, stopPropagation: stop };
+    }
+
+    const chromeKey = this.chromeKey();
+    if (chromeKey !== undefined) {
+      if (context.startScreen === true && !stop)
+        return { preventDefault: false, stopPropagation: false };
+      const blocked = composing || context.inTextField || context.modalOpen;
+      if (!blocked) return { action: chromeKey, preventDefault: true, stopPropagation: stop };
+      // Blocked zoom keys are still kept from VS Code (it would zoom the window); a blocked Shift+1
+      // is a character and travels on like any other.
+      return { preventDefault: false, stopPropagation: chromeKey === "fit" ? false : stop };
+    }
+
+    if (context.inTextField && this.isUndoRedo())
       return { preventDefault: false, stopPropagation: stop };
+    if (context.defaultPrevented) return { preventDefault: false, stopPropagation: stop };
+    return { preventDefault: false, stopPropagation: false };
   }
 
-  const chromeKey = matchChromeKey(event);
-  if (chromeKey !== undefined) {
-    if (context.startScreen === true && !stop)
-      return { preventDefault: false, stopPropagation: false };
-    const blocked = composing || context.inTextField || context.modalOpen;
-    if (!blocked) return { action: chromeKey, preventDefault: true, stopPropagation: stop };
-    // Blocked zoom keys are still kept from VS Code (it would zoom the window); a blocked Shift+1
-    // is a character and travels on like any other.
-    return { preventDefault: false, stopPropagation: chromeKey === "fit" ? false : stop };
+  private isCommand(): boolean {
+    return this.event.metaKey || this.event.ctrlKey;
   }
 
-  if (context.inTextField && isUndoRedoKey(event))
-    return { preventDefault: false, stopPropagation: stop };
-  if (context.defaultPrevented) return { preventDefault: false, stopPropagation: stop };
-  return { preventDefault: false, stopPropagation: false };
+  // The produced character decides on Latin layouts (QWERTZ swaps the Y and Z keys); only where the
+  // layout produces no ASCII character (Cyrillic, Greek, …) the physical key stands in.
+  private undoRedoLetter(): string | undefined {
+    const { key, code } = this.event;
+    if (key.length === 1 && key.charCodeAt(0) < 0x80) return key.toLowerCase();
+    if (code === "KeyZ") return "z";
+    if (code === "KeyY") return "y";
+    return undefined;
+  }
 }
 
-/** The keyboard the user sits at; decides the shortcut labels (guide §5.8). */
 export type Platform = "mac" | "other";
 
 /** The `navigator` fields `detectPlatform` reads. */
@@ -316,9 +325,6 @@ interface LayoutKey {
   shift: boolean;
 }
 
-const unshifted = (key: string): LayoutKey => ({ key, shift: false });
-const shifted = (key: string): LayoutKey => ({ key, shift: true });
-
 /**
  * Every printable character that needs ⇧ on the US or the German main layout, with the keys that
  * type it there, US first (guide §5.6, design system 1.21.0). The German "ß" keeps its case, as the
@@ -327,90 +333,83 @@ const shifted = (key: string): LayoutKey => ({ key, shift: true });
 const SHIFTED_CHARACTER_KEYS: Readonly<
   Record<string, readonly [us: LayoutKey, german: LayoutKey]>
 > = {
-  "!": [shifted("1"), shifted("1")],
-  '"': [shifted("'"), shifted("2")],
-  "#": [shifted("3"), unshifted("#")],
-  $: [shifted("4"), shifted("4")],
-  "%": [shifted("5"), shifted("5")],
-  "&": [shifted("7"), shifted("6")],
-  "'": [unshifted("'"), shifted("#")],
-  "(": [shifted("9"), shifted("8")],
-  ")": [shifted("0"), shifted("9")],
-  "*": [shifted("8"), shifted("Plus")],
-  "+": [shifted("="), unshifted("Plus")],
-  "/": [unshifted("/"), shifted("7")],
-  ":": [shifted(";"), shifted(".")],
-  ";": [unshifted(";"), shifted(",")],
-  "<": [shifted(","), unshifted("<")],
-  "=": [unshifted("="), shifted("0")],
-  ">": [shifted("."), shifted("<")],
-  "?": [shifted("/"), shifted("ß")],
-  _: [shifted("-"), shifted("-")],
+  "!": [
+    { key: "1", shift: true },
+    { key: "1", shift: true },
+  ],
+  '"': [
+    { key: "'", shift: true },
+    { key: "2", shift: true },
+  ],
+  "#": [
+    { key: "3", shift: true },
+    { key: "#", shift: false },
+  ],
+  $: [
+    { key: "4", shift: true },
+    { key: "4", shift: true },
+  ],
+  "%": [
+    { key: "5", shift: true },
+    { key: "5", shift: true },
+  ],
+  "&": [
+    { key: "7", shift: true },
+    { key: "6", shift: true },
+  ],
+  "'": [
+    { key: "'", shift: false },
+    { key: "#", shift: true },
+  ],
+  "(": [
+    { key: "9", shift: true },
+    { key: "8", shift: true },
+  ],
+  ")": [
+    { key: "0", shift: true },
+    { key: "9", shift: true },
+  ],
+  "*": [
+    { key: "8", shift: true },
+    { key: "Plus", shift: true },
+  ],
+  "+": [
+    { key: "=", shift: true },
+    { key: "Plus", shift: false },
+  ],
+  "/": [
+    { key: "/", shift: false },
+    { key: "7", shift: true },
+  ],
+  ":": [
+    { key: ";", shift: true },
+    { key: ".", shift: true },
+  ],
+  ";": [
+    { key: ";", shift: false },
+    { key: ",", shift: true },
+  ],
+  "<": [
+    { key: ",", shift: true },
+    { key: "<", shift: false },
+  ],
+  "=": [
+    { key: "=", shift: false },
+    { key: "0", shift: true },
+  ],
+  ">": [
+    { key: ".", shift: true },
+    { key: "<", shift: true },
+  ],
+  "?": [
+    { key: "/", shift: true },
+    { key: "ß", shift: true },
+  ],
+  _: [
+    { key: "-", shift: true },
+    { key: "-", shift: true },
+  ],
 };
-
-// The tables are plain objects: a chip such as "constructor" must not find Object.prototype.
-function lookUp<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
-  return Object.hasOwn(table, key) ? table[key] : undefined;
-}
-
-/**
- * A key both layouts name alike and reach without ⇧: a named key, a function key, a letter, a
- * digit, the space bar, "," "." or "-". Every other character needs AltGr or ⌥ in one of them
- * (`@`, `[`, `\`), sits on a dead key (`^`, `` ` ``) or is missing there (`ß`, `ä`, `§`): no key to
- * name.
- */
-function sameKeyName(key: string): string | undefined {
-  const named = lookUp(NAMED_KEYS, key.toLowerCase());
-  if (named) return named;
-  if (/^f\d{1,2}$/i.test(key)) return key.toUpperCase();
-  if (key === " ") return "Space";
-  return /^[a-z0-9,.-]$/i.test(key) ? key.toUpperCase() : undefined;
-}
-
-function combination(modifiers: readonly string[], key: string): string {
-  return [...new Set(modifiers), key].join("+");
-}
-
-// The chrome zooms in on Cmd/Ctrl with "+" or "=" (matchChromeKey), so US keyboards need no ⇧
-// for it: such a chip names the zoom panel's keys.
-function zoomInKeyShortcuts(modifiers: readonly string[], character: string): string | undefined {
-  const [command] = modifiers;
-  if (modifiers.length !== 1 || (command !== "Meta" && command !== "Control")) return undefined;
-  return character === "+" || character === "=" ? `${command}+= ${command}+Plus` : undefined;
-}
-
-/** A chip label as one key combination; `key` is `"+"` for "Plus" and `"-"` for "−" or "Minus". */
-interface ChipKey {
-  modifiers: readonly string[];
-  key: string;
-}
-
-function parseChipLabel(label: string): ChipKey | undefined {
-  let rest = label.trim();
-  const modifiers: string[] = [];
-  for (let symbol = lookUp(MAC_MODIFIER_SYMBOLS, rest.charAt(0)); symbol && rest.length > 1;) {
-    modifiers.push(symbol);
-    rest = rest.slice(1).trim();
-    symbol = lookUp(MAC_MODIFIER_SYMBOLS, rest.charAt(0));
-  }
-  if (!rest) return undefined;
-  const parts = rest.split("+").map((part) => part.trim());
-  if (parts.some((part) => /\s/.test(part))) return undefined;
-  let key = parts.pop() ?? "";
-  if (key === "" && parts.at(-1) === "") {
-    parts.pop();
-    key = "+";
-  }
-  for (const part of parts) {
-    const modifier = lookUp(MODIFIER_NAMES, part.toLowerCase());
-    if (!modifier) return undefined;
-    modifiers.push(modifier);
-  }
-  return {
-    modifiers: [...new Set(modifiers)],
-    key: lookUp(CHARACTER_SPELLINGS, key.toLowerCase()) ?? key,
-  };
-}
 
 /**
  * The `aria-keyshortcuts` value (WAI-ARIA names, guide §5.6) for a shortcut chip label: the keys,
@@ -425,20 +424,7 @@ function parseChipLabel(label: string): ChipKey | undefined {
  * `"["`, `"^"`, `"ä"`): the chip then describes its entry.
  */
 export function ariaKeyShortcutsFromLabel(label: string): string | undefined {
-  const chip = parseChipLabel(label);
-  if (!chip) return undefined;
-  const { modifiers, key } = chip;
-  const zoomIn = zoomInKeyShortcuts(modifiers, key);
-  if (zoomIn) return zoomIn;
-  const layoutKeys = lookUp(SHIFTED_CHARACTER_KEYS, key);
-  if (layoutKeys) {
-    const perLayout = layoutKeys.map(({ key: layoutKey, shift }) =>
-      combination(shift ? [...modifiers, "Shift"] : modifiers, layoutKey),
-    );
-    return [...new Set(perLayout)].join(" ");
-  }
-  const name = sameKeyName(key);
-  return name ? combination(modifiers, name) : undefined;
+  return ShortcutChip.parse(label)?.ariaKeyShortcuts();
 }
 
 /**
@@ -462,9 +448,100 @@ const TYPED_CHARACTER = /^[\p{L}\p{N}\p{P}\p{Sc}\p{Sk}\p{Sm}]$/u;
  * whose key is neither a known key nor a character (`"⌘⏎"`).
  */
 export function shortcutKeyKind(label: string): ShortcutKeyKind | undefined {
-  const chip = parseChipLabel(label);
-  if (!chip) return undefined;
-  if (Object.hasOwn(SHIFTED_CHARACTER_KEYS, chip.key)) return "shifted";
-  if (sameKeyName(chip.key)) return "same";
-  return TYPED_CHARACTER.test(chip.key) ? "ruledOut" : undefined;
+  return ShortcutChip.parse(label)?.kind();
+}
+
+/**
+ * A shortcut chip's label read as one key combination; `key` is `"+"` for "Plus" and `"-"` for
+ * "−" or "Minus".
+ */
+class ShortcutChip {
+  private constructor(
+    private readonly modifiers: readonly string[],
+    private readonly key: string,
+  ) {}
+
+  static parse(label: string): ShortcutChip | undefined {
+    let rest = label.trim();
+    const modifiers: string[] = [];
+    for (
+      let symbol = ShortcutChip.#lookUp(MAC_MODIFIER_SYMBOLS, rest.charAt(0));
+      symbol && rest.length > 1;
+    ) {
+      modifiers.push(symbol);
+      rest = rest.slice(1).trim();
+      symbol = ShortcutChip.#lookUp(MAC_MODIFIER_SYMBOLS, rest.charAt(0));
+    }
+    if (!rest) return undefined;
+    const parts = rest.split("+").map((part) => part.trim());
+    if (parts.some((part) => /\s/.test(part))) return undefined;
+    let key = parts.pop() ?? "";
+    if (key === "" && parts.at(-1) === "") {
+      parts.pop();
+      key = "+";
+    }
+    for (const part of parts) {
+      const modifier = ShortcutChip.#lookUp(MODIFIER_NAMES, part.toLowerCase());
+      if (!modifier) return undefined;
+      modifiers.push(modifier);
+    }
+    return new ShortcutChip(
+      [...new Set(modifiers)],
+      ShortcutChip.#lookUp(CHARACTER_SPELLINGS, key.toLowerCase()) ?? key,
+    );
+  }
+
+  ariaKeyShortcuts(): string | undefined {
+    const zoomIn = this.#zoomInKeyShortcuts();
+    if (zoomIn) return zoomIn;
+    const layoutKeys = ShortcutChip.#lookUp(SHIFTED_CHARACTER_KEYS, this.key);
+    if (layoutKeys) {
+      const perLayout = layoutKeys.map(({ key: layoutKey, shift }) =>
+        ShortcutChip.#combination(shift ? [...this.modifiers, "Shift"] : this.modifiers, layoutKey),
+      );
+      return [...new Set(perLayout)].join(" ");
+    }
+    const name = this.#sameKeyName();
+    return name ? ShortcutChip.#combination(this.modifiers, name) : undefined;
+  }
+
+  kind(): ShortcutKeyKind | undefined {
+    if (Object.hasOwn(SHIFTED_CHARACTER_KEYS, this.key)) return "shifted";
+    if (this.#sameKeyName()) return "same";
+    return TYPED_CHARACTER.test(this.key) ? "ruledOut" : undefined;
+  }
+
+  // The chrome zooms in on Cmd/Ctrl with "+" or "=" (KeyPress.chromeKey), so US keyboards need no ⇧
+  // for it: such a chip names the zoom panel's keys.
+  #zoomInKeyShortcuts(): string | undefined {
+    const [command] = this.modifiers;
+    if (this.modifiers.length !== 1 || (command !== "Meta" && command !== "Control")) {
+      return undefined;
+    }
+    return this.key === "+" || this.key === "=" ? `${command}+= ${command}+Plus` : undefined;
+  }
+
+  /**
+   * A key both layouts name alike and reach without ⇧: a named key, a function key, a letter, a
+   * digit, the space bar, "," "." or "-". Every other character needs AltGr or ⌥ in one of them
+   * (`@`, `[`, `\`), sits on a dead key (`^`, `` ` ``) or is missing there (`ß`, `ä`, `§`): no key to
+   * name.
+   */
+  #sameKeyName(): string | undefined {
+    const key = this.key;
+    const named = ShortcutChip.#lookUp(NAMED_KEYS, key.toLowerCase());
+    if (named) return named;
+    if (/^f\d{1,2}$/i.test(key)) return key.toUpperCase();
+    if (key === " ") return "Space";
+    return /^[a-z0-9,.-]$/i.test(key) ? key.toUpperCase() : undefined;
+  }
+
+  static #combination(modifiers: readonly string[], key: string): string {
+    return [...new Set(modifiers), key].join("+");
+  }
+
+  // The tables are plain objects: a chip such as "constructor" must not find Object.prototype.
+  static #lookUp<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+    return Object.hasOwn(table, key) ? table[key] : undefined;
+  }
 }

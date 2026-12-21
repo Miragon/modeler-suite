@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { readSaveOnceClean, waitForSavedText } from "./save.js";
+import { SavedText } from "./save.js";
 
 const directory = mkdtempSync(join(tmpdir(), "modeler-shell-save-"));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -71,7 +71,7 @@ describe("waitForSavedText", () => {
     const { parse, texts } = recordingParse();
     const half = SAVED.slice(0, 20);
     const [outcome] = await Promise.all([
-      waitForSavedText({ file, previous: PREVIOUS, parse, ...fast }),
+      SavedText.waitForSavedText({ file, previous: PREVIOUS, parse, ...fast }),
       writeInTwoSteps(file, half, SAVED.slice(20), 200),
     ]);
     expect(outcome).toMatchObject({ status: "parsed", text: SAVED, parsed: JSON.parse(SAVED) });
@@ -84,7 +84,7 @@ describe("waitForSavedText", () => {
     const file = await fixtureFile(PREVIOUS);
     const { parse, texts } = recordingParse();
     const [outcome] = await Promise.all([
-      waitForSavedText({ file, previous: PREVIOUS, parse, ...fast }),
+      SavedText.waitForSavedText({ file, previous: PREVIOUS, parse, ...fast }),
       writeInTwoSteps(file, "", SAVED, 200),
     ]);
     expect(outcome).toMatchObject({ status: "parsed", text: SAVED });
@@ -94,7 +94,7 @@ describe("waitForSavedText", () => {
   it("reports a file that still holds the previous text as unchanged, without parsing it", async () => {
     const file = await fixtureFile(PREVIOUS);
     const texts: string[] = [];
-    const outcome = await waitForSavedText({
+    const outcome = await SavedText.waitForSavedText({
       file,
       previous: PREVIOUS,
       parse: (text) => texts.push(text),
@@ -109,7 +109,7 @@ describe("waitForSavedText", () => {
     const file = await fixtureFile(SAVED);
     const texts: string[] = [];
     const started = performance.now();
-    const outcome = await waitForSavedText({
+    const outcome = await SavedText.waitForSavedText({
       file,
       previous: PREVIOUS,
       parse: (text) => texts.push(text),
@@ -130,7 +130,7 @@ describe("waitForSavedText", () => {
       await writeFile(file, SAVED);
     };
     const [outcome] = await Promise.all([
-      waitForSavedText({ file, previous: PREVIOUS, parse, ...fast }),
+      SavedText.waitForSavedText({ file, previous: PREVIOUS, parse, ...fast }),
       replace(),
     ]);
     expect(outcome).toMatchObject({ status: "parsed", text: SAVED });
@@ -140,7 +140,7 @@ describe("waitForSavedText", () => {
     const file = await fixtureFile(PREVIOUS);
     await writeFile(file, '{"elements": [');
     const started = performance.now();
-    const outcome = await waitForSavedText({
+    const outcome = await SavedText.waitForSavedText({
       file,
       previous: PREVIOUS,
       parse: (text) => JSON.parse(text) as unknown,
@@ -157,7 +157,7 @@ describe("waitForSavedText", () => {
   it("reports a rejected text at the timeout even before settleMs", async () => {
     const file = await fixtureFile(PREVIOUS);
     await writeFile(file, "not json");
-    const outcome = await waitForSavedText({
+    const outcome = await SavedText.waitForSavedText({
       file,
       previous: PREVIOUS,
       parse: (text) => JSON.parse(text) as unknown,
@@ -170,7 +170,7 @@ describe("waitForSavedText", () => {
 
   it("accepts a parser that resolves asynchronously", async () => {
     const file = await fixtureFile(SAVED);
-    const outcome = await waitForSavedText({
+    const outcome = await SavedText.waitForSavedText({
       file,
       previous: PREVIOUS,
       parse: async (text) => {
@@ -185,7 +185,7 @@ describe("waitForSavedText", () => {
   it("reports a file that never holds still as unsettled", async () => {
     // every read sees a newer write, whatever the runner's timing: no two reads ever match
     let writes = 0;
-    const outcome = await waitForSavedText({
+    const outcome = await SavedText.waitForSavedText({
       file: "board.json",
       previous: PREVIOUS,
       parse: () => 1,
@@ -208,7 +208,7 @@ describe("readSaveOnceClean", () => {
     const file = await fixtureFile("title Tea\n");
     const { parse } = lineParse();
     const [outcome] = await Promise.all([
-      waitForSavedText({ file, previous: "title Tea\n", parse, ...fast }),
+      SavedText.waitForSavedText({ file, previous: "title Tea\n", parse, ...fast }),
       writeInTwoSteps(file, MAP_FIRST_PART, MAP.slice(MAP_FIRST_PART.length), 400),
     ]);
     expect(outcome).toMatchObject({ status: "parsed", text: MAP_FIRST_PART });
@@ -226,7 +226,7 @@ describe("readSaveOnceClean", () => {
       writing = false;
     };
     const [result] = await Promise.all([
-      readSaveOnceClean({
+      SavedText.readSaveOnceClean({
         file,
         previous: "title Tea\n",
         parse: (text) => {
@@ -253,7 +253,7 @@ describe("readSaveOnceClean", () => {
   it("gives the disk settleMs, not another timeout, when the editor stays dirty", async () => {
     const file = await fixtureFile(PREVIOUS);
     const started = performance.now();
-    const result = await readSaveOnceClean({
+    const result = await SavedText.readSaveOnceClean({
       file,
       previous: PREVIOUS,
       parse: (text) => JSON.parse(text) as unknown,
