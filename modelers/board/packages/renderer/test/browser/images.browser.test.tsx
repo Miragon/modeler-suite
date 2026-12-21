@@ -16,13 +16,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as Y from "yjs";
 
 import type * as BoardGesturesModule from "../../src/canvas/board-gestures.js";
-import { notices } from "../../src/gestures/notices.js";
-import type { BoardHost, BoardImages } from "../../src/host/types.js";
+import { notices } from "../../src/gestures/index.js";
 import {
-  boardText,
+  type BoardHost,
+  type BoardImages,
   type CollaborativeBoard,
   createBoardDoc,
   createCollaborativeModeler,
+  BoardStore,
 } from "../../src/index.js";
 import { BOARD_A, BOARD_B, BOARD_EMPTY, IMAGE_PATH } from "../support/board-texts.js";
 import { type MountedBoard, mountBoard } from "../support/mount-board.js";
@@ -382,12 +383,12 @@ describe("a board that goes while an image is on its way", () => {
 
     expect(paste(within(element, ".react-flow__pane"), "late.svg").defaultPrevented).toBe(true);
     modeler.destroy();
-    expect(boardText(doc)).toBe(BOARD_A);
+    expect(BoardStore.textOf(doc)).toBe(BOARD_A);
 
     await afterTheDecode();
     expect(element.querySelector(".board-module")).toBeNull();
     expect(host.storeCalls).toEqual([]);
-    expect(boardText(doc)).toBe(BOARD_A);
+    expect(BoardStore.textOf(doc)).toBe(BOARD_A);
     expect(updates).toEqual([]);
     expect(notices.getSnapshot()).toEqual([]);
   });
@@ -400,7 +401,7 @@ describe("a board that goes while an image is on its way", () => {
 
     await afterTheDecode();
     expect(host.storeCalls).toEqual([]);
-    expect(boardText(doc)).toBe(BOARD_A);
+    expect(BoardStore.textOf(doc)).toBe(BOARD_A);
     expect(updates).toEqual([]);
     expect(notices.getSnapshot()).toEqual([]);
   });
@@ -425,7 +426,7 @@ describe("a board that goes while an image is on its way", () => {
       await afterTheDecode();
       // what the host stored is the repository's; the board only writes no node for it
       expect(host.stored.map((entry) => entry.path)).toEqual(stored);
-      expect(boardText(doc)).toBe(BOARD_A);
+      expect(BoardStore.textOf(doc)).toBe(BOARD_A);
       expect(updates).toEqual([]);
       expect(notices.getSnapshot()).toEqual([]);
     },
@@ -440,7 +441,7 @@ describe("a board that goes while an image is on its way", () => {
 
     await afterTheDecode();
     expect(host.storeCalls).toEqual([]);
-    expect(boardText(doc)).toBe(BOARD_A);
+    expect(BoardStore.textOf(doc)).toBe(BOARD_A);
     expect(updates).toEqual([]);
     expect(notices.getSnapshot()).toEqual([]);
   });
@@ -451,7 +452,9 @@ describe("a board that goes while an image is on its way", () => {
     paste(within(element, ".react-flow__pane"), "kept.svg");
 
     await expect.poll(() => host.storeCalls, LOADED).toEqual(["assets/kept.svg"]);
-    await expect.poll(() => boardText(doc).includes(`"file":"assets/kept.svg"`), LOADED).toBe(true);
+    await expect
+      .poll(() => BoardStore.textOf(doc).includes(`"file":"assets/kept.svg"`), LOADED)
+      .toBe(true);
     expect(updates).toHaveLength(1);
   });
 
@@ -469,7 +472,9 @@ describe("a board that goes while an image is on its way", () => {
     pick(element, "kept.svg");
 
     await expect.poll(() => host.storeCalls, LOADED).toEqual(["assets/kept.svg"]);
-    await expect.poll(() => boardText(doc).includes(`"file":"assets/kept.svg"`), LOADED).toBe(true);
+    await expect
+      .poll(() => BoardStore.textOf(doc).includes(`"file":"assets/kept.svg"`), LOADED)
+      .toBe(true);
     expect(updates).toHaveLength(1);
   });
 });
@@ -496,7 +501,9 @@ describe("a file aimed at the armed editor", () => {
     Object.defineProperty(transfer, "dropEffect", {
       configurable: true,
       get: () => effects.at(-1) ?? "none",
-      set: (effect: string) => void effects.push(effect),
+      set: (effect: string) => {
+        effects.push(effect);
+      },
     });
     const over = drag("dragover", inside, transfer);
     // the browser would leave the page for a dropped file that nobody cancels

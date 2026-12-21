@@ -47,7 +47,7 @@ edit that was dropped. Each is a bullet below.
   text by then, the session drops the write, and the import of that text, which waits behind a
   gesture or behind another import, takes the canvas to what the file has. A change from outside
   waits for the end of a gesture the person holds (`interaction`). A host with another kind of
-  document passes its own `BindModel` to `embedModeler`; the adapter fits on the first
+  document passes its own `BindModel` to `EmbeddedModeler`; the adapter fits on the first
   `{ kind: "ok" }` such a binding reports. A `BindModel` gets a third argument, `notice`, for
   what a binding says once (`EditorNotice`): `{ kind: "dropped", reason }` for a change of the
   person's that is not in the document, and `{ kind: "edited" }` before every write, which ends
@@ -105,7 +105,7 @@ edit that was dropped. Each is a bullet below.
   it." (`INVALID_TEXT`), which is true in a host that has such an editor, as VS Code is. A host
   that has none passes its own sentence: `invalidText` of `createFilesHost`, `modelsFrom` and
   `openEditor`.
-- **A card for a file no editor covers (`openCard`).** `modelsFrom.open()` answers a card for
+- **A card for a file no editor covers (`FileCard`).** `modelsFrom.open()` answers a card for
   every path without a registry entry, a `.board` among them, where it answered undefined
   before: the node shows the card and not the board's look of a failed file. The card names the
   file (`.board-host-card__name`), its folder (`__folder`, "in `<folder>`"), says "This board has
@@ -286,14 +286,14 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     limit for a new file and the picture suffixes of a host's rule against the board's own.
     [`packages/host/test/README.md`](../packages/host/test/README.md) says what each file holds.
 - `npm run board test:browser`, the browser project:
-  - `packages/host/test/browser` (6 files, 140 tests): `embed` (30: the adapter alone in an
+  - `packages/host/test/browser` (5 files, 132 tests): `embed-modeler` (30: the adapter alone in an
     element the test sizes, scales and arms, and moved into another element), `files-host` (34:
     the real board on `createFilesHost` over `connectBackend(createMemoryBackend(...))`),
-    `real-input` (8: the command itself), and with the fourth increment `card` (31: a file no
-    editor covers, on the real board and alone on the port's double), `moves` (26: files that
+    and with the fourth increment `open-card` (31: a file no
+    editor covers, on the real board and alone on the port's double), `follow-moves` (26: files that
     move, on the real board and step by step on the port's double, with the words of a node
-    whose change the old path never took) and `dropped` (11: the words
+    whose change the old path never took) and `open-editor` (11: the words
     for a change that is not in the file, on the real board and with the clock in the test's
     hand). The editor in them is a stand-in modeler of the contract
     (`test/support/stand-in-modeler.ts`), which draws real boxes that take real input; no test
-    of the package imports a renderer of the suite.
+    of the package imports a renderer of the suite. The command `commands.realInput` itself (8 tests) is tested beside it, in `test-support/real-input.browser.test.ts`.

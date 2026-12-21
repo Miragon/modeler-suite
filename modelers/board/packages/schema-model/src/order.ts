@@ -6,8 +6,30 @@
  */
 
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
-const digitOf = (key: string, at: number, missing: number): number =>
-  at < key.length ? DIGITS.indexOf(key.charAt(at)) : missing;
+/**
+ * The digits of a fractional index: read one, or continue a key upwards.
+ */
+class IndexDigits {
+  constructor(private readonly key: string) {}
+
+  digitOf(at: number, missing: number): number {
+    return at < this.key.length ? DIGITS.indexOf(this.key.charAt(at)) : missing;
+  }
+
+  /**
+   * The tail of a key that follows `low` from position `from` on and stays below everything that
+   * starts with the next digit up: `low`'s own digits until one leaves room above it, then a digit
+   * halfway up from there.
+   */
+  afterRest(from: number): string {
+    for (let at = from; ; at++) {
+      const digit = this.digitOf(at, 0);
+      if (digit < DIGITS.length - 1) {
+        return this.key.slice(from, at) + DIGITS.charAt(Math.floor((digit + DIGITS.length) / 2));
+      }
+    }
+  }
+}
 
 /**
  * A key strictly between `a` and `b` in plain string order. Without `a`: before `b`; without `b`:
@@ -25,27 +47,13 @@ export function fractionalIndexBetween(a?: string, b?: string): string {
     if (high !== "" && at >= high.length) {
       throw new Error(`no key exists between '${low}' and '${high}'`);
     }
-    const lowDigit = digitOf(low, at, 0);
-    const highDigit = digitOf(high, at, DIGITS.length);
+    const lowDigit = new IndexDigits(low).digitOf(at, 0);
+    const highDigit = new IndexDigits(high).digitOf(at, DIGITS.length);
     // room for a digit between the two at this position
     if (highDigit - lowDigit > 1) {
       return result + DIGITS.charAt(Math.floor((lowDigit + highDigit) / 2));
     }
     result += DIGITS.charAt(lowDigit);
-    if (highDigit - lowDigit === 1) return result + afterRest(low, at + 1);
-  }
-}
-
-/**
- * The tail of a key that follows `low` from position `from` on and stays below everything that
- * starts with the next digit up: `low`'s own digits until one leaves room above it, then a digit
- * halfway up from there.
- */
-function afterRest(low: string, from: number): string {
-  for (let at = from; ; at++) {
-    const digit = digitOf(low, at, 0);
-    if (digit < DIGITS.length - 1) {
-      return low.slice(from, at) + DIGITS.charAt(Math.floor((digit + DIGITS.length) / 2));
-    }
+    if (highDigit - lowDigit === 1) return result + new IndexDigits(low).afterRest(at + 1);
   }
 }

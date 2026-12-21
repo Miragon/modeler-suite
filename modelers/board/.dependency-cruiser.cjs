@@ -1,21 +1,37 @@
-const { modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
+const { layered, modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
 
 const config = modelerDependencyCruiserConfig(__dirname, {
+  layers: [
+    layered(
+      "packages/renderer",
+      [
+        ["host", "parts", "screen", "store", "theme"],
+        "arming",
+        "runtime",
+        "flow",
+        ["edges", "gestures", "surface"],
+        "nodes",
+        "canvas",
+        ["collaborative", "testing"],
+      ],
+      { entryOnly: ["collaborative"] },
+    ),
+    layered("packages/host", ["binding", "embed", "facade", "host"]),
+  ],
   forbidden: [
     {
       name: "document-half-no-canvas",
       comment:
         "The board's document half (store, host types, arm rules) runs without a canvas: " +
         "no React, no React Flow and nothing of the layers after it (the runtime, to which the " +
-        "rest of arming/ and geometry.ts belong, the canvas and the contract).",
+        "rest of arming/ and screen/ belong, the canvas and the contract).",
       severity: "error",
       from: { path: "^packages/renderer/src/(store/|host/|arming/(arm-rules|types)\\.ts)" },
       to: {
         path: [
           "node_modules/(react|react-dom|@xyflow)",
-          "^packages/renderer/src/(canvas|nodes|edges|flow|gestures|parts|runtime|surface|collaborative)/",
+          "^packages/renderer/src/(canvas|nodes|edges|flow|gestures|parts|runtime|screen|surface|theme|collaborative|testing)/",
           "^packages/renderer/src/arming/",
-          "^packages/renderer/src/geometry\\.ts$",
         ],
         pathNot: "^packages/renderer/src/arming/(arm-rules|types)\\.ts$",
       },
@@ -108,8 +124,8 @@ const config = modelerDependencyCruiserConfig(__dirname, {
           "^packages/(renderer|host)/",
           // The shell by the file an entry resolves to, and by the specifier where the shell
           // was not built. Its entries vscode/extension and core are the host's.
-          "@miragon/modeler-shell/dist/(index|ide|diagram-js|export|vscode-webview|orca-webview|shell)\\.",
-          "^@miragon/modeler-shell(/(ide|diagram-js|export|vscode/webview|orca/webview|shell\\.css))?$",
+          "@miragon/modeler-shell/dist/(index|ide|diagram-js|export|web|vscode-webview|orca-webview|shell)\\.",
+          "^@miragon/modeler-shell(/(ide|diagram-js|export|web|vscode/webview|orca/webview|shell\\.css))?$",
           "^apps/ide-editor/",
           "board-ide-editor(/|$)",
           "^apps/editors/(?!src/suffixes\\.ts$)",

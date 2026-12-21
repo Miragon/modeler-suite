@@ -23,12 +23,22 @@ const LOADERS: Readonly<Record<string, EditorEntry["load"]>> = {
   bpmn: () => import("./notations/bpmn.js"),
 };
 
-function entryOf({ notation, kind, suffixes }: (typeof SUITE_SUFFIXES)[number]): EditorEntry {
-  const load = LOADERS[notation];
-  if (!load) throw new Error(`no editor module for the notation '${notation}'`);
-  const insets = INSETS[notation];
-  return { notation, kind, suffixes, load, ...(insets ? { insets } : {}) };
+/**
+ * One of the suite's notations as the entry of a board's editors.
+ */
+class SuiteEntry {
+  constructor(private readonly notation: (typeof SUITE_SUFFIXES)[number]) {}
+
+  entry(): EditorEntry {
+    const { notation, kind, suffixes } = this.notation;
+    const load = LOADERS[notation];
+    if (!load) throw new Error(`no editor module for the notation '${notation}'`);
+    const insets = INSETS[notation];
+    return { notation, kind, suffixes, load, ...(insets ? { insets } : {}) };
+  }
 }
 
 /** The seven modelers of the suite and Miragon's BPMN modeler as the editors of a board's model nodes. */
-export const SUITE_EDITORS: readonly EditorEntry[] = SUITE_SUFFIXES.map(entryOf);
+export const SUITE_EDITORS: readonly EditorEntry[] = SUITE_SUFFIXES.map((notation) =>
+  new SuiteEntry(notation).entry(),
+);

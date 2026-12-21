@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { chromeShortcutRows, defaultMessages } from "@miragon/modeler-shell/core";
-import { BOARD_EXPORT_LABEL, boardShortcuts } from "../src/shortcuts.js";
+import { BOARD_EXPORT_LABEL, BoardShortcuts } from "../src/shortcuts.js";
 
 const rowsFor = (platform: "mac" | "other"): Record<string, readonly string[]> => {
-  const groups = boardShortcuts({ platform, messages: defaultMessages });
+  const groups = new BoardShortcuts({ platform, messages: defaultMessages }).groups();
   expect(groups.map((group) => group.title)).toEqual(["Edit"]);
   return Object.fromEntries((groups[0]?.rows ?? []).map((row) => [row.action, row.keys]));
 };
@@ -39,7 +39,7 @@ describe("the rows of the board's shortcuts dialog", () => {
       shortcutsEdit: "Bearbeiten",
       keyNames: { ...defaultMessages.keyNames, ctrl: "Strg", shift: "Umschalt" },
     };
-    const [group] = boardShortcuts({ platform: "other", messages });
+    const [group] = new BoardShortcuts({ platform: "other", messages }).groups();
     expect(group?.title).toBe("Bearbeiten");
     expect(group?.rows.find((row) => row.action === "Undo")?.keys).toEqual(["Strg+Z"]);
     expect(group?.rows.find((row) => row.action === "Select with a box")?.keys).toEqual([
@@ -49,14 +49,16 @@ describe("the rows of the board's shortcuts dialog", () => {
 
   it("have no File group where the host owns the file: an IDE binds those keys itself", () => {
     for (const options of [undefined, {}, { fileKeys: false }, { fileKeys: undefined }]) {
-      const groups = boardShortcuts({ platform: "other", messages: defaultMessages }, options);
+      const groups = new BoardShortcuts({ platform: "other", messages: defaultMessages }).groups(
+        options,
+      );
       expect(groups.map((group) => group.title)).toEqual(["Edit"]);
     }
   });
 
   it("list a web app's two file keys first, the download under its menu label", () => {
     const chrome = { platform: "other" as const, messages: defaultMessages };
-    const groups = boardShortcuts(chrome, { fileKeys: true });
+    const groups = new BoardShortcuts(chrome).groups({ fileKeys: true });
 
     expect(groups.map((group) => group.title)).toEqual(["File", "Edit"]);
     expect(groups[0]?.rows).toEqual([
@@ -65,22 +67,22 @@ describe("the rows of the board's shortcuts dialog", () => {
     ]);
     expect(BOARD_EXPORT_LABEL).toBe("Export as .board");
     // the board's own rows are the ones a host without file keys gets
-    expect(groups[1]).toEqual(boardShortcuts(chrome)[0]);
+    expect(groups[1]).toEqual(new BoardShortcuts(chrome).groups()[0]);
   });
 
   it("name the file keys as a Mac has them", () => {
-    const [file] = boardShortcuts(
-      { platform: "mac", messages: defaultMessages },
-      { fileKeys: true },
-    );
+    const [file] = new BoardShortcuts({ platform: "mac", messages: defaultMessages }).groups({
+      fileKeys: true,
+    });
 
     expect(file?.rows.map((row) => row.keys)).toEqual([["⌘O"], ["⌘S"]]);
   });
 
   it("name a pasted and a dropped picture only for a board that keeps pictures", () => {
     const chrome = { platform: "other" as const, messages: defaultMessages };
-    const picture = (options?: Parameters<typeof boardShortcuts>[1]) =>
-      boardShortcuts(chrome, options)
+    const picture = (options?: Parameters<BoardShortcuts["groups"]>[0]) =>
+      new BoardShortcuts(chrome)
+        .groups(options)
         .flatMap((group) => group.rows)
         .filter((row) => row.action === "Add a picture");
 
@@ -91,17 +93,16 @@ describe("the rows of the board's shortcuts dialog", () => {
       { action: "Add a picture", keys: ["Ctrl+V", "Drop"] },
     ]);
     // the row is the last of the board's own, behind the file keys of a web app
-    const groups = boardShortcuts(chrome, { fileKeys: true, pictures: "drop" });
+    const groups = new BoardShortcuts(chrome).groups({ fileKeys: true, pictures: "drop" });
     expect(groups.map((group) => group.title)).toEqual(["File", "Edit"]);
     expect(groups[1]?.rows.at(-1)?.action).toBe("Add a picture");
   });
 
   it("name the drop with Shift where the host takes any other one for itself, as VS Code does", () => {
     const rows = (platform: "mac" | "other") =>
-      boardShortcuts(
-        { platform, messages: defaultMessages },
-        { pictures: "shift-drop" },
-      )[0]?.rows.find((row) => row.action === "Add a picture");
+      new BoardShortcuts({ platform, messages: defaultMessages })
+        .groups({ pictures: "shift-drop" })[0]
+        ?.rows.find((row) => row.action === "Add a picture");
 
     expect(rows("other")?.keys).toEqual(["Ctrl+V", "Shift+drop"]);
     expect(rows("mac")?.keys).toEqual(["⌘V", "⇧ drop"]);

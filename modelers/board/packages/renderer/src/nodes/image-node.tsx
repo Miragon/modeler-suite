@@ -9,15 +9,13 @@ import { type NodeProps, NodeResizer } from "@xyflow/react";
 import { ImageOff } from "lucide-react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-import type { BoardFlowNode } from "../flow/flow-types.js";
-import { imagesOf } from "../host/defaults.js";
-import { useBoardContext } from "../runtime/board-context.js";
-import { formatBytes } from "../store/actions.js";
-import { writeGeometry } from "../store/board-store.js";
+import { type BoardFlowNode, useBoardContext } from "../runtime/index.js";
+import { HostPorts } from "../host/index.js";
+import { formatBytes } from "../store/index.js";
 
 export function ImageNode({ id, data, selected }: NodeProps<BoardFlowNode>) {
   const { host, store } = useBoardContext();
-  const images = imagesOf(host);
+  const images = HostPorts.of(host).images();
   const file = data.element.attrs.file ?? "";
   // the file may arrive after the node (a peer's upload): the hub tells when its file list changes
   const blob = useSyncExternalStore(images.onChange, () => images.read(file));
@@ -32,7 +30,7 @@ export function ImageNode({ id, data, selected }: NodeProps<BoardFlowNode>) {
         keepAspectRatio
         minWidth={48}
         minHeight={36}
-        onResizeEnd={(_event, box) => writeGeometry(store, { [id]: box })}
+        onResizeEnd={(_event, box) => store.writeGeometry({ [id]: box })}
       />
       <figure className="board-image" data-missing={!blob}>
         {url !== undefined ? (

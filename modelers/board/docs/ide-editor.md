@@ -19,7 +19,7 @@ that adds the shell's web column
 ([The web app](webapp.md#the-web-app-and-the-example-appswebapp-example-e2e)). `invalidText` is the host's
 own line for a model its editor refuses (absent: the host package's, which sends a person to the
 file's editor). `fileKeys: true` lists a web app's two file keys in the shortcuts dialog, in a
-group File before the board's own (`boardShortcuts(chrome, { fileKeys, pictures })`;
+group File before the board's own (`new BoardShortcuts(chrome).groups({ fileKeys, pictures })`;
 `BOARD_EXPORT_LABEL` is "Export as .board"). `pictures` says how a picture gets onto this board
 beside the Image button, for the same dialog (below). It
 mounts the shell through `host.mountShell` into `root` (default: the element with the id `app`)
@@ -69,7 +69,7 @@ source of the workspace imports `apps/editors` or another modeler.
   broken file, repaired in the editor of the same file) was fitted into that box and sat tiny in a
   corner when shown. A covered page gets no frame there, so the fit now waits until the board is
   seen. A board that is empty at its first accepted text gets no fit and no kept view, and nothing
-  is fitted afterwards: every later view is the person's, and an update keeps it. `createFirstFit`
+  is fitted afterwards: every later view is the person's, and an update keeps it. `FirstFits`
   takes its options as one object (`kept`, `shown`, and for a test `watchSize` and `nextFrame`);
   `shown` is called once, when the first view stands. A test that acts in the task its mount ends
   in acts on the view from before the fit: the browser file's mount waits one frame.
@@ -82,7 +82,7 @@ source of the workspace imports `apps/editors` or another modeler.
   without `state` gets the fit at every mount.
   - **Restored when it still makes sense, which is decided by what a person would see.** The
     editor cannot know which text a kept view was a view of: a file changes while its page is
-    away (a checkout, an edit in a text editor). So the rule is `showsContent`, asked of every
+    away (a checkout, an edit in a text editor). So the rule is `BoardView.shows`, asked of every
     node: the kept view is restored when it shows at least 48 px (`IN_SIGHT_PX`) of the box of
     one of the board's nodes in each direction, inside the part of the slot the shell's insets
     leave free; a node that is smaller than that on screen has to be in sight whole. Otherwise
@@ -91,7 +91,7 @@ source of the workspace imports `apps/editors` or another modeler.
     board's 10 % to 400 % (`BOARD_MIN_ZOOM`, `BOARD_MAX_ZOOM`), which the board would take for
     the nearer end. An empty board has no content to show and gets neither. A kept view that is
     not restored stays where it is kept until the person moves the view. The rule looks at
-    each node's own box (`boxes` of `createFirstFit`, which the editor fills from the board's
+    each node's own box (`boxes` of `FirstFits`, which the editor fills from the board's
     snapshot with `absoluteBoxes`) and not at the box around all of them. Until the closing
     round of the fourth increment it looked at that one box, and a review showed what that
     costs: with the board file changed from outside so that its nodes lay 30,000 px out on both
@@ -100,13 +100,13 @@ source of the workspace imports `apps/editors` or another modeler.
     nodes is therefore not restored either: the board is fitted. That is a view a person left
     themselves, as the shell's 100 % on a board of two far notes gives one, and the web app's
     browser file holds it as the price of the rule. An arrow alone is no node. A
-    host that hands `createFirstFit` no `boxes` is judged by the box around all content, as
+    host that hands `FirstFits` no `boxes` is judged by the box around all content, as
     before. **Not cured:** the fit itself shows nothing where the content is too large for the
     board's smallest zoom and its middle is empty (nodes more than about 12,000 px apart in a
     window of 1280 px): `fittedView` centres the box and cuts its ends. Seen in the runner with
     that review's board; the cure is a fit that falls back to the node nearest the middle, in
     `zoom-target.ts`, for the first view and for the Fit control alike.
-  - **Written rarely, and never while nothing changed** (`keepView`). The view is polled
+  - **Written rarely, and never while nothing changed** (`KeptView`, the keeper). The view is polled
     (`view-events.ts`; the one watch serves the zoom panel and the keeper), so the keeper waits
     until the view rested for 250 ms (`VIEW_REST_MS`, the shell's own delay for a diagram-js
     view) and then writes once, and only a view that differs from the one it kept or restored
@@ -153,7 +153,7 @@ source of the workspace imports `apps/editors` or another modeler.
   status. The lock writes the slot's `inert` only when its own state changes: behind a web app's
   start screen the slot is inert by the shell, and a text the board accepts there must not open
   it. A lock that keeps the board readable by pointer is a change of the renderer.
-- **The sheet `board-ide-editor/app.css`** has three rules under `.cd-shell .board-root` for every
+- **The sheet `@miragon/board-host/assets/under-shell.css`** (the host package's, which the web app and the extension's webview load) has three rules under `.cd-shell .board-root` for every
   host and two more for the shell's web column, and it may hold no more: every other look of the
   board is the renderer's. `.board-toolbar` gets
   `margin-left: var(--cd-shell-frei)`: the toolbar starts where the shell's top row is free of the
@@ -255,7 +255,7 @@ and the owner may turn the decision round.
   notices) beside the shell's menu, zoom panel, status box and, in the web app, legal line and
   start screen. The toolbar is part of the moved canvas, inside React Flow's panel, and the
   renderer has no surface through which a host's chrome could drive its actions, and no way to
-  switch the toolbar off ([Deferred](../CLAUDE.md#deferred)). The five rules of `board-ide-editor/app.css` make
+  switch the toolbar off ([Deferred](../CLAUDE.md#deferred)). The five rules of `@miragon/board-host/assets/under-shell.css` make
   one picture of the two, and the board's own zoom buttons are hidden for the shell's.
 - **The e2e projects `webapp` and `vscode-webview` run the board's own specs** and not the shell's
   conformance kit (`registerShellConformance`). The kit's cases and facts address a diagram-js
@@ -274,7 +274,7 @@ as commands and events with a switch for the toolbar itself, view commands that 
 a read-only lock, themes and the `appearance` surface. In the shell: a canvas abstraction in
 `src/testing` and in the driver's steps `keys`, `history` and `workbench`. Then both apps hand the
 chrome to the shell, both e2e projects register the kit with a throwing `onSkip`, the smoke runs
-with the three steps on, and this section and the rules of `app.css` go.
+with the three steps on, and this section and the rules of `under-shell.css` go.
 
 ## Tests of this part
 

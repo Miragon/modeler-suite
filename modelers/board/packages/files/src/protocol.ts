@@ -83,14 +83,15 @@ export interface Channel<Out, In> {
   onMessage(listener: (message: In) => void): () => void;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** whether a message on a shared channel is one of this protocol, by its type alone */
 export const isBoardMessage = (
   value: unknown,
-): value is { type: string } & Record<string, unknown> =>
-  isRecord(value) && typeof value.type === "string" && value.type.startsWith("board.");
+): value is { type: string } & Record<string, unknown> => {
+  /** what a message on the channel is before its type is read */
+  const isRecord = (candidate: unknown): candidate is Record<string, unknown> =>
+    typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+  return isRecord(value) && typeof value.type === "string" && value.type.startsWith("board.");
+};
 
 /** bytes travel as base64, as the suite's exports do: a webview's channel carries JSON */
 export function toBase64(bytes: Uint8Array): string {

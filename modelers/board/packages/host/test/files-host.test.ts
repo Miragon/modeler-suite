@@ -1,7 +1,7 @@
 import { NEW_FILE_LIMIT_BYTES, PICTURE_SUFFIXES } from "@miragon/board-files";
 import { describe, expect, it } from "vitest";
 
-import { IMAGE_LIMIT_BYTES, IMAGE_TYPES } from "../../renderer/src/store/actions.js";
+import { IMAGE_LIMIT_BYTES, IMAGE_TYPES } from "@miragon/board-renderer";
 import { createFilesHost } from "../src/index.js";
 import { fakeFiles } from "./support/fake-files.js";
 import { standInEditors } from "./support/stand-in-modeler.js";

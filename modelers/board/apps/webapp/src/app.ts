@@ -11,20 +11,15 @@
 import "@miragon/modeler-shell/shell.css";
 import "@miragon/board-renderer/assets/board.css";
 import "board-suite-editors/base";
-import "board-ide-editor/app.css";
+import "@miragon/board-host/assets/under-shell.css";
 import { commandKeyLabel, defaultMessages, detectPlatform } from "@miragon/modeler-shell";
 import type { BoardEditor } from "board-ide-editor";
-import { createActions, type Actions } from "./actions.js";
-import { APP_NAME, webColumn } from "./column.js";
+import { type Actions, AppActions } from "./actions.js";
+import { APP_NAME, WebColumns } from "./column.js";
 import { EXAMPLE } from "./example.js";
-import { connectPage, type PageInput } from "./page.js";
-import { mountBoard, mountExample, type Session, type SessionPage } from "./session.js";
-import {
-  createAppStorage,
-  createOpenStorage,
-  type KeyValueStore,
-  type OpenDocument,
-} from "./storage.js";
+import { PageConnection, type PageInput } from "./page.js";
+import { AppSessions, type Session, type SessionPage } from "./session.js";
+import { type KeyValueStore, type OpenDocument, type OpenStorage, Storages } from "./storage.js";
 
 export interface AppOptions {
   /** where the open document and the example's changes are kept: the browser's local storage */
@@ -50,76 +45,131 @@ export interface App {
 
 const NOT_KEPT = "This browser did not keep all of your changes: its storage is blocked or full.";
 
-export function startApp(root: HTMLElement, options: AppOptions): App {
-  const page = root.ownerDocument;
-  const titleBefore = page.title;
-  const platform = detectPlatform(navigator);
-  const keys = {
-    openKey: commandKeyLabel("O", platform, defaultMessages.keyNames),
-    saveKey: commandKeyLabel("S", platform, defaultMessages.keyNames),
-  };
-
-  let current: Session | undefined;
-  let ended = false;
+/**
+ * The web app: the shell around the board, on the example repository or on a file.
+ */
+export class BoardApp implements App {
+  readonly ready: Promise<void>;
+  readonly #root: HTMLElement;
+  readonly #page: Document;
+  readonly #titleBefore: string;
+  readonly #opened: OpenStorage;
+  readonly #sessionPage: SessionPage;
+  readonly #input: PageInput;
+  #current: Session | undefined;
+  #ended = false;
   // Once the browser refused a save the page says so and goes on saying it: what was not kept
   // is not there after a reload, whatever a later save does.
-  let refused = false;
-  const say = (): void => {
-    if (!current) return;
-    const text = refused ? NOT_KEPT : current.state();
-    current.editor.shell.setStatus(text === undefined ? null : { severity: "warning", text });
-  };
-  const saved = (taken: boolean): void => {
-    if (taken || refused) return;
-    refused = true;
-    say();
-  };
-
+  #refused = false;
   // One thing at a time: a document is closed, with what its editors still write, before the
   // next one is mounted into the same element.
-  let queue: Promise<void> = Promise.resolve();
-  const run = (task: () => Promise<void>): Promise<void> => {
-    queue = queue
-      .then(() => (ended ? undefined : task()))
+  #queue: Promise<void> = Promise.resolve();
+  #ending: Promise<void> | undefined;
+
+  constructor(root: HTMLElement, options: AppOptions) {
+    const page = root.ownerDocument;
+    this.#root = root;
+    this.#page = page;
+    this.#titleBefore = page.title;
+    const platform = detectPlatform(navigator);
+    const keys = {
+      openKey: commandKeyLabel("O", platform, defaultMessages.keyNames),
+      saveKey: commandKeyLabel("S", platform, defaultMessages.keyNames),
+    };
+    const run = this.#run;
+
+    const opened = new Storages(options.storage).open();
+    this.#opened = opened;
+    this.#sessionPage = {
+      root,
+      kept: new Storages(options.storage).app(EXAMPLE),
+      opened,
+      // A view the browser did not keep is no change a person loses: the next visit is fitted.
+      state: {
+        read: (key) => opened.state(key),
+        write: (key, value) => void opened.keepState(key, value),
+      },
+      saved: this.#saved,
+      say: this.#say,
+      column: (kind, startScreen) =>
+        new WebColumns(
+          { komet: options.komet, ...keys },
+          {
+            // The card went, and with it the button that had the focus: the board takes the keys.
+            startBoard: this.#focusBoard,
+            newBoard: () => void run(actions.newBoard),
+            pickFile: () => input.pickFile(),
+            showExample: () => void run(actions.showExample),
+            resetExample: () => void run(actions.resetExample),
+            download: () => actions.download(),
+          },
+        ).create(kind, startScreen),
+    };
+
+    const actions: Actions = new AppActions(
+      {
+        current: () => this.#current,
+        close: () => this.#close(),
+        show: (next, startScreen) => this.#show(next, startScreen),
+        resume: (last) => this.#show(last, false, true),
+      },
+      { page, kept: this.#sessionPage.kept, opened, saved: this.#saved, run },
+    );
+    const input: PageInput = new PageConnection(root, {
+      openFile: (file) => void run(() => actions.openFile(file)),
+      download: () => actions.download(),
+      canDownload: () =>
+        this.#current !== undefined && !this.#current.editor.shell.isEmptyStateShown(),
+      modelPickerUsed: () => actions.modelPickerUsed(),
+    });
+    this.#input = input;
+    this.ready = run(() => actions.start(options.search ?? ""));
+  }
+
+  readonly editor = (): BoardEditor => this.#open().editor;
+
+  readonly shown = (): Session["kind"] => this.#open().kind;
+
+  readonly settled = (): Promise<void> => this.#queue;
+
+  readonly destroy = (): Promise<void> => {
+    this.#ending ??= (async () => {
+      this.#ended = true;
+      // what a person asked for last ends first: it would mount into an element that went
+      await this.#queue;
+      await this.#close();
+      this.#input.dispose();
+      this.#page.title = this.#titleBefore;
+    })();
+    return this.#ending;
+  };
+
+  readonly #say = (): void => {
+    const current = this.#current;
+    if (!current) return;
+    const text = this.#refused ? NOT_KEPT : current.state();
+    current.editor.shell.setStatus(text === undefined ? null : { severity: "warning", text });
+  };
+
+  readonly #saved = (taken: boolean): void => {
+    if (taken || this.#refused) return;
+    this.#refused = true;
+    this.#say();
+  };
+
+  readonly #run = (task: () => Promise<void>): Promise<void> => {
+    this.#queue = this.#queue
+      .then(() => (this.#ended ? undefined : task()))
       .catch((error: unknown) => console.error("[board-app]", error));
-    return queue;
+    return this.#queue;
   };
 
-  const focusBoard = (): void =>
-    root.querySelector<HTMLElement>(".react-flow__pane")?.focus({ preventScroll: true });
+  readonly #focusBoard = (): void =>
+    this.#root.querySelector<HTMLElement>(".react-flow__pane")?.focus({ preventScroll: true });
 
-  const opened = createOpenStorage(options.storage);
-  const sessionPage: SessionPage = {
-    root,
-    kept: createAppStorage(options.storage, EXAMPLE),
-    opened,
-    // A view the browser did not keep is no change a person loses: the next visit is fitted.
-    state: {
-      read: (key) => opened.state(key),
-      write: (key, value) => void opened.keepState(key, value),
-    },
-    saved,
-    say,
-    column: (kind, startScreen) =>
-      webColumn(
-        kind,
-        startScreen,
-        { komet: options.komet, ...keys },
-        {
-          // The card went, and with it the button that had the focus: the board takes the keys.
-          startBoard: focusBoard,
-          newBoard: () => void run(actions.newBoard),
-          pickFile: () => input.pickFile(),
-          showExample: () => void run(actions.showExample),
-          resetExample: () => void run(actions.resetExample),
-          download: () => actions.download(),
-        },
-      ),
-  };
-
-  async function close(): Promise<void> {
-    const session = current;
-    current = undefined;
+  async #close(): Promise<void> {
+    const session = this.#current;
+    this.#current = undefined;
     if (!session) return;
     await session.editor.destroy();
     // An editor may write while it goes (a label that commits on the blur): that write is kept
@@ -129,60 +179,33 @@ export function startApp(root: HTMLElement, options: AppOptions): App {
   }
 
   /** The element that had the focus went with the editor before: the new board takes the keys. */
-  async function takeFocus(session: Session): Promise<void> {
+  async #takeFocus(session: Session): Promise<void> {
+    const page = this.#page;
     await session.editor.modeler.board.mounted;
-    if (current === session && (page.activeElement ?? page.body) === page.body) focusBoard();
+    if (this.#current === session && (page.activeElement ?? page.body) === page.body) {
+      this.#focusBoard();
+    }
   }
 
-  async function show(next: OpenDocument, startScreen = false, resumed = false): Promise<Session> {
-    await close();
+  async #show(next: OpenDocument, startScreen = false, resumed = false): Promise<Session> {
+    await this.#close();
     // What is kept by now is the view of the document that just closed. Only the document of
     // the last visit comes back to it; any other one is new to the person and starts fitted.
-    if (!resumed) opened.forgetState();
+    if (!resumed) this.#opened.forgetState();
     const session =
       next.kind === "example"
-        ? await mountExample(sessionPage)
-        : await mountBoard(sessionPage, next, startScreen);
+        ? await new AppSessions(this.#sessionPage).mountExample()
+        : await new AppSessions(this.#sessionPage).mountBoard(next, startScreen);
     await session.editor.ready;
-    current = session;
-    page.title = session.name === undefined ? APP_NAME : `${session.name} · ${APP_NAME}`;
-    say();
-    if (!startScreen) void takeFocus(session);
+    this.#current = session;
+    this.#page.title = session.name === undefined ? APP_NAME : `${session.name} · ${APP_NAME}`;
+    this.#say();
+    if (!startScreen) void this.#takeFocus(session);
     return session;
   }
 
-  const actions: Actions = createActions(
-    { current: () => current, close, show, resume: (last) => show(last, false, true) },
-    { page, kept: sessionPage.kept, opened, saved, run },
-  );
-  const input: PageInput = connectPage(root, {
-    openFile: (file) => void run(() => actions.openFile(file)),
-    download: () => actions.download(),
-    canDownload: () => current !== undefined && !current.editor.shell.isEmptyStateShown(),
-    modelPickerUsed: () => actions.modelPickerUsed(),
-  });
-  const ready = run(() => actions.start(options.search ?? ""));
-
-  const open = (): Session => {
-    if (!current) throw new Error("board-webapp: no document is open at this moment");
-    return current;
-  };
-  let ending: Promise<void> | undefined;
-  return {
-    ready,
-    editor: () => open().editor,
-    shown: () => open().kind,
-    settled: () => queue,
-    destroy() {
-      ending ??= (async () => {
-        ended = true;
-        // what a person asked for last ends first: it would mount into an element that went
-        await queue;
-        await close();
-        input.dispose();
-        page.title = titleBefore;
-      })();
-      return ending;
-    },
-  };
+  #open(): Session {
+    if (!this.#current) throw new Error("board-webapp: no document is open at this moment");
+    return this.#current;
+  }
 }

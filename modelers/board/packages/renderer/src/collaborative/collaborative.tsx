@@ -9,21 +9,18 @@
  * owns: its document, its history and its view.
  */
 import { MODELER_API_VERSION } from "@miragon/modeler-api";
-import { createRoot } from "react-dom/client";
 import * as Y from "yjs";
 
-import type { BoardArming } from "../arming/arming-api.js";
-import { Board } from "../canvas/board.js";
-import { setBoardEnded } from "../gestures/images.js";
-import { createBoardRuntime, type HeldMoves } from "../runtime/board-context.js";
-import type { BoardOptions } from "../runtime/options.js";
-import { BOARD_AMEND, BOARD_LOCAL, boardText, createBoardStore } from "../store/board-store.js";
+import type { BoardArming, BoardOptions } from "../arming/index.js";
+import { BoardRuntimeFactory, boardRuntimes, type HeldMoves } from "../runtime/index.js";
+import { BoardStore } from "../store/index.js";
 import { type BoardModelerOptions, type CollaborativeBoard, NOTATION } from "./api.js";
-import { createElementsSurface } from "./elements.js";
-import { createImportQueue } from "./imports.js";
-import { registerBoardRuntime } from "./internals.js";
-import { createSelectionMirror } from "./selection.js";
-import { asViewport, type BoardSession, createViewControl } from "./view.js";
+import { ContentChanges } from "./content-changes.js";
+import { ElementsSurface } from "./elements.js";
+import { BoardMount } from "./board-mount.js";
+import { ImportQueue } from "./imports.js";
+import { MirroredSelection } from "./selection.js";
+import { type BoardSession, BoardViewControl } from "./view.js";
 
 /** an embedded board: overlay with the product's editors, the final arm rules, the view the module sets */
 const PARAMS: BoardOptions = {
@@ -58,7 +55,7 @@ const PARAMS: BoardOptions = {
  */
 export function createCollaborativeModeler(options: BoardModelerOptions = {}): CollaborativeBoard {
   const doc = options.liveDocument ?? new Y.Doc();
-  const store = createBoardStore(doc);
+  const store = new BoardStore(doc);
   const session: BoardSession = {
     flow: null,
     view: { x: 0, y: 0, zoom: 1 },
@@ -86,9 +83,9 @@ export function createCollaborativeModeler(options: BoardModelerOptions = {}): C
   let arming: BoardArming | null = null;
   let held: HeldMoves | null = null;
 
-  const mirror = createSelectionMirror(session, store);
+  const mirror = new MirroredSelection(session, store);
 
-  const runtime = createBoardRuntime(PARAMS, {
+  const runtime = new BoardRuntimeFactory(PARAMS, {
     store,
     host: options.host ?? {},
     // a host that owns the document's history (VS Code) passes false, and the keys reach it
@@ -107,46 +104,17 @@ export function createCollaborativeModeler(options: BoardModelerOptions = {}): C
     onSelection: (ids) => void (session.destroyed || mirror.setSelection(ids)),
     onArming: (next) => void (arming = next),
     onHeldMoves: (next) => void (held = next),
-  });
+  }).create();
   // an import that waits for the canvas stops waiting when the board goes
-  const view = createViewControl(session, store, options, Promise.race([mounted, gone]));
+  const mountedOrGone = Promise.race([mounted, gone]);
+  const view = new BoardViewControl(session, store, options, mountedOrGone).control();
 
   // ── the document's change event (L3): this board's own gestures, its history and its amends, nothing else ──
-  const listeners = new Set<() => void>();
-  session.lastText = boardText(doc);
-  /** a shared document that had no node when the canvas was attached: its first fit is still to come */
-  let unfitted = false;
-  const onTransaction = (transaction: Y.Transaction): void => {
-    if (session.destroyed) return;
-    const { origin } = transaction;
-    const own = origin === BOARD_LOCAL || origin === store.undo || origin === BOARD_AMEND;
-    if (unfitted && (session.view !== firstView || view.contentBounds())) {
-      // Once, with the first node, unless the host or an import chose a view meanwhile. A node
-      // this board's own gesture made stands where the person put it: no fit moves it
-      unfitted = false;
-      if (!own && session.view === firstView) view.setView(view.fitted());
-    }
-    if (!own) {
-      // a peer's change of a shared document, or an import: no event, and the next gesture is
-      // compared with the text as it is now
-      session.lastText = boardText(doc);
-      return;
-    }
-    // a gesture writes its attributes changed or not (board-doc.ts): one that left the text as it was is no change
-    const text = boardText(doc);
-    if (text === session.lastText) return;
-    session.lastText = text;
-    for (const listener of [...listeners]) {
-      // a listener may destroy the board
-      if (session.destroyed) return;
-      // or take a later one off, which is then not called either (contract 1.6)
-      if (!listeners.has(listener)) continue;
-      listener();
-    }
-  };
-  doc.on("afterTransaction", onTransaction);
+  const changes = new ContentChanges(session, store, view, firstView);
+  session.lastText = BoardStore.textOf(doc);
+  doc.on("afterTransaction", changes.onTransaction);
 
-  const importText = createImportQueue(session, store, options, view, {
+  const { importText } = new ImportQueue(session, store, options, view, {
     dropHeld: () => held?.drop(),
     // a node the import took away is edited no longer: isModel asks the document as it is now
     editsModel: () =>
@@ -154,82 +122,45 @@ export function createCollaborativeModeler(options: BoardModelerOptions = {}): C
         (id) => typeof id === "string" && runtime.isModel(id),
       ),
   });
-  const elements = createElementsSurface(session, store, mirror, view);
+  const elements = new ElementsSurface(session, store, mirror, view).surface();
+
+  const mount = new BoardMount({
+    session,
+    firstView,
+    view,
+    changes,
+    mirror,
+    store,
+    runtime,
+    options,
+    settleGone,
+    settleUnmounted,
+    held: () => held,
+  });
 
   const modeler: CollaborativeBoard = {
     meta: { notation: NOTATION, apiVersion: MODELER_API_VERSION, editable: true },
 
-    attachTo(target) {
-      if (session.destroyed || session.root) return;
-      session.host = target;
-      // a shared document has its content before any import: fitted once, here, unless an import
-      // or the host chose a view before. One that has no node yet (a provider hands its document
-      // out before its first sync) is fitted when the first one arrives
-      if (options.liveDocument && options.fitOnImport !== false && session.view === firstView) {
-        if (view.contentBounds()) session.view = view.fitted();
-        else unfitted = true;
-      }
-      session.element = document.createElement("div");
-      session.element.className = "board-module";
-      session.element.style.cssText = "width:100%;height:100%";
-      target.appendChild(session.element);
-      session.root = createRoot(session.element);
-      session.root.render(<Board runtime={runtime} />);
-    },
+    attachTo: (target) => mount.attachTo(target),
 
     importText,
 
-    exportText: () => boardText(doc),
+    exportText: () => BoardStore.textOf(doc),
 
     onContentChanged(listener) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return changes.onContentChanged(listener);
     },
 
     getViewState: () => (session.flow ? session.flow.getViewport() : { ...session.view }),
     setViewState(state) {
-      const next = asViewport(state);
+      const next = BoardViewControl.asViewport(state);
       if (next && !session.destroyed) view.setView(next);
     },
 
     contentBounds: view.contentBounds,
     elements,
 
-    destroy() {
-      if (session.destroyed) return;
-      session.destroyed = true;
-      listeners.clear();
-      mirror.selectionListeners.clear();
-      doc.off("afterTransaction", onTransaction);
-      settleGone();
-      // an image that is still read or stored is given up: it writes no node behind the board
-      setBoardEnded(store);
-      if (session.flow) session.view = session.flow.getViewport();
-      const [mountedRoot, mountedElement] = [session.root, session.element];
-      session.root = null;
-      // not inside React's own work: a host may call this from a change listener that a React
-      // event handler is still running
-      queueMicrotask(() => {
-        mountedRoot?.unmount();
-        mountedElement?.remove();
-        // The unmount destroyed every editor the board holds, and one its host hands in later is
-        // destroyed as it comes. The host hears of the end after the document's end below, and
-        // also when that throws
-        void runtime.editorsAnswered().then(settleUnmounted);
-        store.destroy();
-        // a document the host handed in is the host's, and other people may still share it
-        if (!options.liveDocument) doc.destroy();
-      });
-      // What the person moved is theirs: it reaches the document before the board goes, and no
-      // listener is left to hear of it. Last and caught, since a shared document has observers
-      // of the host's: one that throws at this write does not keep the board from going
-      try {
-        held?.write();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error("[board]", `the last write of a destroyed board failed: ${message}`, error);
-      }
-    },
+    destroy: () => mount.destroy(),
 
     board: {
       store,
@@ -239,6 +170,6 @@ export function createCollaborativeModeler(options: BoardModelerOptions = {}): C
       unmounted,
     },
   };
-  registerBoardRuntime(modeler, runtime);
+  boardRuntimes.register(modeler, runtime);
   return modeler;
 }

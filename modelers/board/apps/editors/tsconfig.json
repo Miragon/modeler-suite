@@ -20,15 +20,40 @@
     "paths": {
       "@miragon/board-files": ["../../packages/files/src/index.ts"],
       "@miragon/board-host/assets/embed.css": ["../../packages/host/src/assets/embed.css"],
+      "@miragon/board-host/assets/under-shell.css": [
+        "../../packages/host/src/assets/under-shell.css"
+      ],
       "@miragon/board-host": ["../../packages/host/src/index.ts"],
+      "@miragon/board-renderer/testing": ["../../packages/renderer/src/testing/index.ts"],
       "@miragon/board-renderer/assets/board.css": ["../../packages/renderer/src/assets/board.css"],
+      "@miragon/board-renderer/theme/cd-tokens.generated.css": [
+        "../../packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/board-renderer/theme/cd-tokens.generated.json": [
+        "../../packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/board-renderer": ["../../packages/renderer/src/index.ts"],
       "@miragon/board-schema-model": ["../../packages/schema-model/src/index.ts"],
+      "@miragon/business-model-canvas-dsl/notation": [
+        "../../../business-model-canvas/packages/dsl/src/notation/index.ts"
+      ],
       "@miragon/business-model-canvas-dsl": [
         "../../../business-model-canvas/packages/dsl/src/index.ts"
       ],
+      "@miragon/business-model-canvas-renderer/menu": [
+        "../../../business-model-canvas/packages/renderer/src/menu/index.ts"
+      ],
       "@miragon/business-model-canvas-renderer/assets/business-model-canvas.css": [
         "../../../business-model-canvas/packages/renderer/src/assets/business-model-canvas.css"
+      ],
+      "@miragon/business-model-canvas-renderer/theme/cd-tokens.generated.css": [
+        "../../../business-model-canvas/packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/business-model-canvas-renderer/theme/cd-tokens.generated.json": [
+        "../../../business-model-canvas/packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
+      "@miragon/business-model-canvas-renderer/theme/cd-canvas.css": [
+        "../../../business-model-canvas/packages/renderer/src/theme/cd-canvas.css"
       ],
       "@miragon/business-model-canvas-renderer": [
         "../../../business-model-canvas/packages/renderer/src/index.ts"
@@ -36,23 +61,44 @@
       "@miragon/business-model-canvas-schema-model": [
         "../../../business-model-canvas/packages/schema-model/src/index.ts"
       ],
+      "@miragon/c4-dsl/notation": ["../../../c4/packages/dsl/src/notation/index.ts"],
       "@miragon/c4-dsl": ["../../../c4/packages/dsl/src/index.ts"],
       "@miragon/c4-layout": ["../../../c4/packages/layout/src/index.ts"],
-      "@miragon/c4-renderer/themes": ["../../../c4/packages/renderer/src/themes.ts"],
       "@miragon/c4-renderer/assets/c4.css": ["../../../c4/packages/renderer/src/assets/c4.css"],
+      "@miragon/c4-renderer/theme/cd-tokens.generated.css": [
+        "../../../c4/packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/c4-renderer/theme/cd-tokens.generated.json": [
+        "../../../c4/packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/c4-renderer": ["../../../c4/packages/renderer/src/index.ts"],
       "@miragon/c4-schema-model": ["../../../c4/packages/schema-model/src/index.ts"],
       "@miragon/context-maps-cml": ["../../../context-maps/packages/cml/src/index.ts"],
       "@miragon/context-maps-renderer/assets/context-maps.css": [
         "../../../context-maps/packages/renderer/src/assets/context-maps.css"
       ],
+      "@miragon/context-maps-renderer/theme/cd-tokens.generated.json": [
+        "../../../context-maps/packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/context-maps-renderer": ["../../../context-maps/packages/renderer/src/index.ts"],
+      "@miragon/context-maps-schema-model/notation": [
+        "../../../context-maps/packages/schema-model/src/notation/index.ts"
+      ],
       "@miragon/context-maps-schema-model": [
         "../../../context-maps/packages/schema-model/src/index.ts"
+      ],
+      "@miragon/event-storming-dsl/notation": [
+        "../../../event-storming/packages/dsl/src/notation/index.ts"
       ],
       "@miragon/event-storming-dsl": ["../../../event-storming/packages/dsl/src/index.ts"],
       "@miragon/event-storming-renderer/assets/event-storming.css": [
         "../../../event-storming/packages/renderer/src/assets/event-storming.css"
+      ],
+      "@miragon/event-storming-renderer/theme/cd-tokens.generated.css": [
+        "../../../event-storming/packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/event-storming-renderer/theme/cd-tokens.generated.json": [
+        "../../../event-storming/packages/renderer/src/theme/cd-tokens.generated.json"
       ],
       "@miragon/event-storming-renderer": [
         "../../../event-storming/packages/renderer/src/index.ts"
@@ -60,14 +106,20 @@
       "@miragon/event-storming-schema-model": [
         "../../../event-storming/packages/schema-model/src/index.ts"
       ],
-      "@miragon/event-storming-transforms": [
-        "../../../event-storming/packages/transforms/src/index.ts"
-      ],
       "@miragon/team-topologies-renderer/assets/team-topologies.css": [
         "../../../team-topologies/packages/renderer/src/assets/team-topologies.css"
       ],
+      "@miragon/team-topologies-renderer/theme/cd-tokens.generated.css": [
+        "../../../team-topologies/packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/team-topologies-renderer/theme/cd-tokens.generated.json": [
+        "../../../team-topologies/packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/team-topologies-renderer": [
         "../../../team-topologies/packages/renderer/src/index.ts"
+      ],
+      "@miragon/team-topologies-schema-model/notation": [
+        "../../../team-topologies/packages/schema-model/src/notation/index.ts"
       ],
       "@miragon/team-topologies-schema-model": [
         "../../../team-topologies/packages/schema-model/src/index.ts"
@@ -79,20 +131,38 @@
       "@miragon/value-chain-renderer/assets/value-chain.css": [
         "../../../value-chain/packages/renderer/src/assets/value-chain.css"
       ],
+      "@miragon/value-chain-renderer/theme/cd-tokens.generated.css": [
+        "../../../value-chain/packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/value-chain-renderer/theme/cd-tokens.generated.json": [
+        "../../../value-chain/packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/value-chain-renderer": ["../../../value-chain/packages/renderer/src/index.ts"],
+      "@miragon/value-chain-schema-model/notation": [
+        "../../../value-chain/packages/schema-model/src/notation/index.ts"
+      ],
       "@miragon/value-chain-schema-model": [
         "../../../value-chain/packages/schema-model/src/index.ts"
       ],
+      "@miragon/wardley-dsl/notation": ["../../../wardley-maps/packages/dsl/src/notation/index.ts"],
       "@miragon/wardley-dsl": ["../../../wardley-maps/packages/dsl/src/index.ts"],
       "@miragon/wardley-renderer/themes": [
         "../../../wardley-maps/packages/renderer/src/appearance/index.ts"
       ],
+      "@miragon/wardley-renderer/shortcuts": [
+        "../../../wardley-maps/packages/renderer/src/map-menu/shortcuts.ts"
+      ],
       "@miragon/wardley-renderer/assets/wardley.css": [
         "../../../wardley-maps/packages/renderer/src/assets/wardley.css"
       ],
+      "@miragon/wardley-renderer/theme/cd-tokens.generated.css": [
+        "../../../wardley-maps/packages/renderer/src/theme/cd-tokens.generated.css"
+      ],
+      "@miragon/wardley-renderer/theme/cd-tokens.generated.json": [
+        "../../../wardley-maps/packages/renderer/src/theme/cd-tokens.generated.json"
+      ],
       "@miragon/wardley-renderer": ["../../../wardley-maps/packages/renderer/src/index.ts"],
-      "@miragon/wardley-schema-model": ["../../../wardley-maps/packages/schema-model/src/index.ts"],
-      "@miragon/wardley-transforms": ["../../../wardley-maps/packages/transforms/src/index.ts"]
+      "@miragon/wardley-schema-model": ["../../../wardley-maps/packages/schema-model/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "index.d.ts", "../../test-support/**/*.ts"]

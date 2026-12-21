@@ -9,53 +9,53 @@ and the renderer's tests stay in `CLAUDE.md`.
 
 ## Layout of `packages/renderer/src`
 
-Four layers: the document half, the runtime, the canvas, the contract. A file imports from its own
-layer and from the layers before it. `npm run board depcruise` enforces the first step
-(`document-half-no-canvas`) and reports any cycle; the other steps are how the code stands today,
-and a split must keep them.
+The folders stand in layers, inner first, as [`.dependency-cruiser.cjs`](../.dependency-cruiser.cjs) names them (F3): host, parts, screen, store and theme ← arming ← runtime ← flow ← edges, gestures and surface ← nodes ← canvas ← collaborative (reached from `src/index.ts` alone) and testing. A folder imports its own layer and the inner ones, and another folder only through its `index.ts` (F1); `npm run board depcruise` enforces both and reports any cycle. On top, `document-half-no-canvas` keeps the document half (`store/`, `host/`, the arm rules) free of React, React Flow and every later layer. The column "Part" names the four parts that rule speaks of: the document half, the runtime, the canvas, the contract.
 
-| Folder                  | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Layer                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `store/`                | `document.ts` (the board as a live Yjs document, one `Y.Map` per element), `board-store.ts` (what a canvas reads and writes: one gesture is one transaction, an amend one that is never on the history, the undo manager), `actions.ts` (what the board's features write into the document)                                                                                                                                                                                                                                                                                                                                                           | document half          |
-| `host/`                 | `types.ts` (the public host and embedded-editor types), `defaults.ts` (how the board reads a host: the answer of a host that offers nothing, and a host's `list()` and `describe()` contained)                                                                                                                                                                                                                                                                                                                                                                                                                                                        | document half          |
-| `arming/`               | `arm-rules.ts` and `types.ts` (the arm rules as pure functions: document half), `arming-api.ts` (the records and the two sides of the arming module), `armed-editor.ts`, `board-arming.ts` (the rules at work: its header says what they do, and it composes the six parts), `arming-state.ts` (what the parts share, one object), `arming-motion.ts` (the move: one viewport write per frame), `arming-placement.ts` (where a node is armed), `arming-transitions.ts` (arming and disarming), `zoom-guards.ts` (a zoom the board sees coming: the wheel, press and key listeners), `viewport-watch.ts` (a zoom nobody saw coming, and the URL's arm) | document half, runtime |
-| `runtime/`              | `options.ts`, `counters.ts`, `surface.ts` (types), `board-context.tsx` (the runtime made once outside React, the provider, `Slot`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | runtime                |
-| `flow/`                 | `flow-types.ts`, `derived-arrows.ts` (pure), `board-flow.tsx` (the document in React Flow's controlled mode, and the arrow-key moves that wait for their rest)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | runtime                |
-| `gestures/`             | notices, the groups that would take a dragged node, the edit request, where a new node goes, the board zoom for CSS, the image import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | runtime                |
-| `parts/`, `geometry.ts` | `inline-edit.tsx` (a short text edited where it stands); how the board reads the screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | runtime                |
-| `canvas/`               | `board.tsx` (`<ReactFlow>` and the slots), `click-ownership.ts` and `canvas-keys.ts` (the two hooks cut out of `Canvas`: whose click and whose delete it is beside an armed editor; the board's keys on the pane), the toolbar, the gestures that belong to no node, the presence layer with `presence-format.ts`                                                                                                                                                                                                                                                                                                                                     | canvas                 |
-| `nodes/`, `edges/`      | what a node and an arrow draw; `note-markdown.ts` renders a note's Markdown sanitised                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | canvas                 |
-| `surface/`              | `overlay-surface.tsx` (a host's editor in a model node, moved into a screen-space layer while the node is armed), `place-host.ts` (where that editor's element stands: `placeHost`, called from the component's effects and from every tick of React Flow's store; `contained` and `callEditor`, the one way the board calls into a host's editor; and the record type `OverlayRuntime`)                                                                                                                                                                                                                                                              | canvas                 |
-| `collaborative/`        | `api.ts` (the public types and `NOTATION`), `collaborative.tsx` (the contract factory: the state of one board, the runtime, the change event and the returned modeler), its parts `view.ts` (the view, the fit and `BoardSession`, the state the parts share), `selection.ts`, `imports.ts` (the import queue) and `elements.ts`, `internals.ts` (the runtime behind a board, for this package's tests only)                                                                                                                                                                                                                                          | contract               |
-| `assets/`, `theme/`     | `board.css` (the one exported sheet) and `board-base.css` (its base, which it imports into the layer `board-base`); the two vendored token files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |                        |
-| `index.ts`, `css.d.ts`  | the entry (it imports the sheet) and the module declaration for `*.css`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |                        |
+| Folder                 | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Part                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `store/`               | `document.ts` (the board as a live Yjs document, one `Y.Map` per element), `board-store.ts` (what a canvas reads and writes, each of the board's gestures a method of `BoardStore`: one gesture is one transaction, an amend one that is never on the history, the undo manager), `board-layout.ts` (`BoardLayout`: where the nodes stand on a board, the group a node belongs to, where an arrow's loose end lands), `actions.ts` (rules the features read, which write nothing: the image checks, the note colours, the line diff)                                                                                                                                                                        | document half          |
+| `host/`                | `types.ts` (the public host and embedded-editor types), `defaults.ts` (how the board reads a host: the answer of a host that offers nothing, and a host's `list()` and `describe()` contained)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | document half          |
+| `arming/`              | `arm-rules.ts` and `types.ts` (the arm rules as pure functions: document half), `arming-api.ts` (the records and the two sides of the arming module), `options.ts` (how whoever mounts a board sets it up), `armed-editor.ts`, `board-arming.ts` (the rules at work: its header says what they do, and it composes the six parts), `arming-state.ts` (what the parts share, one object), `arming-motion.ts` (the move: one viewport write per frame), `arming-placement.ts` (where a node is armed), `arming-transitions.ts` (arming and disarming), `zoom-guards.ts` (a zoom the board sees coming: the wheel, press and key listeners), `viewport-watch.ts` (a zoom nobody saw coming, and the URL's arm) | document half, runtime |
+| `runtime/`             | `counters.ts`, `surface.ts`, `flow-types.ts` (types), `gesture-state.ts` (what the gestures remember between events, one `GestureState` per board), `board-context.tsx` (the runtime made once outside React, the provider, `Slot`), `board-runtimes.ts` (the runtime behind each board the factory made)                                                                                                                                                                                                                                                                                                                                                                                                   | runtime                |
+| `flow/`                | `derived-arrows.ts` (pure), `board-flow.tsx` (the document in React Flow's controlled mode, and the arrow-key moves that wait for their rest)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | runtime                |
+| `gestures/`            | notices, the groups that would take a dragged node, where a new node goes, the board zoom for CSS, the image import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | runtime                |
+| `parts/`, `screen/`    | `inline-edit.tsx` (a short text edited where it stands); how the board reads the screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | runtime                |
+| `canvas/`              | `board.tsx` (`<ReactFlow>` and the slots), `click-ownership.ts` and `canvas-keys.ts` (the two hooks cut out of `Canvas`: whose click and whose delete it is beside an armed editor; the board's keys on the pane), the toolbar, the gestures that belong to no node, the presence layer with `presence-format.ts`                                                                                                                                                                                                                                                                                                                                                                                           | canvas                 |
+| `nodes/`, `edges/`     | what a node and an arrow draw; `note-markdown.ts` renders a note's Markdown sanitised                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | canvas                 |
+| `surface/`             | `overlay-surface.tsx` (a host's editor in a model node, moved into a screen-space layer while the node is armed), `place-host.ts` (where that editor's element stands: `HostPlace`, its `at` called from the component's effects and from every tick of React Flow's store; `Guarded`'s `run` and `editorCall`, the one way the board calls into a host's editor; and the record type `OverlayRuntime`)                                                                                                                                                                                                                                                                                                     | canvas                 |
+| `collaborative/`       | `api.ts` (the public types and `NOTATION`), `collaborative.tsx` (the contract factory: the state of one board, the runtime and the returned modeler), `content-changes.ts` (`ContentChanges`, the change event), `board-mount.tsx` (`BoardMount`, `attachTo()` and `destroy()`), its parts `view.ts` (the view, the fit and `BoardSession`, the state the parts share), `selection.ts`, `imports.ts` (the import queue) and `elements.ts`                                                                                                                                                                                                                                                                   | contract               |
+| `testing/`             | the entry `@miragon/board-renderer/testing` for the tests of a host: `boardRuntimeOf` and `BoardRuntime`, read from `runtime/`, which no host's own code imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | contract               |
+| `assets/`, `theme/`    | `board.css` (the one exported sheet) and `board-base.css` (its base, which it imports into the layer `board-base`); the two vendored token files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |                        |
+| `index.ts`, `css.d.ts` | the entry (it imports the sheet) and the module declaration for `*.css`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |                        |
 
 Four functions were over the suite's 150 lines and were split by extraction. A change in a part
 is a change of measured behaviour, and each split has the test that says so:
 
-- `createBoardArming` is six parts that `board-arming.ts` composes. They import each other one
+- `ArmRulesAtWork` is six parts that `board-arming.ts` composes. They import each other one
   way only: `arming-state.ts`, then `arming-motion.ts` and `arming-placement.ts`, then
   `arming-transitions.ts`, then `zoom-guards.ts` and `viewport-watch.ts`, then `board-arming.ts`.
   They share one `ArmingState` object, which `viewport-watch.ts` calls `armingState` because
-  `state` is React Flow's there. `arming.browser.test.ts` says whether a trace moved.
+  `state` is React Flow's there. `board-arming.browser.test.ts` says whether a trace moved.
 - `Canvas` (`canvas/board.tsx`) calls `useClickOwnership` and `useCanvasKeys` where their code
-  stood, so its 22 hooks register in the measured order. `canvas.browser.test.tsx` notices 24 of
+  stood, so its 22 hooks register in the measured order. `canvas-keys.browser.test.tsx` notices 24 of
   32 single edits of the three files that a review tried; the test README names the eight it
   cannot see.
-- `OverlaySurface` hands its placement to `placeHost`. `surface/place-host.ts` declares
+- `OverlaySurface` hands its placement to `HostPlace`. `surface/place-host.ts` declares
   `OverlayRuntime` and `overlay-surface.tsx` re-exports it: declared in the component's file, the
   two would import each other, and dependency-cruiser counts a type-only import as a cycle.
   `overlay-surface.browser.test.tsx` holds the order of the calls.
 - The contract factory's parts take one session object and never import `collaborative.tsx`
   (`BoardSession` is declared in `view.ts` for that). `selection.ts`, `imports.ts` and
   `elements.ts` take only types from the other parts, so they load without React, and a unit
-  test imports the parts, never the factory. The conformance kit and
-  `collaborative-parts.test.ts` hold the split.
+  test of a part imports the part, never the factory. The conformance kit and the parts' tests
+  (`view`, `elements`, `imports`) hold the split.
 
-`runtime/options.ts`, `arming/arming-api.ts` and `runtime/counters.ts` import each other in that
+`arming/options.ts`, `arming/arming-api.ts` and `runtime/counters.ts` import each other in that
 one direction only: designIQ had their types in one file, and put together again they are a
-cycle. `collaborative/internals.ts` is not exported from the entry: a test reads a mounted
-board's runtime with `boardRuntimeOf(modeler)`, and no host can.
+cycle. `runtime/board-runtimes.ts` is not exported from the entry: a test reads a mounted
+board's runtime with `boardRuntimeOf(modeler)`, the package's own tests from `src/testing`, a
+host's tests from the second entry `@miragon/board-renderer/testing`, which the build writes
+beside the entry and which shares the entry's chunk of that registry.
 
 ## What is left with the host
 
@@ -114,7 +114,7 @@ the specification). Without any of them the board is one of notes, groups and ar
     (`<node id>: the editor's release() failed: <message>`) and the surface goes on: the node is
     armed or disarmed all the same, the listeners after a failing one are still told, and the
     element of an editor whose `destroy()` threw is removed. Every call into an editor goes
-    through `callEditor` or `contained` of `surface/place-host.ts`; a new call goes through them
+    through `editorCall` or `run` of `Guarded` in `surface/place-host.ts`; a new call goes through them
     too.
   - Nothing a person sees waits for `ready`. An editor whose `ready` rejects counts as failed
     (`runtime.mounted(id)` is false, the board's log has the message), and the node keeps what
@@ -128,7 +128,7 @@ the specification). Without any of them the board is one of notes, groups and ar
   comes after the move into the layer. `focus` is optional in the type and needed in practice:
   without it the focus is on `<body>` after the arming and neither the editor nor the board gets
   the keys.
-- **`focus()` comes before the box.** `placeHost` (`surface/place-host.ts`) appends the element
+- **`focus()` comes before the box.** `HostPlace` (`surface/place-host.ts`) appends the element
   to the layer, calls the editor's `focus()` and only then writes the element's left, top, width
   and height. For the length of that call the element is in the layer without a box of its own
   and fills the whole board. An editor that lays out from client rects inside `focus()`
@@ -144,7 +144,7 @@ the specification). Without any of them the board is one of notes, groups and ar
 - **The preview chrome rules.** A full editor is mounted from the start and its preview is `inert`
   and scaled with the board. Hiding the editor's own chrome in a preview (a palette, a context pad,
   popups) is the host's: rules of the host's sheet on `.board-engine[data-armed="false"]`.
-  `board.css` has none and names no editor, and `styles.scope.test.ts` keeps it so. A host that
+  `board.css` has none and names no editor, and `index.test.ts` (the scope of the sheets) keeps it so. A host that
   forgets them shows palettes in every preview, and no test of the suite can notice. designIQ's
   sheet (`board.css` of its board folder at `ce12684`, the three rules under "Preview: the full
   modeler is mounted from the start") has two sets of selectors for diagram-js, dmn-js and the
@@ -191,8 +191,8 @@ the specification). Without any of them the board is one of notes, groups and ar
   forms no stacking context, so that such a popup can lie over what stands beside the board: a
   host's own positioned overlay over the board needs `z-index: 2` or more.
 
-How the board reads a host: through `modelListOf`, `imagesOf`, `referencesOf` and `describeModel`
-of `host/defaults.ts`, as external stores (`useSyncExternalStore`). They hand out one wrapper per
+How the board reads a host: through `modelList()`, `images()`, `references()` and `describeModel()`
+of `HostPorts.of(host)` in `host/defaults.ts`, as external stores (`useSyncExternalStore`). They hand out one wrapper per
 part of a host, so a host keeps `host.models`, `host.images` and `host.references` the same
 objects for its life. `list()` of the models and of the references runs while React renders and
 is contained there: a new array with the same entries is answered with the array handed out
@@ -242,7 +242,7 @@ pointer and pan parts also at a device pixel ratio of 1.25 and 2.
   causes.
 - **All seven, as a kept battery.** What the review ran in scratch for two modelers is in the
   tree for all seven, on the host package's adapter:
-  `apps/editors/test/browser/real-editors.browser.test.ts` mounts the seven modelers through the
+  `apps/editors/test/browser/registry.browser.test.ts` mounts the seven modelers through the
   registry in a board on a memory backend and drives them with `commands.realInput`. For each of
   the seven, on a board fitted at about 36 % and on one at 50 %: the editor reaches
   `data-embed-state="ready"`; its view equals the same adapter alone in a box of the node's
@@ -334,7 +334,7 @@ pointer and pan parts also at a device pixel ratio of 1.25 and 2.
 - **The breakpoint reads the window, not the board.** Up to a window of 760 px the Done control
   is 130 px wide, above it 200 px, and a notice is at most `min(560px, 60vw)`. The browser
   project runs in a window of 1280 x 800 (`browser.viewport` in both Vitest configs; Vitest's own
-  default is 414 x 896, where only the narrow branch is laid out), and `styles.browser.test.ts`
+  default is 414 x 896, where only the narrow branch is laid out), and `index.browser.test.ts`
   narrows the frame for the narrow branch.
 - **Dark is not designed**, with one exception that a test holds. Under `data-cd-theme="dark"`,
   on `<html>` or on the element the board is attached to, the two Done buttons keep the fixed
@@ -342,7 +342,7 @@ pointer and pan parts also at a device pixel ratio of 1.25 and 2.
   appearance surface exists. That includes the ground under a host's editor: `.board-node__body`
   and `.board-engine` read `--cd-ui-plot`, #1D1D1D in dark. A host on a dark page that mounts
   editors that draw light writes `data-cd-theme="light"` on the element it attaches the board to;
-  the board is then the light picture (`styles.browser.test.ts` holds it).
+  the board is then the light picture (`index.browser.test.ts` holds it).
 - **How the unchanged picture was checked.** By the alias table, and once, not as a kept test,
   by comparing every computed value of a static board under designIQ's page sheet and under this
   one in Chromium: no box differed, and no property of the board's elements but those named
@@ -369,17 +369,18 @@ pointer and pan parts also at a device pixel ratio of 1.25 and 2.
   (`cssBaseAliases` for Vite and Vitest, an alias because a plugin's `resolveId` does not reach
   a sheet's `@import`; `cssBaseOnce` for esbuild), and a page loads the base once, before any
   renderer sheet, through `board-suite-editors/base`: `diagram-js/assets/diagram-js.css?base`
-  and the copy of `cd-canvas.css` in Business Model Canvas's renderer, two specifiers the helper
+  and the copy of `cd-canvas.css` that Business Model Canvas's renderer exports
+  (`@miragon/business-model-canvas-renderer/theme/cd-canvas.css`), two specifiers the helper
   does not catch, then the host package's `embed.css`. The seven copies of `cd-canvas.css` are
-  the same bytes (`base.sync.test.ts`). `build-helpers.test.ts` holds the cure and, as a
-  control, the eight copies; `sheets.browser.test.ts` and
-  `sheets.context-maps-last.browser.test.ts` hold the computed `flex` with Context Maps loaded
+  the same bytes (`base.sync.test.ts`). `css-base.test.ts` holds the cure and, as a
+  control, the eight copies; `base.browser.test.ts` and
+  `context-maps.browser.test.ts` hold the computed `flex` with Context Maps loaded
   first and last, a page each. The board itself still vendors no `cd-canvas.css`.
 
 ## The published build
 
 `@miragon/board-renderer` is one of the board's two public packages (the other is the schema
-model, built by tsup into an ES module, a CommonJS module and their types). Its `exports` point to
+model, built by tsup into an ES module and a CommonJS module, and by tsc into their types). Its `exports` point to
 `dist`, which `npm run board build` writes with `vite build` (`packages/renderer/vite.config.ts`)
 after the schema model's; the board's own apps and checks never read it.
 

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { sourceAliases } from "../build/aliases.mjs";
 import { cssBaseAliases } from "../build/css-base.mjs";
 
 /**
@@ -28,7 +29,7 @@ describe("src/base.ts", () => {
   it("loads diagram-js's sheet, then the canvas mapping, then the embed sheet", () => {
     expect(imports).toHaveLength(3);
     expect(imports[0]).toMatch(/^diagram-js\/assets\/diagram-js\.css\?/);
-    expect(imports[1]).toMatch(/\/packages\/renderer\/src\/theme\/cd-canvas\.css$/);
+    expect(imports[1]).toBe("@miragon/business-model-canvas-renderer/theme/cd-canvas.css");
     expect(imports[2]).toBe("@miragon/board-host/assets/embed.css");
   });
 
@@ -39,7 +40,7 @@ describe("src/base.ts", () => {
   });
 
   it("takes a canvas mapping that is byte for byte every renderer's own", () => {
-    const taken = resolve(dirname(BASE), imports[1]!);
+    const taken = sourceAliases.find(({ find }) => find === imports[1])?.replacement;
     const copies = readdirSync(MODELERS)
       .map((modeler) => join(MODELERS, modeler, "packages/renderer/src/theme/cd-canvas.css"))
       .filter((copy) => existsSync(copy));

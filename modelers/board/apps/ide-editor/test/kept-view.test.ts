@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  BOARD_VIEW_KEY,
-  IN_SIGHT_PX,
-  keepView,
-  keptView,
-  keptViewFor,
-  showsContent,
-  VIEW_REST_MS,
-} from "../src/kept-view.js";
-import type { BoardView } from "../src/zoom-target.js";
+import type { Viewport } from "@miragon/board-renderer";
+import { BOARD_VIEW_KEY, KeptView, VIEW_REST_MS } from "../src/kept-view.js";
+import { BoardView, IN_SIGHT_PX } from "../src/zoom-target.js";
 
 const SIZE = { width: 1280, height: 800 };
 const INSETS = { top: 88, right: 24, bottom: 64, left: 24 };
@@ -17,8 +10,12 @@ const CONTENT = { x: 0, y: 0, width: 1200, height: 540 };
 
 describe("what a host kept, read as a view", () => {
   it("is the three numbers of a view, and nothing a host kept beside them", () => {
-    expect(keptView({ x: -12.5, y: 40, zoom: 0.74 })).toEqual({ x: -12.5, y: 40, zoom: 0.74 });
-    expect(keptView({ x: 1, y: 2, zoom: 1, of: "another board", userMoved: true })).toEqual({
+    expect(KeptView.parse({ x: -12.5, y: 40, zoom: 0.74 })).toEqual({
+      x: -12.5,
+      y: 40,
+      zoom: 0.74,
+    });
+    expect(KeptView.parse({ x: 1, y: 2, zoom: 1, of: "another board", userMoved: true })).toEqual({
       x: 1,
       y: 2,
       zoom: 1,
@@ -26,11 +23,11 @@ describe("what a host kept, read as a view", () => {
   });
 
   it("holds the ends of the board's zoom range, and nothing beyond them", () => {
-    expect(keptView({ x: 0, y: 0, zoom: 0.1 })).toEqual({ x: 0, y: 0, zoom: 0.1 });
-    expect(keptView({ x: 0, y: 0, zoom: 4 })).toEqual({ x: 0, y: 0, zoom: 4 });
-    expect(keptView({ x: 0, y: 0, zoom: 0.099 })).toBeUndefined();
-    expect(keptView({ x: 0, y: 0, zoom: 4.001 })).toBeUndefined();
-    expect(keptView({ x: 0, y: 0, zoom: -1 })).toBeUndefined();
+    expect(KeptView.parse({ x: 0, y: 0, zoom: 0.1 })).toEqual({ x: 0, y: 0, zoom: 0.1 });
+    expect(KeptView.parse({ x: 0, y: 0, zoom: 4 })).toEqual({ x: 0, y: 0, zoom: 4 });
+    expect(KeptView.parse({ x: 0, y: 0, zoom: 0.099 })).toBeUndefined();
+    expect(KeptView.parse({ x: 0, y: 0, zoom: 4.001 })).toBeUndefined();
+    expect(KeptView.parse({ x: 0, y: 0, zoom: -1 })).toBeUndefined();
   });
 
   it("is nothing for an empty place and for a value of another shape", () => {
@@ -50,67 +47,67 @@ describe("what a host kept, read as a view", () => {
       // the shell's own kept view of a diagram-js canvas
       { viewbox: { x: 0, y: 0, width: 800, height: 600 }, userMoved: true },
     ]) {
-      expect(keptView(value), JSON.stringify(value)).toBeUndefined();
+      expect(KeptView.parse(value), JSON.stringify(value)).toBeUndefined();
     }
   });
 });
 
 describe("whether a view shows the content", () => {
-  const at = (x: number, y: number, zoom = 1): BoardView => ({ x, y, zoom });
+  const at = (x: number, y: number, zoom = 1): BoardView => BoardView.of({ x, y, zoom });
 
   it("does while enough of the content's box is in the free part of the slot, each way", () => {
-    expect(showsContent(at(40, 142), CONTENT, SIZE, INSETS)).toBe(true);
+    expect(at(40, 142).shows(CONTENT, SIZE, INSETS)).toBe(true);
     // the right end: exactly the least from the left inset on
-    expect(showsContent(at(24 + IN_SIGHT_PX - 1200, 142), CONTENT, SIZE, INSETS)).toBe(true);
-    expect(showsContent(at(24 + IN_SIGHT_PX - 1201, 142), CONTENT, SIZE, INSETS)).toBe(false);
+    expect(at(24 + IN_SIGHT_PX - 1200, 142).shows(CONTENT, SIZE, INSETS)).toBe(true);
+    expect(at(24 + IN_SIGHT_PX - 1201, 142).shows(CONTENT, SIZE, INSETS)).toBe(false);
     // the left end, from the right inset back
-    expect(showsContent(at(1256 - IN_SIGHT_PX, 142), CONTENT, SIZE, INSETS)).toBe(true);
-    expect(showsContent(at(1257 - IN_SIGHT_PX, 142), CONTENT, SIZE, INSETS)).toBe(false);
+    expect(at(1256 - IN_SIGHT_PX, 142).shows(CONTENT, SIZE, INSETS)).toBe(true);
+    expect(at(1257 - IN_SIGHT_PX, 142).shows(CONTENT, SIZE, INSETS)).toBe(false);
     // the bottom end under the top inset, and the top end over the bottom inset
-    expect(showsContent(at(40, 88 + IN_SIGHT_PX - 540), CONTENT, SIZE, INSETS)).toBe(true);
-    expect(showsContent(at(40, 87 + IN_SIGHT_PX - 540), CONTENT, SIZE, INSETS)).toBe(false);
-    expect(showsContent(at(40, 736 - IN_SIGHT_PX), CONTENT, SIZE, INSETS)).toBe(true);
-    expect(showsContent(at(40, 737 - IN_SIGHT_PX), CONTENT, SIZE, INSETS)).toBe(false);
+    expect(at(40, 88 + IN_SIGHT_PX - 540).shows(CONTENT, SIZE, INSETS)).toBe(true);
+    expect(at(40, 87 + IN_SIGHT_PX - 540).shows(CONTENT, SIZE, INSETS)).toBe(false);
+    expect(at(40, 736 - IN_SIGHT_PX).shows(CONTENT, SIZE, INSETS)).toBe(true);
+    expect(at(40, 737 - IN_SIGHT_PX).shows(CONTENT, SIZE, INSETS)).toBe(false);
   });
 
   it("counts what the chrome covers as out of sight", () => {
     // 60 px of the content in the slot's top band, all of them under the shell's top inset
     const underTheChrome = at(40, 60 - 540);
-    expect(showsContent(underTheChrome, CONTENT, SIZE, NO_INSETS)).toBe(true);
-    expect(showsContent(underTheChrome, CONTENT, SIZE, INSETS)).toBe(false);
+    expect(underTheChrome.shows(CONTENT, SIZE, NO_INSETS)).toBe(true);
+    expect(underTheChrome.shows(CONTENT, SIZE, INSETS)).toBe(false);
   });
 
   it("reads the content at the view's zoom", () => {
     // at 400 % the content is 4800 px wide and starts at 2000 px
     const away = { x: 500, y: 0, width: 1200, height: 540 };
-    expect(showsContent(at(0, 142, 1), away, SIZE, INSETS)).toBe(true);
-    expect(showsContent(at(0, 142, 4), away, SIZE, INSETS)).toBe(false);
-    expect(showsContent(at(-1800, 142, 4), away, SIZE, INSETS)).toBe(true);
+    expect(at(0, 142, 1).shows(away, SIZE, INSETS)).toBe(true);
+    expect(at(0, 142, 4).shows(away, SIZE, INSETS)).toBe(false);
+    expect(at(-1800, 142, 4).shows(away, SIZE, INSETS)).toBe(true);
   });
 
   it("asks for all of a content that is smaller on screen than the least", () => {
     // one note at 10 %: 32 x 18 px on screen
     const note = { x: 0, y: 0, width: 320, height: 180 };
-    expect(showsContent(at(600, 400, 0.1), note, SIZE, INSETS)).toBe(true);
+    expect(at(600, 400, 0.1).shows(note, SIZE, INSETS)).toBe(true);
     // 30 of its 32 px in the free part
-    expect(showsContent(at(22, 400, 0.1), note, SIZE, INSETS)).toBe(false);
-    expect(showsContent(at(24, 400, 0.1), note, SIZE, INSETS)).toBe(true);
+    expect(at(22, 400, 0.1).shows(note, SIZE, INSETS)).toBe(false);
+    expect(at(24, 400, 0.1).shows(note, SIZE, INSETS)).toBe(true);
   });
 
   it("shows nothing in a slot the insets leave no room in", () => {
-    expect(showsContent(at(0, 0), CONTENT, { width: 40, height: 100 }, INSETS)).toBe(false);
+    expect(at(0, 0).shows(CONTENT, { width: 40, height: 100 }, INSETS)).toBe(false);
   });
 });
 
 describe("the kept view for a board", () => {
   it("is the kept view where it is one and shows the content, and nothing otherwise", () => {
     const kept = { x: 40, y: 142, zoom: 1 };
-    expect(keptViewFor(kept, [CONTENT], SIZE, INSETS)).toEqual(kept);
-    expect(keptViewFor({ ...kept, more: 1 }, [CONTENT], SIZE, INSETS)).toEqual(kept);
-    expect(keptViewFor(undefined, [CONTENT], SIZE, INSETS)).toBeUndefined();
-    expect(keptViewFor({ x: 9000, y: 142, zoom: 1 }, [CONTENT], SIZE, INSETS)).toBeUndefined();
+    expect(KeptView.showing(kept, [CONTENT], SIZE, INSETS)).toEqual(kept);
+    expect(KeptView.showing({ ...kept, more: 1 }, [CONTENT], SIZE, INSETS)).toEqual(kept);
+    expect(KeptView.showing(undefined, [CONTENT], SIZE, INSETS)).toBeUndefined();
+    expect(KeptView.showing({ x: 9000, y: 142, zoom: 1 }, [CONTENT], SIZE, INSETS)).toBeUndefined();
     // an empty board has no content a view could show
-    expect(keptViewFor(kept, [], SIZE, INSETS)).toBeUndefined();
+    expect(KeptView.showing(kept, [], SIZE, INSETS)).toBeUndefined();
   });
 
   it("asks each node by its own box: a view between nodes that lie far apart shows nothing", () => {
@@ -120,13 +117,13 @@ describe("the kept view for a board", () => {
     const between = { x: 40, y: 142, zoom: 1 };
     // the box around both holds the view, and neither node is in it
     const around = { x: -30_000, y: 0, width: 60_520, height: 400 };
-    expect(showsContent(between, around, SIZE, INSETS)).toBe(true);
-    expect(keptViewFor(between, [west, east], SIZE, INSETS)).toBeUndefined();
+    expect(BoardView.of(between).shows(around, SIZE, INSETS)).toBe(true);
+    expect(KeptView.showing(between, [west, east], SIZE, INSETS)).toBeUndefined();
     // one node in sight is enough, whichever it is
     const onTheEast = { x: 100 - 30_000, y: 142, zoom: 1 };
-    expect(keptViewFor(onTheEast, [west, east], SIZE, INSETS)).toEqual(onTheEast);
+    expect(KeptView.showing(onTheEast, [west, east], SIZE, INSETS)).toEqual(onTheEast);
     const onTheWest = { x: 100 + 30_000, y: 142, zoom: 1 };
-    expect(keptViewFor(onTheWest, [west, east], SIZE, INSETS)).toEqual(onTheWest);
+    expect(KeptView.showing(onTheWest, [west, east], SIZE, INSETS)).toEqual(onTheWest);
   });
 });
 
@@ -134,12 +131,12 @@ describe("keeping the view", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  function fake(start: BoardView = { x: 40, y: 142, zoom: 1 }) {
+  function fake(start: Viewport = { x: 40, y: 142, zoom: 1 }) {
     let view = start;
     const writes: Array<[string, unknown]> = [];
     const listeners = new Set<() => void>();
     let subscriptions = 0;
-    const keeper = keepView({
+    const keeper = new KeptView({
       modeler: { getViewState: () => ({ ...view }) },
       place: { write: (key, value) => void writes.push([key, value]) },
       onView(listener) {
@@ -154,7 +151,7 @@ describe("keeping the view", () => {
       listening: () => listeners.size,
       subscriptions: () => subscriptions,
       /** the view changed, and whoever watches it tells */
-      moveTo(next: BoardView) {
+      moveTo(next: Viewport) {
         view = next;
         for (const listener of [...listeners]) listener();
       },
@@ -252,9 +249,9 @@ describe("keeping the view", () => {
   });
 
   it("writes the view it is stopped at even where the watch has not told of it yet", () => {
-    let view: BoardView = { x: 40, y: 142, zoom: 1 };
+    let view: Viewport = { x: 40, y: 142, zoom: 1 };
     const writes: unknown[] = [];
-    const keeper = keepView({
+    const keeper = new KeptView({
       modeler: { getViewState: () => view },
       place: { write: (_key, value) => void writes.push(value) },
       // a watch that looks once per frame, and the board goes before its next look

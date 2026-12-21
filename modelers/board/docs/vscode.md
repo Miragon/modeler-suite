@@ -31,7 +31,7 @@ which takes its own. **The board file is never opened through the files port.** 
 rule a `.board` is neither a model nor a picture, so the server refuses its path before VS Code is
 asked, the list a page hears has no board file, and the page opens none. Held three ways:
 `boardEditor.test.ts` asks for the editor's own board file and for another one and counts no `stat`
-and no `openTextDocument`; `webview-rules.test.ts` holds the rule against the registry; and
+and no `openTextDocument`; `webview-rules.sync.test.ts` holds the rule against the registry; and
 `files.spec.ts` runs the page on a repository that holds the board file, where the picker does not
 offer it, no message of the files names it, a change of the board is an edit of the document and no
 write into the repository, and asking the port for it all the same is refused.
@@ -40,16 +40,16 @@ write into the repository, and asking the port for it all the same is refused.
 
 `src/boardEditor.ts` calls the shell's `registerModelerEditor` with `boardEditorOptions(...)` of
 `src/boardEditorOptions.ts`, which imports no `vscode`, so that a test page registers the same
-plumbing against the shell's host stub. `test/bundle.test.ts` reads the inputs of the production
+plumbing against the shell's host stub. `test/extension.test.ts` reads the inputs of the production
 bundle: no React, no renderer, no diagram-js, none of the seven modelers. With the fourth
-increment `registerBoardEditor` also makes the board's entries in the Problems view, registers
+increment `BoardEditorRegistration`'s `register` also makes the board's entries in the Problems view, registers
 the three commands and gives each open board the part that saves its models with it; all of it
 is one disposable in `context.subscriptions`. The manifest contributes the commands, their menu
 entries, one setting, a walkthrough and the language `board` for `*.board` with the board's file
 icon, and keeps its one activation event: VS Code activates an
 extension for a command it contributes. `vscode` itself is imported by `extension.ts`,
 `boardEditor.ts`, `commands.ts` and `diagnostics.ts` alone; everything else runs on the
-structural type, against the fake (`test/host-rules.test.ts`).
+structural type, against the fake (`test/host-rules.sync.test.ts`).
 
 - **The files** are served over the editor's panel. `onDidOpen` starts `serveFiles` on a channel
   whose `post` is the editor's and whose messages `onMessage` feeds, with the rule
@@ -77,7 +77,7 @@ structural type, against the fake (`test/host-rules.test.ts`).
   `models/...` from the example folder: copy that folder out of the checkout to try the extension
   on it.
 - **The index** (`src/files/file-index.ts`, after Wardley Maps' `WorkspaceMaps`) is one per root
-  for every open board of it (`createIndexPool`). It lists the models wherever they are and the
+  for every open board of it (`FileIndexes.pool`). It lists the models wherever they are and the
   pictures under `assets/`, by two `findFiles` on a `RelativePattern` of the root with the exclude
   `**/node_modules/**`, and keeps the list by one watcher on every entry below the root (`**/*`),
   by VS Code's own file events for what a person does in the Explorer, and by a search again where
@@ -112,7 +112,7 @@ structural type, against the fake (`test/host-rules.test.ts`).
 - **A model's text** (`src/files/documents.ts`) is the file's `TextDocument`. A write is one
   minimal `WorkspaceEdit` through the shell's `createDocumentWriter` with `suppressEcho`, so the
   file turns dirty and the person saves it: the host has no call that saves, and
-  `test/host-rules.test.ts` reads its sources for one. The echo of an own write is consumed and
+  `test/host-rules.sync.test.ts` reads its sources for one. The echo of an own write is consumed and
   tells nothing; every other change of the document (a text editor, undo, revert, a reload after a
   checkout, the file's own modeler) is told, and a save, whose event has no content change, is not.
   VS Code owns the document and lets go of a clean one that no editor shows: the text drops the
@@ -163,7 +163,7 @@ structural type, against the fake (`test/host-rules.test.ts`).
   versions). It does not outlive the extension host: after a reloaded or restarted window the
   unsaved models are restored by VS Code and are no board's until they are edited on a board
   again, which the setting's description, the README and the walkthrough say. A document is a
-  board's from a write of its page that landed (`openDocumentText`'s `wrote`) until it is
+  board's from a write of its page that landed (`wrote` of `DocumentTexts`' `open`) until it is
   clean, however it got there: saved by whoever, reverted, thrown away, or taken back to the
   saved text by an undo. What changes it after that is somebody else's change, and a person's
   save of the board leaves it alone. The record listens to the change event alone, which
@@ -183,12 +183,12 @@ structural type, against the fake (`test/host-rules.test.ts`).
   file that is renamed is followed in the same way, by its name. A model the person also
   changed in its own tab is the same document and is saved whole, which the setting's
   description says. **A model whose file is no longer there is not saved** (`fileThere` of
-  `saveModelsWithBoard`, a `stat` before each save): VS Code would write the file again, and a
+  `ModelSaving`, a `stat` before each save): VS Code would write the file again, and a
   review saw a file that another program had removed come back with a person's save of the
   board. It stays unsaved, with its tab. The same keeps the document of an old name from being
   written, where an edit landed in it after its file was renamed (Files that move, below). And
   a document that is being saved already is left to that save: two editors of one board hear
-  the same save of it and share one record. `host-rules` holds that `saveModels.ts` is the one
+  the same save of it and share one record. `host-rules.sync` holds that `saveModels.ts` is the one
   source that saves.
 - **Files that move** (the lead's N4). The index hears `onDidRenameFiles` already; it now tells
   the moves (`FileIndex.onMoved`), and the backend hands them on (`FilesBackend.onMoved`), so
@@ -285,7 +285,7 @@ structural type, against the fake (`test/host-rules.test.ts`).
   of the example beside the board unless something is there under its name (kept, and named in
   one notification), each folder made once, the board last. A node stores a path from the
   repository's root and not from the board, so the board is written for its place: its paths
-  and an arrow's label that quotes one get the board's folder in front (`findRoot`, the same
+  and an arrow's label that quotes one get the board's folder in front (`RepositoryRoot.find`, the same
   rule the backend has), and a paragraph of a note that speaks of the browser is left out. The
   example is `example/`, each file imported as a text (`?raw`, which the host's build reads
   with a small plugin in `esbuild.config.mjs` and the unit tests through Vite);
@@ -341,7 +341,7 @@ structural type, against the fake (`test/host-rules.test.ts`).
   real VS Code says `Readonly` there for a read-only file system alone. A file whose mode forbids
   writing has no permissions to an extension: the board takes it for writable, VS Code takes the
   edit, and the save is what fails for the person.
-- **The fake VS Code** (`src/files/memory-vscode.ts`) is the workspace in memory that the backend
+- **The fake VS Code** (`test/__mocks__/memory-vscode.ts`) is the workspace in memory that the backend
   is tested against and that the `vscode` mock of the unit project (`test/__mocks__/vscode.ts`) is
   built on: a disk with folders and links, documents that are opened on demand, turn dirty and are
   let go of, edits that carry the version they were made on, a search with excludes, watchers, the
@@ -352,7 +352,7 @@ structural type, against the fake (`test/host-rules.test.ts`).
   written down, a registered one run, an unknown one rejected, a name taken once) and the
   diagnostics collections. The mock adds the save dialog, notifications with their buttons, the
   tab groups and the settings. It imports nothing of Node or of a page.
-  `test/memory-vscode.test.ts` holds each behaviour the backend depends on as a sentence. Each was
+  `test/memory-vscode.sync.test.ts` holds each behaviour the backend depends on as a sentence. Each was
   read from VS Code's typings and its source at 1.96.0, and three were changed to what a real VS
   Code showed: a watcher hears one word for a folder that goes or comes, the folder's, and a
   folder that is made is named before the file in it; the document of a file another program
@@ -426,12 +426,12 @@ Everything else of the page is `board-ide-editor`, the shell and `board-suite-ed
   builds its first schema, and the webview's policy reports the probe. Then the sheets by name: the
   two Geist sheets, `@miragon/modeler-shell/shell.css`, `@miragon/board-renderer/assets/board.css`,
   `board-suite-editors/base` (diagram-js's sheet and the canvas mapping once, with the host
-  package's preview rule), `board-ide-editor/app.css`. Only then code. A renderer's own sheet
-  follows all of them in the bundle's one sheet. `test/webview-rules.test.ts` holds the seven
-  imports in this order, and `test/webview-bundle.test.ts` the order in the built sheet.
+  package's preview rule), `@miragon/board-host/assets/under-shell.css`. Only then code. A renderer's own sheet
+  follows all of them in the bundle's one sheet. `test/webview-rules.sync.test.ts` holds the seven
+  imports in this order, and `test/main.test.ts` the order in the built sheet.
 - **One API.** A webview may call `acquireVsCodeApi()` once. The shell's
   `vsCodeEditorHost({ onMessage })` does, for the board file's own sync, and the files post through
-  the same object (`host.api`). `filesChannel()` gives `receive`, which is handed to the editor
+  the same object (`host.api`). `new WebviewFilesChannel()` gives `receive`, which is handed to the editor
   host as `onMessage` and takes every message `isBoardMessage` accepts, and `over(api)`, the page's
   side for `createFilesClient`. No source of the webview names `acquireVsCodeApi`, and the
   production script names it once (both under a test).
@@ -452,7 +452,7 @@ Everything else of the page is `board-ide-editor`, the shell and `board-suite-ed
 - **A paste (`paste.ts`).** VS Code keeps the paste key from a webview's page and pastes by a
   command of its own, and the event of that command lands on `<body>` whatever has the focus (seen
   in VS Code 1.146.0), where a browser aims a paste at the focused element. The board takes a
-  paste only when it is aimed at the board, so a pasted picture went nowhere. `aimPastes(document)`
+  paste only when it is aimed at the board, so a pasted picture went nowhere. `new Pastes(document).aim()`
   hears a paste on the body on its way down, and where another element has the focus it tells the
   paste again at that element, with the same clipboard, and stops the first one: the board's own
   rules then decide as in a browser (the pane takes a picture, a textarea its text, an armed
@@ -540,21 +540,21 @@ Everything else of the page is `board-ide-editor`, the shell and `board-suite-ed
   dispose takes it back, and in a page nobody answers the wait would never end. Nothing in VS Code
   calls `destroy()`. A webview that closes is gone, the extension's files server closes what it had
   open, and a reloaded webview says hello again, which starts the life of a page anew
-  (`webview-channel.test.ts` holds that over the channel: the last write of the page before landed,
+  (`channel.test.ts` holds that over the channel: the last write of the page before landed,
   and the new page counts its versions from 1).
 - **What is a model** is said twice in the extension: the page mounts an editor by the suffixes of
   `SUITE_EDITORS`, and the extension host serves a text by `MODEL_SUFFIXES`, which is the suffix
-  table as plain data. `test/webview-rules.test.ts` holds the two lists and the two rules equal.
+  table as plain data. `test/webview-rules.sync.test.ts` holds the two lists and the two rules equal.
 - **The bundle** (`npm run board build:vscode`, `esbuild.config.mjs`). `dist/extension.cjs` is the
   host: Node, CommonJS, target node20, `vscode` external, 27.9 kB minified. The page is one classic
   script, `dist/webview.js` (2.79 MB minified), one sheet, `dist/webview.css` (297 kB), and eleven
   font files in `dist/fonts`, which the sheet names by relative path. The policy lets one script
   run, the nonce'd one, so there are no chunks: every notation's code is in the one script and runs
   when its first node asks for it. One copy each of zod, React, React DOM, Yjs, React Flow and
-  diagram-js, and no file of the extension host (`test/webview-bundle.test.ts`, built in memory
+  diagram-js, and no file of the extension host (`test/main.test.ts`, built in memory
   from the extension's own esbuild config). The webview's HTML and its policy are the shell's
   (`default-src 'none'`, a nonce on the one script, no `connect-src`, `dist` as the only local
-  resource root; `test/webviewHtml.test.ts`).
+  resource root; `test/boardEditor.test.ts`).
 - **The VSIX** (`npm run board package:vscode`, which runs the production build itself, packs
   offline and then runs the notices check) is `apps/vscode/board-modeler.vsix`, 23 files and
   1.03 MB: the manifest, `extension/package.json`, `extension/readme.md`,
@@ -603,7 +603,7 @@ Everything else of the page is `board-ide-editor`, the shell and `board-suite-ed
   Source to the Side shows is highlighted as JSON. The icon is not hung on `json`, which would
   mark every JSON file of a workspace. The manifest
   names it and carries the banner every extension of the suite has (`#335DE5`, dark).
-  `test/papers.test.ts` holds all of it, the icon by its checksum and the README's silence on a
+  `test/papers.sync.test.ts` holds all of it, the icon by its checksum and the README's silence on a
   marketplace by its words. Nobody has looked at the icon or the README in a real Extensions view.
 - **Tried against the tests:** 21 single edits of `main.ts` and `channel.ts` (a sheet or the zod
   line taken out, the undo keys not contained, the files disposed before the board, no editors, no
@@ -916,7 +916,7 @@ Documents:
    watcher's word, and shows the file again when it is back, since VS Code reads the open document
    again. The fake was changed (a removed or moved file keeps its document; a file a person
    renames in the Explorer has its clean document let go of, which was seen in 14), and
-   `test/memory-vscode.test.ts` holds both. A dirty document of a deleted file was not looked at.
+   `test/memory-vscode.sync.test.ts` holds both. A dirty document of a deleted file was not looked at.
 
 Edits and events:
 
@@ -1156,7 +1156,7 @@ of auto save. Each ended as the measurement above let expect.
 ### Taken for granted for daily use, as seen in a real VS Code
 
 What the fourth increment takes for granted about VS Code. It was built into the fake
-(`src/files/memory-vscode.ts`, where each point is a sentence of `test/memory-vscode.test.ts`)
+(`test/__mocks__/memory-vscode.ts`, where each point is a sentence of `test/memory-vscode.sync.test.ts`)
 and then walked through in a real VS Code, item by item, as the list above was. **Seen**: VS
 Code does what was assumed. **Differs**: it does something else, and the item says what was
 changed for it. **Not reached**: the runner could not make the situation, and the item says why;
@@ -1202,7 +1202,7 @@ the smoke's four new parts is seen in scratch.
    still tells them as moves ([The host half](#the-host-half), Files that move), so the files
    of a folder whose word comes early are followed too, which the walk did not need; the fake
    has `explorer.drag` and tells the watchers of what came before what went, and
-   `test/file-index.test.ts` and `test/memory-vscode.test.ts` hold both.
+   `test/file-index.test.ts` and `test/memory-vscode.sync.test.ts` hold both.
 3. **Unsaved text moves with its file.** **Seen** (both). A model with an unsaved edit made on
    the board was renamed in the Explorer: VS Code asked nothing, closed the document at the old
    URI and opened one at the new URI that was unsaved and had the unsaved text, while the file
@@ -1264,7 +1264,7 @@ the smoke's four new parts is seen in scratch.
    a lone return inside the file's second line and a broken third line, the entry was "Line 2
    is no JSON" on the first half of that second line: that is where the document's text stops
    being a board. **Changed:** the fake reads, edits and reads again as seen (three sentences
-   of `test/memory-vscode.test.ts`), `test/diagnostics.test.ts` holds the entry of such a
+   of `test/memory-vscode.sync.test.ts`), `test/diagnostics.test.ts` holds the entry of such a
    file, and the comment of `src/problems.ts` says what its recount is still for. What follows
    for a board file that is valid on disk is under
    [Found in a real VS Code](#found-in-a-real-vs-code).
@@ -1559,8 +1559,8 @@ setting across a reloaded window; and everything on macOS and Windows.
 The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
-  - `apps/vscode/test` (24 files, 460 tests). The host half: the fake VS Code held to what it
-    claims (`memory-vscode`, with its saves, commands and diagnostics, the one line break of a
+  - `apps/vscode/test` (23 files, 460 tests). The host half: the fake VS Code held to what it
+    claims (`memory-vscode.sync`, with its saves, commands and diagnostics, the one line break of a
     document, what the watchers hear of a move and of a drag, and how a document says that it
     turned unsaved or clean, also when its file is renamed), the root rule and the
     look at every folder on the way to a file (`root`), the index of a root on fake timers
@@ -1572,32 +1572,32 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     files server on a channel in memory (`backend`, with the files that move, the file that is
     shown and the documents a board made dirty, among them one that was clean in between by a
     revert, by typing or by a save, and one that was renamed) and behind the page's own client
-    (`port`), the editor options on the shell's host stub with a memory backend
+    (`backend`), the editor options on the shell's host stub with a memory backend
     (`boardEditorOptions`), the registered extension against the `vscode` mock (`boardEditor`,
     with the Problems entry and its pill, the moves and the setting through the registration,
     a board that is closed and opened again or renamed, a model file that went, two editors of
     one board, and an edit that crosses a rename, on the page's real files client and the host
-    package's real binding through `support/page.ts`; `webviewHtml`), the saves of the models
+    package's real binding through `support/page.ts`; `boardEditor`), the saves of the models
     with their board on the fake and on two events by hand (`saveModels`, with a model whose
     file is not there and one that is being saved already), the
     problem of a board text and its line (`problems`) and the entries of the Problems view
     (`diagnostics`), the three commands as a person runs them (`commands`), the example in the
     bundle held against the folder and written around a board file (`example`), the production
     host bundle built in memory and activated with nothing but `vscode` and Node, with the
-    manifest's commands registered and the example written from inside it (`bundle`), the
+    manifest's commands registered and the example written from inside it (`extension`), the
     manifest with its commands, setting and walkthrough, the language with the file icon (its two
     glyphs held against `icon.svg` and the web app's favicon) and the VSIX's ignore file
-    (`contributions`), what the host's sources must not do (`host-rules`: no module of Node, no
+    (`contributions.sync`), what the host's sources must not do (`host-rules.sync`: no module of Node, no
     `fsPath`, a save in `saveModels.ts` alone, `writeFile` only for a new picture and the
     example, `vscode` imported only where the extension is registered) and the mock's identity
-    (`vscode-mock`). The webview half: `webview-channel` (the files channel
+    (`vscode-mock.sync`). The webview half: `channel` (the files channel
     alone, then a page's files client over it against the editor's options on the shell's host
-    stub, a reloaded webview among its cases), `webview-rules` (the entry's order, the one API, no
+    stub, a reloaded webview among its cases), `webview-rules.sync` (the entry's order, the one API, no
     await before the mount, the drop the mount names, and the two suffix lists held equal) and
-    `webview-bundle` (the
-    production webview bundle built in memory). The papers: `notices` (the notices of the two
+    `main` (the
+    production webview bundle built in memory). The papers: `notices.sync` (the notices of the two
     production bundles built in memory, held by the check, which fails without the section of a
-    font package or of a copied work; the VSIX reader) and `papers` (the icon by its size and
+    font package or of a copied work), `vsix` (the reader of a packed VSIX, `scripts/vsix.mjs`, on archives the test writes) and `papers.sync` (the icon by its size and
     checksum, the ignore file, the CHANGELOG, the README, which names no marketplace).
 
 The webview as a page is the e2e project `vscode-webview`

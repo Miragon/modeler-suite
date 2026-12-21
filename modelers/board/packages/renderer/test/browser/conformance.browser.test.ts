@@ -21,7 +21,7 @@
  *   would switch on the other two, which the board does not meet.
  * - "destroy from a listener (recommended, 1.6)": the gesture hooks, for the legs it cannot check
  *   without them. One of them, a listener that an earlier listener of the same delivery
- *   unsubscribed, is checked in contract-edges.browser.test.ts instead.
+ *   unsubscribed, is checked in collaborative.browser.test.tsx instead.
  * - "interaction (when present, 1.5)": the `interaction` surface.
  * - "viewer (when shipped)": a viewer mount (the harness hook `createReadonly`).
  * - "appearance (when present, 1.5)": the `appearance` surface.
@@ -31,7 +31,7 @@
  * One macrotask is enough for `settle` here: the one input the board writes later than it
  * happens is a move by the arrow keys on a focused node (400 ms after the last key), and the kit
  * presses its arrow keys on the pane, where they move nothing. That move under an import and
- * under a destroy is driven in contract-edges.browser.test.ts.
+ * under a destroy is driven in collaborative.browser.test.tsx.
  */
 import type { CollaborativeModeler } from "@miragon/modeler-api";
 import {
@@ -45,12 +45,9 @@ import { afterAll, afterEach, describe, expect, test } from "vitest";
 import * as Y from "yjs";
 
 import {
-  addNode,
-  boardText,
   type CollaborativeBoard,
   createCollaborativeModeler,
-  NEW_NODE,
-  writeDrop,
+  BoardStore,
 } from "../../src/index.js";
 import {
   BOARD_A,
@@ -63,6 +60,7 @@ import {
   LOOSE_A,
 } from "../support/board-texts.js";
 import { createTestHost } from "../support/test-host.js";
+import { NEW_NODE } from "@miragon/board-schema-model";
 
 const DROP_CASE = "drop (recommended, 1.6)";
 
@@ -101,7 +99,8 @@ const shared: Array<{ doc: Y.Doc; mirror: Y.Doc }> = [];
 afterEach(() => {
   for (const host of attached.splice(0)) host.parentElement?.remove();
   // whatever the case did to the host's document reached whoever shares it
-  for (const { doc, mirror } of shared.splice(0)) expect(boardText(mirror)).toBe(boardText(doc));
+  for (const { doc, mirror } of shared.splice(0))
+    expect(BoardStore.textOf(mirror)).toBe(BoardStore.textOf(doc));
 });
 
 /** every mutate adds a note with a text of its own, across instances */
@@ -171,11 +170,10 @@ const harness: ConformanceHarness = {
   // The action the toolbar's Text button runs, called on the store, as moveElement below is: one
   // gesture, one entry of the history. The kit proves the document and the change event with
   // them, not that a click on the toolbar or a drag reaches the store: that is under the tests of
-  // canvas-behaviour.browser.test.tsx
+  // board.browser.test.tsx
   mutate(modeler) {
     notes++;
-    addNode(
-      boardOf(modeler).store,
+    boardOf(modeler).store.addNode(
       { type: "text", text: `Kit note ${notes}`, ...NEW_NODE.text },
       { x: 1200 + notes * 24, y: 700 + notes * 16 },
     );
@@ -191,7 +189,7 @@ const harness: ConformanceHarness = {
     const { store } = boardOf(modeler);
     const note = store.getSnapshot().nodes.find((node) => node.id === "n_note_b");
     if (!note) throw new Error("board A has no n_note_b");
-    writeDrop(store, { [note.id]: { x: note.attrs.x + 120, y: note.attrs.y + 240 } });
+    store.writeDrop({ [note.id]: { x: note.attrs.x + 120, y: note.attrs.y + 240 } });
     return note.id;
   },
   // the board's own interaction: a note's editor, opened by a double-click, with input that is not committed

@@ -13,10 +13,10 @@ import {
   resolveRules,
   sameViewport,
   targetZoom,
+  type Viewport,
   viewportBetween,
   wheelChangesZoom,
-} from "../src/arming/arm-rules.js";
-import type { Viewport } from "../src/arming/types.js";
+} from "../src/index.js";
 
 /** the board's box of the harness's window, under a toolbar band of 55 px */
 const BOX: Box = { x: 0, y: 55, width: 1960, height: 1245 };

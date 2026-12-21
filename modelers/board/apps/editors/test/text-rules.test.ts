@@ -5,8 +5,7 @@ import {
   parseDocumentText as parseContextMap,
   serializeDocumentText as serializeContextMap,
 } from "@miragon/context-maps-schema-model";
-import { parseDocument as parseTeamTopology } from "@miragon/team-topologies-schema-model";
-import { serializeDocument as serializeTeamTopology } from "@miragon/team-topologies-schema-model";
+import { Topology } from "@miragon/team-topologies-schema-model";
 import {
   parseDocumentJSON as parseValueChain,
   serializeDocument as serializeValueChain,
@@ -26,7 +25,7 @@ import * as wardley from "../src/notations/wardley.js";
 /**
  * What each notation writes into its file and which text it takes for the canvas it shows. The
  * rules read a mounted modeler through a few calls only, so a stand-in answers them here with
- * the notation's real parser and serialiser; `test/browser/real-editors.browser.test.ts` runs
+ * the notation's real parser and serialiser; `test/browser/registry.browser.test.ts` runs
  * the same rules on the real renderers.
  */
 
@@ -189,9 +188,7 @@ describe("Business Model Canvas", () => {
 });
 
 describe("Team Topologies", () => {
-  const parsed = parseTeamTopology(JSON.parse(example("team-topologies/example/sample.tt")));
-  if (!parsed.ok) throw new Error(parsed.error);
-  const canonical = serializeTeamTopology(parsed.document);
+  const canonical = Topology.parse(example("team-topologies/example/sample.tt")).text();
   const own = reindented(canonical);
 
   it("writes what the modeler exports", () => {

@@ -3,7 +3,6 @@ import {
   decodeBoard,
   encodeBoard,
   newBoardText,
-  newModelText,
   parseBoardText,
   type BoardSnapshot,
 } from "../src/index.js";
@@ -64,11 +63,7 @@ describe("encodeBoard", () => {
   });
 });
 
-describe("newModelText", () => {
-  test("is newBoardText, under the name every modeler of the suite gives it", () => {
-    expect(newModelText).toBe(newBoardText);
-  });
-
+describe("newBoardText", () => {
   test.each(
     [
       "Order to cash",
@@ -81,7 +76,7 @@ describe("newModelText", () => {
       "x".repeat(100_000),
     ].map((title) => [JSON.stringify(title).slice(0, 60), title]),
   )("writes %s as one line that a save writes back unchanged", (_name, title) => {
-    const text = newModelText(title);
+    const text = newBoardText(title);
     expect(text.split("\n")).toHaveLength(2);
     const snapshot = accepted(text);
     expect(snapshot.elements).toEqual({});

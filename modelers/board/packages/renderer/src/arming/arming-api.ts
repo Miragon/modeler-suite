@@ -5,7 +5,7 @@
  */
 import type { Point } from "@miragon/board-schema-model";
 import type { ReactFlowState } from "@xyflow/react";
-import type { BoardOptions } from "../runtime/options.js";
+import type { BoardOptions } from "./options.js";
 import type { ArmAnchor, ArmReturn, ArmZoom, ArmedZoom, Viewport } from "./types.js";
 
 /** the rules in effect for one node */

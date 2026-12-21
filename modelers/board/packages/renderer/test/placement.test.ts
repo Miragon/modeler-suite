@@ -1,19 +1,16 @@
 /**
  * The placement the canvas takes from the schema model (`placement.ts` there): a new group keeps
- * the schema model's room, and the renderer's `NEW_NODE`, whose sizes the toolbar adds with, is
- * that object, not a copy of it.
+ * the schema model's room.
  */
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import * as schemaModel from "@miragon/board-schema-model";
 import { absoluteBoxes, fractionalIndexBetween, GROUP_PADDING } from "@miragon/board-schema-model";
 
-import { addGroupAround, NEW_NODE } from "../src/store/actions.js";
-import { createBoardDoc, createBoardStore, type BoardStore } from "../src/store/board-store.js";
+import { BoardStore, createBoardDoc } from "../src/index.js";
 
 const board = (): BoardStore =>
-  createBoardStore(
+  new BoardStore(
     createBoardDoc({
       meta: { title: "Placement", version: 1 },
       elements: {
@@ -30,13 +27,9 @@ const board = (): BoardStore =>
     }),
   );
 
-test("the renderer's NEW_NODE is the schema model's", () => {
-  assert.equal(NEW_NODE, schemaModel.NEW_NODE);
-});
-
 test("a group drawn around a node keeps the schema model's room around it", () => {
   const store = board();
-  const id = addGroupAround(store, ["note"], "Group");
+  const id = store.addGroupAround(["note"], "Group");
   assert.ok(id);
   assert.deepEqual(absoluteBoxes(store.getSnapshot()).get(id), {
     x: 100 - GROUP_PADDING.side,

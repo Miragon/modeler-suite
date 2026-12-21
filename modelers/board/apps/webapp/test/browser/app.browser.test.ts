@@ -18,18 +18,16 @@ import {
 } from "vitest";
 import { commands } from "vitest/browser";
 import { CARD_NOTE, NO_SHOW_TEXT, OPEN_LABEL } from "@miragon/board-host";
-import { addNode } from "@miragon/board-renderer";
 import { encodeBoard, isNodeAttrs, parseBoardText } from "@miragon/board-schema-model";
 import { BOARD_VIEW_KEY, fittedView, type BoardView } from "board-ide-editor";
-import { startApp, type App } from "../../src/app.js";
+import { type App, BoardApp } from "../../src/app.js";
 import { EXAMPLE } from "../../src/example.js";
 import { NO_MODEL, NO_MODELS_TO_ADD, NO_PICTURE } from "../../src/no-repository.js";
 import {
-  createAppStorage,
-  createOpenStorage,
-  memoryStore,
+  type AppStorage,
   type KeyValueStore,
   type OpenDocument,
+  Storages,
 } from "../../src/storage.js";
 
 // The first start of a run loads the seven renderers from their sources.
@@ -97,9 +95,9 @@ const engineStates = (): Array<string | undefined> =>
   all<HTMLElement>(".board-engine").map((engine) => engine.dataset.embedState);
 const armedNode = (): string | null | undefined =>
   root.querySelector("[data-board-done]")?.getAttribute("data-board-done");
-const keptIn = (store: KeyValueStore): ReturnType<typeof createAppStorage> =>
-  createAppStorage(store, EXAMPLE);
-const openIn = (store: KeyValueStore): OpenDocument | undefined => createOpenStorage(store).read();
+const keptIn = (store: KeyValueStore): AppStorage => new Storages(store).app(EXAMPLE);
+const openIn = (store: KeyValueStore): OpenDocument | undefined =>
+  new Storages(store).open().read();
 /** how many keys of the example's own a store holds: its board, its changed files, its pictures */
 const exampleKeys = (store: KeyValueStore): number =>
   Array.from({ length: store.length }, (_, index) => store.key(index) ?? "").filter((key) =>
@@ -153,7 +151,7 @@ async function start(store: KeyValueStore, search = ""): Promise<App> {
   root = document.createElement("div");
   root.id = "app";
   document.body.append(root);
-  app = startApp(root, { storage: store, search, komet: KOMET });
+  app = new BoardApp(root, { storage: store, search, komet: KOMET });
   await app.ready;
   await toolbarReady();
   return app;
@@ -305,7 +303,7 @@ describe("the start screen", () => {
   test(
     "a fresh page shows the card and the legal line alone, over a new board",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const started = await start(store);
 
       expect(started.shown()).toBe("board");
@@ -353,7 +351,7 @@ describe("the start screen", () => {
   test(
     "New diagram leaves the card for the empty board, and a note on it is there at the next start",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const started = await start(store);
 
       await realClick(cardButton("New diagram"));
@@ -398,7 +396,7 @@ describe("the start screen", () => {
   test(
     "a board that is emptied again is not kept: the next start is the start screen",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       await start(store);
       await realClick(cardButton("New diagram"));
       await addNote("Soon gone");
@@ -424,8 +422,8 @@ describe("the start screen", () => {
   test(
     "a kept board that is no board any more: the start screen, and the page says so",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "lost.board", text: "not a board" });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "lost.board", text: "not a board" });
 
       const started = await start(store);
 
@@ -452,7 +450,7 @@ describe("a board without a repository", () => {
   test(
     "a file from the disk is shown, and its model and its picture say where they are",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const started = await start(store);
 
       await openFile("team.board", TEAM_BOARD);
@@ -488,7 +486,7 @@ describe("a board without a repository", () => {
   test(
     "the board that was opened has the keys: an undo by the keyboard, with no click before it",
     async () => {
-      const started = await start(memoryStore());
+      const started = await start(Storages.memoryStore());
       await openFile("notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
       await expect
@@ -498,7 +496,7 @@ describe("a board without a repository", () => {
       // a change of the board that is on its history, made without a click that would bring the
       // focus along: the key alone has to find the board
       const { store } = started.editor().modeler.board;
-      addNode(store, { type: "group", width: 320, height: 200, text: "Group" }, { x: 400, y: 0 });
+      store.addNode({ type: "group", width: 320, height: 200, text: "Group" }, { x: 400, y: 0 });
       await expect.poll(() => all(".board-group").length, POLL).toBe(1);
 
       await commands.realInput([{ type: "press", key: "Control+z" }]);
@@ -512,7 +510,7 @@ describe("a board without a repository", () => {
   test(
     "the model picker offers nothing, and the page says why when a person goes to it",
     async () => {
-      await start(memoryStore());
+      await start(Storages.memoryStore());
       await openFile("notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
       // a board of notes alone names no file: nothing is said about a repository
@@ -547,7 +545,7 @@ describe("a board without a repository", () => {
   test(
     "a picture is refused in words: the board has no repository to keep it in",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       await start(store);
       await openFile("notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
@@ -571,7 +569,7 @@ describe("a board without a repository", () => {
   test(
     "a file that is no board leaves the open board as it is, and the page says what is wrong",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const started = await start(store);
       await openFile("notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
@@ -594,7 +592,7 @@ describe("a board without a repository", () => {
   test(
     "a board that holds something is offered back when another takes its place",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const started = await start(store);
       await openFile("notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
@@ -626,7 +624,7 @@ describe("a board without a repository", () => {
   test(
     "the offer goes with the first change of the board that took the place",
     async () => {
-      const started = await start(memoryStore());
+      const started = await start(Storages.memoryStore());
       await openFile("notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
       await chooseFromMenu("new-diagram");
@@ -644,8 +642,8 @@ describe("a board without a repository", () => {
   test(
     "the reset in the page's address over a kept board of the person's own offers that board back",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "notes.board", text: NOTES_BOARD });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "notes.board", text: NOTES_BOARD });
 
       const started = await start(store, "?reset");
       await modelsReady();
@@ -672,8 +670,8 @@ describe("a board without a repository", () => {
   test(
     "the reset in the page's address has nothing to offer back for a kept text that is no board",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "lost.board", text: "not a board" });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "lost.board", text: "not a board" });
 
       const started = await start(store, "?reset");
       await modelsReady();
@@ -705,7 +703,7 @@ describe("a file no editor of the board covers", () => {
   test(
     "is a card with the file's name and no button on a board that was opened from a file: this page shows no file",
     async () => {
-      await start(memoryStore());
+      await start(Storages.memoryStore());
       await openFile(
         "from-designiq.board",
         encodeBoard({
@@ -733,7 +731,7 @@ describe("a file no editor of the board covers", () => {
   test(
     "is the same card on the example, whose repository is in the page and has no editor to show a file in",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const parsed = parseBoardText(EXAMPLE.board);
       if (!parsed.ok) throw new Error("the example is no board");
       keptIn(store).keepBoard(
@@ -745,7 +743,7 @@ describe("a file no editor of the board covers", () => {
           },
         }),
       );
-      createOpenStorage(store).keep({ kind: "example" });
+      new Storages(store).open().keep({ kind: "example" });
 
       await start(store);
 
@@ -780,7 +778,7 @@ describe("the keys the page names", () => {
   test(
     "the example keeps pictures: its shortcuts name the paste and the drop, which a browser hands the page",
     async () => {
-      await startExample(memoryStore());
+      await startExample(Storages.memoryStore());
       const rows = await shortcutRows();
       expect(rows.filter((row) => row.startsWith("Add a picture"))).toHaveLength(1);
       expect(rows.find((row) => row.startsWith("Add a picture"))).toMatch(
@@ -793,7 +791,7 @@ describe("the keys the page names", () => {
   test(
     "a board without a repository keeps no picture: its shortcuts name no way to add one",
     async () => {
-      await start(memoryStore());
+      await start(Storages.memoryStore());
       await realClick(cardButton("New diagram"));
       const rows = await shortcutRows();
       expect(rows.some((row) => row.startsWith("Delete the selection"))).toBe(true);
@@ -826,7 +824,7 @@ describe("where a person left the board", () => {
     },
   });
   const keptView = (store: KeyValueStore): unknown =>
-    createOpenStorage(store).state(BOARD_VIEW_KEY);
+    new Storages(store).open().state(BOARD_VIEW_KEY);
   /** the open board's view; none while one document is closed and the next not yet mounted */
   const viewNow = (): BoardView | undefined => {
     try {
@@ -854,8 +852,8 @@ describe("where a person left the board", () => {
   test(
     "a second start comes back to the view the board was left at, and not to its fit",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "wide.board", text: WIDE_BOARD });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "wide.board", text: WIDE_BOARD });
       await start(store);
       await expect.poll(viewNow, POLL).toEqual(fitNow());
       const fitted = viewNow();
@@ -886,8 +884,8 @@ describe("where a person left the board", () => {
   test(
     "a view that was left on the empty space between two notes comes back as the fit: no start shows an empty canvas",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "far.board", text: FAR_APART_BOARD });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "far.board", text: FAR_APART_BOARD });
       await start(store);
       await expect.poll(viewNow, POLL).toEqual(fitNow());
       // 100 % around the middle of this board: both notes are out of sight
@@ -909,8 +907,8 @@ describe("where a person left the board", () => {
   test(
     "another document starts fitted: the view of the board before it is forgotten, for its Undo too",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "wide.board", text: WIDE_BOARD });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "wide.board", text: WIDE_BOARD });
       const started = await start(store);
       await expect.poll(viewNow, POLL).toEqual(fitNow());
       await zoomTo100();
@@ -939,8 +937,8 @@ describe("where a person left the board", () => {
   test(
     "a browser that does not keep the view stops nothing and says nothing: the next start is fitted",
     async () => {
-      const store = memoryStore();
-      createOpenStorage(store).keep({ kind: "board", name: "wide.board", text: WIDE_BOARD });
+      const store = Storages.memoryStore();
+      new Storages(store).open().keep({ kind: "board", name: "wide.board", text: WIDE_BOARD });
       let refused = 0;
       const withoutRoomForAView: KeyValueStore = {
         get length() {
@@ -1009,7 +1007,7 @@ describe("the board as a download", () => {
   test(
     "is the board's text under the name of its file, from the menu and by the key",
     async () => {
-      const started = await start(memoryStore());
+      const started = await start(Storages.memoryStore());
       await openFile("team notes.board", NOTES_BOARD);
       await expect.poll(boardText, POLL).toBe(NOTES_BOARD);
       await addNote("Written before the download");
@@ -1037,7 +1035,7 @@ describe("the board as a download", () => {
   test(
     "takes the note that is being typed with it",
     async () => {
-      await start(memoryStore());
+      await start(Storages.memoryStore());
       await realClick(cardButton("New diagram"));
       await realClick(one('.board-toolbar button[title="Add a text note"]'));
       await expect.poll(() => document.activeElement?.tagName, POLL).toBe("TEXTAREA");
@@ -1059,7 +1057,7 @@ describe("the board as a download", () => {
   test(
     "is nothing on the start screen, where no board was made yet, and Open is its other key",
     async () => {
-      await start(memoryStore());
+      await start(Storages.memoryStore());
       const picker = one<HTMLInputElement>('input[data-board-app="open"]', document);
       // the browser's file dialog is the Playwright spec's: here only that the page asks for it
       const asked = vi.spyOn(picker, "click").mockImplementation(() => undefined);
@@ -1086,7 +1084,7 @@ describe("the example", () => {
   test(
     "is shown with seven models drawn by their own editors, the picture, the notes and the group",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const started = await start(store);
       await realClick(cardButton("Show example"));
       await expect.poll(shownAs, POLL).toBe("example");
@@ -1140,7 +1138,7 @@ describe("the example", () => {
   test(
     "offers the seven models and no other file, and a model added from the picker opens",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const { modeler } = (await startExample(store)).editor();
       const picker = one<HTMLSelectElement>(".board-toolbar__models");
 
@@ -1176,7 +1174,7 @@ describe("the example", () => {
       const titleAtStart = document.title;
       const titleBefore = "A page of its own";
       document.title = titleBefore;
-      const first = await startExample(memoryStore());
+      const first = await startExample(Storages.memoryStore());
       expect(document.title).toBe("example.board · Modeler Board");
       const element = root;
       const boardElement = one(".cd-shell-canvas");
@@ -1204,7 +1202,7 @@ describe("the example", () => {
       await expect(first.destroy()).resolves.toBeUndefined();
       // the same element takes the app again
       element.remove();
-      await startExample(memoryStore());
+      await startExample(Storages.memoryStore());
       expect(all('[data-chrome="legal"]')).toHaveLength(1);
     },
     2 * READY_MS,
@@ -1213,7 +1211,7 @@ describe("the example", () => {
   test(
     "stands on a page that gives the board no ancestor a fixed popup would be placed against",
     async () => {
-      await startExample(memoryStore());
+      await startExample(Storages.memoryStore());
 
       const offenders: string[] = [];
       for (
@@ -1249,7 +1247,7 @@ describe("the example", () => {
 // One story on one store: each test goes on where the one before it ended, so their order is
 // kept in a shuffled run too.
 describe("what a person changes", { shuffle: false }, () => {
-  const store = memoryStore();
+  const store = Storages.memoryStore();
   let teaAfterTheEdit = "";
   let boardAfterTheChanges = "";
 
@@ -1425,10 +1423,10 @@ describe("a kept model its editor refuses", () => {
   test(
     "says what this page can do about it: the reset, since the page has no editor for the file",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       // what another program, or a hand, can leave under the key of a model
       keptIn(store).keepText("models/porter.vc.json", "{ this is no value chain");
-      createOpenStorage(store).keep({ kind: "example" });
+      new Storages(store).open().keep({ kind: "example" });
       await start(store);
 
       await expect
@@ -1459,7 +1457,7 @@ describe("a browser that does not keep", () => {
     "a storage that refuses: the page says so and the change stays on the board",
     async () => {
       const refusing: KeyValueStore = {
-        ...memoryStore(),
+        ...Storages.memoryStore(),
         setItem() {
           throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
         },
@@ -1482,7 +1480,7 @@ describe("a browser that does not keep", () => {
   test(
     "a storage with no room for a change: the page says so from that change on, and for good",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       let full = false;
       const filling: KeyValueStore = {
         get length() {
@@ -1525,7 +1523,7 @@ describe("a browser that does not keep", () => {
         ...parsed.snapshot.elements,
         n_lost: { ...lost, x: -360, y: 0, width: 240, height: 180 },
       };
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       keptIn(store).keepBoard(encodeBoard({ ...parsed.snapshot, elements }));
 
       const started = await startExample(store);
@@ -1560,7 +1558,7 @@ describe("a browser that does not keep", () => {
   test(
     "a kept picture no node shows any more is forgotten at the start, and its name is free",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       const sketch = new TextEncoder().encode(SKETCH);
       keptIn(store).keepBytes("assets/removed.svg", sketch, "image/svg+xml");
       expect(exampleKeys(store)).toBe(1);
@@ -1582,7 +1580,7 @@ describe("a browser that does not keep", () => {
   test(
     "a kept board that cannot be read: the example is shown and the page says so",
     async () => {
-      const store = memoryStore();
+      const store = Storages.memoryStore();
       keptIn(store).keepBoard("not a board at all");
 
       const started = await startExample(store);

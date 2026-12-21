@@ -8,7 +8,7 @@ import { mountShell, type ShellHandle } from "@miragon/modeler-shell";
 import type { IdeDocumentOptions, IdeEditorHost } from "@miragon/modeler-shell/ide";
 import type { BoardEditorHost } from "../../../src/board-editor.js";
 
-export interface TestDocument {
+interface TestDocument {
   /** The first text. Resolves once the editor imported or refused it. */
   open(text: string): Promise<void>;
   /** A change from outside: the host's undo, a text editor beside the board, a checkout. */
@@ -21,7 +21,7 @@ export interface TestDocument {
 }
 
 /** The place a host keeps an editor's state in, as VS Code keeps a webview's. */
-export interface TestState {
+interface TestState {
   /** what is kept now, by key */
   readonly values: Readonly<Record<string, unknown>>;
   /** every write the editor made, in order */

@@ -15,12 +15,16 @@ import { absoluteBoxes } from "@miragon/board-schema-model";
 import { useOnSelectionChange, useReactFlow, useStore, ViewportPortal } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { inArmedEditor } from "../arming/armed-editor.js";
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import { clientPoint } from "../geometry.js";
-import type { BoardCanvasPresence, BoardPeer, BoardPresence } from "../host/types.js";
-import { useBoardContext, useBoardZoom } from "../runtime/board-context.js";
-import { safePresenceColor, safePresenceLabel } from "./presence-format.js";
+import { ArmedEditor } from "../arming/index.js";
+import {
+  type BoardFlowEdge,
+  type BoardFlowNode,
+  useBoardContext,
+  useBoardZoom,
+} from "../runtime/index.js";
+import { boardScreen } from "../screen/index.js";
+import type { BoardCanvasPresence, BoardPeer, BoardPresence } from "../host/index.js";
+import { PresenceFormat } from "./presence-format.js";
 
 /** publish cadence for pointer moves: awareness is a broadcast, not a stream (as on every canvas) */
 const PUBLISH_MS = 33;
@@ -43,64 +47,7 @@ function Presence({ presence }: { presence: BoardPresence }) {
   const [peers, setPeers] = useState<BoardPeer[]>([]);
   useEffect(() => presence.onRemote(setPeers), [presence]);
 
-  // ── this person: pointer and selection, throttled ──
-  const local = useRef<BoardCanvasPresence>({ cursor: null, selection: [] });
-  const timing = useRef<{ last: number; trailing?: ReturnType<typeof setTimeout> | undefined }>({
-    last: 0,
-  });
-  const publishNow = useCallback((): void => {
-    const state = timing.current;
-    clearTimeout(state.trailing);
-    state.trailing = undefined;
-    state.last = Date.now();
-    presence.setLocal({ cursor: local.current.cursor, selection: [...local.current.selection] });
-  }, [presence]);
-  useEffect(() => {
-    if (!host) return undefined;
-    const state = timing.current;
-    const publishThrottled = (): void => {
-      const due = state.last + PUBLISH_MS - Date.now();
-      if (due <= 0) publishNow();
-      else state.trailing ??= setTimeout(publishNow, due);
-    };
-    const leave = (): void => {
-      if (local.current.cursor === null) return;
-      local.current.cursor = null;
-      publishNow();
-    };
-    const onMove = (event: PointerEvent): void => {
-      // in the armed editor the model's own editor publishes the cursor, in the model's room
-      if (inArmedEditor(event.target)) return leave();
-      const at = flow.screenToFlowPosition(clientPoint(event));
-      if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return;
-      local.current.cursor = { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 };
-      publishThrottled();
-    };
-    host.addEventListener("pointermove", onMove, { passive: true });
-    host.addEventListener("pointerleave", leave);
-    return () => {
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerleave", leave);
-      clearTimeout(state.trailing);
-      state.trailing = undefined;
-      // drop this person's cursor for the peers right away
-      presence.setLocal(null);
-    };
-  }, [host, flow, presence, publishNow]);
-  useOnSelectionChange<BoardFlowNode, BoardFlowEdge>({
-    onChange: useCallback(
-      ({ nodes, edges }) => {
-        local.current.selection = [
-          ...nodes.map((node) => node.id),
-          // a derived arrow is no element of the board
-          ...edges.flatMap((edge) => (edge.data?.element ? [edge.id] : [])),
-        ].slice(0, MAX_OUTLINES);
-        // a selection is discrete: no reason to throttle
-        publishNow();
-      },
-      [publishNow],
-    ),
-  });
+  useLocalPresence(presence, host, flow);
 
   // ── the others ──
   const boxes = useMemo(() => absoluteBoxes(view), [view]);
@@ -112,7 +59,7 @@ function Presence({ presence }: { presence: BoardPresence }) {
             entry that is no peer or names no user is not drawn. Neither ends the layer */}
         {(Array.isArray(peers) ? peers : []).map((peer: BoardPeer | null | undefined) => {
           if (!peer?.user || !peer.canvas) return null;
-          const color = safePresenceColor(peer.user.color);
+          const color = new PresenceFormat(peer.user).color();
           const selection = Array.isArray(peer.canvas.selection)
             ? peer.canvas.selection.slice(0, MAX_OUTLINES)
             : [];
@@ -154,7 +101,7 @@ function Presence({ presence }: { presence: BoardPresence }) {
                     <path d={ARROW} />
                   </svg>
                   <span className="board-presence__name" style={{ backgroundColor: color }}>
-                    {safePresenceLabel(peer.user.name)}
+                    {new PresenceFormat(peer.user).label()}
                   </span>
                 </div>
               ) : null}
@@ -164,4 +111,70 @@ function Presence({ presence }: { presence: BoardPresence }) {
       </div>
     </ViewportPortal>
   );
+}
+
+/** this person's pointer and selection for `Presence`, as a hook of its own */
+function useLocalPresence(
+  presence: BoardPresence,
+  host: HTMLDivElement | null,
+  flow: ReturnType<typeof useReactFlow<BoardFlowNode, BoardFlowEdge>>,
+): void {
+  // ── this person: pointer and selection, throttled ──
+  const local = useRef<BoardCanvasPresence>({ cursor: null, selection: [] });
+  const timing = useRef<{ last: number; trailing?: ReturnType<typeof setTimeout> | undefined }>({
+    last: 0,
+  });
+  const publishNow = useCallback((): void => {
+    const state = timing.current;
+    clearTimeout(state.trailing);
+    state.trailing = undefined;
+    state.last = Date.now();
+    presence.setLocal({ cursor: local.current.cursor, selection: [...local.current.selection] });
+  }, [presence]);
+  useEffect(() => {
+    if (!host) return undefined;
+    const state = timing.current;
+    const publishThrottled = (): void => {
+      const due = state.last + PUBLISH_MS - Date.now();
+      if (due <= 0) publishNow();
+      else state.trailing ??= setTimeout(publishNow, due);
+    };
+    const leave = (): void => {
+      if (local.current.cursor === null) return;
+      local.current.cursor = null;
+      publishNow();
+    };
+    const onMove = (event: PointerEvent): void => {
+      // in the armed editor the model's own editor publishes the cursor, in the model's room
+      if (new ArmedEditor(event.target).holds()) return leave();
+      const at = flow.screenToFlowPosition(boardScreen.clientPoint(event));
+      if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return;
+      local.current.cursor = { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 };
+      publishThrottled();
+    };
+    host.addEventListener("pointermove", onMove, { passive: true });
+    host.addEventListener("pointerleave", leave);
+    return () => {
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerleave", leave);
+      clearTimeout(state.trailing);
+      state.trailing = undefined;
+      // drop this person's cursor for the peers right away
+      presence.setLocal(null);
+    };
+  }, [host, flow, presence, publishNow]);
+  useOnSelectionChange<BoardFlowNode, BoardFlowEdge>({
+    onChange: useCallback(
+      ({ nodes, edges }) => {
+        local.current.selection = [
+          ...nodes.map((node) => node.id),
+          // a derived arrow is no element of the board
+          ...edges.flatMap((edge) => (edge.data?.element ? [edge.id] : [])),
+        ].slice(0, MAX_OUTLINES);
+        // a selection is discrete: no reason to throttle
+        publishNow();
+      },
+      [publishNow],
+    ),
+  });
 }

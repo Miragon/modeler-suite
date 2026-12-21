@@ -1,12 +1,10 @@
 import type { ShellHandle } from "@miragon/modeler-shell";
 import type { IdeDocumentOptions } from "@miragon/modeler-shell/ide";
 import { describe, expect, test } from "vitest";
-import { webColumn } from "../src/column.js";
-import { webEditorHost, type WebDocument } from "../src/web-host.js";
+import { WebColumns } from "../src/column.js";
+import { type WebDocument, WebEditorHost } from "../src/web-host.js";
 
-const COLUMN = webColumn(
-  "board",
-  false,
+const COLUMN = new WebColumns(
   { komet: "/mark.svg", openKey: "Ctrl+O", saveKey: "Ctrl+S" },
   {
     startBoard: () => undefined,
@@ -16,7 +14,7 @@ const COLUMN = webColumn(
     resetExample: () => undefined,
     download: () => undefined,
   },
-);
+).create("board", false);
 // connectDocument does not read the shell: the document is the page's own.
 const NO_SHELL = undefined as unknown as ShellHandle;
 
@@ -72,7 +70,9 @@ function pageSide(text: string, fallback: string | null = "the fallback\n") {
 
 describe("the web app as the host of the board's editor", () => {
   test("keeps the canvas's own history: the page has none", () => {
-    expect(webEditorHost(pageSide("a board\n").document, COLUMN).canvasOwnsHistory).toBe(true);
+    expect(new WebEditorHost(pageSide("a board\n").document, COLUMN).host().canvasOwnsHistory).toBe(
+      true,
+    );
   });
 
   test("hands the editor the place the page keeps its view in, and none where the page has none", () => {
@@ -83,15 +83,15 @@ describe("the web app as the host of the board's editor", () => {
     };
     const { document } = pageSide("a board\n");
 
-    expect(webEditorHost(document, COLUMN, place).state).toBe(place);
+    expect(new WebEditorHost(document, COLUMN).host(place).state).toBe(place);
     // absent, not undefined: the editor asks for the member
-    expect("state" in webEditorHost(document, COLUMN)).toBe(false);
+    expect("state" in new WebEditorHost(document, COLUMN).host()).toBe(false);
   });
 
   test("hands the editor the page's text once, and nothing before the editor asked", async () => {
     const editor = editorSide();
     const { page, document } = pageSide("a board\n");
-    const host = webEditorHost(document, COLUMN);
+    const host = new WebEditorHost(document, COLUMN).host();
     expect(editor.imports).toEqual([]);
 
     const connected = await host.connectDocument(NO_SHELL, editor.sync);
@@ -106,7 +106,9 @@ describe("the web app as the host of the board's editor", () => {
   test("tells the page every change of the board, and no text twice in a row", async () => {
     const editor = editorSide();
     const { page, document } = pageSide("a board\n");
-    const connected = await webEditorHost(document, COLUMN).connectDocument(NO_SHELL, editor.sync);
+    const connected = await new WebEditorHost(document, COLUMN)
+      .host()
+      .connectDocument(NO_SHELL, editor.sync);
     await connected.ready;
 
     // an event without a change of the text: a drag that drops a node where it was
@@ -127,7 +129,9 @@ describe("the web app as the host of the board's editor", () => {
     let draw: () => void = () => undefined;
     const editor = editorSide(() => false, new Promise<void>((resolve) => (draw = resolve)));
     const { page, document } = pageSide("a board\n");
-    const connected = await webEditorHost(document, COLUMN).connectDocument(NO_SHELL, editor.sync);
+    const connected = await new WebEditorHost(document, COLUMN)
+      .host()
+      .connectDocument(NO_SHELL, editor.sync);
 
     editor.canvas = "what the canvas held before the import\n";
     connected.pushEdit();
@@ -144,7 +148,9 @@ describe("the web app as the host of the board's editor", () => {
   test("a text the board refuses: the fallback is shown and the page is told", async () => {
     const editor = editorSide((text) => text === "no board at all");
     const { page, document } = pageSide("no board at all");
-    const connected = await webEditorHost(document, COLUMN).connectDocument(NO_SHELL, editor.sync);
+    const connected = await new WebEditorHost(document, COLUMN)
+      .host()
+      .connectDocument(NO_SHELL, editor.sync);
     await connected.ready;
 
     expect(editor.imports).toEqual(["no board at all", "the fallback\n"]);
@@ -160,7 +166,9 @@ describe("the web app as the host of the board's editor", () => {
   test("a refused text without a fallback: nothing takes its place, and nothing is told", async () => {
     const editor = editorSide((text) => text === "no board at all");
     const { page, document } = pageSide("no board at all", null);
-    const connected = await webEditorHost(document, COLUMN).connectDocument(NO_SHELL, editor.sync);
+    const connected = await new WebEditorHost(document, COLUMN)
+      .host()
+      .connectDocument(NO_SHELL, editor.sync);
     await connected.ready;
 
     // the editor's own lock says what is wrong with the text: the page imports nothing else
@@ -172,7 +180,9 @@ describe("the web app as the host of the board's editor", () => {
   test("a board that may not write tells the page nothing", async () => {
     const editor = editorSide();
     const { page, document } = pageSide("a board\n");
-    const connected = await webEditorHost(document, COLUMN).connectDocument(NO_SHELL, editor.sync);
+    const connected = await new WebEditorHost(document, COLUMN)
+      .host()
+      .connectDocument(NO_SHELL, editor.sync);
     await connected.ready;
 
     editor.writable = false;
@@ -188,7 +198,9 @@ describe("the web app as the host of the board's editor", () => {
   test("a disconnected document tells the page nothing more", async () => {
     const editor = editorSide();
     const { page, document } = pageSide("a board\n");
-    const connected = await webEditorHost(document, COLUMN).connectDocument(NO_SHELL, editor.sync);
+    const connected = await new WebEditorHost(document, COLUMN)
+      .host()
+      .connectDocument(NO_SHELL, editor.sync);
     await connected.ready;
 
     connected.disconnect();

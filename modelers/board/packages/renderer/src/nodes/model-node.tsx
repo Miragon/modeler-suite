@@ -10,17 +10,15 @@
  * A click inside the armed body is NOT stopped on its way up: React's stopPropagation stops the
  * native event at React's root, and whatever an editor delegates to the document never runs
  * (dmn-js's table and literal expression views: every list, menu entry and button was dead). The
- * board's own handlers ask where a click began instead (board.tsx, `inArmedEditor`).
+ * board's own handlers ask where a click began instead (board.tsx, `ArmedEditor.holds`).
  */
 import { type NodeProps, NodeResizer } from "@xyflow/react";
 import { Check, GripVertical, Pencil } from "lucide-react";
 import { memo, type MouseEvent, useEffect, useLayoutEffect } from "react";
 
-import type { BoardFlowNode } from "../flow/flow-types.js";
-import { describeModel } from "../host/defaults.js";
-import { Slot, useBoardContext } from "../runtime/board-context.js";
-import { writeGeometry } from "../store/board-store.js";
-import { OverlaySurface } from "../surface/overlay-surface.js";
+import { type BoardFlowNode, Slot, useBoardContext } from "../runtime/index.js";
+import { HostPorts } from "../host/index.js";
+import { OverlaySurface } from "../surface/index.js";
 
 /** the header's height in flow units, as board.css sets it: the body is the node minus this */
 const HEADER_HEIGHT = 32;
@@ -29,14 +27,11 @@ const ARMED_CLASSES = "nodrag nopan nowheel nokey";
 /** the one way a model is shown: its editor in the board's screen-space layer while armed */
 const STRATEGY = "overlay";
 
-/** for the header's own button only, never for the body (see above) */
-const stop = (event: MouseEvent): void => event.stopPropagation();
-
 function ModelNodeFrame({ id, data, selected, width, height }: NodeProps<BoardFlowNode>) {
   const board = useBoardContext();
   const { element, armed } = data;
   const file = element.attrs.file ?? "";
-  const { title, kind } = describeModel(board.host, file);
+  const { title, kind } = HostPorts.of(board.host).describeModel(file);
   const shown = board.host.models !== undefined && file !== "";
   const { surfaceFailed } = board;
   useEffect(() => {
@@ -60,7 +55,7 @@ function ModelNodeFrame({ id, data, selected, width, height }: NodeProps<BoardFl
         isVisible={selected}
         minWidth={240}
         minHeight={160}
-        onResizeEnd={(_event, box) => writeGeometry(board.store, { [id]: box })}
+        onResizeEnd={(_event, box) => board.store.writeGeometry({ [id]: box })}
       />
       <div className="board-node" data-armed={armed} data-strategy={STRATEGY}>
         <header className="board-node__header">
@@ -73,7 +68,8 @@ function ModelNodeFrame({ id, data, selected, width, height }: NodeProps<BoardFl
             // through the arm rule of this node: Edit may move the board first, Done may bring it back
             onClick={() => void board.arm(armed ? null : id, { source: armed ? "done" : "button" })}
             // the second click of a double-click on Done must not arm the node again
-            onDoubleClick={stop}
+            // for the header's own button only, never for the body (see above)
+            onDoubleClick={(event: MouseEvent) => event.stopPropagation()}
           >
             {armed ? <Check aria-hidden /> : <Pencil aria-hidden />}
             {armed ? "Done" : "Edit"}

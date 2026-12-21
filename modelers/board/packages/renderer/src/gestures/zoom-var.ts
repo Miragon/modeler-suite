@@ -1,6 +1,6 @@
 import { useStoreApi } from "@xyflow/react";
 import { type RefObject, useEffect, useRef } from "react";
-import { useBoardContext } from "../runtime/board-context.js";
+import { useBoardContext } from "../runtime/index.js";
 
 // ── the board zoom for CSS ───────────────────────────────────────────────────
 

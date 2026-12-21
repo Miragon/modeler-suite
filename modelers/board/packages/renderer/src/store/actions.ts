@@ -1,29 +1,11 @@
 /**
- * What the board's own features write into the board document, apart from React: a new node and
- * where it goes, which group a node belongs to after a drop, which node an arrow's loose end lands
- * on, and which image files the board takes. Every write is ONE gesture of the board store.
- *
- * A node belongs to the group its centre lies in when the gesture that placed it ends. Groups do
- * not nest: a group never joins a group.
+ * What the board's own features read apart from React: which image files the board takes and
+ * where they go, a note's colour, an arrow's side by its handle, and which lines of a board file
+ * a change made new. The writes are the board store's (board-store.ts), each ONE gesture.
  *
  * No DOM, no React: the unit tests run it in Node.
  */
-import {
-  absoluteBoxes,
-  fractionalIndexBetween,
-  GROUP_PADDING,
-  NEW_NODE,
-  SIDES,
-  type BoardView,
-  type Box,
-  type EdgeAttrs,
-  type NodeAttrs,
-  type NodeType,
-  type Point,
-  type Side,
-  type Size,
-} from "@miragon/board-schema-model";
-import { newId, type BoardStore } from "./board-store.js";
+import { SIDES, type NodeAttrs, type Side, type Size } from "@miragon/board-schema-model";
 
 /** the image types a board links, by lower-case extension: what a browser draws in an <img> */
 export const IMAGE_TYPES: Readonly<Record<string, string>> = {
@@ -36,9 +18,6 @@ export const IMAGE_TYPES: Readonly<Record<string, string>> = {
   ".webp": "image/webp",
 };
 
-/** the largest image a board takes (10 MiB) */
-export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-
 /** the MIME type of an image path, undefined for any other file */
 export const imageType = (path: string): string | undefined => {
   const dot = path.lastIndexOf(".");
@@ -46,307 +25,13 @@ export const imageType = (path: string): string | undefined => {
   return Object.hasOwn(IMAGE_TYPES, extension) ? IMAGE_TYPES[extension] : undefined;
 };
 
-// the placement moved into the schema model; the renderer still exports what it exported before
-export { NEW_NODE, type Size };
-
-// ── geometry ─────────────────────────────────────────────────────────────────
-
-const centreOf = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-const contains = (box: Box, point: Point): boolean =>
-  point.x >= box.x &&
-  point.x <= box.x + box.width &&
-  point.y >= box.y &&
-  point.y <= box.y + box.height;
-/** `by` < 0 shrinks; a box shrunk past its middle contains nothing */
-const grown = (box: Box, by: number): Box => ({
-  x: box.x - by,
-  y: box.y - by,
-  width: box.width + 2 * by,
-  height: box.height + 2 * by,
-});
-
-/** the side of `box` that `point` is nearest to, measured against the box's own proportions */
-export function nearestSide(box: Box, point: Point): Side {
-  const centre = centreOf(box);
-  const dx = (point.x - centre.x) / Math.max(1, box.width / 2);
-  const dy = (point.y - centre.y) / Math.max(1, box.height / 2);
-  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? "left" : "right";
-  return dy < 0 ? "top" : "bottom";
-}
-
 export const sideOf = (handle: string | null | undefined): Side | undefined =>
   SIDES.find((side) => side === handle);
 
-// ── groups ───────────────────────────────────────────────────────────────────
-
-/**
- * The group a node with its centre at `centre` belongs to: the one it is in (`current`) for as
- * long as the centre stays inside it, else the topmost group around the centre, else none.
- */
-export function groupAround(
-  view: BoardView,
-  centre: Point,
-  current?: string,
-  boxes: ReadonlyMap<string, Box> = absoluteBoxes(view),
-): string | undefined {
-  let found: string | undefined;
-  for (const node of view.nodes) {
-    if (node.attrs.type !== "group") continue;
-    const box = boxes.get(node.id);
-    if (!box || !contains(box, centre)) continue;
-    if (node.id === current) return current;
-    // the view is in paint order: a later group lies on top of an earlier one
-    found = node.id;
-  }
-  return found;
-}
-
-/** a node that changes its group: the new parent (none: it leaves) and its place relative to it */
-export interface Regroup {
-  id: string;
-  parent: string | undefined;
-  x: number;
-  y: number;
-}
-
-/**
- * Which of the nodes `ids` (just moved, their new place already in the document) now belong to
- * another group or to none. The node stays where it is on the board: only what its coordinates
- * are relative to changes.
- */
-export function regroup(view: BoardView, ids: readonly string[]): Regroup[] {
-  const boxes = absoluteBoxes(view);
-  const moves: Regroup[] = [];
-  for (const id of ids) {
-    const node = view.nodes.find((one) => one.id === id);
-    const box = boxes.get(id);
-    if (!node || !box || node.attrs.type === "group") continue;
-    const parent = groupAround(view, centreOf(box), node.parentId, boxes);
-    if (parent === node.parentId) continue;
-    const origin = parent === undefined ? undefined : boxes.get(parent);
-    moves.push({ id, parent, x: box.x - (origin?.x ?? 0), y: box.y - (origin?.y ?? 0) });
-  }
-  return moves;
-}
-
-/** one gesture: `parent`, `x` and `y` of every node together, so no peer ever sees a half-moved node */
-export function writeRegroup(store: BoardStore, moves: readonly Regroup[]): void {
-  if (moves.length === 0) return;
-  store.gesture((tx) => {
-    for (const { id, parent, x, y } of moves)
-      tx.update(id, { parent, x: Math.round(x), y: Math.round(y) });
-  });
-}
-
-/**
- * The end of a node drag (or of a run of arrow-key moves) as ONE gesture: where each moved node is
- * now (`positions`, relative to its parent as React Flow keeps them) and, for a node whose centre
- * left its group or entered one, whose it is. No peer sees the move without the membership, and
- * one undo takes back both.
- */
-export function writeDrop(store: BoardStore, positions: Readonly<Record<string, Point>>): void {
-  const view = store.getSnapshot();
-  const placed = (id: string): Point | undefined => {
-    const to = positions[id];
-    return to && { x: Math.round(to.x), y: Math.round(to.y) };
-  };
-  // the board as it will be once the positions are written: what regroup() decides on
-  const moved: BoardView = {
-    ...view,
-    nodes: view.nodes.map((node) => {
-      const to = placed(node.id);
-      return to ? { ...node, attrs: { ...node.attrs, ...to } } : node;
-    }),
-  };
-  const joins = new Map(regroup(moved, Object.keys(positions)).map((move) => [move.id, move]));
-  store.gesture((tx) => {
-    for (const id of Object.keys(positions)) {
-      const join = joins.get(id);
-      // x AND y, changed or not (writeGeometry): two peers' drops resolve to one peer's place
-      if (join)
-        tx.update(id, { parent: join.parent, x: Math.round(join.x), y: Math.round(join.y) });
-      else tx.update(id, { ...placed(id) });
-    }
-  });
-}
-
-/**
- * Elements leave the board, as one gesture. A node that stays although its group goes (React Flow
- * keeps a node that is not deletable, and an armed model node is not) is a node of the board
- * itself from then on, at the place it has: without this its coordinates, relative to a group that
- * is gone, would be read as board coordinates and the node would jump by the group's origin.
- */
-export function writeRemoval(
-  store: BoardStore,
-  nodes: readonly string[],
-  arrows: readonly string[],
-): void {
-  const view = store.getSnapshot();
-  const gone = new Set(nodes);
-  const boxes = absoluteBoxes(view);
-  store.gesture((tx) => {
-    for (const id of arrows) tx.remove(id);
-    for (const id of nodes) tx.remove(id);
-    for (const node of view.nodes) {
-      if (gone.has(node.id) || node.parentId === undefined || !gone.has(node.parentId)) continue;
-      const box = boxes.get(node.id);
-      if (box)
-        tx.update(node.id, { parent: undefined, x: Math.round(box.x), y: Math.round(box.y) });
-    }
-  });
-}
-
-// ── new nodes ────────────────────────────────────────────────────────────────
-
-/** a key under every node's: a group is a frame BEHIND what it holds, so it also precedes its members in the view */
-function zAtBottom(view: BoardView): string {
-  const lowest = view.nodes.reduce<string | undefined>(
-    (low, node) => (low === undefined || node.attrs.z < low ? node.attrs.z : low),
-    undefined,
-  );
-  if (lowest === undefined) return fractionalIndexBetween();
-  try {
-    return fractionalIndexBetween(undefined, lowest);
-  } catch {
-    // a key nothing fits under (a hand-written "0"): the same key, the element id breaks the tie
-    return lowest;
-  }
-}
-
-export interface NewNode extends Size {
-  type: NodeType;
-  file?: string;
-  text?: string;
-}
-
-/**
- * A new node with its centre at `centre` (board coordinates), as one gesture. It joins the group
- * it lands in; a new group goes behind everything. Returns the new element's id.
- */
-export function addNode(store: BoardStore, node: NewNode, centre: Point): string {
-  const view = store.getSnapshot();
-  const boxes = absoluteBoxes(view);
-  const group = node.type === "group" ? undefined : groupAround(view, centre, undefined, boxes);
-  const origin = group === undefined ? undefined : boxes.get(group);
-  const id = newId("n");
-  const attrs: NodeAttrs = {
-    kind: "node",
-    type: node.type,
-    x: Math.round(centre.x - node.width / 2 - (origin?.x ?? 0)),
-    y: Math.round(centre.y - node.height / 2 - (origin?.y ?? 0)),
-    width: Math.round(node.width),
-    height: Math.round(node.height),
-    ...(group !== undefined ? { parent: group } : {}),
-    z: node.type === "group" ? zAtBottom(view) : store.zOnTop(),
-    ...(node.file !== undefined ? { file: node.file } : {}),
-    ...(node.text !== undefined ? { text: node.text } : {}),
-  };
-  store.gesture((tx) => tx.create(id, attrs));
-  return id;
-}
-
-/**
- * A new group around the nodes `ids` (groups among them are left out), which become its members,
- * all in one gesture. Undefined when none of the ids is a node that can be a member.
- */
-export function addGroupAround(
-  store: BoardStore,
-  ids: readonly string[],
-  label: string,
-): string | undefined {
-  const view = store.getSnapshot();
-  const boxes = absoluteBoxes(view);
-  const members = view.nodes.filter((node) => ids.includes(node.id) && node.attrs.type !== "group");
-  const memberBoxes = members.flatMap((node) => boxes.get(node.id) ?? []);
-  if (memberBoxes.length === 0) return undefined;
-  const left = Math.min(...memberBoxes.map((box) => box.x)) - GROUP_PADDING.side;
-  const top = Math.min(...memberBoxes.map((box) => box.y)) - GROUP_PADDING.top;
-  const right = Math.max(...memberBoxes.map((box) => box.x + box.width)) + GROUP_PADDING.side;
-  const bottom = Math.max(...memberBoxes.map((box) => box.y + box.height)) + GROUP_PADDING.side;
-  const id = newId("n");
-  store.gesture((tx) => {
-    tx.create(id, {
-      kind: "node",
-      type: "group",
-      x: Math.round(left),
-      y: Math.round(top),
-      width: Math.round(right - left),
-      height: Math.round(bottom - top),
-      z: zAtBottom(view),
-      text: label,
-    });
-    for (const node of members) {
-      const box = boxes.get(node.id);
-      if (box)
-        tx.update(node.id, { parent: id, x: Math.round(box.x - left), y: Math.round(box.y - top) });
-    }
-  });
-  return id;
-}
-
-// ── arrows ───────────────────────────────────────────────────────────────────
-
-export interface ArrowEnd {
-  node: string;
-  side: Side;
-}
-
-/**
- * The node an arrow's loose end lands on at `point`: the topmost node there, at the side nearest
- * to the point. `reach` widens every node by that much, so its border counts. A group is its
- * frame only: its inside is board ground, and an arrow dropped there ends nowhere.
- */
-export function arrowEndAt(
-  view: BoardView,
-  point: Point,
-  reach: number,
-  exclude?: string,
-): ArrowEnd | undefined {
-  const boxes = absoluteBoxes(view);
-  // paint order: the last node is on top
-  for (let index = view.nodes.length - 1; index >= 0; index--) {
-    const node = view.nodes[index];
-    const box = node === undefined ? undefined : boxes.get(node.id);
-    if (!node || !box || node.id === exclude || !contains(grown(box, reach), point)) continue;
-    if (node.attrs.type === "group" && contains(grown(box, -reach), point)) continue;
-    return { node: node.id, side: nearestSide(box, point) };
-  }
-  return undefined;
-}
-
-/** a new arrow as one element; returns its id */
-export function addArrow(store: BoardStore, from: ArrowEnd, to: ArrowEnd): string {
-  const id = newId("e");
-  store.gesture((tx) =>
-    tx.create(id, {
-      kind: "edge",
-      source: from.node,
-      target: to.node,
-      sourceHandle: from.side,
-      targetHandle: to.side,
-    }),
-  );
-  return id;
-}
-
-/** one end of an arrow moves to another node or side: node and handle together, in one gesture */
-export function reconnectArrow(
-  store: BoardStore,
-  id: string,
-  end: "source" | "target",
-  to: ArrowEnd,
-): void {
-  const patch: Partial<EdgeAttrs> =
-    end === "source"
-      ? { source: to.node, sourceHandle: to.side }
-      : { target: to.node, targetHandle: to.side };
-  store.gesture((tx) => tx.update(id, patch));
-}
-
 // ── images ───────────────────────────────────────────────────────────────────
 
-/** the largest image the board takes, as the UI names it */
-export const IMAGE_LIMIT_BYTES = IMAGE_MAX_BYTES;
+/** the largest image the board takes (10 MiB) */
+export const IMAGE_LIMIT_BYTES = 10 * 1024 * 1024;
 /** "AVIF, GIF, JPEG, …": the served types by name, for the UI */
 export const IMAGE_TYPE_NAMES = [
   ...new Set(
@@ -409,14 +94,22 @@ export function checkImage(file: ImageFile): ImageCheck {
   return { ok: true, extension, type: IMAGE_TYPES[extension] ?? file.type };
 }
 
-/** `text` without the dashes and dots at its two ends */
-function withoutEdgeMarks(text: string): string {
-  const mark = (index: number): boolean => text[index] === "-" || text[index] === ".";
-  let start = 0;
-  let end = text.length;
-  while (start < end && mark(start)) start++;
-  while (end > start && mark(end - 1)) end--;
-  return text.slice(start, end);
+/**
+ * What an image's name keeps in the path of its new file.
+ */
+class AssetName {
+  constructor(private readonly text: string) {}
+
+  /** `text` without the dashes and dots at its two ends */
+  withoutEdgeMarks(): string {
+    const { text } = this;
+    const mark = (index: number): boolean => text[index] === "-" || text[index] === ".";
+    let start = 0;
+    let end = text.length;
+    while (start < end && mark(start)) start++;
+    while (end > start && mark(end - 1)) end--;
+    return text.slice(start, end);
+  }
 }
 
 /**
@@ -431,12 +124,14 @@ export function assetPath(
   const base = name.slice(Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1);
   const dot = base.lastIndexOf(".");
   const stem =
-    withoutEdgeMarks(
+    new AssetName(
       (dot > 0 ? base.slice(0, dot) : base)
         .normalize("NFKD")
         .replace(/[^A-Za-z0-9._-]+/g, "-")
         .replace(/-{2,}/g, "-"),
-    ).toLowerCase() || "image";
+    )
+      .withoutEdgeMarks()
+      .toLowerCase() || "image";
   for (let count = 1; ; count++) {
     const path = `${ASSET_FOLDER}/${stem}${count === 1 ? "" : `-${count}`}${extension}`;
     if (!taken(path)) return path;
@@ -484,15 +179,10 @@ export type NoteColor = (typeof NOTE_COLORS)[number];
  * `color` is an attribute of a text node that board-doc.ts does not name: the projection and the
  * codec pass every attribute through, so it travels in the board file like the others.
  */
-type NoteAttrs = NodeAttrs & { color?: unknown };
+export type NoteAttrs = NodeAttrs & { readonly color?: unknown };
 
 export const noteColor = (attrs: NodeAttrs): NoteColor =>
   NOTE_COLORS.find((color) => color === (attrs as NoteAttrs).color) ?? "plain";
-
-export function writeNoteColor(store: BoardStore, id: string, color: NoteColor): void {
-  const patch: Partial<NoteAttrs> = { color: color === "plain" ? undefined : color };
-  store.gesture((tx) => tx.update(id, patch));
-}
 
 // ── what changed in a text ───────────────────────────────────────────────────
 

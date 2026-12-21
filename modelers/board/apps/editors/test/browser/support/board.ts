@@ -14,7 +14,7 @@ import {
 } from "@miragon/board-files";
 import {
   createFilesHost,
-  embedModeler,
+  EmbeddedModeler,
   type EditorEntry,
   type EmbeddableModeler,
 } from "@miragon/board-host";
@@ -37,8 +37,8 @@ export interface ModelNode {
   readonly height: number;
 }
 
-export const NODE_WIDTH = 800;
-export const NODE_HEIGHT = 540;
+const NODE_WIDTH = 800;
+const NODE_HEIGHT = 540;
 const COLUMNS = 4;
 const PITCH = { x: 880, y: 640 };
 
@@ -54,7 +54,7 @@ export function gridOf(paths: readonly string[]): ModelNode[] {
   }));
 }
 
-export function boardTextOf(nodes: readonly ModelNode[]): string {
+function boardTextOf(nodes: readonly ModelNode[]): string {
   const elements = Object.fromEntries(
     nodes.map((node, index) => [
       node.id,
@@ -112,7 +112,7 @@ const TIMEOUT = { timeout: 30_000, interval: 25 };
  */
 export const LOAD_MS = 90_000;
 
-export const nextFrame = (): Promise<void> =>
+const nextFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 /** Two frames: long enough for a commit of React and the listeners behind it, never a wait for an answer. */
@@ -275,7 +275,7 @@ export async function mountAlone(
   element.className = "board-engine";
   element.style.cssText = `position:fixed;left:0;top:0;width:${size.width}px;height:${size.height}px;overflow:hidden`;
   document.body.append(element);
-  const editor = embedModeler(
+  const editor = new EmbeddedModeler(
     {
       nodeId: "alone",
       path: `alone/${notation}`,

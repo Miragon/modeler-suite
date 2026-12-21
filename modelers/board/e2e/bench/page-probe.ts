@@ -26,7 +26,7 @@ export interface ProbeOptions {
   readonly nodeCount: number;
 }
 
-export interface FailedNode {
+interface FailedNode {
   readonly id: string;
   readonly state: string;
   readonly text: string;
@@ -88,7 +88,7 @@ export interface PageCounts {
   readonly engines: number;
 }
 
-export interface BoardBenchProbe {
+interface BoardBenchProbe {
   state(): ProbeState;
   /** a point of the window that shows the bare pane */
   panePoint(): { x: number; y: number } | null;

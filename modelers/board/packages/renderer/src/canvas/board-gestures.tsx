@@ -20,33 +20,48 @@ import { ImagePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { inArmedEditor } from "../arming/armed-editor.js";
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import { importImages } from "../gestures/images.js";
-import { nextPlace } from "../gestures/placement.js";
-import { setReceiving } from "../gestures/receiving.js";
-import { useBoardContext } from "../runtime/board-context.js";
+import { ArmedEditor } from "../arming/index.js";
 import {
-  addArrow,
-  arrowEndAt,
+  type BoardContextValue,
+  type BoardFlowEdge,
+  type BoardFlowNode,
+  useBoardContext,
+} from "../runtime/index.js";
+import { ImageImport } from "../gestures/index.js";
+import {
   formatBytes,
-  groupAround,
   IMAGE_LIMIT_BYTES,
   IMAGE_TYPE_NAMES,
   sideOf,
-} from "../store/actions.js";
+  BoardLayout,
+} from "../store/index.js";
 
-/** how far out the board is, in three steps: what a handle's size on screen is styled against */
-const viewOf = (zoom: number): string => (zoom >= 0.75 ? "near" : zoom >= 0.4 ? "mid" : "far");
+/**
+ * What the gestures read of the board and of an event: how far out the board is, and what is
+ * under or in a paste or a drag.
+ */
+class GestureReading {
+  constructor(private readonly target: EventTarget | null) {}
+
+  /** how far out the board is, in three steps: what a handle's size on screen is styled against */
+  static viewOf(zoom: number): string {
+    return zoom >= 0.75 ? "near" : zoom >= 0.4 ? "mid" : "far";
+  }
+
+  /** an input, a text field or an armed editor under the event: a paste there is theirs */
+  takesText(): boolean {
+    return (
+      this.target instanceof Element &&
+      this.target.closest("input, textarea, [contenteditable], .nokey") !== null
+    );
+  }
+
+  static carriesFiles(event: DragEvent): boolean {
+    return event.dataTransfer?.types.includes("Files") === true;
+  }
+}
 
 // ── the component ────────────────────────────────────────────────────────────
-
-/** an input, a text field or an armed editor under the event: a paste there is theirs */
-const takesText = (target: EventTarget | null): boolean =>
-  target instanceof Element &&
-  target.closest("input, textarea, [contenteditable], .nokey") !== null;
-const carriesFiles = (event: DragEvent): boolean =>
-  event.dataTransfer?.types.includes("Files") === true;
 
 /** how near (in screen px) to a node an arrow's loose end still lands on it */
 const ARROW_REACH_PX = 12;
@@ -56,64 +71,14 @@ const ZOOM_AWARE = ".react-flow__edges, .react-flow__edgelabel-renderer";
 /** Renders nothing but the hint while a file is dragged over the page. Mounted once, inside <ReactFlow>. */
 export function BoardGestures() {
   const board = useBoardContext();
-  const { host: boardHost, store, subscribeViewport, inputScope } = board;
+  const { host: boardHost, store, subscribeViewport, inputScope, gestures } = board;
   const flow = useReactFlow<BoardFlowNode, BoardFlowEdge>();
   const flowStore = useStoreApi<BoardFlowNode, BoardFlowEdge>();
   const host = useStore((state) => state.domNode);
   const [dropping, setDropping] = useState(false);
 
-  // groups: who would take the dragged node. Who took it is written with the drop itself, in one
-  // gesture (board-flow.tsx: onNodeDragStop, board-actions.ts: writeDrop)
-  useEffect(() => {
-    let dragged = false;
-    const stop = flowStore.subscribe((state, previous) => {
-      if (state.nodes === previous.nodes) return;
-      const now = new Set<string>();
-      for (const node of state.nodes) if (node.dragging) now.add(node.id);
-      if (now.size === 0 && !dragged) return;
-      dragged = now.size > 0;
-      if (!dragged) {
-        setReceiving(new Set());
-        return;
-      }
-      const view = store.getSnapshot();
-      const takers = new Set<string>();
-      for (const id of now) {
-        const node = state.nodeLookup.get(id);
-        if (!node || node.type === "group") continue;
-        const { x, y } = node.internals.positionAbsolute;
-        const centre = {
-          x: x + (node.measured.width ?? 0) / 2,
-          y: y + (node.measured.height ?? 0) / 2,
-        };
-        const group = groupAround(view, centre, node.parentId);
-        if (group !== undefined && group !== node.parentId) takers.add(group);
-      }
-      setReceiving(takers);
-    });
-    return () => {
-      stop();
-      setReceiving(new Set());
-    };
-  }, [flowStore, store]);
-
-  // arrows: a connection released on a node, away from its handles
-  useEffect(
-    () =>
-      flowStore.subscribe((state, previous) => {
-        const was = previous.connection;
-        if (state.connection === was || !was.inProgress || state.connection.inProgress) return;
-        // within reach of a handle React Flow decided itself: it connected (onConnect) or refused
-        if (was.toHandle) return;
-        const [x, y, zoom] = state.transform;
-        // the pointer is kept in the board element's px
-        const point = { x: (was.pointer.x - x) / zoom, y: (was.pointer.y - y) / zoom };
-        const from = sideOf(was.fromHandle.id);
-        const to = arrowEndAt(store.getSnapshot(), point, ARROW_REACH_PX / zoom, was.fromNode.id);
-        if (from && to) addArrow(store, { node: was.fromNode.id, side: from }, to);
-      }),
-    [flowStore, store],
-  );
+  useReceivingGroups(flowStore, store, gestures);
+  useLooseArrowEnds(flowStore, store);
 
   // The board zoom for the stylesheet, with no React render per zoom tick:
   // - as --board-zoom on the two edge layers, so arrow heads and labels keep a least size on
@@ -130,7 +95,8 @@ export function BoardGestures() {
       for (const layer of host.querySelectorAll<HTMLElement>(ZOOM_AWARE)) {
         layer.style.setProperty("--board-zoom", String(zoom));
       }
-      if (host.dataset.boardView !== viewOf(zoom)) host.dataset.boardView = viewOf(zoom);
+      if (host.dataset.boardView !== GestureReading.viewOf(zoom))
+        host.dataset.boardView = GestureReading.viewOf(zoom);
     };
     apply(flowStore.getState().transform[2]);
     const stop = subscribeViewport((viewport) => apply(viewport.zoom));
@@ -142,25 +108,26 @@ export function BoardGestures() {
 
   // images: paste and drop
   useEffect(() => {
-    const centre = (): Point => nextPlace(flow, host);
+    const centre = (): Point => gestures.nextPlace(flow, host);
     // scope "board": what is aimed at a control beside the board is the page's
     const ours = (event: Event): boolean =>
       inputScope === "page" ||
       (event.target instanceof Node && host?.contains(event.target) === true);
     const onPaste = (event: ClipboardEvent): void => {
       const files = [...(event.clipboardData?.files ?? [])];
-      if (files.length === 0 || takesText(event.target) || !ours(event)) return;
+      if (files.length === 0 || new GestureReading(event.target).takesText() || !ours(event))
+        return;
       event.preventDefault();
-      void importImages({ host: boardHost, store }, files, centre());
+      void new ImageImport({ host: boardHost, store }).run(files, centre());
     };
     let idle: ReturnType<typeof setTimeout> | undefined;
     const onDragOver = (event: DragEvent): void => {
-      if (!carriesFiles(event) || !ours(event)) return;
+      if (!GestureReading.carriesFiles(event) || !ours(event)) return;
       // without this the browser would leave the page for the dropped file
       event.preventDefault();
       // over the armed editor the file is the editor's, as a paste there is: no hint, and the
       // drop effect stays the editor's to choose
-      const editors = inArmedEditor(event.target);
+      const editors = new ArmedEditor(event.target).holds();
       if (event.dataTransfer && !editors) event.dataTransfer.dropEffect = "copy";
       setDropping(!editors);
       // dragleave fires for every element the pointer crosses: the hint goes when dragover stops coming
@@ -168,17 +135,17 @@ export function BoardGestures() {
       idle = setTimeout(() => setDropping(false), 200);
     };
     const onDrop = (event: DragEvent): void => {
-      if (!carriesFiles(event) || !ours(event)) return;
+      if (!GestureReading.carriesFiles(event) || !ours(event)) return;
       event.preventDefault();
       clearTimeout(idle);
       setDropping(false);
-      if (inArmedEditor(event.target)) return;
+      if (new ArmedEditor(event.target).holds()) return;
       const files = [...(event.dataTransfer?.files ?? [])];
       const onBoard = event.target instanceof Node && host?.contains(event.target) === true;
       const at = onBoard
         ? flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
         : centre();
-      void importImages({ host: boardHost, store }, files, at);
+      void new ImageImport({ host: boardHost, store }).run(files, at);
     };
     document.addEventListener("paste", onPaste);
     window.addEventListener("dragover", onDragOver);
@@ -189,7 +156,7 @@ export function BoardGestures() {
       window.removeEventListener("dragover", onDragOver);
       window.removeEventListener("drop", onDrop);
     };
-  }, [flow, host, boardHost, store, inputScope]);
+  }, [flow, host, boardHost, store, inputScope, gestures]);
 
   if (!host || !dropping) return null;
   return createPortal(
@@ -204,5 +171,74 @@ export function BoardGestures() {
       </div>
     </div>,
     host,
+  );
+}
+
+/** groups and arrows of `BoardGestures`, as hooks of their own: called where their effects stood */
+function useReceivingGroups(
+  flowStore: ReturnType<typeof useStoreApi<BoardFlowNode, BoardFlowEdge>>,
+  store: BoardContextValue["store"],
+  gestures: BoardContextValue["gestures"],
+): void {
+  // groups: who would take the dragged node. Who took it is written with the drop itself, in one
+  // gesture (board-flow.tsx: onNodeDragStop, board-actions.ts: writeDrop)
+  useEffect(() => {
+    let dragged = false;
+    const stop = flowStore.subscribe((state, previous) => {
+      if (state.nodes === previous.nodes) return;
+      const now = new Set<string>();
+      for (const node of state.nodes) if (node.dragging) now.add(node.id);
+      if (now.size === 0 && !dragged) return;
+      dragged = now.size > 0;
+      if (!dragged) {
+        gestures.setReceiving(new Set());
+        return;
+      }
+      const view = store.getSnapshot();
+      const takers = new Set<string>();
+      for (const id of now) {
+        const node = state.nodeLookup.get(id);
+        if (!node || node.type === "group") continue;
+        const { x, y } = node.internals.positionAbsolute;
+        const centre = {
+          x: x + (node.measured.width ?? 0) / 2,
+          y: y + (node.measured.height ?? 0) / 2,
+        };
+        const group = BoardLayout.of(view).groupAround(centre, node.parentId);
+        if (group !== undefined && group !== node.parentId) takers.add(group);
+      }
+      gestures.setReceiving(takers);
+    });
+    return () => {
+      stop();
+      gestures.setReceiving(new Set());
+    };
+  }, [flowStore, store, gestures]);
+}
+
+function useLooseArrowEnds(
+  flowStore: ReturnType<typeof useStoreApi<BoardFlowNode, BoardFlowEdge>>,
+  store: BoardContextValue["store"],
+): void {
+  // arrows: a connection released on a node, away from its handles
+  useEffect(
+    () =>
+      flowStore.subscribe((state, previous) => {
+        const was = previous.connection;
+        if (state.connection === was || !was.inProgress || state.connection.inProgress) return;
+        // within reach of a handle React Flow decided itself: it connected (onConnect) or refused
+        if (was.toHandle) return;
+        const [x, y, zoom] = state.transform;
+        // the pointer is kept in the board element's px
+        const point = { x: (was.pointer.x - x) / zoom, y: (was.pointer.y - y) / zoom };
+        const from = sideOf(was.fromHandle.id);
+        const to = BoardLayout.of(store.getSnapshot()).arrowEndAt(
+          point,
+          ARROW_REACH_PX / zoom,
+          was.fromNode.id,
+        );
+        if (from && to) store.addArrow({ node: was.fromNode.id, side: from }, to);
+      }),
+    [flowStore, store],
   );
 }

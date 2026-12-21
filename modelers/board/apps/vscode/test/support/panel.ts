@@ -5,7 +5,7 @@
 import type * as vscode from "vscode";
 
 import { Disposable, EventEmitter, Uri, vscodeMock } from "../__mocks__/vscode.js";
-import { registerBoardEditor } from "../../src/boardEditor.js";
+import { BoardEditorRegistration } from "../../src/boardEditor.js";
 
 export interface FakePanel {
   readonly panel: vscode.WebviewPanel;
@@ -72,7 +72,7 @@ export function fakeWebviewPanel(): FakePanel {
   };
 }
 
-export const context = {
+const context = {
   extensionUri: Uri.file("/ext"),
 } as unknown as vscode.ExtensionContext;
 
@@ -81,7 +81,7 @@ export function registerEditor(): {
   provider: vscode.CustomTextEditorProvider;
   registration: vscode.Disposable;
 } {
-  const registration = registerBoardEditor(context);
+  const registration = new BoardEditorRegistration(context).register();
   return {
     provider: vscodeMock.lastRegisteredProvider<vscode.CustomTextEditorProvider>(),
     registration,
@@ -89,13 +89,21 @@ export function registerEditor(): {
 }
 
 /** the editor of the workspace of the moment: VS Code activates an extension once in a window */
-let activated: { workspace: unknown; provider: vscode.CustomTextEditorProvider } | undefined;
+class Activation {
+  #activated: { workspace: unknown; provider: vscode.CustomTextEditorProvider } | undefined;
+
+  provider(): vscode.CustomTextEditorProvider {
+    if (this.#activated?.workspace !== vscodeMock.memory) {
+      this.#activated = { workspace: vscodeMock.memory, provider: registerEditor().provider };
+    }
+    return this.#activated.provider;
+  }
+}
+
+const activation = new Activation();
 
 function activatedProvider(): vscode.CustomTextEditorProvider {
-  if (activated?.workspace !== vscodeMock.memory) {
-    activated = { workspace: vscodeMock.memory, provider: registerEditor().provider };
-  }
-  return activated.provider;
+  return activation.provider();
 }
 
 /**

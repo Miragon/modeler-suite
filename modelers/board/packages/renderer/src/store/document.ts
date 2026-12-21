@@ -12,40 +12,67 @@ export const ELEMENTS_KEY = "elements";
 /** the document's own values (the title) */
 export const META_KEY = "meta";
 
-export const elementsOf = (doc: Y.Doc): Y.Map<Y.Map<unknown>> => doc.getMap(ELEMENTS_KEY);
-export const metaOf = (doc: Y.Doc): Y.Map<unknown> => doc.getMap(META_KEY);
+/**
+ * The two maps of a board's document: its elements and its own values.
+ */
+export class DocumentMaps {
+  constructor(private readonly doc: Y.Doc) {}
+
+  elements(): Y.Map<Y.Map<unknown>> {
+    return this.doc.getMap(ELEMENTS_KEY);
+  }
+
+  meta(): Y.Map<unknown> {
+    return this.doc.getMap(META_KEY);
+  }
+}
 
 /** the document's content as plain data */
 export function readSnapshot(doc: Y.Doc): BoardSnapshot {
   // null prototype: an element id like "__proto__" is an own key, never a prototype assignment
-  const elements = Object.create(null) as BoardSnapshot["elements"];
-  elementsOf(doc).forEach((attrs, id) => {
+  const elements: Record<string, Record<string, unknown>> = Object.create(null);
+  new DocumentMaps(doc).elements().forEach((attrs, id) => {
     elements[id] = attrs instanceof Y.Map ? (attrs.toJSON() as Record<string, unknown>) : {};
   });
-  return { elements: { ...elements }, meta: metaOf(doc).toJSON() as Record<string, unknown> };
+  return {
+    elements: { ...elements },
+    meta: new DocumentMaps(doc).meta().toJSON() as Record<string, unknown>,
+  };
 }
 
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys);
-  if (value !== null && typeof value === "object") {
-    const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) {
-      sorted[key] = sortKeys((value as Record<string, unknown>)[key]);
+/**
+ * The values of a snapshot as the document compares and writes them.
+ */
+class SnapshotValues {
+  constructor(private readonly target: Y.Map<unknown>) {}
+
+  static #sortKeys(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(SnapshotValues.#sortKeys);
+    if (value !== null && typeof value === "object") {
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(value).sort()) {
+        sorted[key] = SnapshotValues.#sortKeys((value as Record<string, unknown>)[key]);
+      }
+      return sorted;
     }
-    return sorted;
+    return value;
   }
-  return value;
-}
 
-const sameValue = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
-
-function reconcileMap(target: Y.Map<unknown>, next: Record<string, unknown>): void {
-  for (const key of [...target.keys()]) {
-    if (!Object.hasOwn(next, key)) target.delete(key);
+  static #sameValue(a: unknown, b: unknown): boolean {
+    return (
+      JSON.stringify(SnapshotValues.#sortKeys(a)) === JSON.stringify(SnapshotValues.#sortKeys(b))
+    );
   }
-  for (const [key, value] of Object.entries(next)) {
-    if (!target.has(key) || !sameValue(target.get(key), value)) target.set(key, value);
+
+  reconcileMap(next: Record<string, unknown>): void {
+    const { target } = this;
+    for (const key of [...target.keys()]) {
+      if (!Object.hasOwn(next, key)) target.delete(key);
+    }
+    for (const [key, value] of Object.entries(next)) {
+      if (!target.has(key) || !SnapshotValues.#sameValue(target.get(key), value))
+        target.set(key, value);
+    }
   }
 }
 
@@ -56,7 +83,7 @@ function reconcileMap(target: Y.Map<unknown>, next: Record<string, unknown>): vo
  */
 export function reconcileSnapshot(doc: Y.Doc, next: BoardSnapshot, origin?: unknown): void {
   doc.transact(() => {
-    const elements = elementsOf(doc);
+    const elements = new DocumentMaps(doc).elements();
     // Object.hasOwn, not `in`: an element named after a member of Object.prototype stays deletable
     for (const id of [...elements.keys()]) {
       if (!Object.hasOwn(next.elements, id)) elements.delete(id);
@@ -67,8 +94,8 @@ export function reconcileSnapshot(doc: Y.Doc, next: BoardSnapshot, origin?: unkn
         target = new Y.Map();
         elements.set(id, target);
       }
-      reconcileMap(target, attrs);
+      new SnapshotValues(target).reconcileMap(attrs);
     }
-    reconcileMap(metaOf(doc), next.meta);
+    new SnapshotValues(new DocumentMaps(doc).meta()).reconcileMap(next.meta);
   }, origin);
 }

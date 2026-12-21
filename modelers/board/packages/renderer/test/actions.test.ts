@@ -16,33 +16,19 @@ import {
 } from "@miragon/board-schema-model";
 
 import {
-  addArrow,
-  addGroupAround,
-  addNode,
-  arrowEndAt,
   assetPath,
+  BoardLayout,
+  BoardStore,
   changedLines,
   checkImage,
+  createBoardDoc,
   fitImage,
   formatBytes,
-  groupAround,
   IMAGE_LIMIT_BYTES,
   nearestSide,
   noteColor,
-  reconnectArrow,
-  regroup,
   takenIn,
-  writeDrop,
-  writeNoteColor,
-  writeRegroup,
-  writeRemoval,
-} from "../src/store/actions.js";
-import {
-  type BoardStore,
-  createBoardDoc,
-  createBoardStore,
-  writeGeometry,
-} from "../src/store/board-store.js";
+} from "../src/index.js";
 
 const z1 = fractionalIndexBetween();
 const z2 = fractionalIndexBetween(z1);
@@ -74,7 +60,7 @@ const SEED: BoardSnapshot = {
     },
   },
 };
-const board = (): BoardStore => createBoardStore(createBoardDoc(SEED));
+const board = (): BoardStore => new BoardStore(createBoardDoc(SEED));
 const attrs = (store: BoardStore, id: string): NodeAttrs => {
   const found = store.getSnapshot().nodes.find((one) => one.id === id);
   assert.ok(found, `node ${id}`);
@@ -93,11 +79,11 @@ function transactions(store: BoardStore, run: () => void): number {
 test("a node dropped with its centre in a group joins it, and stays where it is on the board", () => {
   const store = board();
   // the drop itself: the foundation's write, in board coordinates (the node has no parent yet)
-  writeGeometry(store, { outside: { x: 1100, y: 100 } });
-  const moves = regroup(store.getSnapshot(), ["outside"]);
+  store.writeGeometry({ outside: { x: 1100, y: 100 } });
+  const moves = BoardLayout.of(store.getSnapshot()).regroup(["outside"]);
   assert.deepEqual(moves, [{ id: "outside", parent: "group", x: 100, y: 100 }]);
   assert.equal(
-    transactions(store, () => writeRegroup(store, moves)),
+    transactions(store, () => store.writeRegroup(moves)),
     1,
   );
   assert.equal(store.getSnapshot().nodes.find((one) => one.id === "outside")?.parentId, "group");
@@ -108,7 +94,7 @@ test("a node dropped with its centre in a group joins it, and stays where it is 
     height: 100,
   });
   // nothing to do a second time
-  assert.deepEqual(regroup(store.getSnapshot(), ["outside"]), []);
+  assert.deepEqual(BoardLayout.of(store.getSnapshot()).regroup(["outside"]), []);
 });
 
 test("a drop is ONE transaction: the new place and the new group together, and one undo takes back both", () => {
@@ -116,7 +102,7 @@ test("a drop is ONE transaction: the new place and the new group together, and o
   const before = store.text();
   // React Flow's position of a node without a parent: board coordinates; fractions are rounded
   assert.equal(
-    transactions(store, () => writeDrop(store, { outside: { x: 1100.4, y: 99.6 } })),
+    transactions(store, () => store.writeDrop({ outside: { x: 1100.4, y: 99.6 } })),
     1,
   );
   assert.deepEqual(
@@ -138,7 +124,7 @@ test("a drop is ONE transaction: the new place and the new group together, and o
 
   // a member dragged out (its position is relative to its group) leaves it, again in one transaction
   assert.equal(
-    transactions(store, () => writeDrop(store, { inside: { x: -300, y: 60 } })),
+    transactions(store, () => store.writeDrop({ inside: { x: -300, y: 60 } })),
     1,
   );
   assert.equal(attrs(store, "inside").parent, undefined);
@@ -150,7 +136,7 @@ test("a drop is ONE transaction: the new place and the new group together, and o
   });
 
   // a move that changes no membership writes the place and nothing else; a group never joins a group
-  writeDrop(store, { outside: { x: 20, y: 30 }, other: { x: 1100, y: 40 } });
+  store.writeDrop({ outside: { x: 20, y: 30 }, other: { x: 1100, y: 40 } });
   assert.deepEqual(
     [attrs(store, "outside").x, attrs(store, "outside").y, attrs(store, "outside").parent],
     [20, 30, undefined],
@@ -161,7 +147,7 @@ test("a drop is ONE transaction: the new place and the new group together, and o
   );
   // an id that is no node of the board changes nothing
   const text = store.text();
-  writeDrop(store, { "no-such-node": { x: 1, y: 2 } });
+  store.writeDrop({ "no-such-node": { x: 1, y: 2 } });
   assert.equal(store.text(), text);
 });
 
@@ -170,7 +156,7 @@ test("a group that is removed leaves a member that stays on the board itself, wh
   // React Flow's answer to "delete the group" while `inside` is armed: the group and the arrow at
   // it, not the node that is not deletable
   assert.equal(
-    transactions(store, () => writeRemoval(store, ["group"], [])),
+    transactions(store, () => store.writeRemoval(["group"], [])),
     1,
   );
   const ids = store.getSnapshot().nodes.map((one) => one.id);
@@ -187,7 +173,7 @@ test("a group that is removed leaves a member that stays on the board itself, wh
 
   // a group removed WITH its members, and the arrow that ended at one of them
   const whole = board();
-  writeRemoval(whole, ["group", "inside"], ["arrow"]);
+  whole.writeRemoval(["group", "inside"], ["arrow"]);
   assert.deepEqual(
     whole.getSnapshot().nodes.map((one) => one.id),
     ["other", "outside"],
@@ -199,10 +185,10 @@ test("a group that is removed leaves a member that stays on the board itself, wh
 test("a member dragged out leaves its group; one dragged into another group changes groups", () => {
   const store = board();
   // relative to its group: the centre ends at 1000 - 300 + 100 = 800, left of the group
-  writeGeometry(store, { inside: { x: -300, y: 60 } });
-  let moves = regroup(store.getSnapshot(), ["inside"]);
+  store.writeGeometry({ inside: { x: -300, y: 60 } });
+  let moves = BoardLayout.of(store.getSnapshot()).regroup(["inside"]);
   assert.deepEqual(moves, [{ id: "inside", parent: undefined, x: 700, y: 60 }]);
-  writeRegroup(store, moves);
+  store.writeRegroup(moves);
   assert.equal(attrs(store, "inside").parent, undefined);
   assert.equal(
     store.text().includes('"parent"'),
@@ -216,39 +202,39 @@ test("a member dragged out leaves its group; one dragged into another group chan
     height: 100,
   });
 
-  writeGeometry(store, { inside: { x: 2100, y: 100 } });
-  moves = regroup(store.getSnapshot(), ["inside"]);
+  store.writeGeometry({ inside: { x: 2100, y: 100 } });
+  moves = BoardLayout.of(store.getSnapshot()).regroup(["inside"]);
   assert.deepEqual(moves, [{ id: "inside", parent: "other", x: 100, y: 100 }]);
 });
 
 test("a member moved inside its group stays, a group joins no group, an unknown id is skipped", () => {
   const store = board();
-  writeGeometry(store, { inside: { x: 300, y: 250 } });
-  assert.deepEqual(regroup(store.getSnapshot(), ["inside"]), []);
+  store.writeGeometry({ inside: { x: 300, y: 250 } });
+  assert.deepEqual(BoardLayout.of(store.getSnapshot()).regroup(["inside"]), []);
   // the centre decides: half of the node hangs out of the group and it still belongs to it
-  writeGeometry(store, { inside: { x: 490, y: 340 } });
-  assert.deepEqual(regroup(store.getSnapshot(), ["inside"]), []);
-  writeGeometry(store, { other: { x: 1100, y: 50 } });
-  assert.deepEqual(regroup(store.getSnapshot(), ["other", "no-such-node"]), []);
+  store.writeGeometry({ inside: { x: 490, y: 340 } });
+  assert.deepEqual(BoardLayout.of(store.getSnapshot()).regroup(["inside"]), []);
+  store.writeGeometry({ other: { x: 1100, y: 50 } });
+  assert.deepEqual(BoardLayout.of(store.getSnapshot()).regroup(["other", "no-such-node"]), []);
 });
 
 test("where two groups overlap, a member stays with its own and a newcomer takes the one on top", () => {
   const store = board();
-  writeGeometry(store, { other: { x: 1200, y: 0 } });
+  store.writeGeometry({ other: { x: 1200, y: 0 } });
   const view = store.getSnapshot();
   const point = { x: 1400, y: 200 };
-  assert.equal(groupAround(view, point, "group"), "group");
-  assert.equal(groupAround(view, point, "other"), "other");
+  assert.equal(BoardLayout.of(view).groupAround(point, "group"), "group");
+  assert.equal(BoardLayout.of(view).groupAround(point, "other"), "other");
   // same z: the element id breaks the tie, "other" paints after "group"
-  assert.equal(groupAround(view, point), "other");
-  assert.equal(groupAround(view, { x: 500, y: 500 }), undefined);
+  assert.equal(BoardLayout.of(view).groupAround(point), "other");
+  assert.equal(BoardLayout.of(view).groupAround({ x: 500, y: 500 }), undefined);
 });
 
 test("a new node lands with its centre at the point, joins the group there and is ONE transaction", () => {
   const store = board();
   let id = "";
   const count = transactions(store, () => {
-    id = addNode(store, { type: "text", width: 280, height: 160, text: "" }, { x: 1300, y: 200 });
+    id = store.addNode({ type: "text", width: 280, height: 160, text: "" }, { x: 1300, y: 200 });
   });
   assert.equal(count, 1);
   assert.match(id, /^n_/);
@@ -267,8 +253,7 @@ test("a new node lands with its centre at the point, joins the group there and i
     },
   );
   assert.ok(attrs(store, id).z > z3, "on top of every node");
-  const free = addNode(
-    store,
+  const free = store.addNode(
     { type: "model", width: 800, height: 540, file: "processes/a.bpmn" },
     { x: 0, y: 2000 },
   );
@@ -278,8 +263,7 @@ test("a new node lands with its centre at the point, joins the group there and i
 
 test("a new group goes behind everything and takes no parent, even inside another group", () => {
   const store = board();
-  const id = addNode(
-    store,
+  const id = store.addNode(
     { type: "group", width: 300, height: 200, text: "Group" },
     { x: 1300, y: 200 },
   );
@@ -292,7 +276,7 @@ test("a new group goes behind everything and takes no parent, even inside anothe
     "first in the view: painted first, and before any node that joins it later",
   );
   // and again: there is always a key below the lowest
-  const second = addNode(store, { type: "group", width: 300, height: 200 }, { x: 0, y: 0 });
+  const second = store.addNode({ type: "group", width: 300, height: 200 }, { x: 0, y: 0 });
   assert.ok(attrs(store, second).z < attrs(store, id).z);
 });
 
@@ -301,7 +285,7 @@ test("a group drawn around nodes holds them at the same board position, in one t
   const before = absoluteBoxes(store.getSnapshot());
   let id: string | undefined;
   const count = transactions(store, () => {
-    id = addGroupAround(store, ["outside", "inside", "other"], "Group");
+    id = store.addGroupAround(["outside", "inside", "other"], "Group");
   });
   assert.equal(count, 1);
   assert.ok(id);
@@ -314,38 +298,53 @@ test("a group drawn around nodes holds them at the same board position, in one t
     assert.deepEqual(after.get(member), before.get(member));
   }
   assert.equal(attrs(store, "other").parent, undefined, "a group is no member");
-  assert.equal(addGroupAround(store, ["other", "nothing"], "Group"), undefined);
+  assert.equal(store.addGroupAround(["other", "nothing"], "Group"), undefined);
 });
 
 test("an arrow's loose end lands on the topmost node at the point, at the nearest side", () => {
   const store = board();
   const view = store.getSnapshot();
   // inside is at 1040,60 (200 x 100)
-  assert.deepEqual(arrowEndAt(view, { x: 1050, y: 110 }, 12), { node: "inside", side: "left" });
-  assert.deepEqual(arrowEndAt(view, { x: 1140, y: 70 }, 12), { node: "inside", side: "top" });
+  assert.deepEqual(BoardLayout.of(view).arrowEndAt({ x: 1050, y: 110 }, 12), {
+    node: "inside",
+    side: "left",
+  });
+  assert.deepEqual(BoardLayout.of(view).arrowEndAt({ x: 1140, y: 70 }, 12), {
+    node: "inside",
+    side: "top",
+  });
   assert.deepEqual(
-    arrowEndAt(view, { x: 1140, y: 168 }, 12),
+    BoardLayout.of(view).arrowEndAt({ x: 1140, y: 168 }, 12),
     { node: "inside", side: "bottom" },
     "8 below: in reach",
   );
   assert.equal(
-    arrowEndAt(view, { x: 1140, y: 180 }, 12)?.node,
+    BoardLayout.of(view).arrowEndAt({ x: 1140, y: 180 }, 12)?.node,
     undefined,
     "20 below, inside the group: nowhere",
   );
   assert.equal(
-    arrowEndAt(view, { x: 1050, y: 110 }, 12, "inside"),
+    BoardLayout.of(view).arrowEndAt({ x: 1050, y: 110 }, 12, "inside"),
     undefined,
     "never the node the arrow starts at",
   );
   // a group is its frame: the inside is board ground
-  assert.equal(arrowEndAt(view, { x: 1300, y: 300 }, 12), undefined);
-  assert.deepEqual(arrowEndAt(view, { x: 1005, y: 200 }, 12), { node: "group", side: "left" });
-  assert.deepEqual(arrowEndAt(view, { x: 1300, y: 405 }, 12), { node: "group", side: "bottom" });
+  assert.equal(BoardLayout.of(view).arrowEndAt({ x: 1300, y: 300 }, 12), undefined);
+  assert.deepEqual(BoardLayout.of(view).arrowEndAt({ x: 1005, y: 200 }, 12), {
+    node: "group",
+    side: "left",
+  });
+  assert.deepEqual(BoardLayout.of(view).arrowEndAt({ x: 1300, y: 405 }, 12), {
+    node: "group",
+    side: "bottom",
+  });
   // where two nodes overlap, the one painted on top takes the arrow
-  const onTop = addNode(store, { type: "text", width: 100, height: 60 }, { x: 100, y: 50 });
-  assert.equal(arrowEndAt(store.getSnapshot(), { x: 100, y: 50 }, 12)?.node, onTop);
-  assert.equal(arrowEndAt(store.getSnapshot(), { x: 20, y: 50 }, 12)?.node, "outside");
+  const onTop = store.addNode({ type: "text", width: 100, height: 60 }, { x: 100, y: 50 });
+  assert.equal(BoardLayout.of(store.getSnapshot()).arrowEndAt({ x: 100, y: 50 }, 12)?.node, onTop);
+  assert.equal(
+    BoardLayout.of(store.getSnapshot()).arrowEndAt({ x: 20, y: 50 }, 12)?.node,
+    "outside",
+  );
   assert.equal(nearestSide({ x: 0, y: 0, width: 400, height: 100 }, { x: 300, y: 10 }), "top");
   assert.equal(nearestSide({ x: 0, y: 0, width: 400, height: 100 }, { x: 390, y: 40 }), "right");
 });
@@ -355,7 +354,7 @@ test("an arrow is one element; reconnecting writes one end and keeps the rest", 
   let id = "";
   assert.equal(
     transactions(store, () => {
-      id = addArrow(store, { node: "outside", side: "bottom" }, { node: "group", side: "left" });
+      id = store.addArrow({ node: "outside", side: "bottom" }, { node: "group", side: "left" });
     }),
     1,
   );
@@ -363,7 +362,7 @@ test("an arrow is one element; reconnecting writes one end and keeps the rest", 
   assert.equal(lines.filter((line) => line.includes(`"${id}"`)).length, 1);
   assert.equal(
     transactions(store, () =>
-      reconnectArrow(store, "arrow", "target", { node: "other", side: "top" }),
+      store.reconnectArrow("arrow", "target", { node: "other", side: "top" }),
     ),
     1,
   );
@@ -374,7 +373,7 @@ test("an arrow is one element; reconnecting writes one end and keeps the rest", 
     sourceHandle: "right",
     targetHandle: "top",
   });
-  reconnectArrow(store, "arrow", "source", { node: "inside", side: "bottom" });
+  store.reconnectArrow("arrow", "source", { node: "inside", side: "bottom" });
   const moved = store.getSnapshot().edges.find((edge) => edge.id === "arrow")?.attrs;
   assert.deepEqual(
     [moved?.source, moved?.sourceHandle, moved?.target],
@@ -483,7 +482,7 @@ test("a note's colour is an attribute of its own line in the board file; plain i
   const store = board();
   assert.equal(noteColor(attrs(store, "outside")), "plain");
   assert.equal(
-    transactions(store, () => writeNoteColor(store, "outside", "amber")),
+    transactions(store, () => store.writeNoteColor("outside", "amber")),
     1,
   );
   assert.equal(noteColor(attrs(store, "outside")), "amber");
@@ -494,7 +493,7 @@ test("a note's colour is an attribute of its own line in the board file; plain i
       .filter((line) => line.includes('"color":"amber"')).length,
     1,
   );
-  writeNoteColor(store, "outside", "plain");
+  store.writeNoteColor("outside", "plain");
   assert.equal(store.text().includes('"color"'), false);
   // anything else in the file is the card
   assert.equal(noteColor({ ...attrs(store, "outside"), color: "#ff0000" } as NodeAttrs), "plain");
@@ -503,7 +502,7 @@ test("a note's colour is an attribute of its own line in the board file; plain i
 test("the changed lines of a file are found by content: a moved node is one line of the board file", () => {
   const store = board();
   const before = store.text();
-  writeGeometry(store, { outside: { x: 50, y: 60 } });
+  store.writeGeometry({ outside: { x: 50, y: 60 } });
   const after = store.text();
   const change = changedLines(before, after);
   assert.equal(change.changed.length, 1);

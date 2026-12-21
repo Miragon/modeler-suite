@@ -5,8 +5,8 @@ import { parseBoardText } from "@miragon/board-schema-model";
 import { describe, expect, test } from "vitest";
 
 import { EXAMPLE, type ExampleRepository } from "../src/example-files.js";
-import { exampleBoardText, keptMessage, writeExample } from "../src/example.js";
-import { createMemoryVsCode, MemoryUri, type MemoryVsCode } from "../src/files/memory-vscode.js";
+import { BoardExample } from "../src/example.js";
+import { createMemoryVsCode, MemoryUri, type MemoryVsCode } from "./__mocks__/memory-vscode.js";
 
 /**
  * The example of "New Board from Example": that the host's bundle holds the folder
@@ -71,7 +71,7 @@ const SMALL: ExampleRepository = {
 
 describe("the example's board for the place it is written to", () => {
   test("is the example's own text at the root of a repository, but for what is true in a browser alone", () => {
-    const text = exampleBoardText(SMALL, "");
+    const text = new BoardExample(SMALL).boardText("");
     expect(text).toBe(
       SMALL.board.replace(
         "\\n\\nThis browser keeps the files. **Reset the example** brings them back.\\n\\nBrowsers forget nothing.",
@@ -81,7 +81,7 @@ describe("the example's board for the place it is written to", () => {
   });
 
   test("names each example file below the board's folder, in a node and in an arrow's label, and no other path", () => {
-    const parsed = parseBoardText(exampleBoardText(SMALL, "docs/boards/"));
+    const parsed = parseBoardText(new BoardExample(SMALL).boardText("docs/boards/"));
     if (!parsed.ok) throw new Error(parsed.reason);
     const { elements } = parsed.snapshot;
     expect(elements.n1?.file).toBe("docs/boards/models/tea.owm");
@@ -95,7 +95,7 @@ describe("the example's board for the place it is written to", () => {
   });
 
   test("says nothing of a browser or of a reset: the suite's example as VS Code writes it", () => {
-    const text = exampleBoardText(EXAMPLE, "");
+    const text = new BoardExample(EXAMPLE).boardText("");
     expect(text).not.toMatch(/browser|Reset the example/i);
     // and all else of it is there: no line differs but a note that spoke of the browser
     const written = text.split("\n");
@@ -106,7 +106,7 @@ describe("the example's board for the place it is written to", () => {
   });
 
   test("fails with the reader's reason for an example that is no board", () => {
-    expect(() => exampleBoardText({ board: "no board\n", files: {} }, "")).toThrow(
+    expect(() => new BoardExample({ board: "no board\n", files: {} }).boardText("")).toThrow(
       "the example board cannot be read: line 1 is no JSON",
     );
   });
@@ -115,7 +115,7 @@ describe("the example's board for the place it is written to", () => {
 describe("the example written around a board file", () => {
   const REPO = { "/work/repo/.git/HEAD": "", "/work/repo/readme.md": "# Repo\n" };
   const write = (memory: MemoryVsCode, board: string) =>
-    writeExample(memory.vscode, SMALL, MemoryUri.file(board));
+    new BoardExample(SMALL).write(memory.vscode, MemoryUri.file(board));
   const fileOf = (memory: MemoryVsCode, board: string, id: string): unknown => {
     const parsed = parseBoardText(memory.disk.text(board) ?? "");
     return parsed.ok ? parsed.snapshot.elements[id]?.file : parsed.reason;
@@ -198,20 +198,20 @@ describe("the example written around a board file", () => {
 
 describe("what a person is told about files that were there", () => {
   test("is nothing where every file was written", () => {
-    expect(keptMessage([])).toBeUndefined();
+    expect(BoardExample.keptMessage([])).toBeUndefined();
   });
 
   test("names one file, and up to three of several with the number of the rest", () => {
-    expect(keptMessage(["models/tea.owm"])).toBe(
+    expect(BoardExample.keptMessage(["models/tea.owm"])).toBe(
       "models/tea.owm was already there. It was left as it is, and the board shows it.",
     );
-    expect(keptMessage(["a.owm", "b.tt"])).toBe(
+    expect(BoardExample.keptMessage(["a.owm", "b.tt"])).toBe(
       "2 files of the example were already there: a.owm, b.tt. They were left as they are, and the board shows them.",
     );
-    expect(keptMessage(["a.owm", "b.tt", "c.cm"])).toBe(
+    expect(BoardExample.keptMessage(["a.owm", "b.tt", "c.cm"])).toBe(
       "3 files of the example were already there: a.owm, b.tt, c.cm. They were left as they are, and the board shows them.",
     );
-    expect(keptMessage(["a.owm", "b.tt", "c.cm", "d.vc", "e.c4"])).toBe(
+    expect(BoardExample.keptMessage(["a.owm", "b.tt", "c.cm", "d.vc", "e.c4"])).toBe(
       "5 files of the example were already there: a.owm, b.tt, c.cm and 2 more. They were left as they are, and the board shows them.",
     );
   });

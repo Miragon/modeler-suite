@@ -7,9 +7,6 @@
  */
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
-/** keeps a click out of the node's or edge's own click handling */
-const stop = (event: MouseEvent): void => event.stopPropagation();
-
 interface InlineEditProps {
   value: string;
   /** shown, quietly, in place of an empty value */
@@ -77,13 +74,16 @@ interface InlineInputProps {
   onDone: (value: string, opened: string) => void;
 }
 
-const sizeFor = (text: string): number => Math.max(6, text.length + 1);
-
 function InlineInput({ value, label, className, onDone }: InlineInputProps) {
   const input = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   /** the value the input was mounted with: `value` follows a peer's change while the input is open */
   const opened = useRef(value);
+  /** keeps a click out of the node's or edge's own click handling */
+  const stopClick = (event: MouseEvent): void => {
+    event.stopPropagation();
+  };
+  const sizeFor = (text: string): number => Math.max(6, text.length + 1);
   useEffect(() => {
     // preventScroll: a focus inside the scaled viewport would otherwise scroll the board's container
     input.current?.focus({ preventScroll: true });
@@ -112,8 +112,8 @@ function InlineInput({ value, label, className, onDone }: InlineInputProps) {
           event.currentTarget.blur();
         }
       }}
-      onClick={stop}
-      onDoubleClick={stop}
+      onClick={stopClick}
+      onDoubleClick={stopClick}
     />
   );
 }

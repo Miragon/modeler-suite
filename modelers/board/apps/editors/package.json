@@ -13,6 +13,7 @@
     "./suffixes": "./src/suffixes.ts",
     "./base": "./src/base.ts",
     "./zod-jitless": "./src/zod-jitless.ts",
+    "./testing": "./src/testing/index.ts",
     "./build/*": "./build/*",
     "./package.json": "./package.json"
   },
@@ -43,7 +44,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@miragon/board-modeler-workspace": "0.0.0",
     "esbuild": "0.28.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

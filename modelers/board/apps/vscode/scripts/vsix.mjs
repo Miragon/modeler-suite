@@ -51,10 +51,10 @@ export function zipEntries(archive) {
 }
 
 /** What a VSIX must hold beside its bundles, by the name vsce gives each. */
-export const PAPERS = ["package.json", "readme.md", "changelog.md", "LICENSE.txt"];
+const PAPERS = ["package.json", "readme.md", "changelog.md", "LICENSE.txt"];
 
 /** What a VSIX must not hold: sources, tests, tooling, dependencies and source maps. */
-export const LEFT_OUT = /^(?:node_modules|src|test|test-smoke|scripts)\/|\.map$|\.tsbuildinfo$/;
+const LEFT_OUT = /^(?:node_modules|src|test|test-smoke|scripts)\/|\.map$|\.tsbuildinfo$/;
 
 /**
  * @param {readonly string[]} names the names of a VSIX's entries

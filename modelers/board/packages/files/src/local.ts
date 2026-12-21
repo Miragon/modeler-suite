@@ -7,18 +7,28 @@ import { createFilesClient } from "./client.js";
 import type { FilesRule } from "./paths.js";
 import type { BoardFiles } from "./port.js";
 import type { Channel } from "./protocol.js";
-import { serveFiles, type FilesBackend } from "./server.js";
+import type { FilesBackend } from "./backend.js";
+import { serveFiles } from "./server.js";
 
-function portChannel<Out, In>(port: MessagePort): Channel<Out, In> {
-  return {
-    post: (message) => port.postMessage(message),
-    onMessage(listener) {
-      const handler = (event: { data: unknown }): void => listener(event.data as In);
-      port.addEventListener("message", handler);
-      // a port keeps what it is sent until it is started
-      port.start();
-      return () => port.removeEventListener("message", handler);
-    },
+/**
+ * A message port of the page as one side of the protocol's channel
+ */
+class PortChannel<Out, In> implements Channel<Out, In> {
+  readonly #port: MessagePort;
+
+  constructor(port: MessagePort) {
+    this.#port = port;
+  }
+
+  readonly post = (message: Out): void => this.#port.postMessage(message);
+
+  readonly onMessage = (listener: (message: In) => void): (() => void) => {
+    const port = this.#port;
+    const handler = (event: { data: unknown }): void => listener(event.data as In);
+    port.addEventListener("message", handler);
+    // a port keeps what it is sent until it is started
+    port.start();
+    return () => port.removeEventListener("message", handler);
   };
 }
 
@@ -30,8 +40,8 @@ function portChannel<Out, In>(port: MessagePort): Channel<Out, In> {
  */
 export function connectBackend(backend: FilesBackend, rule: FilesRule): BoardFiles {
   const pipe = new MessageChannel();
-  const server = serveFiles(portChannel(pipe.port2), backend, rule);
-  const client = createFilesClient(portChannel(pipe.port1));
+  const server = serveFiles(new PortChannel(pipe.port2), backend, rule);
+  const client = createFilesClient(new PortChannel(pipe.port1));
   return {
     ...client,
     dispose() {

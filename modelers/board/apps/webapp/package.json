@@ -3,6 +3,10 @@
   "version": "0.4.2",
   "private": true,
   "type": "module",
+  "exports": {
+    "./example": "./src/example.ts",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,6 +18,7 @@
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/board-files": "0.1.0",
     "@miragon/board-host": "0.3.3",
+    "@miragon/board-modeler-workspace": "0.0.0",
     "@miragon/board-renderer": "0.3.0",
     "@miragon/board-schema-model": "0.3.0",
     "@miragon/modeler-shell": "0.18.0",
@@ -25,7 +30,7 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vite": "8.4.1"
   }
 }
