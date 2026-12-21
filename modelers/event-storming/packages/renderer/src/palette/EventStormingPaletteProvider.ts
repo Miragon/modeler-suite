@@ -10,7 +10,7 @@ import type ToolManager from "diagram-js/lib/features/tool-manager/ToolManager";
 import type { Shape } from "diagram-js/lib/model/Types";
 import type { FreeArea } from "@miragon/modeler-api";
 import type LassoTool from "diagram-js/lib/features/lasso-tool/LassoTool";
-import type EventStormingDrawTool from "../draw-tool/EventStormingDrawTool.js";
+import type { EventStormingDrawTool } from "../draw-tool/index.js";
 import { DRAW_TOOL_PALETTE_ENTRY } from "../draw-tool/index.js";
 import type {
   PaletteEntries,
@@ -18,19 +18,24 @@ import type {
   default as PaletteProvider,
 } from "diagram-js/lib/features/palette/PaletteProvider";
 import { LEVEL_STICKY_KINDS } from "@miragon/event-storming-schema-model";
-import type EventStormingElementFactory from "../model/EventStormingElementFactory.js";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
-import type EventStormingLabelEditing from "../label-editing/EventStormingLabelEditing.js";
-import type EventStormingReadOnly from "../read-only/EventStormingReadOnly.js";
+import type { EventStormingElementFactory } from "../elements/index.js";
+import type { EventStormingModeling } from "../modeling/index.js";
+import type { EventStormingLabelEditing } from "../label-editing/index.js";
+import type { EventStormingReadOnly } from "../read-only/index.js";
 import {
   ROOT_ID,
   isEventStormingShape,
   type EventStormingShape,
   type EventStormingShapeType,
-} from "../model/di-types.js";
-import { NOTE_STYLE, STICKY_STYLES } from "../draw/styles.js";
-import { PALETTE_ICONS } from "../draw/palette-icons.js";
-import { focusCanvasWithoutRing } from "../keyboard/index.js";
+} from "../model/index.js";
+import { NOTE_STYLE, STICKY_STYLES } from "../draw/index.js";
+import { PALETTE_ICONS } from "../draw/index.js";
+import {
+  CanvasFreeArea,
+  focusCanvasWithoutRing,
+  isKeyboardClick,
+  SET_PROPERTIES_COMMAND,
+} from "@miragon/modeler-diagram-js";
 
 /** Container margins in screen px that the host's chrome covers. */
 export interface FreeRectInsets {
@@ -155,6 +160,7 @@ export default class EventStormingPaletteProvider implements PaletteProvider {
     "toolManager",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     palette: Palette,
     private readonly create: Create,
@@ -175,24 +181,24 @@ export default class EventStormingPaletteProvider implements PaletteProvider {
   ) {
     palette.registerProvider(this);
 
-    // diagram-js releases a tool when its drag ends, but on a cancel only once the pointer has moved
-    // the drag, so a lasso that only waited, put down by Escape or from its entry, stayed pressed.
+    // diagram-js releases a tool when its drag ends, but on a cancel only once the pointer has
+    // moved the drag, so a lasso that only waited, put down by Escape or from its entry, stayed
+    // pressed.
     if (toolManager) {
       eventBus.on(`${LASSO_SELECTION}.cleanup`, () => {
         if (toolManager.isActive(LASSO_TOOL)) toolManager.setActive(null);
       });
     }
 
-    // The level filters the entries, but diagram-js renders the palette once — re-query the
-    // providers whenever the effective level may have changed: a (re)imported board and
-    // setLevel incl. its undo/redo (= any updateProperties on the root, where config lives).
-    // `_rebuild` is the internal diagram-js refresh; it guards against pre-init calls.
+    // diagram-js renders the palette once, but the level filters its entries: rebuilt after an
+    // import and after any command on the root, where the level lives. `_rebuild` guards against
+    // early calls.
     const rebuild = () => (palette as unknown as { _rebuild(): void })._rebuild();
     eventBus.on("import.done", rebuild);
     eventBus.on(
       [
-        "commandStack.element.updateProperties.postExecuted",
-        "commandStack.element.updateProperties.reverted",
+        `commandStack.${SET_PROPERTIES_COMMAND}.postExecuted`,
+        `commandStack.${SET_PROPERTIES_COMMAND}.reverted`,
       ],
       (event: { context: { element: { id: string } } }) => {
         if (event.context.element.id === ROOT_ID) rebuild();
@@ -262,19 +268,13 @@ export default class EventStormingPaletteProvider implements PaletteProvider {
     return entries;
   }
 
-  /**
-   * The lock's rules veto a create that follows the pointer, but not the keyboard's placement in
-   * the free area or a drawing, which go through modeling directly.
-   */
+  // The lock's rules veto a create at the pointer, but not a keyboard placement or a drawing.
   private isReadOnly(): boolean {
     return this.readOnly?.isReadOnly() === true;
   }
 
-  /**
-   * The draw tool does not watch the other tools, so without this a click, Enter or Space on
-   * another entry would start it next to an open drawing. The open line is kept, as Enter on the
-   * canvas keeps it.
-   */
+  // Without this, another entry would start next to an open drawing; the line is kept, as Enter
+  // keeps it.
   private endingDrawing(action: (event: Event) => void): (event: Event) => void {
     return (event) => {
       if (this.drawTool.isActive()) this.drawTool.finish();
@@ -282,20 +282,14 @@ export default class EventStormingPaletteProvider implements PaletteProvider {
     };
   }
 
-  /**
-   * A pointer's press on another entry ends the lasso that waits for its drag, but Enter or Space
-   * presses nothing: the lasso would stay armed under the draw tool, shown released, or under the
-   * new sticky's label editor, and the next press on the canvas would draw a lasso.
-   */
+  // Enter or Space presses nothing, so a lasso waiting for its drag would stay armed under the next
+  // tool, and the next press on the canvas would draw a lasso.
   private endWaitingLasso(): void {
     if (this.dragging?.context()?.prefix === LASSO_SELECTION) this.dragging.cancel(false);
   }
 
-  /**
-   * After a pointer click or drag the focus is on the entry or on `<body>`, where the board's keys
-   * do not act, and no host chrome may be there to move it (guide §5.8). Enter and Space keep it on
-   * the entry (guide §5.5).
-   */
+  // After a pointer click the focus is on the entry or `<body>`, where the board's keys do not act
+  // (guide §5.8); Enter and Space keep it on the entry (guide §5.5).
   private focusingCanvas(action: (event: Event) => void): (event: Event) => void {
     return (event) => {
       action(event);
@@ -304,14 +298,13 @@ export default class EventStormingPaletteProvider implements PaletteProvider {
   }
 
   /**
-   * Enter or Space on a creating entry (guide §5.5): a create that follows the pointer never ends
-   * without one, so the element goes straight to the centre of the free rectangle, selected and
-   * with its label editor open. False when the services for it are missing.
+   * Enter or Space on a creating entry (guide §5.5) puts the element in the centre of the free
+   * area, selected, its label editor open. False when the services for it are missing.
    */
   private placeInFreeRect(shape: EventStormingShape): boolean {
     const { canvas, modeling, selection, elementRegistry } = this;
     if (!canvas || !modeling || !selection || !elementRegistry) return false;
-    const centre = this.freeAreaCentre(canvas);
+    const centre = new CanvasFreeArea(this.config?.freeArea).centre(canvas);
     const taken = (point: { x: number; y: number }) =>
       elementRegistry
         .filter(isEventStormingShape)
@@ -330,24 +323,4 @@ export default class EventStormingPaletteProvider implements PaletteProvider {
     this.labelEditing?.activate(created as unknown as EventStormingShape);
     return true;
   }
-
-  /** The centre of what the chrome leaves free, in diagram coordinates. */
-  private freeAreaCentre(canvas: Canvas): { x: number; y: number } {
-    const freeArea = this.config?.freeArea;
-    const given = freeArea?.center?.();
-    if (given) return { x: given.x, y: given.y };
-    const viewbox = canvas.viewbox();
-    const insets = freeArea?.insets?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-    const freeWidth = Math.max(0, viewbox.outer.width - insets.left - insets.right);
-    const freeHeight = Math.max(0, viewbox.outer.height - insets.top - insets.bottom);
-    return {
-      x: viewbox.x + (insets.left + freeWidth / 2) / viewbox.scale,
-      y: viewbox.y + (insets.top + freeHeight / 2) / viewbox.scale,
-    };
-  }
-}
-
-/** A click the shell synthesises for Enter or Space on a palette entry (no pointer, detail 0). */
-function isKeyboardClick(event: Event): boolean {
-  return event.type === "click" && (event as MouseEvent).detail === 0;
 }

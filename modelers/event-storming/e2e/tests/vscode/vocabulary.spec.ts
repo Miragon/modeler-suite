@@ -14,12 +14,7 @@ import {
   variantDot,
   variantDots,
 } from "../support/vocabulary.js";
-import {
-  openWebview,
-  postFromHost,
-  postedMessages,
-  type PostedMessage,
-} from "./support/webview.js";
+import { VsCodeWebviewPage, type PostedMessage } from "@miragon/modeler-shell/testing";
 
 /**
  * Issue #115 in the VS Code webview: the label suggestions and the spelling variants as in the web
@@ -29,7 +24,7 @@ import {
  */
 
 async function edits(page: Page): Promise<PostedMessage[]> {
-  return (await postedMessages(page)).filter((message) => message.type === "edit");
+  return (await new VsCodeWebviewPage(page).posted()).filter((message) => message.type === "edit");
 }
 
 function count(text: unknown, line: string): number {
@@ -40,7 +35,7 @@ function count(text: unknown, line: string): number {
 
 test.describe("VS Code webview: label suggestions and spelling variants", () => {
   test.beforeEach(async ({ page }) => {
-    await openWebview(page, { text: VOCABULARY_BOARD });
+    await new VsCodeWebviewPage(page).open({ text: VOCABULARY_BOARD });
   });
 
   test("suggests the names of the sticky's kind; Tab takes one without leaving the editor", async ({
@@ -92,7 +87,9 @@ test.describe("VS Code webview: label suggestions and spelling variants", () => 
     await expect(variantDots(page)).toHaveCount(3);
     for (const id of VARIANT_IDS) await expect(variantDot(page, id)).toBeVisible();
     await expect(page.locator('[data-chrome="problems"]')).toBeHidden();
-    expect((await postedMessages(page)).map((message) => message.type)).toEqual(["ready"]);
+    expect((await new VsCodeWebviewPage(page).posted()).map((message) => message.type)).toEqual([
+      "ready",
+    ]);
   });
 
   test("keeps the dots when the host re-imports the document, as after an undo of another edit", async ({
@@ -101,7 +98,7 @@ test.describe("VS Code webview: label suggestions and spelling variants", () => 
     await expect(variantDots(page)).toHaveCount(3);
     const command = page.locator('.djs-container [data-element-id="cmd_place_order"] .djs-hit');
     const before = (await command.boundingBox())!.y;
-    await postFromHost(page, {
+    await new VsCodeWebviewPage(page).postFromHost({
       type: "update",
       text: VOCABULARY_BOARD.replace("[200, 220]", "[200, 300]"),
     });
@@ -122,7 +119,7 @@ test.describe("VS Code webview: label suggestions and spelling variants", () => 
     expect(count(edit!["text"], "aggregate Order ")).toBe(0);
     expect(count(edit!["text"], "aggregate order ")).toBe(0);
 
-    await postFromHost(page, { type: "update", text: VOCABULARY_BOARD });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: VOCABULARY_BOARD });
     await expect(variantDots(page)).toHaveCount(3);
   });
 });
@@ -149,12 +146,12 @@ async function typeAnInvalidFile(page: Page): Promise<void> {
       return Promise.reject(new Error("not importable"));
     };
   });
-  await postFromHost(page, { type: "update", text: "title Broken\n" });
+  await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: "title Broken\n" });
   await expect.poll(() => canvasLocked(page)).toBe(true);
 }
 
 async function typeAValidFile(page: Page, text: string): Promise<void> {
-  await postFromHost(page, { type: "update", text });
+  await new VsCodeWebviewPage(page).postFromHost({ type: "update", text });
   await expect.poll(() => canvasLocked(page)).toBe(false);
 }
 
@@ -169,7 +166,7 @@ test.describe("VS Code webview: the spelling-variant dots while the file is type
 
   test.beforeEach(async ({ page }) => {
     await page.clock.install();
-    await openWebview(page, { text: VOCABULARY_BOARD });
+    await new VsCodeWebviewPage(page).open({ text: VOCABULARY_BOARD });
     await expect(variantDots(page)).toHaveCount(3);
     const now = await page.evaluate(() => Date.now());
     await page.clock.pauseAt(now + 1000);

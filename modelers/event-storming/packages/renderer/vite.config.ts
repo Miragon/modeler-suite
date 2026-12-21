@@ -14,11 +14,13 @@ const EXTERNAL = [
   "object-refs",
   "inherits-browser",
   "path-intersection",
-  "clsx",
   "@miragon/event-storming-schema-model",
   "@miragon/event-storming-dsl",
+  /^@miragon\/event-storming-dsl\//,
   "@miragon/modeler-api",
   /^@miragon\/modeler-api\//,
+  "@miragon/modeler-diagram-js",
+  /^@miragon\/modeler-diagram-js\//,
 ];
 
 export default defineConfig({
@@ -27,9 +29,14 @@ export default defineConfig({
     sourcemap: true,
     cssCodeSplit: false,
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      // ./board-menu: the board's menu and shortcut tables alone, which a Node test loads without
+      // diagram-js or the stylesheet.
+      entry: {
+        index: resolve(__dirname, "src/index.ts"),
+        "board-menu": resolve(__dirname, "src/board-menu/index.ts"),
+      },
       formats: ["es"],
-      fileName: () => "index.js",
+      fileName: (_format, entryName) => `${entryName}.js`,
       cssFileName: "event-storming",
     },
     rollupOptions: {

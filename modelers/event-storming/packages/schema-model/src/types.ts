@@ -1,14 +1,7 @@
 /**
- * Event Storming metamodel.
- *
- * All interfaces are `readonly` and serve purely as the serialization/interface format.
- * The runtime source of truth while editing lives in the mutable diagram-js DI properties
- * (@miragon/event-storming-renderer). `exportMap()` builds an `EventStormingBoard` from
- * those properties.
- *
- * Coordinates are board units = pixels, unbounded (may be negative). An element's
- * `position` is its CENTER — the single source of positional truth end-to-end; the
- * renderer converts center <-> diagram-js top-left via the per-kind width/height.
+ * The Event Storming metamodel, read-only: the format a board is serialized in. While editing,
+ * the diagram-js properties of the renderer hold the board, and `exportMap()` builds one from them.
+ * Coordinates are unbounded board pixels; an element's `position` is its centre.
  */
 
 /** Position in board pixels. Unbounded — the canvas is free. */
@@ -35,10 +28,7 @@ export interface BoardElementBase {
   readonly label: string;
   /** Element CENTER in board pixels. */
   readonly position: Coordinate;
-  /**
-   * Optional element color override (CSS color, typically hex from the renderer's palette).
-   * Serialized in the DSL as the project extension `(color …)` after the coordinates.
-   */
+  /** A colour that replaces the kind's (a CSS colour); the DSL's `(color …)`. */
   readonly color?: string;
 }
 
@@ -56,9 +46,8 @@ export interface CommandElement extends BoardElementBase {
 export interface ActorElement extends BoardElementBase {
   readonly elementType: "actor";
   /**
-   * Pinning: id of the host sticky (a HOST_STICKY_KINDS element) this sticky is attached to
-   * and moves with. `position` stays this element's own absolute center — attachedTo adds
-   * behavior, it never changes how coordinates are stored. DSL: the `(on <Host Name>)` suffix.
+   * The host sticky (one of `HOST_STICKY_KINDS`) this sticky is pinned to and moves with; its
+   * `position` stays its own. The DSL's `(on <Host Name>)`.
    */
   readonly attachedTo?: string;
 }
@@ -104,15 +93,12 @@ export interface NoteAlign {
 export interface NoteElement extends BoardElementBase {
   readonly elementType: "note";
   /**
-   * Manual size in board pixels (the user resized the note by hand). Absent = auto-size
-   * from the text — that decision lives in the renderer, the model only carries the
-   * override. DSL: the `(size <w>x<h>)` suffix.
+   * A size set by hand; absent, the renderer sizes the note to its text. The DSL's `(size
+   * <w>x<h>)`.
    */
   readonly size?: { readonly width: number; readonly height: number };
   /**
-   * Text alignment inside the note box. Absent (object or axis) = the default left/top —
-   * rendering lives in the renderer, the model only carries the override. DSL: the
-   * `(align <horizontal> <vertical>)` suffix.
+   * The text alignment; an absent axis is left or top. The DSL's `(align <horizontal> <vertical>)`.
    */
   readonly align?: NoteAlign;
   /** Pinning: id of the host sticky this note is attached to (see ActorElement.attachedTo). */
@@ -121,10 +107,7 @@ export interface NoteElement extends BoardElementBase {
 
 export type DrawingStrokeStyle = "solid" | "dashed" | "dotted";
 
-/**
- * Freeform polyline/polygon (project extension, Excalidraw-style annotation drawing).
- * `position` mirrors the first point; `points` are absolute board pixels.
- */
+/** A freeform line or polygon; `position` is its first point, `points` absolute board pixels. */
 export interface DrawingElement extends BoardElementBase {
   readonly elementType: "drawing";
   readonly points: readonly Coordinate[];
@@ -160,9 +143,8 @@ export interface Arrow {
 export type BoardEdge = Arrow;
 
 /**
- * Workshop granularity of the board — big picture, process modelling or software design.
- * Filters which sticky kinds the creation surfaces offer; NOT a validation rule (elements
- * of any kind stay valid and editable on every level).
+ * The workshop level: big picture, process or design. It filters the sticky kinds the palette
+ * offers; elements of every kind stay valid on every level.
  */
 export type BoardLevel = "big-picture" | "process" | "design";
 

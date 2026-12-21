@@ -1,14 +1,10 @@
 /**
- * The board's aggregates with the commands they handle and the domain events they lead to, read
- * from the arrows of a design-level board: command → aggregate → event. "Repeat, never reuse"
- * puts an aggregate on the timeline once per step, so its behaviour lies scattered; grouping the
- * aggregates by name brings it back together. Names are compared with `normalizeLabel`, as the
- * vocabulary does, so `Order`, `order` and `Orders` are one aggregate, and a placeholder name such
- * as `Aggregate 2`, or `Domain Event` on a sticky retyped to an aggregate, names none. Derived from
- * the board every time, never stored, so the schema and the DSL stay unchanged.
+ * The board's aggregates with the commands they handle and the events they lead to, read from the
+ * arrows command → aggregate → event. "Repeat, never reuse" scatters an aggregate over the
+ * timeline; grouping by name, compared with `normalizeLabel`, brings its behaviour together.
  */
 
-import { timelineOrder } from "./layout.js";
+import { TimelineOrder } from "./layout.js";
 import type { Arrow, BoardElement } from "./types.js";
 import { isPlaceholderLabel, normalizeLabel, type LabelSpelling } from "./vocabulary.js";
 
@@ -55,97 +51,84 @@ export interface AggregateGroup {
   readonly pairs: readonly CommandEventPair[];
 }
 
-interface NameDraft {
-  readonly key: string;
-  readonly spellings: Map<string, string[]>;
-  readonly elementIds: string[];
-}
+/** One name's stickies as they are met, and how each is spelled. */
+class NameDraft {
+  readonly #spellings = new Map<string, string[]>();
+  readonly #elementIds: string[] = [];
 
-/**
- * The names of `stickies`, given in timeline order, each with its stickies, in the order the names
- * are first met. A label without a word groups with no other sticky: two stickies called `?` are
- * two unknowns, not one.
- */
-function namesOf(stickies: readonly PlacedSticky[]): Map<string, NamedStickies> {
-  const drafts = new Map<string, NameDraft>();
-  const nameIdOf = new Map<string, string>();
-  for (const sticky of stickies) {
-    const key = normalizeLabel(sticky.label);
-    // A key holds letters and digits only, so an id behind a space never meets one.
-    const nameId = key === "" ? ` ${sticky.id}` : key;
-    nameIdOf.set(sticky.id, nameId);
-    let draft = drafts.get(nameId);
-    if (!draft) {
-      draft = { key, spellings: new Map(), elementIds: [] };
-      drafts.set(nameId, draft);
-    }
-    draft.elementIds.push(sticky.id);
-    const spelledSo = draft.spellings.get(sticky.label);
+  constructor(readonly key: string) {}
+
+  add(sticky: PlacedSticky): void {
+    this.#elementIds.push(sticky.id);
+    const spelledSo = this.#spellings.get(sticky.label);
     if (spelledSo) spelledSo.push(sticky.id);
-    else draft.spellings.set(sticky.label, [sticky.id]);
+    else this.#spellings.set(sticky.label, [sticky.id]);
   }
-  const names = new Map<string, NamedStickies>();
-  for (const [nameId, draft] of drafts) {
-    const spellings = [...draft.spellings]
+
+  /** The name, spelled as most of its stickies spell it. */
+  named(): NamedStickies {
+    const spellings = [...this.#spellings]
       .map(([label, elementIds]) => ({ label, elementIds }))
       .sort((first, second) => second.elementIds.length - first.elementIds.length);
-    names.set(nameId, {
-      key: draft.key,
-      label: spellings[0]!.label,
-      spellings,
-      elementIds: draft.elementIds,
-    });
+    return { key: this.key, label: spellings[0]!.label, spellings, elementIds: this.#elementIds };
   }
-  const byStickyId = new Map<string, NamedStickies>();
-  for (const [stickyId, nameId] of nameIdOf) byStickyId.set(stickyId, names.get(nameId)!);
-  return byStickyId;
-}
 
-/** The distinct names among `named`, in the order they are first met. */
-function distinct(named: Iterable<NamedStickies>): NamedStickies[] {
-  return [...new Set(named)];
+  /**
+   * The names of `stickies`, in timeline order, each with its stickies. A label without a word
+   * groups with no other sticky: two stickies called `?` are two unknowns.
+   */
+  static namesOf(stickies: readonly PlacedSticky[]): Map<string, NamedStickies> {
+    const drafts = new Map<string, NameDraft>();
+    const nameIdOf = new Map<string, string>();
+    for (const sticky of stickies) {
+      const key = normalizeLabel(sticky.label);
+      // A key holds letters and digits only, so an id behind a space never meets one.
+      const nameId = key === "" ? ` ${sticky.id}` : key;
+      nameIdOf.set(sticky.id, nameId);
+      let draft = drafts.get(nameId);
+      if (!draft) {
+        draft = new NameDraft(key);
+        drafts.set(nameId, draft);
+      }
+      draft.add(sticky);
+    }
+    const names = new Map<string, NamedStickies>();
+    for (const [nameId, draft] of drafts) names.set(nameId, draft.named());
+    const byStickyId = new Map<string, NamedStickies>();
+    for (const [stickyId, nameId] of nameIdOf) byStickyId.set(stickyId, names.get(nameId)!);
+    return byStickyId;
+  }
+
+  /** The distinct names among `named`, in the order they are first met. */
+  static distinct(named: Iterable<NamedStickies>): NamedStickies[] {
+    return [...new Set(named)];
+  }
 }
 
 /**
  * The aggregates of `board`, each with the commands it handles and the events it leads to:
  *
- * - Aggregates whose labels `normalizeLabel` reads alike form one group, however far apart they
- *   stand and however often the timeline repeats them. Its `label` is the spelling most of them
- *   use.
- * - A command belongs to a group through an arrow from it into one of the group's aggregates, an
- *   event through an arrow from one of them to it. Only these count: an arrow the other way, a
- *   command's arrow straight to an event, and policies, read models, actors, external systems,
- *   hotspots and notes on either end leave the groups as they are, and so does an arrow to an
- *   aggregate of another name.
- * - Commands and events are listed once per name (again by `normalizeLabel`), with every sticky of
- *   that name an arrow joins to the group, so a command that reaches two aggregates is in both
- *   groups.
- * - A pair joins a command and an event that one and the same aggregate sticky connects: an arrow
- *   from the command into it, an arrow from it to the event. Two steps of the timeline with the
- *   same aggregate never pair the command of one with the event of the other.
- * - An aggregate without arrows still forms a group, with empty lists. Commands and events that
- *   reach no aggregate are in no group: only arrows join a sticky to an aggregate, never how near
- *   it stands.
- * - An aggregate whose label is still the placeholder a new sticky of any kind gets (`Aggregate`,
- *   `Aggregate 2`, or `Domain Event` on a sticky retyped to an aggregate: `isPlaceholderLabel`) is
- *   no aggregate of the domain yet and forms no group, so commands and events that reach only such
- *   aggregates are in no group either. An empty aggregate counts as one, since a `.storm` file
- *   stores it as `Aggregate`.
- * - A label without a word (`?`; an empty command or event) names nothing, so its sticky groups
- *   with no other: each such aggregate is a group of its own, each such command or event an entry
- *   of its own. Its `key` is empty.
+ * - Aggregates whose labels `normalizeLabel` reads alike form one group, labelled with the
+ *   spelling most of them use.
+ * - A command joins a group by an arrow into one of its aggregates, an event by an arrow from one
+ *   of them. No other arrow and no other kind of sticky counts. Commands and events are listed once
+ *   per name, so a command that reaches two aggregates is in both groups.
+ * - A pair joins a command and an event that one and the same aggregate sticky connects, never
+ *   across two steps of the timeline.
+ * - An aggregate without arrows forms a group with empty lists; a command or event that reaches no
+ *   aggregate is in none. An aggregate still named as a placeholder (`isPlaceholderLabel`, an empty
+ *   one included) forms no group. A label without a word is a group or an entry of its own, with an
+ *   empty `key`.
  *
- * The groups come in the order their first aggregate stands on the timeline (left to right, then
- * top to bottom, then by id: the order of `sortByTimeline`), the commands and events of a group
- * likewise, and the sticky ids of every name in timeline order. Arrows to stickies the board does
- * not hold are left out.
+ * Groups, their commands and events and the sticky ids of every name come in timeline order
+ * (`Board.timeline()`). Arrows to stickies the board does not hold are left out.
  */
 export function groupByAggregate(board: AggregateBoard): AggregateGroup[] {
   const stickies = new Map<string, PlacedSticky>();
   for (const element of board.elements) {
     if (!stickies.has(element.id)) stickies.set(element.id, element);
   }
-  const ordered = [...stickies.values()].sort(timelineOrder);
+  const ordered = new TimelineOrder(stickies.values()).sorted();
   const ofKind = (kind: PlacedSticky["elementType"]): PlacedSticky[] =>
     ordered.filter((sticky) => sticky.elementType === kind);
 
@@ -170,18 +153,18 @@ export function groupByAggregate(board: AggregateBoard): AggregateGroup[] {
     }
   }
 
-  const aggregateNames = namesOf(
+  const aggregateNames = NameDraft.namesOf(
     ofKind("aggregate").filter((sticky) => !isPlaceholderLabel(sticky.elementType, sticky.label)),
   );
-  return distinct(aggregateNames.values()).map((aggregate) => {
+  return NameDraft.distinct(aggregateNames.values()).map((aggregate) => {
     const linked = (links: Map<string, Set<string>>): PlacedSticky[] => {
       const ids = new Set(aggregate.elementIds.flatMap((id) => [...(links.get(id) ?? [])]));
       return ordered.filter((sticky) => ids.has(sticky.id));
     };
-    const commandNames = namesOf(linked(commandsInto));
-    const eventNames = namesOf(linked(eventsOutOf));
-    const commands = distinct(commandNames.values());
-    const events = distinct(eventNames.values());
+    const commandNames = NameDraft.namesOf(linked(commandsInto));
+    const eventNames = NameDraft.namesOf(linked(eventsOutOf));
+    const commands = NameDraft.distinct(commandNames.values());
+    const events = NameDraft.distinct(eventNames.values());
 
     const paired = new Map<NamedStickies, Set<NamedStickies>>();
     for (const aggregateId of aggregate.elementIds) {

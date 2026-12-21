@@ -75,28 +75,28 @@ element's **centre**) and an optional `color`. `actor`, `hotspot` and `note` may
 `note` may carry `size` and `align`; `drawing` carries `points`, `closed` and `strokeStyle`.
 
 Everything is `readonly`: the model is a serialization format, not an editing structure. Build a
-new board rather than mutating one, or use the pure transforms in
-`@miragon/event-storming-transforms`.
+new board rather than mutating one, or use `Board` of `@miragon/event-storming-schema-model`:
+`Board.of(board).withElementAt(id, { x, y }).document` and its other `with…` methods (moves,
+retyping, colours, rows, timeline spread) each return a new board.
 
 ## JSON bridge
 
 ```ts
-import { boardToJSON, boardFromJSON, loadBoard } from "@miragon/event-storming-dsl";
+import { serializeBoard, parseBoardJSON, loadBoard } from "@miragon/event-storming-schema-model";
 
-const json = boardToJSON(board); // deterministic JSON string
-const back = boardFromJSON(json); // validated EventStormingBoard
+const json = serializeBoard(board); // deterministic JSON string
+const back = parseBoardJSON(json); // validated EventStormingBoard
 const any = loadBoard(unknownValue); // validate + migrate an older schemaVersion
 ```
 
-`boardFromJSON` / `loadBoard` validate against the Zod schema and **do** throw on invalid input,
+`parseBoardJSON` / `loadBoard` validate against the Zod schema and **do** throw on invalid input,
 unlike `parseDSL`. That includes a coordinate or size beyond ±1e38, the bound the DSL applies line
 by line: the whole board is refused with an `UndrawableBoardError` naming the element, the field
 and the number.
 
 ## Related packages
 
-| Package                                | Purpose                                                          |
-| -------------------------------------- | ---------------------------------------------------------------- |
-| `@miragon/event-storming-schema-model` | the metamodel, Zod validation, timeline sort, JSON serialization |
-| `@miragon/event-storming-transforms`   | pure `board → board` transforms (move, …)                        |
-| `@miragon/event-storming-renderer`     | diagram-js viewer/editor, import/export, CSS                     |
+| Package                                | Purpose                                                       |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `@miragon/event-storming-schema-model` | the metamodel and `Board`, Zod validation, JSON serialization |
+| `@miragon/event-storming-renderer`     | diagram-js viewer/editor, import/export, CSS                  |

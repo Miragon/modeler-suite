@@ -92,12 +92,11 @@ Place Order -> Order Placed`);
 const { svg } = await viewer.saveSVG();
 ```
 
-| Package                                                         | What it is                                                           |
-| --------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [`@miragon/event-storming-renderer`](packages/renderer)         | diagram-js viewer and modeler, import and export                     |
-| [`@miragon/event-storming-dsl`](packages/dsl)                   | `.storm` text ↔ model, lossless round-trip (DOM-free)                |
-| [`@miragon/event-storming-schema-model`](packages/schema-model) | Board metamodel, Zod validation, deterministic JSON (DOM-free)       |
-| [`@miragon/event-storming-transforms`](packages/transforms)     | Pure `EventStormingBoard → EventStormingBoard` transforms (DOM-free) |
+| Package                                                         | What it is                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [`@miragon/event-storming-renderer`](packages/renderer)         | diagram-js viewer and modeler, import and export                           |
+| [`@miragon/event-storming-dsl`](packages/dsl)                   | `.storm` text ↔ model, lossless round-trip (DOM-free)                      |
+| [`@miragon/event-storming-schema-model`](packages/schema-model) | Board metamodel and `Board`, Zod validation, deterministic JSON (DOM-free) |
 
 Building, running and testing the modeler is in [CONTRIBUTING.md](CONTRIBUTING.md). Issues go to
 [Miragon/modeler-suite](https://github.com/Miragon/modeler-suite/issues).

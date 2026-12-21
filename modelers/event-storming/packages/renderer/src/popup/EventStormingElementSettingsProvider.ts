@@ -10,19 +10,15 @@ import {
   isSticky,
   type EventStormingShape,
   type StickyKind,
-} from "../model/di-types.js";
-import { STICKY_STYLES } from "../draw/styles.js";
-import { kindSquare } from "../draw/palette-icons.js";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
-import { leaveKeysOnHiddenMenuToPage } from "../keyboard/index.js";
+} from "../model/index.js";
+import { STICKY_STYLES } from "../draw/index.js";
+import { PaletteIcon } from "../draw/index.js";
+import type { EventStormingModeling } from "../modeling/index.js";
+import { leaveKeysOnHiddenMenuToPage } from "@miragon/modeler-diagram-js";
 
 export const POPUP_PROVIDER_ID = "event-storming-element-settings";
 
 const KIND_GROUP = { id: "kind", name: "Change type" };
-
-function mark(active: boolean, label: string): string {
-  return active ? `✓ ${label}` : label;
-}
 
 /**
  * Popup submenu (opened via the context pad) for retyping a sticky among the eight kinds —
@@ -58,12 +54,21 @@ export default class EventStormingElementSettingsProvider implements PopupMenuPr
       if (!allowed.includes(kind) && (provisional || kind !== shape.eventStormingType)) continue;
       const style = STICKY_STYLES[kind];
       entries[`kind-${kind}`] = {
-        label: provisional ? style.label : mark(shape.eventStormingType === kind, style.label),
-        imageHtml: kindSquare(style.fill, style.stroke),
+        label: provisional
+          ? style.label
+          : EventStormingElementSettingsProvider.mark(
+              shape.eventStormingType === kind,
+              style.label,
+            ),
+        imageHtml: new PaletteIcon(style).kindSquare(),
         group: KIND_GROUP,
         action: () => this.modeling.setStickyKind(shape, kind as StickyKind),
       };
     }
     return entries;
+  }
+
+  private static mark(active: boolean, label: string): string {
+    return active ? `✓ ${label}` : label;
   }
 }

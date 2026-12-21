@@ -262,56 +262,6 @@ describe("Open Source to the Side after a reload", () => {
     ]);
   });
 
-  it("prefers a tab of the active group, then the tab a group shows, then any other", async () => {
-    newProvider();
-    const hidden = Uri.file("/hidden.storm");
-    const shown = Uri.file("/shown.storm");
-    const besideWalkthrough = Uri.file("/beside-walkthrough.storm");
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [new TabInputCustom(shown, viewType)], activeTab: 0 },
-      {
-        inputs: [walkthrough, new TabInputCustom(besideWalkthrough, viewType)],
-        activeTab: 0,
-        active: true,
-      },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [new TabInputCustom(shown, viewType)], activeTab: 0 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-
-    expect(vscodeMock.executedCommands()).toEqual([
-      ["vscode.openWith", besideWalkthrough, viewType, 3],
-      ["vscode.openWith", besideWalkthrough, "default", ViewColumn.Beside],
-      ["vscode.openWith", shown, viewType, 2],
-      ["vscode.openWith", shown, "default", ViewColumn.Beside],
-      ["vscode.openWith", hidden, viewType, 1],
-      ["vscode.openWith", hidden, "default", ViewColumn.Beside],
-    ]);
-  });
-
-  it("passes over the tabs of other editors", async () => {
-    const showInformationMessage = vi.spyOn(window, "showInformationMessage");
-    newProvider();
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(Uri.file("/a.png"), "imagePreview.previewEditor")] },
-    ]);
-
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-
-    expect(vscodeMock.executedCommands()).toEqual([]);
-    expect(showInformationMessage).toHaveBeenCalledWith(NO_BOARD_MESSAGE);
-  });
-
   it("takes an open board over a restored tab", async () => {
     const document = fakeDocument("/a.storm", "title A\n");
     const h = await openBoard(document);

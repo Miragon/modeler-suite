@@ -44,7 +44,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsc -p tsconfig.build.json",
     "test": "vitest run"
   },
   "peerDependencies": {
@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "tsup": "9.0.0",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "zod": "4.6.7"
   }

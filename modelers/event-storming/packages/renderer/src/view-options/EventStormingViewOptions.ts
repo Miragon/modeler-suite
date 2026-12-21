@@ -1,6 +1,6 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
-import { isSticky } from "../model/di-types.js";
+import { isSticky } from "../model/index.js";
 
 /** Fired whenever a view preference changes (payload: `{ typeCaptionsVisible }`). */
 export const VIEW_OPTIONS_CHANGED_EVENT = "eventStorming.viewOptions.changed";

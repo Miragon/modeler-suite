@@ -1,10 +1,19 @@
-import type { ModuleDeclaration } from "didi";
-import EventStormingElementFactory from "./EventStormingElementFactory.js";
-
-/** Custom ElementFactory with Event Storming sticky defaults. */
-export const eventStormingModelModule: ModuleDeclaration = {
-  eventStormingElementFactory: ["type", EventStormingElementFactory],
-};
-
-export { default as EventStormingElementFactory } from "./EventStormingElementFactory.js";
-export * from "./di-types.js";
+export {
+  ROOT_ID,
+  STICKY_KINDS,
+  isAttachableKind,
+  isAttachableSticky,
+  DRAWING_SHAPES,
+  isEventStormingConnection,
+  isEventStormingShape,
+  isHostKind,
+  isHostSticky,
+  NOTE_SHAPES,
+  isSticky,
+  isStickyKind,
+  type EventStormingConnection,
+  type EventStormingConnectionType,
+  type EventStormingShape,
+  type EventStormingShapeType,
+  type StickyKind,
+} from "./di-types.js";

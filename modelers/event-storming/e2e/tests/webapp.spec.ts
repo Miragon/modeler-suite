@@ -11,13 +11,12 @@ import {
   exportDSL,
   exportSvg,
   openExample,
-  openMenu,
   renameShape,
   resizeShapeBy,
   selectShape,
   settleForSnapshot,
   startNewBoard,
-  waitForViewer,
+  webApp,
 } from "./support/viewer.js";
 
 /**
@@ -44,7 +43,7 @@ const STICKY_KINDS = [
 test.describe("webapp export round-trip", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
   });
 
   test("loads the Order Checkout example and exports stable DSL + SVG", async ({ page }) => {
@@ -100,7 +99,7 @@ test.describe("webapp export round-trip", () => {
     await expect(captions.first()).toBeVisible();
     expect(await captions.count()).toBeGreaterThan(0);
     await expect(captions.filter({ hasText: "Domain Event" }).first()).toBeVisible();
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     const typeCaptions = dropdown.locator('[data-menu-id="type-captions"]');
     await expect(typeCaptions).toHaveAttribute("aria-checked", "true");
 
@@ -299,7 +298,7 @@ test.describe("webapp modelling interactions", () => {
     await expect(palette.locator('[data-action="create.aggregate"]')).toBeVisible();
     await expect(palette.locator('[data-action="create.command"]')).toBeVisible();
 
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     const level = dropdown.locator('[data-menu-id="level"]');
     await level.locator('[data-menu-value="big-picture"]').click();
 

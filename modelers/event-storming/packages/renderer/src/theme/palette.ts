@@ -1,23 +1,9 @@
 /**
- * Miragon design tokens — the single source of truth for every colour in the renderer's chrome.
- *
- * Values mirror the Miragon design system — the `miragon-brand:modeler-tool-design` skill in
- * `Miragon/corporate-identity`, whose files are vendored unchanged next to this module
- * (`cd-tokens.generated.css`, `cd-tokens.generated.json`, `cd-canvas.css`; design system 1.27.0).
- * Re-copy them from the skill to update; never fork the hex values by hand. The SVG drawing needs
- * literal values (exports carry presentation attributes, never `var()`), so `draw/styles.ts`
- * derives the public `COLORS`/`FONT`/… from `MIRAGON`; the chrome CSS in
- * `assets/event-storming.css` reads the `--cd-ui-*` roles directly. The unit test
- * `test/theme.sync.test.ts` fails if a `MIRAGON` value drifts from its `--cd-*` counterpart in the
- * vendored token files or the CSS declares a colour of its own.
- *
- * Pure data — no DOM, no imports — so it stays inside the P1 DOM-free discipline. The values stay
- * literal (rather than read from the JSON) so the literal-string types survive into the public
- * `COLORS` type.
- *
- * The renderer draws light only (the modelers switch to dark together, guide §13.3). Brand rule:
- * blue leads (`blau` — surfaces, buttons, links), green accents (`gruen` — key visual, highlights;
- * never body text on white).
+ * Miragon's design tokens, the one source of every colour of the renderer's chrome. They mirror the
+ * vendored token files of the `miragon-brand:modeler-tool-design` skill (design system 1.27.0):
+ * re-copy those, never fork a hex value; `test/theme.sync.test.ts` fails on drift. The values stay
+ * literal, since SVG exports need literal colours and the literal types reach the public `COLORS`.
+ * The renderer draws light only (guide §13.3).
  */
 
 /** Raw Miragon brand ramp — exact `cd-tokens.generated.json` values (`fest`). */
@@ -54,10 +40,9 @@ export const MIRAGON = {
 } as const;
 
 /**
- * Chrome spacing in px from the `shell` group of `cd-tokens.generated.json` (guide §5.2, §5.9).
- * `rand` keeps a canvas popup off the container edge and `luecke` parts it from what opened it;
- * `einpassenSeite` is the fit's margin at the sides, which a reveal keeps when no host gives its
- * fit insets. Scripts read them here and never type their own numbers (guide §13.2).
+ * Chrome spacing in px from the token files' `shell` group (guide §5.2, §5.9): `rand` keeps a popup
+ * off the container edge, `luecke` parts it from what opened it, `einpassenSeite` is a fit's side
+ * margin. Scripts read them here, never typing their own numbers (guide §13.2).
  */
 export const CHROME_SPACING = {
   /** `--cd-shell-rand` */

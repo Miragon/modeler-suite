@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
-import { exportBoard, exportDSL, waitForViewer } from "./support/viewer.js";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
+import { exportBoard, exportDSL, webApp } from "./support/viewer.js";
 import {
   VARIANT_IDS,
   VOCABULARY_BOARD,
@@ -16,6 +16,9 @@ import {
   variantDots,
 } from "./support/vocabulary.js";
 
+/** The web app's share link: the board compressed in the address's hash. */
+const shareLink = new DeflateLinkCodec();
+
 /**
  * Issue #115 in the web app: the label editor suggests the names the board already uses for the
  * sticky's kind, and a name the board spells several ways is marked on the canvas and unified in
@@ -24,8 +27,8 @@ import {
 
 async function openBoard(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`/#mz=${await encodeMapCompressed(VOCABULARY_BOARD)}`);
-  await waitForViewer(page);
+  await page.goto(`/${await shareLink.hashOf(VOCABULARY_BOARD)}`);
+  await webApp(page).waitUntilReady();
   await expect(page.locator(".cd-shell-canvas .djs-shape").first()).toBeVisible();
 }
 
@@ -113,11 +116,11 @@ test.describe("webapp: label suggestions and spelling variants", () => {
 
   test("no suggestions for a hotspot, which is free text", async ({ page }) => {
     await page.goto(
-      `/#mz=${await encodeMapCompressed(
+      `/${await shareLink.hashOf(
         `${VOCABULARY_BOARD}\nhotspot Order unclear [200, 480] (id hotspot_a)\nhotspot Why [460, 700] (id hotspot_b)`,
       )}`,
     );
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await typeLabel(page, "hotspot_b", "Ord");
     await page.waitForTimeout(100);
     await expect(suggestionList(page)).toHaveCount(0);
@@ -185,8 +188,8 @@ test.describe("webapp: label suggestions in a low window", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 520 });
-    await page.goto(`/#mz=${await encodeMapCompressed(CROWDED_BOARD)}`);
-    await waitForViewer(page);
+    await page.goto(`/${await shareLink.hashOf(CROWDED_BOARD)}`);
+    await webApp(page).waitUntilReady();
     await typeLabel(page, "event_payment_received", "Ord");
     await expect(suggestions(page)).toHaveCount(8);
 

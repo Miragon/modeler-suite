@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importWarningText } from "../src/io/warnings.js";
+import { importWarningText } from "../src/io/index.js";
 
 describe("importWarningText", () => {
   it("adds a parser finding’s source line to its message", () => {

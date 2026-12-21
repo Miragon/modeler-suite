@@ -11,14 +11,14 @@ import {
   type ArrowEnds,
   type PlacedSticky,
 } from "@miragon/event-storming-schema-model";
-import { focusCanvasWithoutRing } from "../keyboard/index.js";
+import { focusCanvasWithoutRing } from "@miragon/modeler-diagram-js";
 import {
   isEventStormingConnection,
   isEventStormingShape,
   type EventStormingShape,
-} from "../model/di-types.js";
-import type { EventStormingPaletteConfig } from "../palette/EventStormingPaletteProvider.js";
-import { CHROME_SPACING } from "../theme/palette.js";
+} from "../model/index.js";
+import type { EventStormingPaletteConfig } from "../palette/index.js";
+import { CHROME_SPACING } from "../theme/index.js";
 import { aggregateTableRows, type AggregateTableEntry, type AggregateTableRow } from "./rows.js";
 import { renderAggregateTable } from "./table.js";
 
@@ -53,10 +53,8 @@ export interface AggregatesDialogChrome {
   openDialog(options: AggregatesDialogOptions): AggregatesDialog;
 }
 
-/*
- * A host's insets are its fit insets, the free rectangle of guide §5.9 with its margins. Without a
- * host the reveal keeps the fit's side margin on every edge, so a sticky never ends on the edge.
- */
+// A host's insets are its fit insets (guide §5.9); without a host, the reveal keeps the fit's side
+// margin on every edge.
 const NO_HOST_INSETS = {
   top: CHROME_SPACING.einpassenSeite,
   right: CHROME_SPACING.einpassenSeite,
@@ -66,24 +64,6 @@ const NO_HOST_INSETS = {
 
 const GESTURE_EVENTS = ["mousedown", "mouseup", "click", "dblclick"] as const;
 
-/**
- * Absorbs the rest of a multi-click whose first click chose a name. The modal dialog is gone by
- * then, so the second click would land on what lies under the pointer: on the board it would clear
- * the selection the name just made, on a sticky select it and open its label editor. The guard
- * ends with the first press of a new gesture (`detail` 1).
- */
-function absorbGestureTail(ownerDocument: Document): void {
-  const absorb = (event: MouseEvent): void => {
-    if (event.detail <= 1) {
-      for (const type of GESTURE_EVENTS) ownerDocument.removeEventListener(type, absorb, true);
-      return;
-    }
-    event.stopImmediatePropagation();
-    event.preventDefault();
-  };
-  for (const type of GESTURE_EVENTS) ownerDocument.addEventListener(type, absorb, true);
-}
-
 const CLOSED: AggregatesDialog = { isOpen: () => false, close: () => undefined };
 
 interface OpenDialog {
@@ -92,11 +72,10 @@ interface OpenDialog {
 }
 
 /**
- * The board's aggregates with their commands and events (issue #116), read from the canvas through
- * `groupByAggregate`, and the "Aggregates…" dialog that shows them. A name in the dialog closes it,
- * then selects its stickies and brings them into view: a selection and a view change, never a
- * command, so neither the undo history nor the document changes, also under the read-only lock.
- * The open dialog follows every import and every command.
+ * The board's aggregates with their commands and events (issue #116), read through
+ * `groupByAggregate`, and the "Aggregates…" dialog. A name there closes it, selects its stickies
+ * and brings them into view: never a command, so also under the read-only lock. The open dialog
+ * follows every import and command.
  */
 export default class EventStormingAggregates {
   static $inject = [
@@ -109,6 +88,7 @@ export default class EventStormingAggregates {
 
   private open: OpenDialog | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -120,11 +100,7 @@ export default class EventStormingAggregates {
     eventBus.on("diagram.destroy", () => this.open?.dialog.close());
   }
 
-  /**
-   * Whether the board holds an aggregate with a name, not the placeholder a new sticky of any kind
-   * gets ("Aggregate 2", or "Domain Event" on a sticky retyped to an aggregate), which
-   * `groupByAggregate` leaves out: the menu shows "Aggregates…" only then.
-   */
+  /** Whether the board holds a named aggregate, the condition of the menu's "Aggregates…". */
   hasAggregates(): boolean {
     return this.elementRegistry
       .getAll()
@@ -146,9 +122,9 @@ export default class EventStormingAggregates {
   }
 
   /**
-   * Selects the stickies of `elementIds` that are on the canvas and brings them into the part of
-   * the view the chrome leaves free (`freeArea.insets`): scrolled just far enough when they fit at
-   * the current zoom, else zoomed out until they fit, centred. It never zooms in.
+   * Selects the stickies of `elementIds` on the canvas and brings them into the free part of the
+   * view (`freeArea.insets`): scrolled when they fit, else zoomed out until they do, never zoomed
+   * in.
    */
   reveal(elementIds: readonly string[]): EventStormingShape[] {
     const shapes = [...new Set(elementIds)]
@@ -225,7 +201,7 @@ export default class EventStormingAggregates {
       this.canvas.focus();
       return;
     }
-    absorbGestureTail(this.canvas.getContainer().ownerDocument);
+    EventStormingAggregates.absorbGestureTail(this.canvas.getContainer().ownerDocument);
     focusCanvasWithoutRing(this.canvas);
   }
 
@@ -255,5 +231,22 @@ export default class EventStormingAggregates {
       width: outer.width / zoom,
       height: outer.height / zoom,
     });
+  }
+
+  /**
+   * Absorbs the rest of a multi-click whose first click chose a name: the dialog is gone, so the
+   * second click would land on the board and undo the selection. Ends with a new gesture's first
+   * press.
+   */
+  private static absorbGestureTail(ownerDocument: Document): void {
+    const absorb = (event: MouseEvent): void => {
+      if (event.detail <= 1) {
+        for (const type of GESTURE_EVENTS) ownerDocument.removeEventListener(type, absorb, true);
+        return;
+      }
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    };
+    for (const type of GESTURE_EVENTS) ownerDocument.addEventListener(type, absorb, true);
   }
 }

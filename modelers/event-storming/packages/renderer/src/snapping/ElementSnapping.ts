@@ -1,6 +1,6 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
-import { isEventStormingShape, type EventStormingShape } from "../model/di-types.js";
+import { isEventStormingShape, type EventStormingShape } from "../model/index.js";
 
 const SNAP_TOLERANCE = 8;
 
@@ -23,12 +23,9 @@ interface Point {
 }
 
 /**
- * Snaps a sticky's CENTER to nearby stickies' center x/y while moving or creating, so event
- * chains line up into clean timeline rows/columns without a grid. Each axis snaps independently
- * to the closest candidate within the tolerance. Disabled while the Shift key is held.
- * Important: the coordinate and its delta must be adjusted TOGETHER (like diagram-js'
- * `setSnapped`) — move takes the final position from `dx`/`dy`, so a mutated `x` alone would
- * have no effect.
+ * Snaps a sticky's centre to the centres of nearby stickies on each axis while it moves or is created, so chains
+ * line up without a grid; Shift turns it off. Coordinate and delta change together, as in
+ * diagram-js's `setSnapped`, since a move reads `dx`/`dy`.
  */
 export default class ElementSnapping {
   static $inject = ["eventBus", "elementRegistry"];

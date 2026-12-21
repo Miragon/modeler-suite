@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  parseNoteMarkdown,
-  serializeNoteMarkdown,
-  plainNoteText,
-} from "../src/draw/note-markdown.js";
+import { parseNoteMarkdown, serializeNoteMarkdown, plainNoteText } from "../src/draw/index.js";
 
 const run = (text: string, bold = false, italic = false) => ({ text, bold, italic });
 

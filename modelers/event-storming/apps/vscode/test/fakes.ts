@@ -87,7 +87,7 @@ export interface FakePanel {
   dispose(): void;
 }
 
-export function fakeWebviewPanel(state: { active?: boolean; visible?: boolean } = {}): FakePanel {
+function fakeWebviewPanel(state: { active?: boolean; visible?: boolean } = {}): FakePanel {
   const posted: unknown[] = [];
   let onMessage: ((msg: WebviewToHost) => unknown) | undefined;
   const viewStateEmitter = new EventEmitter<{ webviewPanel: unknown }>();
@@ -141,7 +141,7 @@ export function fakeWebviewPanel(state: { active?: boolean; visible?: boolean } 
   };
 }
 
-export const token = {} as vscode.CancellationToken;
+const token = {} as vscode.CancellationToken;
 
 /**
  * Activates the extension as VS Code does (the board editor, its diagnostics and its commands) and
@@ -161,9 +161,4 @@ export async function openBoard(
   const h = fakeWebviewPanel(state);
   await provider.resolveCustomTextEditor(doc as unknown as vscode.TextDocument, h.panel, token);
   return h;
-}
-
-/** Lets queued promise callbacks (writes, notifications) run. */
-export async function flushPromises(): Promise<void> {
-  for (let round = 0; round < 10; round++) await Promise.resolve();
 }

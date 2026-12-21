@@ -12,95 +12,24 @@ import {
   isEventStormingShape,
   type EventStormingConnection,
   type EventStormingShape,
-} from "../model/di-types.js";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
+} from "../model/index.js";
+import type { EventStormingModeling, NoteAlignment } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT, type EventStormingReadOnly } from "../read-only/index.js";
-import { isManualNoteBox, noteMetrics } from "../draw/styles.js";
-import { CHROME_SPACING } from "../theme/palette.js";
-import { isKeyOnHiddenTarget } from "../keyboard/index.js";
-import { LabelSuggestionList, boardStickies } from "../vocabulary/index.js";
 import {
-  NOTE_BULLET_CLASS,
-  HORIZONTAL_CYCLE,
-  VERTICAL_CYCLE,
-  applyAlignPreview,
-  createNoteToolbar,
-  domToNoteMarkdown,
-  insertPlainText,
-  nextInCycle,
-  noteMarkdownToDom,
-  selectAllContent,
-  selectedLineDivs,
-  toggleBulletLines,
-  updateAlignButton,
-  type NoteAlignState,
-  type NoteToolbarAction,
-} from "./note-editor-dom.js";
-
-interface ActiveEdit {
-  field: HTMLElement;
-  /** Puts the field over its element again, for the current zoom and scroll. */
-  place: () => void;
-  /** Saves the current value and closes (for Enter, blur, click outside). */
-  commit: () => void;
-  /** Discards and closes (only for Escape). */
-  cleanup: () => void;
-  /** What was typed so far, to reopen the same edit after an import. */
-  snapshot: () => SuspendedEdit;
-  /** Closes a popup of the editor (the label suggestions), leaving the editor open. */
-  closePopup?: () => void;
-}
-
-/** An open edit taken down for an import: the element it belongs to and the uncommitted text. */
-interface SuspendedEdit {
-  elementId: string;
-  connection: boolean;
-  /**
-   * The centre of an edited note. A note has no id grammar: the import derives its id from its
-   * text, so a note created since the last import comes back under another id, in the same place.
-   */
-  noteCentre?: { x: number; y: number } | undefined;
-  /** The field's raw value (the note editor's markdown), not yet sanitized. */
-  value: string;
-  selectionStart?: number | undefined;
-  selectionEnd?: number | undefined;
-  align?: NoteAlignState | undefined;
-}
+  EditableCaret,
+  isImeCompositionKey,
+  isKeyOnHiddenTarget,
+} from "@miragon/modeler-diagram-js";
+import { LabelSuggestionList, BoardStickies } from "../vocabulary/index.js";
+import { NoteEditorDom } from "./note-editor-dom.js";
+import { NoteEdit } from "./note-edit.js";
+import type { ActiveEdit, SuspendedEdit } from "./active-edit.js";
 
 /**
- * Enter and Escape that confirm or cancel an IME candidate belong to the composition. `isComposing`
- * alone misses Safari: it sends the confirming Enter after `compositionend`, with `isComposing`
- * false and the `keyCode` 229 that every engine gives a key the IME took.
- */
-function isImeCompositionKey(event: KeyboardEvent): boolean {
-  return event.isComposing || event.keyCode === 229;
-}
-
-/**
- * Defuses DSL metacharacters in labels: in the `.storm` DSL, names double as references —
- * `->`, `;`, square brackets and comment starters would corrupt arrow/coordinate lines on
- * re-import. The comment defusing mirrors the DSL serializer's `escapeText` exactly (division
- * slash U+2215, `://` URLs exempt), so what the user sees on canvas is byte-identical to what a
- * save/reload produces. Newlines stay: the DSL escapes them (`\n`) for stickies and notes alike.
- */
-export function sanitizeLabel(raw: string): string {
-  return raw
-    .replace(/(?<!:)\/\//g, "∕∕") // // starts a line comment (URL `://` stays intact)
-    .replace(/\/\*/g, "∕*") // /* starts a block comment
-    .replace(/->/g, "→") // -> would be the arrow operator
-    .replace(/;/g, ",") // ; separates arrow annotations
-    .replace(/\[/g, "(") // [..] would be a coordinate tuple
-    .replace(/\]/g, ")")
-    .trim();
-}
-
-/**
- * Custom inline label editing as an HTML overlay (deliberately not diagram-js direct-editing).
- * Commit goes through `eventStormingModeling` -> commandStack (undo). Sticky text is
- * multi-line, so stickies are edited in a `<textarea>` (Enter = line break, Cmd/Ctrl+Enter or
- * click outside = save); connection labels use a single-line `<input>` (Enter = save). NOTES
- * get the WYSIWYG contenteditable overlay instead (see `activateNote`) — same commit/cancel
- * semantics, plus live bold/italic/bullet formatting and the floating alignment toolbar.
+ * Inline label editing as an HTML overlay, not diagram-js direct editing; commits go through
+ * `eventStormingModeling`, so they undo. A sticky is edited in a `<textarea>` (Enter breaks the
+ * line, Cmd/Ctrl+Enter or a click outside saves), an arrow in an `<input>` (Enter saves), a note in
+ * the WYSIWYG `NoteEdit`.
  */
 export default class EventStormingLabelEditing {
   static $inject = [
@@ -116,6 +45,7 @@ export default class EventStormingLabelEditing {
   private suspended: SuspendedEdit | null = null;
   private resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -140,19 +70,16 @@ export default class EventStormingLabelEditing {
     });
     // Click/drag outside the field = SAVE (not discard). Only Escape discards.
     eventBus.on(["element.mousedown", "drag.init"], () => this.active?.commit());
-    // A view change is no edit gesture: a host fits or restores its view while the user types
-    // (modeler-api L5), and scroll and zoom move the board under the field. Committing there would
-    // write half-typed text, so the field follows its element instead.
+    // A view change is no edit gesture: a host fits its view while the user types (modeler-api L5),
+    // and committing there would write half-typed text. The field follows its element instead.
     eventBus.on("canvas.viewbox.changed", () => this.active?.place());
     // A popup of the editor closes on pan and zoom like every canvas popup (guide §5.13).
     eventBus.on("canvas.viewbox.changing", () => this.active?.closePopup?.());
   }
 
   /**
-   * Takes an open edit down WITHOUT committing it, for an import that replaces the board: its
-   * element is about to be removed, so a commit (a blur or a click once the board is replaced)
-   * would land on a detached shape and be wiped with the history. Hosts re-import remote states
-   * while the user types; `resumeAfterImport` brings the editor back with the typed text.
+   * Takes an open edit down without committing it, for an import that replaces the board: a commit
+   * would land on a removed shape. `resumeAfterImport` brings the editor back with the typed text.
    */
   suspend(): void {
     clearTimeout(this.resumeTimer);
@@ -162,9 +89,8 @@ export default class EventStormingLabelEditing {
   }
 
   /**
-   * Reopens a suspended edit on the element with the same id, if the imported board still has
-   * it, and a note's edit on the note in its place. Deferred to the next task, after the host has
-   * restored its viewbox around the import, so the field opens where the element ends up.
+   * Reopens a suspended edit on the element with the same id, or a note's on the note in its place,
+   * in the next task, once the host has restored its view around the import.
    */
   resumeAfterImport(): void {
     clearTimeout(this.resumeTimer);
@@ -197,9 +123,9 @@ export default class EventStormingLabelEditing {
         edit.selectionEnd ?? edit.value.length,
       );
     } else {
-      noteMarkdownToDom(field, edit.value);
+      new NoteEditorDom(field).fromMarkdown(edit.value);
       if (edit.align) this.restoreNoteAlign?.(edit.align);
-      placeCaretAtEnd(field);
+      EditableCaret.toEnd(field);
     }
   }
 
@@ -215,7 +141,7 @@ export default class EventStormingLabelEditing {
     );
   }
 
-  private restoreNoteAlign: ((align: NoteAlignState) => void) | undefined;
+  private restoreNoteAlign: ((align: NoteAlignment) => void) | undefined;
 
   activate(element: EventStormingShape): void {
     this.active?.commit();
@@ -264,7 +190,7 @@ export default class EventStormingLabelEditing {
       if (done) return;
       // Enforce metacharacter protection also on RENAME — the DSL references elements by their
       // name; unescaped `->`, `;` or brackets would corrupt arrow/coordinate lines on re-import.
-      const value = sanitizeLabel(field.value);
+      const value = EventStormingLabelEditing.sanitizeLabel(field.value);
       const changed = value && value !== element.eventStormingLabel;
       cleanup();
       if (!changed) return;
@@ -313,200 +239,42 @@ export default class EventStormingLabelEditing {
     const kind = element.eventStormingType;
     const registry = this.elementRegistry;
     if (!registry || !isVocabularyStickyKind(kind)) return undefined;
-    return new LabelSuggestionList(
+    return new LabelSuggestionList({
       field,
-      this.canvas.getContainer(),
-      (typed) =>
-        suggestLabels(collectVocabulary(boardStickies(registry, element.id)), kind, typed).map(
-          (term) => term.label,
-        ),
-      () => {
+      container: this.canvas.getContainer(),
+      suggest: (typed) =>
+        suggestLabels(
+          collectVocabulary(new BoardStickies(registry).labelled(element.id)),
+          kind,
+          typed,
+        ).map((term) => term.label),
+      onAccept: () => {
         field.rows = Math.max(2, field.value.split("\n").length);
       },
-      () => this.chrome?.freeArea?.insets?.(),
-    );
+      coveredInsets: () => this.chrome?.freeArea?.insets?.(),
+    });
   }
 
   /**
-   * WYSIWYG editing for notes: a contenteditable overlay rendering the markdown subset live
-   * (bold/italic/bullets) plus the floating format/alignment toolbar. Commit/cancel semantics
-   * are identical to the textarea path (click outside / Cmd-Ctrl+Enter save, Escape discards,
-   * plain Enter breaks the line); the committed value is the canonical markdown string run
-   * through the same `sanitizeLabel`, and label + alignment land in ONE updateProperties.
+   * WYSIWYG editing for notes (`NoteEdit`). The committed markdown runs through the same
+   * `sanitizeLabel` as the textarea's text, and label and alignment land in one `updateNote`.
    */
   private activateNote(element: EventStormingShape): void {
-    const container = this.canvas.getContainer();
-    const editor = document.createElement("div");
-    editor.className = "event-storming-label-input event-storming-note-editor";
-    editor.contentEditable = "true";
-    editor.style.position = "absolute";
-    editor.style.transform = "translate(-50%, -50%)";
-    noteMarkdownToDom(editor, element.eventStormingLabel ?? "");
-
-    const align: NoteAlignState = {
-      horizontal: element.alignHorizontal ?? "left",
-      vertical: element.alignVertical ?? "top",
-    };
-    applyAlignPreview(editor, align);
-
-    const toolbar = createNoteToolbar(document, (action) => onAction(action));
-    toolbar.style.transform = "translate(-50%, -100%)";
-    // The editor's padding and border reach past the note, and the focus ring past the editor: the
-    // toolbar keeps the gap of the label suggestions to the editor's own edge, so it covers no part
-    // of the ring, also once new lines grow the editor beyond the note.
-    const placeToolbar = () => {
-      const scale = this.canvas.zoom();
-      const vb = this.canvas.viewbox();
-      const editorHeight = Math.max(editor.offsetHeight, element.height * scale);
-      toolbar.style.left = `${(element.x + element.width / 2 - vb.x) * scale}px`;
-      toolbar.style.top = `${
-        (element.y + element.height / 2 - vb.y) * scale - editorHeight / 2 - CHROME_SPACING.luecke
-      }px`;
-    };
-    const place = () => {
-      const scale = this.canvas.zoom();
-      const vb = this.canvas.viewbox();
-      editor.style.left = `${(element.x + element.width / 2 - vb.x) * scale}px`;
-      editor.style.top = `${(element.y + element.height / 2 - vb.y) * scale}px`;
-      // min- (not fixed) box: the editor covers the note's footprint but grows with new lines.
-      editor.style.minWidth = `${element.width * scale}px`;
-      editor.style.minHeight = `${element.height * scale}px`;
-      placeToolbar();
-    };
-
-    container.appendChild(editor);
-    container.appendChild(toolbar);
-    place();
-    const editorResize =
-      typeof ResizeObserver === "function" ? new ResizeObserver(placeToolbar) : undefined;
-    editorResize?.observe(editor);
-    editor.focus();
-    selectAllContent(editor);
-
-    const buttonOf = (action: NoteToolbarAction) =>
-      toolbar.querySelector<HTMLElement>(`[data-action="${action}"]`);
-    const setActive = (action: NoteToolbarAction, on: boolean) => {
-      const button = buttonOf(action);
-      button?.classList.toggle("active", on);
-      button?.setAttribute("aria-pressed", String(on));
-    };
-    const refreshToolbar = () => {
-      setActive("note-bold", queryCommandState("bold"));
-      setActive("note-italic", queryCommandState("italic"));
-      const lines = selectedLineDivs(editor);
-      setActive(
-        "note-bullet",
-        lines.length > 0 && lines.every((line) => line.classList.contains(NOTE_BULLET_CLASS)),
-      );
-      const horizontal = buttonOf("note-align-horizontal");
-      if (horizontal) updateAlignButton(horizontal, "horizontal", align.horizontal);
-      const vertical = buttonOf("note-align-vertical");
-      if (vertical) updateAlignButton(vertical, "vertical", align.vertical);
-    };
-    const exec = (command: "bold" | "italic") => {
-      // Deprecated but still the only dependency-free selection-formatting primitive for
-      // contenteditable; absent in jsdom, hence the guard.
-      if (typeof document.execCommand === "function") document.execCommand(command, false);
-      refreshToolbar();
-    };
-    const cycle = (axis: "horizontal" | "vertical") => {
-      if (axis === "horizontal") align.horizontal = nextInCycle(HORIZONTAL_CYCLE, align.horizontal);
-      else align.vertical = nextInCycle(VERTICAL_CYCLE, align.vertical);
-      applyAlignPreview(editor, align);
-      refreshToolbar();
-    };
-    const onAction = (action: NoteToolbarAction) => {
-      if (action === "note-bold") exec("bold");
-      else if (action === "note-italic") exec("italic");
-      else if (action === "note-bullet") {
-        toggleBulletLines(editor);
-        refreshToolbar();
-      } else cycle(action === "note-align-horizontal" ? "horizontal" : "vertical");
-    };
-    // Bold/italic active states follow the caret, not just toolbar clicks.
-    const onSelectionChange = () => refreshToolbar();
-    document.addEventListener("selectionchange", onSelectionChange);
-
-    let done = false;
-    const cleanup = () => {
-      if (done) return;
-      done = true;
-      editorResize?.disconnect();
-      document.removeEventListener("selectionchange", onSelectionChange);
-      editor.removeEventListener("keydown", onKey as EventListener);
-      editor.removeEventListener("blur", onBlur as EventListener);
-      editor.removeEventListener("paste", onPaste as EventListener);
-      editor.remove();
-      toolbar.remove();
-      this.active = null;
-      this.restoreNoteAlign = undefined;
-      this.canvas.restoreFocus?.();
-    };
-    const commit = () => {
-      if (done) return;
-      // Same metacharacter defusing as the textarea path, applied to the COMMITTED markdown.
-      const value = sanitizeLabel(domToNoteMarkdown(editor));
-      const properties = noteCommitProperties(element, value, align);
-      cleanup();
-      if (properties) this.modeling.updateProperties(element, properties);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (isImeCompositionKey(e) || isKeyOnHiddenTarget(e)) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        cleanup();
-        return;
-      }
-      if (e.key === "Enter") {
-        // Save only with Cmd/Ctrl -> plain Enter inserts a line break (notes are multi-line).
-        if (!(e.metaKey || e.ctrlKey)) return;
-        e.preventDefault();
-        commit();
-        return;
-      }
-      const key = e.key.toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && (key === "b" || key === "i")) {
-        e.preventDefault();
-        exec(key === "b" ? "bold" : "italic");
-      }
-    };
-    const onBlur = (e: FocusEvent) => {
-      // Focus moving INTO the toolbar is not "outside" (its mousedown is prevented, but be
-      // safe for keyboard focus and engines that blur anyway).
-      if (e.relatedTarget instanceof Node && toolbar.contains(e.relatedTarget)) return;
-      commit();
-    };
-    const onPaste = (e: ClipboardEvent) => {
-      // PLAIN text only — foreign HTML must never enter the DOM the commit reads back.
-      e.preventDefault();
-      const text = e.clipboardData?.getData("text/plain") ?? "";
-      if (text) insertPlainText(editor, text);
-    };
-    editor.addEventListener("keydown", onKey as EventListener);
-    editor.addEventListener("blur", onBlur as EventListener);
-    editor.addEventListener("paste", onPaste as EventListener);
-
-    refreshToolbar();
-    this.restoreNoteAlign = (restored) => {
-      align.horizontal = restored.horizontal;
-      align.vertical = restored.vertical;
-      applyAlignPreview(editor, align);
-      refreshToolbar();
-    };
-    const snapshot = (): SuspendedEdit => ({
-      elementId: element.id,
-      connection: false,
-      noteCentre: { x: element.x + element.width / 2, y: element.y + element.height / 2 },
-      value: domToNoteMarkdown(editor),
-      align: { ...align },
+    const edit = new NoteEdit({
+      element,
+      canvas: this.canvas,
+      onClose: () => {
+        this.active = null;
+        this.restoreNoteAlign = undefined;
+      },
+      onCommit: (markdown, align) =>
+        this.modeling.updateNote(element, EventStormingLabelEditing.sanitizeLabel(markdown), align),
     });
-    this.active = { field: editor, place, commit, cleanup, snapshot };
+    this.restoreNoteAlign = (align) => edit.restoreAlign(align);
+    this.active = edit.activeEdit();
   }
 
-  /**
-   * Inline editing for connections: the arrow's `; annotation` text. An empty input clears the
-   * field. Undo-safe via updateProperties.
-   */
+  /** Edits an arrow's `; annotation`; an empty input clears it. */
   activateConnection(conn: EventStormingConnection): void {
     this.active?.commit();
     if (this.readOnly?.isReadOnly()) return;
@@ -547,11 +315,11 @@ export default class EventStormingLabelEditing {
       if (done) return;
       // Same metacharacter protection as sticky labels: an unescaped `[..]` tuple in the
       // serialized arrow line would be misread as a declaration, silently losing the edge.
-      const value = sanitizeLabel(field.value);
+      const value = EventStormingLabelEditing.sanitizeLabel(field.value);
       const current = conn.linkLabel ?? "";
       cleanup();
       if (value === current) return;
-      this.modeling.updateProperties(conn, { linkLabel: value || undefined });
+      this.modeling.setLinkLabel(conn, value || undefined);
     };
     const onKey = (e: KeyboardEvent) => {
       if (isImeCompositionKey(e) || isKeyOnHiddenTarget(e)) return;
@@ -587,60 +355,20 @@ export default class EventStormingLabelEditing {
     const { elementId, value } = this.active.snapshot();
     return { elementId, value };
   }
-}
 
-/**
- * Everything a note commit changes, as ONE updateProperties payload — label, (for auto-sized
- * boxes) the recentered metrics box, and the align DI props: a single command, a single undo
- * step. Returns null when nothing changed. The auto-resize mirrors
- * `EventStormingModeling.updateLabel`'s manual-vs-auto rule; it is inlined here because the
- * alignment must land in the SAME command as the label.
- */
-function noteCommitProperties(
-  element: EventStormingShape,
-  value: string,
-  align: NoteAlignState,
-): Record<string, unknown> | null {
-  const labelChanged = !!value && value !== element.eventStormingLabel;
-  const alignChanged =
-    align.horizontal !== (element.alignHorizontal ?? "left") ||
-    align.vertical !== (element.alignVertical ?? "top");
-  if (!labelChanged && !alignChanged) return null;
-  const properties: Record<string, unknown> = {};
-  if (labelChanged) {
-    properties.eventStormingLabel = value;
-    if (!isManualNoteBox(element.eventStormingLabel, element)) {
-      const { width, height } = noteMetrics(value);
-      properties.width = width;
-      properties.height = height;
-      properties.x = element.x + element.width / 2 - width / 2;
-      properties.y = element.y + element.height / 2 - height / 2;
-    }
-  }
-  if (alignChanged) {
-    // Default axes collapse to ABSENT DI props (undefined deletes) — the exporter/factory
-    // contract that keeps unaligned boards serializing byte-identically.
-    properties.alignHorizontal = align.horizontal === "left" ? undefined : align.horizontal;
-    properties.alignVertical = align.vertical === "top" ? undefined : align.vertical;
-  }
-  return properties;
-}
-
-function placeCaretAtEnd(field: HTMLElement): void {
-  const range = document.createRange();
-  range.selectNodeContents(field);
-  range.collapse(false);
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-/** Bold/italic state at the caret — absent in jsdom (the button simply never shows active). */
-function queryCommandState(command: string): boolean {
-  if (typeof document.queryCommandState !== "function") return false;
-  try {
-    return document.queryCommandState(command);
-  } catch {
-    return false;
+  /**
+   * Defuses what the `.storm` DSL reads as syntax in a name: `->`, `;`, square brackets and comment
+   * starters. The comment defusing is the serializer's `escapeText`, so the canvas shows what a
+   * save and reload produce. Line breaks stay: the DSL escapes them.
+   */
+  static sanitizeLabel(raw: string): string {
+    return raw
+      .replace(/(?<!:)\/\//g, "∕∕") // // starts a line comment (URL `://` stays intact)
+      .replace(/\/\*/g, "∕*") // /* starts a block comment
+      .replace(/->/g, "→") // -> would be the arrow operator
+      .replace(/;/g, ",") // ; separates arrow annotations
+      .replace(/\[/g, "(") // [..] would be a coordinate tuple
+      .replace(/\]/g, ")")
+      .trim();
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UndrawableBoardError, parseBoardJSON } from "@miragon/event-storming-schema-model";
-import { openErrorText } from "../src/open-error.js";
+import { OpenError } from "../src/open-error.js";
 
 function refusal(json: string): unknown {
   try {
@@ -11,7 +11,7 @@ function refusal(json: string): unknown {
   return undefined;
 }
 
-describe("openErrorText", () => {
+describe("OpenError#text", () => {
   it.each([
     ["1e39", "1e+39"],
     ["1e400", "Infinity"],
@@ -23,7 +23,7 @@ describe("openErrorText", () => {
     );
 
     expect(error).toBeInstanceOf(UndrawableBoardError);
-    expect(openErrorText("huge.json", error)).toBe(
+    expect(new OpenError("huge.json", error).text()).toBe(
       `Couldn't open “huge.json”. “event_b” lies beyond ±1e38 (position.x ${shown}), too far out for the canvas.`,
     );
   });
@@ -37,7 +37,7 @@ describe("openErrorText", () => {
     ["any other failure", new Error("boom")],
   ])("points at the file for %s", (_, error) => {
     expect(error).toBeDefined();
-    expect(openErrorText("bad.json", error)).toBe(
+    expect(new OpenError("bad.json", error).text()).toBe(
       "Couldn't read “bad.json”. Check that it contains a valid Event Storming board.",
     );
   });

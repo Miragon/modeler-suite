@@ -1,7 +1,7 @@
 /** Central rendering constants (geometry, colors, typography) — Miragon corporate identity. */
 
 import { MIRAGON } from "../theme/index.js";
-import type { StickyKind } from "../model/di-types.js";
+import type { StickyKind } from "../model/index.js";
 import { plainNoteText } from "./note-markdown.js";
 
 export interface StickyStyle {
@@ -14,12 +14,10 @@ export interface StickyStyle {
 }
 
 /**
- * The canonical sticky-note look per kind (Brandolini's color grammar): default label, fixed
- * size and fill/border. Single source for the renderer, element factory, palette previews and
- * the color-picker swatches. Aggregate, policy and external system share the large block format —
- * they occupy the same slot in the grammar (receive commands / react to events); actors are the
- * small corner stickies. Each border is the fill's hue, dark enough for 3:1 on the canvas ground:
- * the light fills barely differ from the ground, so the border carries the sticky's outline.
+ * The sticky look per kind (Brandolini's colour grammar): default label, fixed size, fill and
+ * border, for the renderer, the factory, the palette and the colour picker. Aggregate, policy and
+ * external system share the large block; actors are small. Each border is the fill's hue, dark
+ * enough for 3:1 on the canvas ground, which the light fills barely differ from.
  */
 // The sticky colours are notation, not palette colours (guide §10.6), and theme.sync checks them.
 // brand-lint-disable
@@ -40,14 +38,11 @@ export const STICKY_STYLES: Record<StickyKind, StickyStyle> = {
   hotspot: { label: "Hotspot", width: 130, height: 90, fill: "#E85D75", stroke: "#C43B55" },
 } as const;
 
-/** Free-text note: grows with its text (see `noteMetrics`) unless resized by hand, neutral grey. */
+/** Free-text note: grows with its text (see `NoteBox.metrics`) unless resized by hand, neutral grey. */
 export const NOTE_STYLE = { label: "Note", fill: "#ECECEC", stroke: MIRAGON.kontur } as const;
 // brand-lint-enable
 
-/**
- * Provisional (blank append) sticky: plain paper with a dashed border in `kontur`, no kind yet.
- * The border is all that sets it off the canvas ground, so it keeps 3:1 there (guide §3.6).
- */
+/** A blank append sticky: paper with a dashed `kontur` border, which keeps 3:1 (guide §3.6). */
 export const PROVISIONAL_STICKY = {
   fill: MIRAGON.weiss,
   stroke: MIRAGON.kontur,
@@ -70,57 +65,55 @@ export const STICKY_LINE_HEIGHT = 17;
 export const STICKY_CHAR_WIDTH = 7.5;
 /** Hanging indent (px) of note bullet lines — '•' rows and their wrapped continuations. */
 export const NOTE_BULLET_INDENT = 12;
-/**
- * Default note box — the aggregate block format, so a fresh note reads as a full sticky instead of
- * a text-sized speck. Notes only grow beyond it; shrinking below it stays a hand resize
- * (`NOTE_MIN_RESIZE`).
- */
+/** A new note has the aggregate's block size; notes only grow beyond it, unless resized by hand. */
 const NOTE_DEFAULT_SIZE = {
   width: STICKY_STYLES.aggregate.width,
   height: STICKY_STYLES.aggregate.height,
 } as const;
 
-/**
- * Box dimensions of a note from its (possibly multi-line) text. The note shape grows as large as
- * its text -> the move/click hitbox grows with it (never below `NOTE_DEFAULT_SIZE`). Vertical
- * padding matches the renderer's clip padding (`STICKY_PADDING`) — a smaller padding here would
- * make the renderer's maxLines clip drop the last text line. Measured on `plainNoteText`: the
- * markdown markers are invisible on canvas, so they must not widen the box (bullets count their
- * visible '• ' prefix).
- */
-export function noteMetrics(label: string): { lines: string[]; width: number; height: number } {
-  const plain = plainNoteText(label);
-  const lines = (plain && plain.length ? plain : "note").split("\n");
-  const maxLen = Math.max(1, ...lines.map((l) => l.length));
-  return {
-    lines,
-    width: Math.max(
-      NOTE_DEFAULT_SIZE.width,
-      Math.round(maxLen * STICKY_CHAR_WIDTH) + STICKY_PADDING * 2,
-    ),
-    height: Math.max(
-      NOTE_DEFAULT_SIZE.height,
-      lines.length * STICKY_LINE_HEIGHT + STICKY_PADDING * 2,
-    ),
-  };
+/** The box of a note: as large as its text, or the size a user gave it. */
+export class NoteBox {
+  readonly #label: string;
+
+  constructor(label: string) {
+    this.#label = label;
+  }
+
+  /**
+   * The box of a note's text, never below `NOTE_DEFAULT_SIZE`, padded as the renderer clips
+   * (`STICKY_PADDING`), so no line is cut. Measured on `plainNoteText`: markdown markers are not
+   * drawn, so they do not widen the box.
+   */
+  metrics(): { lines: string[]; width: number; height: number } {
+    const plain = plainNoteText(this.#label);
+    const lines = (plain && plain.length ? plain : "note").split("\n");
+    const maxLen = Math.max(1, ...lines.map((l) => l.length));
+    return {
+      lines,
+      width: Math.max(
+        NOTE_DEFAULT_SIZE.width,
+        Math.round(maxLen * STICKY_CHAR_WIDTH) + STICKY_PADDING * 2,
+      ),
+      height: Math.max(
+        NOTE_DEFAULT_SIZE.height,
+        lines.length * STICKY_LINE_HEIGHT + STICKY_PADDING * 2,
+      ),
+    };
+  }
+
+  /**
+   * A note box is manual when it differs from `metrics()`. The exporter, a relabel and a paste
+   * share this one rule; if they differed, a board would change on a plain reload.
+   */
+  isManual(box: { width: number; height: number }): boolean {
+    const metrics = this.metrics();
+    return box.width !== metrics.width || box.height !== metrics.height;
+  }
 }
 
 /**
- * The auto-vs-manual rule: a note box is MANUAL iff it differs from `noteMetrics(label)`.
- * Single comparison shared by the exporter (emit `size` only for manual boxes), relabel
- * (preserve manual boxes) and copy-paste (recompute only auto clones) — divergence between
- * these callers would make boards change on a plain reload.
- */
-export function isManualNoteBox(label: string, box: { width: number; height: number }): boolean {
-  const metrics = noteMetrics(label);
-  return box.width !== metrics.width || box.height !== metrics.height;
-}
-
-/**
- * Canvas colours — Miragon palette. Keys are the public contract; brand values come from the
- * single source of truth in `theme/palette.ts` (`MIRAGON`). Referenced (not spread) so the
- * literal-string types survive into the published `.d.ts`. The sticky fills live in
- * `STICKY_STYLES` — this map only carries the non-sticky canvas colours.
+ * The canvas colours apart from the sticky fills (`STICKY_STYLES`); the keys are public. The
+ * values are referenced from `MIRAGON`, not spread, so the literal types reach the `.d.ts`.
  */
 export const COLORS = {
   paper: MIRAGON.grau,
@@ -133,29 +126,23 @@ export const COLORS = {
   accent: MIRAGON.blau,
   accentSoft: "rgba(51,93,229,0.12)",
   /**
-   * Text inside a sticky on its kind's fill: #1D1D1D reaches 4.5:1 on all eight fills, the hotspot
-   * included. A fill the user picks gets black or white text, whichever reads better
-   * (`textColorOn`).
+   * #1D1D1D reaches 4.5:1 on all eight fills; a fill the user picks gets black or white text
+   * (`StickyFill.textColor`).
    */
   stickyText: MIRAGON.schwarz,
 } as const;
 
 /**
- * Default stroke for freeform drawings and the draw-tool preview. A literal, never a `var()`: SVG
- * attributes travel into exports and other tools, which do not resolve CSS variables (guide §10.2).
+ * The default stroke of drawings. A literal, never a `var()`: SVG attributes travel into exports,
+ * which resolve no CSS variables (guide §10.2).
  */
 export const DRAWING_INK = MIRAGON.schwarz;
 
 export const FONT = {
   /**
-   * Set as the `font-family` attribute DIRECTLY on all SVG text elements (canvas labels and
-   * consequently the SVG export too) – not inherited from a CSS container. In EVERY context it
-   * reaches for the self-hosted Geist (Miragon corporate typeface) if the consumer provides it;
-   * otherwise (e.g. an export SVG opened standalone) it falls back safely to a system sans. The
-   * library does NOT ship the font – consumers must self-host Geist themselves
-   * (e.g. via @fontsource-variable/geist), see README. 'Geist Variable' comes first because that
-   * is the family name `@fontsource-variable/geist` registers; 'Geist' matches a locally
-   * installed (static) Geist.
+   * Set on every SVG text element, so an export carries it too. The library does not ship Geist:
+   * a consumer self-hosts it (`@fontsource-variable/geist`, which registers 'Geist Variable'),
+   * 'Geist' matches an installed one, and the rest is the fallback of a standalone export.
    */
   family:
     "'Geist Variable', 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",

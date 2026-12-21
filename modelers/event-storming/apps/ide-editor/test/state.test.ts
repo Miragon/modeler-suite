@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  readShellState,
-  vsCodeEditorHost,
-  writeShellState,
-} from "@miragon/modeler-shell/vscode/webview";
-import { readTypeCaptionsVisible, writeTypeCaptionsVisible } from "../src/state.js";
+import { ShellStateStore, vsCodeEditorHost } from "@miragon/modeler-shell/vscode/webview";
+import { TypeCaptionsState } from "../src/state.js";
 
 function stateApi(initial: unknown) {
   let state = initial;
@@ -26,28 +22,28 @@ describe("webview state", () => {
   it("keeps the type captions at the top-level key next to the shell state", () => {
     const api = stateApi(undefined);
 
-    writeShellState(api, { view: VIEW });
-    writeTypeCaptionsVisible(editorState(api), false);
+    ShellStateStore.of(api).write({ view: VIEW });
+    new TypeCaptionsState(editorState(api)).write(false);
 
     expect(api.getState()).toEqual({ modelerShell: { view: VIEW }, typeCaptionsVisible: false });
-    expect(readShellState(api).view).toEqual(VIEW);
-    expect(readTypeCaptionsVisible(editorState(api))).toBe(false);
+    expect(ShellStateStore.of(api).read().view).toEqual(VIEW);
+    expect(new TypeCaptionsState(editorState(api)).read()).toBe(false);
   });
 
   it("survives a later write of the shell", () => {
     const api = stateApi(undefined);
 
-    writeTypeCaptionsVisible(editorState(api), false);
-    writeShellState(api, { view: VIEW });
+    new TypeCaptionsState(editorState(api)).write(false);
+    ShellStateStore.of(api).write({ view: VIEW });
 
-    expect(readTypeCaptionsVisible(editorState(api))).toBe(false);
+    expect(new TypeCaptionsState(editorState(api)).read()).toBe(false);
   });
 
   it("reads nothing from a missing or malformed state", () => {
-    expect(readTypeCaptionsVisible(editorState(stateApi(undefined)))).toBeUndefined();
-    expect(readTypeCaptionsVisible(editorState(stateApi("broken")))).toBeUndefined();
+    expect(new TypeCaptionsState(editorState(stateApi(undefined))).read()).toBeUndefined();
+    expect(new TypeCaptionsState(editorState(stateApi("broken"))).read()).toBeUndefined();
     expect(
-      readTypeCaptionsVisible(editorState(stateApi({ typeCaptionsVisible: "no" }))),
+      new TypeCaptionsState(editorState(stateApi({ typeCaptionsVisible: "no" }))).read(),
     ).toBeUndefined();
   });
 });
