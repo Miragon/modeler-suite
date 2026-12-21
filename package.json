@@ -47,11 +47,11 @@
     "prepare": "husky"
   },
   "lint-staged": {
-    "{modelers,plugins,packages/shell,packages/confluence,packages/operations}/**/*.{ts,tsx}": [
+    "{modelers,plugins,packages/shell,packages/confluence}/**/*.{ts,tsx}": [
       "eslint --fix --no-warn-ignored",
       "prettier --write"
     ],
-    "packages/{api,diagram-js}/**/*.{ts,tsx}": [
+    "packages/{api,diagram-js,operations}/**/*.{ts,tsx}": [
       "oxlint --fix --deny-warnings --no-error-on-unmatched-pattern",
       "prettier --write"
     ],

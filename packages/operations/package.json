@@ -50,8 +50,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsup",
-    "lint": "eslint . && npm run depcruise",
+    "build": "tsup && tsc -p tsconfig.build.json",
+    "lint": "oxlint --type-aware --deny-warnings && npm run depcruise",
     "publint": "publint",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.kit.json",
     "test": "vitest run --project=source",

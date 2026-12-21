@@ -1,3 +1,45 @@
-export * from "./conformance/engine-level.js";
-export * from "./conformance/kit-conformance.js";
-export * from "./conformance/kit-toy.js";
+export {
+  DirectEngineRun,
+  type EngineRun,
+  type EngineTask,
+  KIT_BOUND_MS,
+  KIT_FILE_SYNTAX,
+  KIT_MAX_DOC_BYTES,
+  KIT_SLOW_RUNNER_FACTOR,
+  KIT_WORDS,
+  kitBoundOn,
+  type KitClock,
+  kitTimed,
+  type KitTimedOptions,
+  type KitTiming,
+  kitTook,
+  type Ops,
+  refused,
+} from "./conformance/engine-level.js";
+export {
+  assertNoLeak,
+  type Box,
+  CONFORMANCE,
+  type ConformanceCheck,
+  directHost,
+  docKeys,
+  KIT_CANARY_PART,
+  KIT_CATALOG_CAP,
+  KIT_LINE_CAP,
+  type KitFixture,
+  type KitHost,
+  type KitLint,
+  type KitReading,
+  type KitRefusal,
+  KitRun,
+  type KitSubject,
+  type KitText,
+  thrown,
+} from "./conformance/kit-conformance.js";
+export {
+  type Bugs,
+  toy,
+  TOY_INAPPLICABLE,
+  TOY_READING,
+  toySubject,
+} from "./conformance/kit-toy.js";
