@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "@forge/api": "8.6.0",
-    "@forge/bridge": "7.5.0",
+    "@forge/bridge": "7.5.1",
     "@forge/realtime": "1.0.3"
   },
   "devDependencies": {
-    "@forge/cli": "16.1.0"
+    "@forge/cli": "16.2.0"
   },
   "volta": {
     "node": "24.24.0"
