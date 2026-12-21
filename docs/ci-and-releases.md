@@ -144,14 +144,14 @@ or Orca release can break them without a change here. A failure opens, or commen
 [release-please](https://github.com/googleapis/release-please) keeps one release pull request,
 `chore: release main`, for the whole suite. Every package keeps its own version, changelog and tag:
 
-| Component path                   | Component (tag `<component>-v<version>`) | Publishes                              |
-| -------------------------------- | ---------------------------------------- | -------------------------------------- |
-| `packages/api`, `packages/shell` | `modeler-api`, `modeler-shell`           | npm                                    |
-| `packages/operations`            | `modeler-operations`                     | npm                                    |
-| `modelers/<m>/packages/<p>`      | `<m>-<p>`, e.g. `wardley-renderer`       | npm                                    |
-| `modelers/<m>/apps/vscode`       | `<m>-vscode`                             | VS Code Marketplace, Open VSX          |
-| `modelers/<m>/apps/webapp`       | `<m>-webapp`                             | nothing (Netlify deploys `main`)       |
-| `modelers/team-topologies`       | `team-topologies`                        | its two npm packages and its extension |
+| Component path                                          | Component (tag `<component>-v<version>`)             | Publishes                              |
+| ------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------- |
+| `packages/api`, `packages/shell`, `packages/diagram-js` | `modeler-api`, `modeler-shell`, `modeler-diagram-js` | npm                                    |
+| `packages/operations`                                   | `modeler-operations`                                 | npm                                    |
+| `modelers/<m>/packages/<p>`                             | `<m>-<p>`, e.g. `wardley-renderer`                   | npm                                    |
+| `modelers/<m>/apps/vscode`                              | `<m>-vscode`                                         | VS Code Marketplace, Open VSX          |
+| `modelers/<m>/apps/webapp`                              | `<m>-webapp`                                         | nothing (Netlify deploys `main`)       |
+| `modelers/team-topologies`                              | `team-topologies`                                    | its two npm packages and its extension |
 
 for `<m>` in event-storming, context-maps, value-chain and c4; Wardley Maps lives in
 `modelers/wardley-maps` and keeps its released components `wardley-<p>`, `wardley-vscode` and
