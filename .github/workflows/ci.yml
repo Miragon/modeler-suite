@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Scans every package.json below the root: the shared packages, all workspaces of every
       # modeler and the modeler-kit template.
-      - uses: miragon/pin-npm-dependencies@3f7f02fa2454cdd2cdb65df19b081c0d77d301a5 # v1.2.2
+      - uses: miragon/pin-npm-dependencies@d2acf74caf2f8e536d79267adb75e1d0b6a3d8ce # v1.2.3
       # The browser jobs run in the image of the root's playwright pin, which carries the browsers
       # of that version only.
       - name: Check that every Playwright pin agrees with the root's
@@ -428,7 +428,7 @@ jobs:
         env:
           INSTANCE: ${{ runner.temp }}/capability-map-modeler
       - id: orca
-        uses: Miragon/orca-plugin-kit/actions/setup-orca@342bd3cace64773b2502531cd8e12c08baac61a2 # v2.1.0
+        uses: Miragon/orca-plugin-kit/actions/setup-orca@896001f2640388831ee0e22d3ff79ae147725754 # v4.0.0
         with:
           channel: ${{ matrix.orca }}
           plugin-manifest: ${{ steps.instance.outputs.directory }}/apps/orca/orca-plugin.json
@@ -457,7 +457,7 @@ jobs:
           # The full history: VitePress reads "last updated" from git.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
