@@ -12,14 +12,16 @@ notation. This package holds what all of them share and knows no notation itself
 
 - **`.`** runs anywhere: it imports no Node builtin and no DOM library. It holds the engine
   contract (`ModelEngine`, `EngineOutput`, `EngineRefusal`, `isEngineRefusal`), the catalog text
-  and the dropped-fields count, op parsing (`parseOps`), addresses, the geometry (`RectIndex`,
-  `overlaps`), the routes of diagram-js (`connectRectangles`, `croppedWaypoints`), ids, the
+  and the dropped-fields count, op parsing (`parseOps` with an engine's `OpGrammar`), addresses,
+  the geometry (`Rectangle`, `RectIndex`), the routes of diagram-js (`RectanglesRoute`,
+  `croppedWaypoints`), ids, the
   canonical form, report words, and the reading kit: a model graph, a derived view, a finding and
   an outline.
 - **`./conformance`** runs in Node only, since it asserts with `node:assert`. It holds the engine
   checks `CONFORMANCE` (K1 to K11, K13 to K15, K17 and K18; K12 and K16 are a host's), their
   binding (`KitSubject`, `KitReading`, `KitHost`, `directHost`), the helpers every engine's tests
-  share (`engineRun`, `refused`, `kitTimed`, `KIT_WORDS`) and the toy engine (`toy`, `toySubject`,
+  share (`KitRun` over a subject, `DirectEngineRun`, `refused`, `kitTimed`, `KIT_WORDS`) and the
+  toy engine (`toy`, `toySubject`,
   `TOY_READING`).
 
 `./conformance` names Node's types (`NodeJS.Platform`): a TypeScript project that imports it needs
@@ -77,16 +79,22 @@ A new check comes with a saboteur: a toy with one bug that fails exactly that ch
 
 ## Moved as measured
 
-The files under `src/core`, `src/kit`, `src/reading` and `src/conformance`, and the tests
-`test/kit-*.ts` with their fixture, are copied from designIQ (Miragon/design-iq) at commit
-`88f47b93b144cd29984d5dc900b98ecd3f9ac708`, without its history: `src/core` and `src/kit` from
-`packages/model-engines/src`, `src/reading` from `packages/notations/reading/kit`, and
-`src/conformance` and the tests from `packages/model-engines/test`. Their comments still cite
+The files under `src/core`, `src/kit`, `src/reading` and `src/conformance` (but the folders'
+`index.ts`), and the tests `test/kit-*.ts` and `test/geometry.test.ts` (designIQ's
+`kit-geometry.test.ts`, named after the file it tests) with their fixture, are copied from designIQ
+(Miragon/design-iq) at commit `583acfd477e32001989bf952be3c046252844aca` (Miragon/design-iq#626), without its history:
+`src/core` and `src/kit` from `packages/model-engines/src`, `src/reading` from
+`packages/notations/reading/kit`, and `src/conformance` and the tests from
+`packages/model-engines/test`. The first copy was of `88f47b9`; designIQ then reworked the files
+to the suite's architecture rules (every function has an owner, the size limits, no group of free
+functions on one type), and the suite copied them again with the same recipe. Their comments still
+cite
 designIQ's paths and notes. The kit's checks were measured in designIQ against its engines, so
 until each notation's operations package has replaced designIQ's engine, a line of a moved file
 changes only for one of the reasons of
 [the rule of the board's port](../../modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured):
-here the new layout with its `.js` specifiers (reason 1) and the suite's tooling, which formats
+here the new layout with its `.js` specifiers, an import of another folder naming that folder's
+`index.ts` (reason 1), and the suite's tooling, which formats
 with Prettier and runs the tests in Vitest (reason 7). Any other change is a fix the owner decides
 on, with a test that fails without it (reason 5).
 

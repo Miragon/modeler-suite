@@ -21,7 +21,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "vitest";
 
-import { overlaps, type Rect, RectIndex } from "../src/kit/geometry.js";
+import { type Rect, Rectangle, RectIndex } from "../src/kit/geometry.js";
 import { KIT_BOUND_MS, kitBoundOn, kitTimed, kitTook } from "../src/conformance/engine-level.js";
 
 const PACKAGE = join(import.meta.dirname, "..");
@@ -164,7 +164,7 @@ class FlatRectIndex<T> {
   first(rect: Rect, margin = 0): { rect: Rect; value: T } | undefined {
     let best = Number.POSITIVE_INFINITY;
     this.#candidates(rect, margin, (i) => {
-      if (i < best && overlaps(rect, this.#items[i]!.rect, margin)) best = i;
+      if (i < best && new Rectangle(rect).overlaps(this.#items[i]!.rect, margin)) best = i;
     });
     return Number.isFinite(best) ? this.#items[best] : undefined;
   }
@@ -172,7 +172,7 @@ class FlatRectIndex<T> {
   all(rect: Rect, margin = 0): { rect: Rect; value: T }[] {
     const found = new Set<number>();
     this.#candidates(rect, margin, (i) => {
-      if (!found.has(i) && overlaps(rect, this.#items[i]!.rect, margin)) found.add(i);
+      if (!found.has(i) && new Rectangle(rect).overlaps(this.#items[i]!.rect, margin)) found.add(i);
     });
     return [...found].sort((a, b) => a - b).map((i) => this.#items[i]!);
   }
@@ -293,7 +293,7 @@ test("RectIndex grows a query by its margin in every grid: boxes past a coarse c
   ];
   for (const [what, box, query] of cases) {
     assert.ok(
-      overlaps(query, box, MARGIN) && !overlaps(query, box),
+      new Rectangle(query).overlaps(box, MARGIN) && !new Rectangle(query).overlaps(box),
       `${what}: closer than the margin, apart without`,
     );
     const flat = new FlatRectIndex<string>();

@@ -1,4 +1,4 @@
-// A consumer of the built package, run by built.test.ts in a Node process of its own: Node's loader
+// A consumer of the built package, run by built.sync.test.ts in a Node process of its own: Node's loader
 // resolves both entries through the package's exports (a self-reference, as a dependent resolves
 // them from node_modules) and loads dist/ with path-intersection from node_modules. It prints what
 // it measured as one JSON line on stdout.
@@ -37,9 +37,10 @@ try {
 }
 
 const toy = subject(conformance.toy());
-const refusal = await conformance
-  .engineRun(toy.engine, conformance.contextOf(toy))
-  .refusal(conference, [{ op: "no-such-op" }]);
+const refusal = await new conformance.DirectEngineRun(
+  toy.engine,
+  new conformance.KitRun(toy).context(),
+).refusal(conference, [{ op: "no-such-op" }]);
 
 process.stdout.write(
   `${JSON.stringify({
