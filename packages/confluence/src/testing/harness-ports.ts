@@ -35,14 +35,16 @@ export class HarnessPorts {
     if (inModal) document.documentElement.dataset["macroMode"] = "fullscreen";
     this.fullScreen = (flush) => ({
       active: inModal,
-      toggle: async () => {
-        if (inModal) await flush();
-        window.parent.postMessage(
-          { type: inModal ? "harness-close-modal" : "harness-open-modal" },
-          "*",
-        );
-      },
+      toggle: () => void HarnessPorts.#toggleModal(inModal, flush),
     });
+  }
+
+  static async #toggleModal(inModal: boolean, flush: () => Promise<void>): Promise<void> {
+    if (inModal) await flush();
+    window.parent.postMessage(
+      { type: inModal ? "harness-close-modal" : "harness-open-modal" },
+      "*",
+    );
   }
 
   static fromLocation(): HarnessPorts {

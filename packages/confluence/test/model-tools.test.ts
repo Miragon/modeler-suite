@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { ConfluenceClient } from "../src/confluence/index.js";
-import { ContentType, ModelOutline, type ConfluenceNotation } from "../src/core/index.js";
+import { ContentType } from "../src/core/index.js";
 import { ModelTools } from "../src/server/index.js";
+import { testNotation } from "./notation.js";
 
 const content = (id: string, type: string, title: string) => ({
   id,
@@ -42,13 +43,7 @@ function confluence() {
   return { client, asked };
 }
 
-const notation = {
-  moduleKey: "board",
-  name: "Board",
-  fileSuffix: ".board",
-  findings: () => [],
-  outline: () => new ModelOutline([]),
-} as unknown as ConfluenceNotation;
+const notation = testNotation();
 
 const tools = (client: ConfluenceClient) =>
   new ModelTools({
