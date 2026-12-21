@@ -28,10 +28,6 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: "@miragon/wardley-renderer/themes",
-        replacement: fromRepository("packages/renderer/src/appearance/index.ts"),
-      },
-      {
         find: "@miragon/wardley-renderer",
         replacement: fromRepository("packages/renderer/src/index.ts"),
       },
@@ -39,11 +35,11 @@ export default defineConfig({
         find: "@miragon/wardley-schema-model",
         replacement: fromRepository("packages/schema-model/src/index.ts"),
       },
-      { find: "@miragon/wardley-dsl", replacement: fromRepository("packages/dsl/src/index.ts") },
       {
-        find: "@miragon/wardley-transforms",
-        replacement: fromRepository("packages/transforms/src/index.ts"),
+        find: "@miragon/wardley-dsl/notation",
+        replacement: fromRepository("packages/dsl/src/notation/index.ts"),
       },
+      { find: "@miragon/wardley-dsl", replacement: fromRepository("packages/dsl/src/index.ts") },
     ],
   },
   server: {

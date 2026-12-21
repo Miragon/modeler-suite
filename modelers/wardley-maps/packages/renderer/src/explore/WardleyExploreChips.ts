@@ -3,14 +3,15 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type Overlays from "diagram-js/lib/features/overlays/Overlays";
 import type { Element } from "diagram-js/lib/model/Types";
 import { focusCanvasWithoutRing, isKeyOnHiddenTarget } from "../a11y/index.js";
-import { chromeIcon, type LucideIconName } from "../draw/lucide.js";
-import type { WardleyShape } from "../model/di-types.js";
+import { CHROME_ICONS, type LucideIconName } from "../draw/index.js";
+import type { WardleyShape } from "../model/index.js";
 import type { ExploreDirection } from "./explore-graph.js";
-import { EXPLORE_CHROME_PRIORITY, isKeyboardClick, nameOf } from "./explore-chrome.js";
+import { isKeyboardClick } from "@miragon/modeler-diagram-js";
+import { EXPLORE_CHROME_PRIORITY } from "./explore-chrome.js";
 import { EXPLORE_CHANGED, EXPLORE_OVERLAY_TYPE } from "./WardleyExplore.js";
 import type WardleyExplore from "./WardleyExplore.js";
 
-export const EXPLORE_CHIP_CLASS = "wardley-explore-chip";
+const EXPLORE_CHIP_CLASS = "wardley-explore-chip";
 
 interface ChipSpec {
   readonly direction: ExploreDirection;
@@ -82,9 +83,9 @@ export default class WardleyExploreChips {
     button.tabIndex = -1;
     button.setAttribute(
       "aria-label",
-      `Show ${count} ${count === 1 ? chip.one : chip.many} of ${nameOf(node)}`,
+      `Show ${count} ${count === 1 ? chip.one : chip.many} of ${WardleyExploreChips.#nameOf(node)}`,
     );
-    button.innerHTML = `${chromeIcon(chip.icon)}<span>${count}</span>`;
+    button.innerHTML = `${CHROME_ICONS[chip.icon]}<span>${count}</span>`;
     // As on the context pad: the press is the chip's, not the start of a pan or a lasso.
     button.addEventListener("mousedown", (event) => event.stopPropagation());
     button.addEventListener("click", (event) => this.reveal(event, node.id, chip.direction));
@@ -109,5 +110,10 @@ export default class WardleyExploreChips {
         .getContainer()
         .querySelectorAll<HTMLElement>(`.${EXPLORE_CHIP_CLASS}[data-direction="${direction}"]`),
     ].find((chip) => chip.dataset["elementId"] === nodeId);
+  }
+
+  /** A component's name on one line, as a label of the chrome reads it. */
+  static #nameOf(shape: WardleyShape): string {
+    return shape.wardleyLabel.replace(/\s+/g, " ").trim();
   }
 }

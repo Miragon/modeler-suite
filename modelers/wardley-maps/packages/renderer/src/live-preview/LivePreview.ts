@@ -1,8 +1,8 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { MapConfig, WardleyMap } from "@miragon/wardley-schema-model";
-import type WardleyExporter from "../io/WardleyExporter.js";
-import type { CommittedShapeFields } from "../io/WardleyExporter.js";
-import type { WardleyShape } from "../model/di-types.js";
+import type { WardleyExporter } from "../io/index.js";
+import type { CommittedShapeFields } from "../io/index.js";
+import type { WardleyShape } from "../model/index.js";
 
 /** The config fields a live preview changes: the plot size, the X-axis stage labels. */
 export type PreviewedField = "size" | "evolutionLabels";
@@ -11,11 +11,11 @@ export type PreviewedField = "size" | "evolutionLabels";
  * Fired before a command changes the document: `preExecute` for a command, `execute` for a redo
  * (which skips `preExecute`), `revert` for an undo.
  */
-export const COMMAND_START_EVENTS = [
+export const COMMAND_START_EVENTS: readonly string[] = Object.freeze([
   "commandStack.preExecute",
   "commandStack.execute",
   "commandStack.revert",
-];
+]);
 
 /** Ahead of the other listeners of these events; the command's handler runs after all of them. */
 export const PUT_BACK_PRIORITY = 10_000;

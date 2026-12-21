@@ -12,16 +12,10 @@ import {
   remove as svgRemove,
 } from "tiny-svg";
 import { translate } from "diagram-js/lib/util/SvgTransformUtil";
-import { isComponent, isPipeline, type WardleyShape } from "../model/di-types.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
-import {
-  anchorComponentOf,
-  centerOf,
-  membersOf,
-  pipelineAnchoredBy,
-  pipelineAt,
-  pipelineFollowers,
-} from "./pipelineMembership.js";
+import { SET_PROPERTIES_COMMAND, type PropertyChange } from "@miragon/modeler-diagram-js";
+import { isComponent, isPipeline, type WardleyShape } from "../model/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
+import { PipelineMembership } from "./pipelineMembership.js";
 
 /** After diagram-js Move collected the selection (1500), before the preview is drawn (499). */
 const COLLECT_FOLLOWERS_PRIORITY = 1400;
@@ -44,9 +38,8 @@ interface MoveContext {
   pipelineDropTarget?: WardleyShape;
 }
 
-interface RenameContext {
-  element: WardleyShape;
-  properties: Record<string, unknown>;
+interface RenameContext extends PropertyChange {
+  readonly element: WardleyShape;
   renamedCounterpart?: WardleyShape;
 }
 
@@ -82,24 +75,22 @@ export default class PipelineGroupBehavior extends CommandInterceptor {
 
     // A pipeline and its anchor component are one OWM pair, linked by their shared name: renaming
     // one renames the other in the same undo step, or the box silently stops following.
-    this.preExecute("element.updateProperties", (event: { context: RenameContext }) => {
+    this.preExecute(SET_PROPERTIES_COMMAND, (event: { context: RenameContext }) => {
       const { context } = event;
       const element = context.element;
       const label = context.properties["wardleyLabel"];
       if (typeof label !== "string" || label === element.wardleyLabel) return;
       const counterpart = isPipeline(element)
-        ? anchorComponentOf(this.elementRegistry, element)
-        : pipelineAnchoredBy(this.elementRegistry, element);
+        ? this.pipelines.anchorComponentOf(element)
+        : this.pipelines.pipelineAnchoredBy(element);
       if (counterpart) context.renamedCounterpart = counterpart;
     });
-    this.postExecute("element.updateProperties", (event: { context: RenameContext }) => {
+    this.postExecute(SET_PROPERTIES_COMMAND, (event: { context: RenameContext }) => {
       const { context } = event;
       const counterpart = context.renamedCounterpart;
       const label = context.properties["wardleyLabel"];
       if (!counterpart || typeof label !== "string" || counterpart.wardleyLabel === label) return;
-      injector.get<WardleyModeling>("wardleyModeling").updateProperties(counterpart, {
-        wardleyLabel: label,
-      });
+      injector.get<WardleyModeling>("wardleyModeling").updateLabel(counterpart, label);
     });
 
     eventBus.on("shape.move.start", COLLECT_FOLLOWERS_PRIORITY, (event: MoveEvent) => {
@@ -116,7 +107,7 @@ export default class PipelineGroupBehavior extends CommandInterceptor {
         if (!closure) return;
         for (const shape of Object.values(closure.allShapes)) {
           if (!isPipeline(shape)) continue;
-          for (const follower of pipelineFollowers(this.elementRegistry, shape)) {
+          for (const follower of this.pipelines.followersOf(shape)) {
             if (!closure.allShapes[follower.id])
               closure.add(follower, !!closure.topLevel[shape.id]);
           }
@@ -158,11 +149,16 @@ export default class PipelineGroupBehavior extends CommandInterceptor {
     });
   }
 
+  /** The pipelines and their members, as the element registry holds them now. */
+  private get pipelines(): PipelineMembership {
+    return new PipelineMembership(this.elementRegistry);
+  }
+
   private withFollowers(shapes: unknown[]): unknown[] {
     const all = new Set<unknown>(shapes);
     for (const shape of shapes) {
       if (!isPipeline(shape)) continue;
-      for (const follower of pipelineFollowers(this.elementRegistry, shape)) all.add(follower);
+      for (const follower of this.pipelines.followersOf(shape)) all.add(follower);
     }
     return [...all];
   }
@@ -173,11 +169,11 @@ export default class PipelineGroupBehavior extends CommandInterceptor {
     const carried: WardleyShape[] = [];
     for (const shape of shapes) {
       if (!isComponent(shape)) continue;
-      const pipeline = pipelineAnchoredBy(this.elementRegistry, shape);
+      const pipeline = this.pipelines.pipelineAnchoredBy(shape);
       if (!pipeline || dragged.has(pipeline)) continue;
       carried.push(
         pipeline,
-        ...membersOf(this.elementRegistry, pipeline).filter((member) => !dragged.has(member)),
+        ...this.pipelines.membersOf(pipeline).filter((member) => !dragged.has(member)),
       );
     }
     return carried;
@@ -185,10 +181,9 @@ export default class PipelineGroupBehavior extends CommandInterceptor {
 
   private dropTargetFor(context: MoveContext, dx: number, dy: number): WardleyShape | undefined {
     const shape = context.shape;
-    if (!isComponent(shape) || pipelineAnchoredBy(this.elementRegistry, shape)) return undefined;
-    const center = centerOf(shape);
-    return pipelineAt(
-      this.elementRegistry,
+    if (!isComponent(shape) || this.pipelines.pipelineAnchoredBy(shape)) return undefined;
+    const center = PipelineMembership.centerOf(shape);
+    return this.pipelines.pipelineAt(
       shape,
       { x: center.x + dx, y: center.y + dy },
       new Set(context.shapes ?? []),

@@ -7,32 +7,24 @@ import type Overlays from "diagram-js/lib/features/overlays/Overlays";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
-import { readBackIds } from "@miragon/wardley-dsl";
-import type WardleyExporter from "../io/WardleyExporter.js";
-import type WardleyReadOnly from "../read-only/WardleyReadOnly.js";
-import { anchorComponentOf, pipelineAnchoredBy } from "../pipeline/index.js";
-import { EXPLORE_MARKERS } from "../draw/styles.js";
+import type { WardleyExporter } from "../io/index.js";
+import type { WardleyReadOnly } from "../read-only/index.js";
+import { EXPLORE_MARKERS } from "../draw/index.js";
 import {
   isWardleyConnection,
   isWardleyShape,
-  type WardleyConnection,
   type WardleyShape,
   type WardleyShapeType,
-} from "../model/di-types.js";
+} from "../model/index.js";
+import { ExploreGraphWalk, type ExploreDirection } from "./explore-graph.js";
 import {
-  chainOf,
-  hiddenChainCount,
-  hiddenNeighbourCount,
-  neighboursOf,
-  nodeIds,
-  visibleElementIds,
-  visibleNodeIds,
-  type ExploreDirection,
-  type ExploreGraph,
-  type ExploreGraphElement,
-  type ExploreGraphElementKind,
-  type ExploreGraphLink,
-} from "./explore-graph.js";
+  CanvasGraphReader,
+  EMPTY_GRAPH,
+  type CanvasGraph,
+  type ExploredElement,
+  type GraphKind,
+} from "./canvas-graph.js";
+import { ExploreViewport } from "./ExploreViewport.js";
 
 /**
  * Fired with an `ExploreChangedEvent` after every change of explore mode, once the canvas shows
@@ -88,62 +80,10 @@ const SELECTION_FILTER_PRIORITY = 250;
 /** Ahead of diagram-js's tool manager, which arms the lasso on the same event. */
 const LASSO_VETO_PRIORITY = 2000;
 
-/** Screen px a revealed component keeps from the canvas edges. */
-const VIEW_MARGIN = 24;
-/** Screen px a revealed component keeps below the hint. */
-const HINT_GAP = 8;
-/** Below the palette row and an unmeasured hint: the hint's top, its height and the gap. */
-const VIEW_TOP_WITHOUT_HINT = 64 + 28 + HINT_GAP;
-/** Screen px a chip takes above or below its component: its height and its gap. */
-const CHIP_ALLOWANCE = 24 + 4;
-
-const LINK_ID_PREFIX = "link:";
-
-const COMMENTARY_TYPES: ReadonlySet<WardleyShapeType> = new Set([
-  "note",
-  "annotation",
-  "accelerator",
-  "attitude",
-  "drawing",
-]);
-
-type GraphKind = ExploreGraphElementKind | "link";
-type ExploredElement = WardleyShape | WardleyConnection;
-
-/**
- * The graph of the canvas, keyed by document ids: the ids an element keeps across a re-import,
- * also when it was created on the canvas (`shape_3`) since the text was last read.
- */
-interface CanvasGraph {
-  readonly graph: ExploreGraph;
-  readonly nodes: ReadonlySet<string>;
-  readonly kindById: ReadonlyMap<string, GraphKind>;
-  readonly idByElement: ReadonlyMap<unknown, string>;
-  readonly elementById: ReadonlyMap<string, ExploredElement>;
-  /** Commentary and the links to it, which the pick phase leaves out. */
-  readonly commentary: ReadonlySet<string>;
-}
-
-const EMPTY_GRAPH: CanvasGraph = {
-  graph: { elements: [], links: [] },
-  nodes: new Set(),
-  kindById: new Map(),
-  idByElement: new Map(),
-  elementById: new Map(),
-  commentary: new Set(),
-};
-
 /** The draw tool, as far as explore mode ends it. */
 interface DrawToolLine {
   holdsLine(): boolean;
   finish(): void;
-}
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 }
 
 /**
@@ -183,7 +123,10 @@ export default class WardleyExplore {
    */
   private readonly hint: HTMLElement;
   private readonly outline: Outline | null;
+  private readonly graphReader: CanvasGraphReader;
+  private readonly viewport: ExploreViewport;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -200,6 +143,8 @@ export default class WardleyExplore {
     this.hint.setAttribute("role", "status");
     this.hint.setAttribute("aria-live", "polite");
     canvas.getContainer().append(this.hint);
+    this.graphReader = new CanvasGraphReader(elementRegistry, exporter);
+    this.viewport = new ExploreViewport(canvas, elementRegistry, this.hint);
     eventBus.on("element.click", PICK_PRIORITY, (event: { element?: unknown }) =>
       this.pick(event.element),
     );
@@ -225,6 +170,11 @@ export default class WardleyExplore {
     });
   }
 
+  /** The graph of the map as explore mode read it last. */
+  private get graphWalk(): ExploreGraphWalk {
+    return new ExploreGraphWalk(this.canvasGraph.graph);
+  }
+
   isActive(): boolean {
     return this.active;
   }
@@ -242,13 +192,13 @@ export default class WardleyExplore {
     if (this.active) return;
     this.saveHeldLine();
     this.readOnly.setExploreLock(true);
-    this.canvasGraph = this.readCanvasGraph();
+    this.canvasGraph = this.graphReader.read();
     this.active = true;
     const start = startNodeId === undefined ? this.selectedNodeId() : this.nodeIdOf(startNodeId);
     this.history.length = 0;
     this.lastRevealed = new Set();
     this.visible = new Set(start === undefined ? [] : [start]);
-    this.shownNodes = visibleNodeIds(this.canvasGraph.graph, this.visible);
+    this.shownNodes = this.graphWalk.visibleNodeIds(this.visible);
     this.render();
     if (start === undefined) this.dropHiddenFromSelection();
     else this.selectNode(start);
@@ -280,12 +230,12 @@ export default class WardleyExplore {
 
   /** Reveals what a shown component needs (`"dependencies"`) or what needs it, one level deep. */
   revealNeighbours(nodeId: string, direction: ExploreDirection): void {
-    this.revealFrom(nodeId, (id) => neighboursOf(this.canvasGraph.graph, id, direction));
+    this.revealFrom(nodeId, (id) => this.graphWalk.neighboursOf(id, direction));
   }
 
   /** Reveals the whole chain from a shown component in `direction`. */
   revealChain(nodeId: string, direction: ExploreDirection): void {
-    this.revealFrom(nodeId, (id) => chainOf(this.canvasGraph.graph, id, direction));
+    this.revealFrom(nodeId, (id) => this.graphWalk.chainOf(id, direction));
   }
 
   /**
@@ -294,7 +244,7 @@ export default class WardleyExplore {
    */
   hide(nodeId: string): void {
     const id = this.hideableId(nodeId);
-    if (id !== undefined) this.change(without(this.visible, id), { record: true });
+    if (id !== undefined) this.change(WardleyExplore.#without(this.visible, id), { record: true });
   }
 
   /**
@@ -308,8 +258,8 @@ export default class WardleyExplore {
   private hideableId(nodeId: string): string | undefined {
     const id = this.active ? this.nodeIdOf(nodeId) : undefined;
     if (id === undefined || !this.visible.has(id)) return undefined;
-    const shownWithout = visibleNodeIds(this.canvasGraph.graph, without(this.visible, id));
-    return sameMembers(shownWithout, this.shownNodes) ? undefined : id;
+    const shownWithout = this.graphWalk.visibleNodeIds(WardleyExplore.#without(this.visible, id));
+    return WardleyExplore.#sameMembers(shownWithout, this.shownNodes) ? undefined : id;
   }
 
   showAll(): void {
@@ -375,8 +325,9 @@ export default class WardleyExplore {
   hiddenCount(nodeId: string, direction: ExploreDirection, chain = false): number {
     const id = this.active ? this.nodeIdOf(nodeId) : undefined;
     if (id === undefined) return 0;
-    const count = chain ? hiddenChainCount : hiddenNeighbourCount;
-    return count(this.canvasGraph.graph, this.visible, id, direction);
+    return chain
+      ? this.graphWalk.hiddenChainCount(this.visible, id, direction)
+      : this.graphWalk.hiddenNeighbourCount(this.visible, id, direction);
   }
 
   /** The name of an element, as its label shows it; undefined for an unknown id. */
@@ -387,7 +338,7 @@ export default class WardleyExplore {
 
   /** Every component of the value chain, sorted by name. */
   nodes(): ExploreNode[] {
-    const { nodes, elementById } = this.active ? this.canvasGraph : this.readCanvasGraph();
+    const { nodes, elementById } = this.active ? this.canvasGraph : this.graphReader.read();
     return [...nodes]
       .map((id) => elementById.get(id))
       .filter(isWardleyShape)
@@ -458,8 +409,8 @@ export default class WardleyExplore {
 
   /** A step: steps that show what already shows change nothing and leave no history. */
   private change(next: ReadonlySet<string>, options: { record: boolean; select?: string }): void {
-    const shown = visibleNodeIds(this.canvasGraph.graph, next);
-    const changed = !sameMembers(shown, this.shownNodes);
+    const shown = this.graphWalk.visibleNodeIds(next);
+    const changed = !WardleyExplore.#sameMembers(shown, this.shownNodes);
     if (changed) {
       if (options.record) this.history.push(new Set(this.visible));
       this.show(next);
@@ -472,10 +423,14 @@ export default class WardleyExplore {
   private show(next: ReadonlySet<string>): void {
     const before = this.shownNodes;
     this.visible = new Set([...next].filter((id) => this.canvasGraph.nodes.has(id)));
-    this.shownNodes = visibleNodeIds(this.canvasGraph.graph, this.visible);
+    this.shownNodes = this.graphWalk.visibleNodeIds(this.visible);
     this.lastRevealed = new Set([...this.shownNodes].filter((id) => !before.has(id)));
     this.render();
-    this.bringIntoView(this.lastRevealed);
+    this.viewport.bringIntoView(
+      [...this.lastRevealed]
+        .map((id) => this.canvasGraph.elementById.get(id))
+        .filter(isWardleyShape),
+    );
   }
 
   /**
@@ -483,10 +438,10 @@ export default class WardleyExplore {
    * are still there show again, anything new stays hidden.
    */
   private reapply({ keepRevealed }: { keepRevealed: boolean }): void {
-    this.canvasGraph = this.readCanvasGraph();
+    this.canvasGraph = this.graphReader.read();
     const { nodes } = this.canvasGraph;
     this.visible = new Set([...this.visible].filter((id) => nodes.has(id)));
-    this.shownNodes = visibleNodeIds(this.canvasGraph.graph, this.visible);
+    this.shownNodes = this.graphWalk.visibleNodeIds(this.visible);
     this.lastRevealed = keepRevealed
       ? new Set([...this.lastRevealed].filter((id) => this.shownNodes.has(id)))
       : new Set();
@@ -505,9 +460,7 @@ export default class WardleyExplore {
 
   private render(): void {
     const picking = this.shownNodes.size === 0;
-    const shown = picking
-      ? new Set<string>()
-      : visibleElementIds(this.canvasGraph.graph, this.visible);
+    const shown = picking ? new Set<string>() : this.graphWalk.visibleElementIds(this.visible);
     const hidden = new Set<unknown>();
     for (const [id, element] of this.canvasGraph.elementById) {
       const kind = this.canvasGraph.kindById.get(id);
@@ -627,191 +580,18 @@ export default class WardleyExplore {
     contextPad.open(selected.length === 1 ? selected[0]! : selected, true);
   }
 
-  /**
-   * Scrolls the revealed components into view below the palette row and the hint, with room for
-   * their chips above and below, zooming out when they do not fit, never in.
-   */
-  private bringIntoView(ids: ReadonlySet<string>): void {
-    const boxes = [...ids]
-      .map((id) => this.canvasGraph.elementById.get(id))
-      .filter(isWardleyShape)
-      .map((shape) => this.drawnBox(shape));
-    const target = unionOf(boxes);
-    const viewbox = this.canvas.viewbox();
-    const { outer, scale } = viewbox;
-    const top = this.freeTop();
-    const freeWidth = outer.width - 2 * VIEW_MARGIN;
-    const freeHeight = outer.height - top - VIEW_MARGIN - 2 * CHIP_ALLOWANCE;
-    if (!target || !(scale > 0) || !(freeWidth > 0) || !(freeHeight > 0)) return;
-    const zoom = Math.min(
-      scale,
-      target.width > 0 ? freeWidth / target.width : scale,
-      target.height > 0 ? freeHeight / target.height : scale,
-    );
-    const chip = CHIP_ALLOWANCE / zoom;
-    const width = outer.width / zoom;
-    const height = outer.height / zoom;
-    let x = zoom === scale ? viewbox.x : viewbox.x + viewbox.width / 2 - width / 2;
-    let y = zoom === scale ? viewbox.y : viewbox.y + viewbox.height / 2 - height / 2;
-    x += overflow(
-      target.x,
-      target.x + target.width,
-      x + VIEW_MARGIN / zoom,
-      x + width - VIEW_MARGIN / zoom,
-    );
-    y += overflow(
-      target.y - chip,
-      target.y + target.height + chip,
-      y + top / zoom,
-      y + height - VIEW_MARGIN / zoom,
-    );
-    if (zoom === scale && x === viewbox.x && y === viewbox.y) return;
-    this.canvas.viewbox({ x, y, width, height });
-  }
-
-  /**
-   * Screen px from the canvas top that the palette row and the hint below it cover, measured where
-   * the hint shows in the upper half of the canvas.
-   */
-  private freeTop(): number {
-    if (!this.hint.textContent) return VIEW_TOP_WITHOUT_HINT;
-    const hintBox = this.hint.getBoundingClientRect();
-    const canvasBox = this.canvas.getContainer().getBoundingClientRect();
-    const hintBottom = hintBox.bottom - canvasBox.top;
-    const measured = hintBox.height > 0 && hintBottom > 0 && hintBottom < canvasBox.height / 2;
-    return measured ? hintBottom + HINT_GAP : VIEW_TOP_WITHOUT_HINT;
-  }
-
-  /** The shape with its name, which runs beside it. */
-  private drawnBox(shape: WardleyShape): Box {
-    const bounds = { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
-    try {
-      const visual = this.elementRegistry
-        .getGraphics(shape as unknown as Element)
-        ?.querySelector<SVGGraphicsElement>(".djs-visual");
-      const drawn = visual?.getBBox();
-      if (!drawn || (drawn.width === 0 && drawn.height === 0)) return bounds;
-      return unionOf([
-        bounds,
-        { x: shape.x + drawn.x, y: shape.y + drawn.y, width: drawn.width, height: drawn.height },
-      ])!;
-    } catch {
-      return bounds;
-    }
-  }
-
-  private readCanvasGraph(): CanvasGraph {
-    const documentIds = this.readDocumentIds();
-    const documentIdOf = (canvasId: string) => documentIds.get(canvasId) ?? canvasId;
-    const elements: ExploreGraphElement[] = [];
-    const links: ExploreGraphLink[] = [];
-    const kindById = new Map<string, GraphKind>();
-    const idByElement = new Map<unknown, string>();
-    const elementById = new Map<string, ExploredElement>();
-    const remember = (element: ExploredElement, id: string, kind: GraphKind) => {
-      kindById.set(id, kind);
-      idByElement.set(element, id);
-      elementById.set(id, element);
-    };
-    for (const element of this.elementRegistry.getAll() as unknown[]) {
-      if (isWardleyShape(element)) {
-        const graphElement = this.graphElementOf(element, documentIdOf);
-        elements.push(graphElement);
-        remember(element, graphElement.id, graphElement.kind);
-      } else if (isWardleyConnection(element) && element.source && element.target) {
-        const link: ExploreGraphLink = {
-          id: `${LINK_ID_PREFIX}${element.id}`,
-          kind: element.wardleyType,
-          from: documentIdOf(element.source.id),
-          to: documentIdOf(element.target.id),
-        };
-        links.push(link);
-        remember(element, link.id, "link");
-      }
-    }
-    const graph = { elements, links };
-    const isCommentary = (id: string) => kindById.get(id) === "commentary";
-    const commentary = new Set([
-      ...elements.filter((element) => element.kind === "commentary").map(({ id }) => id),
-      ...links
-        .filter((link) => isCommentary(link.from) || isCommentary(link.to))
-        .map(({ id }) => id),
-    ]);
-    return {
-      graph,
-      nodes: new Set(nodeIds(graph)),
-      kindById,
-      idByElement,
-      elementById,
-      commentary,
-    };
-  }
-
-  private graphElementOf(
-    shape: WardleyShape,
-    documentIdOf: (canvasId: string) => string,
-  ): ExploreGraphElement {
-    const id = documentIdOf(shape.id);
-    switch (shape.wardleyType) {
-      case "anchor":
-      case "submap":
-        return { id, kind: "node" };
-      case "component": {
-        const anchored = pipelineAnchoredBy(this.elementRegistry, shape);
-        return {
-          id,
-          kind: "node",
-          pipelineId: shape.pipelineId === undefined ? undefined : documentIdOf(shape.pipelineId),
-          anchorOfPipeline: anchored === undefined ? undefined : documentIdOf(anchored.id),
-        };
-      }
-      case "pipeline":
-        return {
-          id,
-          kind: anchorComponentOf(this.elementRegistry, shape) ? "pipelineFrame" : "node",
-        };
-      default:
-        return { id, kind: COMMENTARY_TYPES.has(shape.wardleyType) ? "commentary" : "other" };
-    }
-  }
-
-  /** Document id by canvas id (identity where the map cannot be read). */
-  private readDocumentIds(): ReadonlyMap<string, string> {
-    try {
-      return readBackIds(this.exporter.export());
-    } catch {
-      return new Map();
-    }
-  }
-
   private outerContainer(): HTMLElement {
     const container = this.canvas.getContainer();
     return (container.closest(".wardley-container") as HTMLElement | null) ?? container;
   }
-}
 
-function sameMembers(first: ReadonlySet<string>, second: ReadonlySet<string>): boolean {
-  return first.size === second.size && [...first].every((id) => second.has(id));
-}
+  static #sameMembers(first: ReadonlySet<string>, second: ReadonlySet<string>): boolean {
+    return first.size === second.size && [...first].every((id) => second.has(id));
+  }
 
-function without(ids: ReadonlySet<string>, id: string): Set<string> {
-  const rest = new Set(ids);
-  rest.delete(id);
-  return rest;
-}
-
-function unionOf(boxes: readonly Box[]): Box | undefined {
-  if (boxes.length === 0) return undefined;
-  const left = Math.min(...boxes.map((box) => box.x));
-  const top = Math.min(...boxes.map((box) => box.y));
-  const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
-/** How far the range `[start, end]` reaches out of `[lowest, highest]`, signed. */
-function overflow(start: number, end: number, lowest: number, highest: number): number {
-  if (start < lowest) return start - lowest;
-  if (end > highest) return end - highest;
-  return 0;
+  static #without(ids: ReadonlySet<string>, id: string): Set<string> {
+    const rest = new Set(ids);
+    rest.delete(id);
+    return rest;
+  }
 }

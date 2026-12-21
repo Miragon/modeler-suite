@@ -9,6 +9,8 @@ import {
   type AnnotationElement,
   type AttitudeElement,
   type ComponentElement,
+  type Coordinate,
+  type DrawingElement,
   type LabelOffset,
   type MapConfig,
   type MapEdge,
@@ -19,16 +21,10 @@ import {
   type SubmapElement,
   type WardleyMap,
 } from "@miragon/wardley-schema-model";
-import { isWardleyConnection, isWardleyShape, type WardleyShape } from "../model/di-types.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
+import { isWardleyConnection, isWardleyShape, type WardleyShape } from "../model/index.js";
+import type { EvolutionGrid } from "../draw/index.js";
 import type WardleySourceOrder from "./WardleySourceOrder.js";
 import { ROOT_ID, type RootBusinessObject } from "./types.js";
-
-function compact<T extends Record<string, unknown>>(obj: T): T {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
-  return out as T;
-}
 
 /** A shape's evolve target and label offset as the document has them. */
 export interface CommittedShapeFields {
@@ -122,28 +118,13 @@ export default class WardleyExporter {
   ): MapElement | undefined {
     const position = { visibility: el.visibility, evolution: el.evolution };
     const bo = el.businessObject;
-    const { movement, labelOffset } = committed ?? el;
+    const { labelOffset } = committed ?? el;
 
     switch (el.wardleyType) {
       case "component":
-        return compact({
-          id: el.id,
-          elementType: "component",
-          label: el.wardleyLabel,
-          position,
-          // labelOffset is not editable (yet); without the fallback it would be lost on
-          // every export round trip.
-          labelOffset: labelOffset ?? (bo as ComponentElement | undefined)?.labelOffset,
-          decorators: el.decorators,
-          movement,
-          // Membership is geometry-derived runtime truth (set on import, cleared when the box
-          // moves away) — deliberately NO businessObject fallback.
-          pipelineId: el.pipelineId,
-          url: (bo as ComponentElement | undefined)?.url,
-          color: el.color,
-        }) as ComponentElement;
+        return WardleyExporter.#component(el, position, committed ?? el);
       case "anchor":
-        return compact({
+        return WardleyExporter.#compact({
           id: el.id,
           elementType: "anchor",
           label: el.wardleyLabel,
@@ -152,7 +133,7 @@ export default class WardleyExporter {
           color: el.color,
         }) as AnchorElement;
       case "note":
-        return compact({
+        return WardleyExporter.#compact({
           id: el.id,
           elementType: "note",
           label: el.wardleyLabel,
@@ -161,31 +142,9 @@ export default class WardleyExporter {
           color: el.color,
         }) as NoteElement;
       case "pipeline":
-        return {
-          id: el.id,
-          elementType: "pipeline",
-          label: el.wardleyLabel,
-          position,
-          evolutionStart: el.evolutionStart ?? 0,
-          evolutionEnd: el.evolutionEnd ?? 1,
-          childIds: (bo as PipelineElement | undefined)?.childIds ?? [],
-          ...(el.color ? { color: el.color } : {}),
-        };
+        return WardleyExporter.#pipeline(el, position);
       case "attitude":
-        return {
-          id: el.id,
-          elementType: "attitude",
-          kind: el.attitudeKind ?? "pioneers",
-          label: el.wardleyLabel,
-          position,
-          // corner2 is maintained by the EvolutionConstraintBehavior on move/resize/create.
-          corner2: el.corner2 ??
-            (bo as AttitudeElement | undefined)?.corner2 ?? {
-              visibility: Math.max(0, position.visibility - 0.1),
-              evolution: Math.min(1, position.evolution + 0.15),
-            },
-          ...(el.color ? { color: el.color } : {}),
-        };
+        return WardleyExporter.#attitude(el, position);
       case "accelerator":
         return {
           id: el.id,
@@ -195,23 +154,10 @@ export default class WardleyExporter {
           position,
           ...(el.color ? { color: el.color } : {}),
         };
-      case "annotation": {
-        // The marker shows positions[0]; additional positions (multi-point annotation) are
-        // preserved from the businessObject instead of collapsing to a single point on round trip.
-        const extraPositions = ((bo as AnnotationElement | undefined)?.positions ?? []).slice(1);
-        return {
-          id: el.id,
-          elementType: "annotation",
-          label: el.wardleyLabel,
-          position,
-          number: el.annotationNumber ?? 0,
-          positions: [position, ...extraPositions],
-          text: el.wardleyLabel,
-          ...(el.color ? { color: el.color } : {}),
-        };
-      }
+      case "annotation":
+        return WardleyExporter.#annotation(el, position);
       case "submap":
-        return compact({
+        return WardleyExporter.#compact({
           id: el.id,
           elementType: "submap",
           label: el.wardleyLabel,
@@ -219,28 +165,110 @@ export default class WardleyExporter {
           urlRef: (bo as SubmapElement | undefined)?.urlRef,
           color: el.color,
         }) as SubmapElement;
-      case "drawing": {
-        // Points are stored relative to the shape in px — convert back per point.
-        const points = (el.drawingPoints ?? []).map((p) =>
-          this.grid.fromCanvas({ x: el.x + p.x, y: el.y + p.y }),
-        );
-        if (points.length < 2) return undefined;
-        return {
-          id: el.id,
-          elementType: "drawing",
-          label: "",
-          position: points[0]!,
-          points,
-          ...(el.closed ? { closed: true } : {}),
-          ...(el.strokeStyle ? { strokeStyle: el.strokeStyle } : {}),
-          ...(el.color ? { color: el.color } : {}),
-        };
-      }
+      case "drawing":
+        return this.#drawing(el);
       default: {
         const exhaustive: never = el.wardleyType;
         void exhaustive;
         return bo ? ({ ...bo, position } as MapElement) : undefined;
       }
     }
+  }
+
+  static #component(
+    el: WardleyShape,
+    position: Coordinate,
+    { movement, labelOffset }: Partial<CommittedShapeFields>,
+  ): ComponentElement {
+    const bo = el.businessObject;
+    return WardleyExporter.#compact({
+      id: el.id,
+      elementType: "component",
+      label: el.wardleyLabel,
+      position,
+      // labelOffset is not editable (yet); without the fallback it would be lost on
+      // every export round trip.
+      labelOffset: labelOffset ?? (bo as ComponentElement | undefined)?.labelOffset,
+      decorators: el.decorators,
+      movement,
+      // Membership is geometry-derived runtime truth (set on import, cleared when the box
+      // moves away) — deliberately NO businessObject fallback.
+      pipelineId: el.pipelineId,
+      url: (bo as ComponentElement | undefined)?.url,
+      color: el.color,
+    }) as ComponentElement;
+  }
+
+  static #pipeline(el: WardleyShape, position: Coordinate): PipelineElement {
+    const bo = el.businessObject;
+    return {
+      id: el.id,
+      elementType: "pipeline",
+      label: el.wardleyLabel,
+      position,
+      evolutionStart: el.evolutionStart ?? 0,
+      evolutionEnd: el.evolutionEnd ?? 1,
+      childIds: (bo as PipelineElement | undefined)?.childIds ?? [],
+      ...(el.color ? { color: el.color } : {}),
+    };
+  }
+
+  static #attitude(el: WardleyShape, position: Coordinate): AttitudeElement {
+    const bo = el.businessObject;
+    return {
+      id: el.id,
+      elementType: "attitude",
+      kind: el.attitudeKind ?? "pioneers",
+      label: el.wardleyLabel,
+      position,
+      // corner2 is maintained by the EvolutionConstraintBehavior on move/resize/create.
+      corner2: el.corner2 ??
+        (bo as AttitudeElement | undefined)?.corner2 ?? {
+          visibility: Math.max(0, position.visibility - 0.1),
+          evolution: Math.min(1, position.evolution + 0.15),
+        },
+      ...(el.color ? { color: el.color } : {}),
+    };
+  }
+
+  static #annotation(el: WardleyShape, position: Coordinate): AnnotationElement {
+    const bo = el.businessObject;
+    // The marker shows positions[0]; additional positions (multi-point annotation) are
+    // preserved from the businessObject instead of collapsing to a single point on round trip.
+    const extraPositions = ((bo as AnnotationElement | undefined)?.positions ?? []).slice(1);
+    return {
+      id: el.id,
+      elementType: "annotation",
+      label: el.wardleyLabel,
+      position,
+      number: el.annotationNumber ?? 0,
+      positions: [position, ...extraPositions],
+      text: el.wardleyLabel,
+      ...(el.color ? { color: el.color } : {}),
+    };
+  }
+
+  #drawing(el: WardleyShape): DrawingElement | undefined {
+    // Points are stored relative to the shape in px — convert back per point.
+    const points = (el.drawingPoints ?? []).map((p) =>
+      this.grid.fromCanvas({ x: el.x + p.x, y: el.y + p.y }),
+    );
+    if (points.length < 2) return undefined;
+    return {
+      id: el.id,
+      elementType: "drawing",
+      label: "",
+      position: points[0]!,
+      points,
+      ...(el.closed ? { closed: true } : {}),
+      ...(el.strokeStyle ? { strokeStyle: el.strokeStyle } : {}),
+      ...(el.color ? { color: el.color } : {}),
+    };
+  }
+
+  static #compact<T extends Record<string, unknown>>(obj: T): T {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
+    return out as T;
   }
 }

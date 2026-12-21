@@ -40,6 +40,11 @@
     "online wardley maps"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/mapEditorOptions.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:wardley.mapEditor",
@@ -307,6 +312,6 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

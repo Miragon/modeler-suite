@@ -14,4 +14,3 @@ export const wardleyDrawToolModule: ModuleDeclaration = {
 
 export { default as WardleyDrawTool } from "./WardleyDrawTool.js";
 export { default as WardleyDrawingHandles } from "./WardleyDrawingHandles.js";
-export { default as WardleyDrawingHitProvider } from "./WardleyDrawingHitProvider.js";

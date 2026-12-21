@@ -1,8 +1,8 @@
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type { LabelOffset } from "@miragon/wardley-schema-model";
 import { ANCHOR_ICON_SIZE, COMPONENT_RADIUS } from "./styles.js";
-import { isPipeline, type WardleyShape } from "../model/di-types.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
+import { isPipeline, type WardleyShape } from "../model/index.js";
+import type EvolutionGrid from "./EvolutionGrid.js";
 
 /**
  * Where the renderer puts component, anchor and evolve-target labels. Shared by the renderer and the
@@ -13,47 +13,24 @@ import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
  * automatic placements below only apply while no offset is set, so imported OWM maps keep their look.
  */
 
-export const LABEL_GAP = 7;
+const LABEL_GAP = 7;
 /** Rough average advance of a 13px/500 label glyph; the renderer never measures text (jsdom). */
-export const LABEL_CHAR_WIDTH = 7.5;
+const LABEL_CHAR_WIDTH = 7.5;
 /** Keeps the default label clear of the inertia bar (drawn right next to the circle). */
-export const INERTIA_LABEL_SHIFT = 6;
-export const LABEL_BASELINE_SHIFT = -4;
+const INERTIA_LABEL_SHIFT = 6;
+const LABEL_BASELINE_SHIFT = -4;
 /** Second line (sourcing method) below a name label. */
 export const LABEL_METHOD_LINE_SHIFT = 15;
 /** Distance between the lines of a name that holds line breaks; the name editor follows it. */
 export const LABEL_LINE_HEIGHT = 16;
-export const LABEL_OFFSET_LIMIT = 200;
+const LABEL_OFFSET_LIMIT = 200;
 
-export type TextAnchor = "start" | "middle" | "end";
+type TextAnchor = "start" | "middle" | "end";
 
 export interface LabelPlacement {
   x: number;
   y: number;
   anchor: TextAnchor;
-}
-
-/** px from a component to its evolve target along the evolution axis (undefined without evolve). */
-export function movementDeltaX(
-  shape: WardleyShape,
-  grid: Pick<EvolutionGrid, "toCanvas">,
-): number | undefined {
-  const movement = shape.movement;
-  if (!movement) return undefined;
-  const here = grid.toCanvas({ visibility: shape.visibility, evolution: shape.evolution });
-  const there = grid.toCanvas({
-    visibility: shape.visibility,
-    evolution: movement.targetEvolution,
-  });
-  return there.x - here.x;
-}
-
-export function estimatedLabelWidth(text: string): number {
-  return Math.max(...nameLines(text).map((line) => line.length)) * LABEL_CHAR_WIDTH;
-}
-
-export function nameLines(text: string | undefined): string[] {
-  return (text ?? "").split("\n");
 }
 
 /**
@@ -64,126 +41,151 @@ export function nameLines(text: string | undefined): string[] {
  */
 export type LineGrowth = "centered" | "up" | "down";
 
-export function firstLineBaseline(slotY: number, lineCount: number, growth: LineGrowth): number {
-  const extra = (lineCount - 1) * LABEL_LINE_HEIGHT;
-  if (growth === "up") return slotY - extra;
-  if (growth === "down") return slotY;
-  return slotY - extra / 2;
-}
+/** Where the renderer and the label drag put the labels of one shape. */
+export class ShapeLabels {
+  constructor(private readonly shape: WardleyShape) {}
 
-export function lastLineBaseline(slotY: number, lineCount: number, growth: LineGrowth): number {
-  return firstLineBaseline(slotY, lineCount, growth) + (lineCount - 1) * LABEL_LINE_HEIGHT;
-}
-
-/**
- * How the lines of an element's own name grow, shared by the renderer and the name editor. A
- * pipeline's dashed top edge runs through the centre of its anchor component, whose name grows
- * upward as it does over an evolve arrow. The edge runs 11 px above the slot of a member's name:
- * upward, its lines would straddle the edge and run into the anchor component's name, so they grow
- * downward inside the box.
- */
-export function nameLineGrowth(
-  shape: WardleyShape,
-  elementRegistry: Pick<ElementRegistry, "find">,
-): LineGrowth {
-  switch (shape.wardleyType) {
-    case "anchor":
-    case "pipeline":
-      return "up";
-    case "component":
-      if (shape.pipelineId !== undefined) return "down";
-      return shape.movement || anchorsPipeline(shape, elementRegistry) ? "up" : "centered";
-    default:
-      return "centered";
+  /** px from a component to its evolve target along the evolution axis (undefined without evolve). */
+  movementDeltaX(grid: Pick<EvolutionGrid, "toCanvas">): number | undefined {
+    const { movement, visibility, evolution } = this.shape;
+    if (!movement) return undefined;
+    const here = grid.toCanvas({ visibility, evolution });
+    const there = grid.toCanvas({ visibility, evolution: movement.targetEvolution });
+    return there.x - here.x;
   }
-}
 
-function anchorsPipeline(
-  component: WardleyShape,
-  elementRegistry: Pick<ElementRegistry, "find">,
-): boolean {
-  const pipeline = elementRegistry.find(
-    (element) => isPipeline(element) && element.wardleyLabel === component.wardleyLabel,
-  );
-  return pipeline !== undefined;
-}
+  /**
+   * How the lines of the shape's own name grow, shared by the renderer and the name editor. A
+   * pipeline's dashed top edge runs through the centre of its anchor component, whose name grows
+   * upward as it does over an evolve arrow. The edge runs 11 px above the slot of a member's name:
+   * upward, its lines would straddle the edge and run into the anchor component's name, so they
+   * grow downward inside the box.
+   */
+  nameLineGrowth(elementRegistry: Pick<ElementRegistry, "find">): LineGrowth {
+    const shape = this.shape;
+    switch (shape.wardleyType) {
+      case "anchor":
+      case "pipeline":
+        return "up";
+      case "component":
+        if (shape.pipelineId !== undefined) return "down";
+        return shape.movement || ShapeLabels.#anchorsPipeline(shape, elementRegistry)
+          ? "up"
+          : "centered";
+      default:
+        return "centered";
+    }
+  }
 
-/** The canonical OWM slot of a component name — the origin of its `label [dx, dy]`. */
-export function componentLabelSlot(): { x: number; y: number } {
-  return { x: COMPONENT_RADIUS + LABEL_GAP, y: LABEL_BASELINE_SHIFT };
-}
+  /**
+   * @param movementDeltaX px from the component to its evolve target (undefined without an evolve).
+   */
+  componentPlacement(movementDeltaX: number | undefined): LabelPlacement {
+    const shape = this.shape;
+    const slot = ShapeLabels.componentLabelSlot();
+    if (shape.labelOffset) {
+      return {
+        x: slot.x + shape.labelOffset.dx,
+        y: slot.y + shape.labelOffset.dy,
+        anchor: "start",
+      };
+    }
+    if (movementDeltaX !== undefined && this.#isShortRightwardMovement(movementDeltaX)) {
+      return { x: -slot.x, y: slot.y, anchor: "end" };
+    }
+    const inertiaShift = shape.decorators?.inertia ? INERTIA_LABEL_SHIFT : 0;
+    return { x: slot.x + inertiaShift, y: slot.y, anchor: "start" };
+  }
 
-/**
- * A short rightward evolve would run the arrow, the target circle and the red target name into the
- * source name, so the source name moves to the left of its circle.
- */
-export function isShortRightwardMovement(shape: WardleyShape, movementDeltaX: number): boolean {
-  return (
-    movementDeltaX > 0 &&
-    movementDeltaX < estimatedLabelWidth(shape.wardleyLabel) + 2 * COMPONENT_RADIUS + 2 * LABEL_GAP
-  );
-}
-
-/**
- * @param movementDeltaX px from the component to its evolve target (undefined without an evolve).
- */
-export function componentLabelPlacement(
-  shape: WardleyShape,
-  movementDeltaX: number | undefined,
-): LabelPlacement {
-  const slot = componentLabelSlot();
-  if (shape.labelOffset) {
+  anchorPlacement(): LabelPlacement {
+    const slot = ShapeLabels.anchorLabelSlot();
     return {
-      x: slot.x + shape.labelOffset.dx,
-      y: slot.y + shape.labelOffset.dy,
-      anchor: "start",
+      x: slot.x + (this.shape.labelOffset?.dx ?? 0),
+      y: slot.y + (this.shape.labelOffset?.dy ?? 0),
+      anchor: "middle",
     };
   }
-  if (movementDeltaX !== undefined && isShortRightwardMovement(shape, movementDeltaX)) {
-    return { x: -slot.x, y: slot.y, anchor: "end" };
+
+  /**
+   * A short rightward evolve would run the arrow, the target circle and the red target name into
+   * the source name, so the source name moves to the left of its circle.
+   */
+  #isShortRightwardMovement(movementDeltaX: number): boolean {
+    return (
+      movementDeltaX > 0 &&
+      movementDeltaX <
+        ShapeLabels.#estimatedLabelWidth(this.shape.wardleyLabel) +
+          2 * COMPONENT_RADIUS +
+          2 * LABEL_GAP
+    );
   }
-  const inertiaShift = shape.decorators?.inertia ? INERTIA_LABEL_SHIFT : 0;
-  return { x: slot.x + inertiaShift, y: slot.y, anchor: "start" };
-}
 
-/** The canonical OWM slot of the evolve target name — the origin of the evolve's `label [dx, dy]`. */
-export function movementLabelSlot(movementDeltaX: number): { x: number; y: number } {
-  return { x: movementDeltaX + COMPONENT_RADIUS + LABEL_GAP, y: LABEL_BASELINE_SHIFT };
-}
-
-/** A leftward evolve puts the target name on the far side, away from the arrow. */
-export function movementLabelPlacement(
-  labelOffset: LabelOffset | undefined,
-  movementDeltaX: number,
-): LabelPlacement {
-  const slot = movementLabelSlot(movementDeltaX);
-  if (labelOffset) {
-    return { x: slot.x + labelOffset.dx, y: slot.y + labelOffset.dy, anchor: "start" };
+  static #estimatedLabelWidth(text: string): number {
+    return Math.max(...ShapeLabels.nameLines(text).map((line) => line.length)) * LABEL_CHAR_WIDTH;
   }
-  if (movementDeltaX < 0) {
-    return { x: movementDeltaX - COMPONENT_RADIUS - LABEL_GAP, y: slot.y, anchor: "end" };
+
+  static nameLines(text: string | undefined): string[] {
+    return (text ?? "").split("\n");
   }
-  return { x: slot.x, y: slot.y, anchor: "start" };
-}
 
-/** The canonical slot of an anchor name: centred above the person icon. */
-export function anchorLabelSlot(): { x: number; y: number } {
-  return { x: 0, y: -ANCHOR_ICON_SIZE / 2 + LABEL_BASELINE_SHIFT };
-}
+  static firstLineBaseline(slotY: number, lineCount: number, growth: LineGrowth): number {
+    const extra = (lineCount - 1) * LABEL_LINE_HEIGHT;
+    if (growth === "up") return slotY - extra;
+    if (growth === "down") return slotY;
+    return slotY - extra / 2;
+  }
 
-export function anchorLabelPlacement(shape: WardleyShape): LabelPlacement {
-  const slot = anchorLabelSlot();
-  return {
-    x: slot.x + (shape.labelOffset?.dx ?? 0),
-    y: slot.y + (shape.labelOffset?.dy ?? 0),
-    anchor: "middle",
-  };
-}
+  static lastLineBaseline(slotY: number, lineCount: number, growth: LineGrowth): number {
+    return (
+      ShapeLabels.firstLineBaseline(slotY, lineCount, growth) + (lineCount - 1) * LABEL_LINE_HEIGHT
+    );
+  }
 
-/** Integer px, clamped to ±LABEL_OFFSET_LIMIT; `undefined` when the label is back in its slot. */
-export function normalizeLabelOffset(dx: number, dy: number): LabelOffset | undefined {
-  const clamp = (value: number) =>
-    Math.max(-LABEL_OFFSET_LIMIT, Math.min(LABEL_OFFSET_LIMIT, Math.round(value)));
-  const offset = { dx: clamp(dx) || 0, dy: clamp(dy) || 0 };
-  return offset.dx === 0 && offset.dy === 0 ? undefined : offset;
+  static #anchorsPipeline(
+    component: WardleyShape,
+    elementRegistry: Pick<ElementRegistry, "find">,
+  ): boolean {
+    const pipeline = elementRegistry.find(
+      (element) => isPipeline(element) && element.wardleyLabel === component.wardleyLabel,
+    );
+    return pipeline !== undefined;
+  }
+
+  /** The canonical OWM slot of a component name — the origin of its `label [dx, dy]`. */
+  static componentLabelSlot(): { x: number; y: number } {
+    return { x: COMPONENT_RADIUS + LABEL_GAP, y: LABEL_BASELINE_SHIFT };
+  }
+
+  /** The canonical OWM slot of the evolve target name — the origin of the evolve's `label [dx, dy]`. */
+  static movementLabelSlot(movementDeltaX: number): { x: number; y: number } {
+    return { x: movementDeltaX + COMPONENT_RADIUS + LABEL_GAP, y: LABEL_BASELINE_SHIFT };
+  }
+
+  /** A leftward evolve puts the target name on the far side, away from the arrow. */
+  static movementLabelPlacement(
+    labelOffset: LabelOffset | undefined,
+    movementDeltaX: number,
+  ): LabelPlacement {
+    const slot = ShapeLabels.movementLabelSlot(movementDeltaX);
+    if (labelOffset) {
+      return { x: slot.x + labelOffset.dx, y: slot.y + labelOffset.dy, anchor: "start" };
+    }
+    if (movementDeltaX < 0) {
+      return { x: movementDeltaX - COMPONENT_RADIUS - LABEL_GAP, y: slot.y, anchor: "end" };
+    }
+    return { x: slot.x, y: slot.y, anchor: "start" };
+  }
+
+  /** The canonical slot of an anchor name: centred above the person icon. */
+  static anchorLabelSlot(): { x: number; y: number } {
+    return { x: 0, y: -ANCHOR_ICON_SIZE / 2 + LABEL_BASELINE_SHIFT };
+  }
+
+  /** Integer px, clamped to ±LABEL_OFFSET_LIMIT; `undefined` when the label is back in its slot. */
+  static normalizeLabelOffset(dx: number, dy: number): LabelOffset | undefined {
+    const clamp = (value: number) =>
+      Math.max(-LABEL_OFFSET_LIMIT, Math.min(LABEL_OFFSET_LIMIT, Math.round(value)));
+    const offset = { dx: clamp(dx) || 0, dy: clamp(dy) || 0 };
+    return offset.dx === 0 && offset.dy === 0 ? undefined : offset;
+  }
 }

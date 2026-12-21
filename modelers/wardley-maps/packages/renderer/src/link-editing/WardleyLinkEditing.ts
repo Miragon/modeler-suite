@@ -1,18 +1,18 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type { Injector } from "didi";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import type { ComponentElement, MapElement, SubmapElement } from "@miragon/wardley-schema-model";
-import type { WardleyShape } from "../model/di-types.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
+import type { ComponentElement, SubmapElement } from "@miragon/wardley-schema-model";
+import type { WardleyShape } from "../model/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
 import {
-  createFieldError,
+  FieldErrorCaption,
+  WardleyLabelEditing,
   FIELD_TO_CAPTION_GAP,
-  focusField,
   isImeCompositionKey,
   type FieldSelection,
 } from "../label-editing/index.js";
-import { isAllowedLinkUrl, sanitizeLinkUrl } from "./link-url.js";
+import { LinkUrl } from "./link-url.js";
 import { isKeyOnHiddenTarget } from "../a11y/index.js";
 
 interface ActiveLinkEdit {
@@ -48,7 +48,7 @@ export function linkOf(shape: WardleyShape): string | undefined {
 
 /**
  * Inline editor for the link of a component or submap (OWM `url Name [address]` + `url(Name)`).
- * Commits exactly one undoable `updateProperties`; addresses outside the allowlist (http, https,
+ * Commits exactly one undoable step (`WardleyModeling.setLink`); addresses outside the allowlist (http, https,
  * mailto, relative) are rejected and the field stays open marked invalid.
  */
 export default class WardleyLinkEditing {
@@ -76,34 +76,14 @@ export default class WardleyLinkEditing {
     eventBus.on(["diagram.clear", "diagram.destroy"], () => this.cancel());
   }
 
-  /**
-   * Sets (or with an empty value removes) the link. Returns false when the address is not allowed.
-   * The exporter reads the link from the businessObject, which palette-created shapes do not have
-   * yet — so a minimal one is built from the shape.
-   */
+  /** Sets (or with an empty value removes) the link. Returns false when the address is not allowed. */
   setLink(shape: WardleyShape, rawUrl: string | undefined): boolean {
     if (!canHaveLink(shape)) return false;
-    const url = sanitizeLinkUrl(rawUrl ?? "");
-    if (url && !isAllowedLinkUrl(url)) return false;
+    const link = new LinkUrl(rawUrl ?? "");
+    const url = link.address;
+    if (url && !link.isAllowed) return false;
     if ((linkOf(shape) ?? "") === url) return true;
-
-    const key = shape.wardleyType === "submap" ? "urlRef" : "url";
-    if (!shape.businessObject) {
-      // diagram-js defines `businessObject` as non-deletable, so undo could not restore "absent".
-      // A link-less base carries nothing the exporter reads, so attaching it outside the command
-      // stack changes no output and lets undo fall back to it instead.
-      shape.businessObject = {
-        id: shape.id,
-        elementType: shape.wardleyType,
-        label: shape.wardleyLabel,
-        position: { visibility: shape.visibility, evolution: shape.evolution },
-      } as MapElement;
-    }
-    const base = shape.businessObject;
-    const next: Record<string, unknown> = { ...base };
-    if (url) next[key] = url;
-    else delete next[key];
-    this.modeling.updateProperties(shape, { businessObject: next });
+    this.modeling.setLink(shape, url || undefined);
     return true;
   }
 
@@ -115,7 +95,7 @@ export default class WardleyLinkEditing {
     shape: WardleyShape,
     options: { value?: string; selection?: FieldSelection } = {},
   ): void {
-    if (!canHaveLink(shape) || isReadOnly(this.injector)) return;
+    if (!canHaveLink(shape) || WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     this.active?.commit();
 
     const container = this.canvas.getContainer();
@@ -139,7 +119,7 @@ export default class WardleyLinkEditing {
     };
     placeField();
     container.appendChild(field);
-    focusField(field, options);
+    WardleyLabelEditing.focusField(field, options);
 
     let done = false;
     const cleanup = () => {
@@ -156,7 +136,7 @@ export default class WardleyLinkEditing {
       caption.style.left = field.style.left;
       caption.style.top = `${field.offsetTop + field.offsetHeight + FIELD_TO_CAPTION_GAP}px`;
     };
-    const error = createFieldError(
+    const error = new FieldErrorCaption(
       container,
       field,
       `wardley-link-error-${shape.id}`,
@@ -166,8 +146,9 @@ export default class WardleyLinkEditing {
     const clearInvalid = () => error.clear();
     const tryCommit = (): boolean => {
       if (done) return true;
-      const url = sanitizeLinkUrl(field.value);
-      if (url && !isAllowedLinkUrl(url)) {
+      const link = new LinkUrl(field.value);
+      const url = link.address;
+      if (url && !link.isAllowed) {
         markInvalid();
         return false;
       }

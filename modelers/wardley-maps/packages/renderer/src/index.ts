@@ -1,9 +1,9 @@
 import "./assets/wardley.css";
 
-export { Viewer } from "./Viewer.js";
-export { NavigatedViewer } from "./NavigatedViewer.js";
-export { Modeler } from "./Modeler.js";
-export { WardleyBaseViewer } from "./WardleyBaseViewer.js";
+export { Viewer } from "./viewer/Viewer.js";
+export { NavigatedViewer } from "./viewer/NavigatedViewer.js";
+export { Modeler } from "./viewer/Modeler.js";
+export { WardleyBaseViewer } from "./viewer/WardleyBaseViewer.js";
 export type {
   WardleyViewerOptions,
   EventCallback,
@@ -11,24 +11,17 @@ export type {
   SetEvolutionLabelsOptions,
   SetMapSizeOptions,
   WardleyConfigChangedEvent,
-} from "./WardleyBaseViewer.js";
+} from "./viewer/WardleyBaseViewer.js";
 
-export { wardleyModelModule, WardleyElementFactory } from "./model/index.js";
+export { wardleyModelModule, WardleyElementFactory } from "./elements/index.js";
+export { evolutionConstraintModule } from "./evolution-constraint/index.js";
 export {
   evolutionGridModule,
-  evolutionConstraintModule,
   EvolutionGrid,
-} from "./evolution-grid/index.js";
-export { wardleyDrawModule, WardleyRenderer } from "./draw/index.js";
+  wardleyDrawModule,
+  WardleyRenderer,
+} from "./draw/index.js";
 export { COLORS, PLOT } from "./draw/styles.js";
-export {
-  PLOT_MIN,
-  PLOT_MAX,
-  MAP_SIZE_PRESETS,
-  normalizeMapSize,
-  presetIdForSize,
-} from "@miragon/wardley-schema-model";
-export type { MapSize, MapSizePreset, MapSizePresetId } from "@miragon/wardley-schema-model";
 
 /* Miragon brand tokens (single source of truth for colour) — for consumers theming their own chrome. */
 export { MIRAGON } from "./theme/index.js";
@@ -39,20 +32,15 @@ export {
   WardleySourceOrder,
   saveSVG,
   exportBounds,
-  blobToBase64,
   ROOT_ID,
 } from "./io/index.js";
 export type { SvgBounds } from "./io/index.js";
 export { wardleyModelingModule, WardleyModeling } from "./modeling/index.js";
 export { wardleyLayoutModule, WardleyLayouter } from "./layout/index.js";
-export type { EvolveOptions, MapConfigUpdate } from "./modeling/index.js";
+export type { DrawingGeometry, EvolveOptions, MapConfigUpdate } from "./modeling/index.js";
 export { RESIZE_MAP, UPDATE_CONFIG } from "./modeling/index.js";
-export {
-  mapResizeModule,
-  MapResizeHandles,
-  MapProjection,
-  ResizeAwareAutoScroll,
-} from "./map-resize/index.js";
+export { mapResizeModule, MapResizeHandles, ResizeAwareAutoScroll } from "./map-resize/index.js";
+export { MapProjection } from "./modeling/index.js";
 export { pipelineGroupModule, PipelineGroupBehavior } from "./pipeline/index.js";
 export {
   linkEditingModule,
@@ -99,7 +87,7 @@ export type {
   FieldSelection,
   LabelDeduplicatedEvent,
 } from "./label-editing/WardleyLabelEditing.js";
-export { restoreEditorState, setAsideEditorState } from "./editor-state.js";
+export { restoreEditorState, setAsideEditorState } from "./viewer/editor-state.js";
 export {
   wardleyInteractionModule,
   WardleyInteraction,
@@ -107,12 +95,7 @@ export {
 } from "./interaction/index.js";
 export type { InteractionChangedEvent } from "./interaction/index.js";
 export { WARDLEY_THEMES } from "./appearance/index.js";
-export {
-  WARDLEY_NOTATION,
-  createCollaborativeModeler,
-  createCollaborativeViewer,
-  mergeOwmText,
-} from "./collaborative/index.js";
+export { createCollaborativeModeler, createCollaborativeViewer } from "./collaborative/index.js";
 export type {
   CollaborativeWardleyModeler,
   CollaborativeWardleyOptions,
@@ -153,7 +136,7 @@ export type {
   ShortcutRow,
   ShortcutsChrome,
 } from "./map-menu/index.js";
-export type { EditorState, RestoreOptions } from "./editor-state.js";
+export type { EditorState, RestoreOptions } from "./viewer/editor-state.js";
 export { wardleyKeyboardModule } from "./keyboard/index.js";
 export type { WardleyKeyboardConfig } from "./keyboard/WardleyKeyboard.js";
 export { wardleyEvolveModule, WardleyEvolveDragging } from "./evolve/index.js";

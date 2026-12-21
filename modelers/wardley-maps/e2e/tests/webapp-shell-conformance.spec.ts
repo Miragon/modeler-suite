@@ -2,12 +2,14 @@ import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { EXAMPLE_MAP } from "../../apps/webapp/src/example.js";
-import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
-import { WARDLEY_THEMES } from "../../packages/renderer/src/appearance/index.js";
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
 import { kettleLabelEditor } from "./support/label-editor.js";
 import { mapShortcutsDialog } from "./support/shortcuts-dialog.js";
-import { waitForViewer } from "./support/viewer.js";
+import { exportDSL, webApp } from "./support/viewer.js";
+
+/** The web app's share link: the map compressed in the address's hash. */
+const shareLink = new DeflateLinkCodec();
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
 const listing = parseWebListing(
@@ -31,15 +33,14 @@ const describeSkips = (skips: readonly ShellSkip[]): string =>
   skips.map((skip) => `${skip.hook}: ${skip.reason}`).join("; ");
 
 /** The example with two lines the parser cannot take: two text rows in the problems list. */
-const MAP_WITH_FINDINGS = `${EXAMPLE_MAP}compnent Typo [0.2, 0.2]\nCup -> Nowhere\n`;
+const MAP_WITH_FINDINGS = `${wardleyNotation.exampleText}compnent Typo [0.2, 0.2]\nCup -> Nowhere\n`;
 
 /** The web host's empty document: the start screen of a fresh visit, then its "New diagram". */
 async function openNewDiagram(page: Page): Promise<void> {
   await page.goto("about:blank");
   await page.goto("/");
-  await waitForViewer(page);
-  await page.getByRole("button", { name: "New diagram" }).click();
-  await page.locator('[data-chrome="empty-state"]').waitFor({ state: "hidden" });
+  await webApp(page).waitUntilReady();
+  await webApp(page).startNewDiagram();
 }
 
 test.describe("web app: shell conformance", () => {
@@ -49,7 +50,7 @@ test.describe("web app: shell conformance", () => {
     {
       host: "web",
       listing,
-      themes: WARDLEY_THEMES,
+      themes: wardleyNotation.themes,
       // The kit emulates the system's colour scheme and contrast before every open.
       async open(page, { size, document: documentKey }) {
         await page.setViewportSize(size);
@@ -57,57 +58,36 @@ test.describe("web app: shell conformance", () => {
           await openNewDiagram(page);
           return;
         }
-        await page.goto(`/#mz=${await encodeMapCompressed(EXAMPLE_MAP)}`);
-        await waitForViewer(page);
+        await page.goto(`/${await shareLink.hashOf(wardleyNotation.exampleText)}`);
+        await webApp(page).waitUntilReady();
       },
       documents: ["empty"],
-      async destroy(page) {
-        await page.evaluate(() => window.__wardleyApp?.destroy());
-      },
+      destroy: (page) => webApp(page).destroy(),
       // The import findings name lines, never elements a row could select.
       absent: ["legend", "inspector", "invalid", "problemSelection"],
       show: {
         // A link to a map with findings, loaded fresh: the import the user started reports them
         // to the pill and its list, as the app's real path does.
         async problems(page) {
-          await page.goto(`/?problems#mz=${await encodeMapCompressed(MAP_WITH_FINDINGS)}`);
-          await waitForViewer(page);
+          await page.goto(`/?problems${await shareLink.hashOf(MAP_WITH_FINDINGS)}`);
+          await webApp(page).waitUntilReady();
         },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.__wardleyApp!.shell;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Wardley map"),
-            });
-          });
-        },
+        status: (page) => webApp(page).showInvalidFileStatus("Wardley map"),
         // A fresh visit: the page without a map in its link.
         async emptyState(page) {
           await page.goto("/");
-          await waitForViewer(page);
+          await webApp(page).waitUntilReady();
         },
-        async toast(page, { status, text, actionLabel }) {
-          await page.evaluate(
-            ({ status, text, actionLabel }) => {
-              window.__wardleyApp?.shell.toast({
-                status,
-                text,
-                ...(actionLabel ? { action: { label: actionLabel, onSelect() {} } } : {}),
-              });
-            },
-            { status, text, actionLabel },
-          );
-        },
+        toast: (page, fixture) => webApp(page).toast(fixture),
       },
       drop: {
         // A .wmap file has no MIME type the browser knows; a picture is refused already while it
         // is dragged and, dropped all the same, opens nothing.
-        accepted: { name: "tea-shop.wmap", type: "", text: EXAMPLE_MAP },
+        accepted: { name: "tea-shop.wmap", type: "", text: wardleyNotation.exampleText },
         rejected: { name: "map.png", type: "image/png", text: "x" },
       },
       // Every edit goes into the map the link and the download carry.
-      documentState: (page) => page.evaluate(() => window.__wardleyViewer.exportDSL()),
+      documentState: exportDSL,
       labelEditor: kettleLabelEditor(),
       // The groups of the web app's Help entry: its File keys and "?" (apps/webapp/src/main.ts).
       shortcutsDialog: mapShortcutsDialog("webapp", { fileKeys: true, shortcutsKey: "?" }),

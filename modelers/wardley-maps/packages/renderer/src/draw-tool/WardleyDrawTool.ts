@@ -1,5 +1,5 @@
 import type { Injector } from "didi";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import {
   append as svgAppend,
   attr as svgAttr,
@@ -11,11 +11,11 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
-import { COLORS } from "../draw/styles.js";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type { WardleyShape } from "../model/di-types.js";
-import { focusCanvasWithoutRing, isCanvasKey, isKeyAimedAt } from "../a11y/index.js";
+import { COLORS } from "../draw/index.js";
+import type { WardleyElementFactory } from "../elements/index.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { WardleyShape } from "../model/index.js";
+import { AimedKey, focusCanvasWithoutRing } from "../a11y/index.js";
 
 interface Point {
   x: number;
@@ -54,6 +54,7 @@ export default class WardleyDrawTool {
   private cursor: Point | null = null;
   private layer: SVGElement | null = null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly eventBus: EventBus,
@@ -103,7 +104,7 @@ export default class WardleyDrawTool {
   }
 
   activate(): void {
-    if (this.active || isReadOnly(this.injector)) return;
+    if (this.active || WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     this.active = true;
     this.points = [];
     this.cursor = null;
@@ -211,14 +212,14 @@ export default class WardleyDrawTool {
     focusCanvasWithoutRing(this.canvas);
     const p = this.toCanvasPoint(e);
     const first = this.points[0];
-    if (first && this.points.length >= 3 && distance(p, first) <= CLOSE_RADIUS) {
+    if (first && this.points.length >= 3 && WardleyDrawTool.#distance(p, first) <= CLOSE_RADIUS) {
       this.finishClosed();
       return;
     }
     // Clicking the LAST point again finishes the open line (Excalidraw behavior) — this is
     // the discoverable way out; double-click/Enter/Escape work as well.
     const last = this.points[this.points.length - 1];
-    if (last && distance(p, last) <= CLOSE_RADIUS) {
+    if (last && WardleyDrawTool.#distance(p, last) <= CLOSE_RADIUS) {
       if (this.points.length >= 2) this.finish();
       return;
     }
@@ -248,7 +249,7 @@ export default class WardleyDrawTool {
    * of these.
    */
   private ownsKey(e: KeyboardEvent): boolean {
-    return isCanvasKey(e, this.canvas) || this.targetsOwnPaletteEntry(e);
+    return new AimedKey(e).isCanvasKey(this.canvas) || this.targetsOwnPaletteEntry(e);
   }
 
   private targetsOwnPaletteEntry(e: KeyboardEvent): boolean {
@@ -256,7 +257,9 @@ export default class WardleyDrawTool {
     if (!(target instanceof globalThis.Element)) return false;
     // Scoped to this canvas's container: another modeler on the page has its own draw entry.
     const entry = target.closest(DRAW_TOOL_ENTRY);
-    return !!entry && this.canvas.getContainer().contains(entry) && isKeyAimedAt(e, entry);
+    return (
+      !!entry && this.canvas.getContainer().contains(entry) && new AimedKey(e).isAimedAt(entry)
+    );
   }
 
   /**
@@ -346,8 +349,8 @@ export default class WardleyDrawTool {
       this.layer = null;
     }
   }
-}
 
-function distance(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+  static #distance(a: Point, b: Point): number {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
 }

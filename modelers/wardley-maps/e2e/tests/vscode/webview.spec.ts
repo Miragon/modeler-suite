@@ -1,25 +1,18 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ICONS, type ShellIconName } from "@miragon/modeler-shell";
-import {
-  EMPTY_MAP,
-  EXAMPLE_MAP,
-  withExampleInserted,
-} from "../../../apps/ide-editor/src/examples.js";
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
 import { FIT_TOLERANCE, LONG_NAME_DRAWING, LONG_NAME_MAP, overhang } from "../support/fit.js";
 import { PAPER_BACKGROUND, PLOT_BACKGROUND, cornerPixel } from "../support/png.js";
 import { contrast, drawnRightOf, focusChosenColour, ringsOf } from "../support/colour-picker.js";
 import { recordSvgImages, recordedSvgImages } from "../support/svg-images.js";
 import { recordWindowOpens, recordedWindowOpens } from "../support/window-open.js";
 import { embeddedGeistFaces, geistFace, type GeistStyle } from "./support/geist.js";
-import {
-  WIDE,
-  openShippedWebview,
-  openWebview,
-  postFromHost,
-  postedMessages,
-  waitForPosted,
-  type PostedMessage,
-} from "./support/webview.js";
+import type { PostedMessage } from "@miragon/modeler-shell/testing";
+import { shippedWebview, webview } from "./support/webview.js";
+
+const WIDE = { width: 1280, height: 900 } as const;
+
+const EMPTY_MAP = wardleyNotation.newModelText("New map");
 
 /**
  * The webview's side of the protocol with the extension host and the chrome it configures in the
@@ -39,7 +32,7 @@ async function openMenu(page: Page): Promise<Locator> {
  * The example with a label for each Geist subset besides latin: Russian, Tatar (ә is Cyrillic
  * Extended), Vietnamese (ữ) and Polish (Ł is Latin Extended).
  */
-const TEA_IN_EVERY_GEIST_SUBSET = `${EXAMPLE_MAP}component Чай [0.2, 0.2]
+const TEA_IN_EVERY_GEIST_SUBSET = `${wardleyNotation.exampleText}component Чай [0.2, 0.2]
 component Чәй [0.2, 0.35]
 component Trà sữa [0.3, 0.2]
 component Herbata z Łodzi [0.3, 0.45]
@@ -99,8 +92,8 @@ function canvasSvg(page: Page): Locator {
 
 test.describe("VS Code webview: protocol and chrome", () => {
   test("posts ready exactly once", async ({ page }) => {
-    await openWebview(page);
-    const messages = await postedMessages(page);
+    await webview(page).open();
+    const messages = await webview(page).posted();
     expect(messages).toContainEqual({ type: "ready" });
     expect(countOf(messages, "ready")).toBe(1);
     expect(countOf(messages, "edit")).toBe(0);
@@ -109,7 +102,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the menu holds Model (explore mode, map size, x-axis labels), Export (without the file) and Help", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     const dropdown = await openMenu(page);
 
     const layout = await dropdown.evaluate((menu) =>
@@ -155,7 +148,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   });
 
   test("Map size… previews at once and posts one edit when done", async ({ page }) => {
-    await openWebview(page);
+    await webview(page).open();
     const dropdown = await openMenu(page);
     await dropdown.locator('[data-menu-id="map-size"]').click();
     const popover = page.locator('.cd-shell .wardley-map-size[role="dialog"]');
@@ -173,18 +166,18 @@ test.describe("VS Code webview: protocol and chrome", () => {
         ),
       )
       .toBe(1440);
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await webview(page).posted(), "edit")).toBe(0);
 
     await popover.getByRole("button", { name: "Done" }).click();
     await expect(popover).toBeHidden();
-    const edit = await waitForPosted(page, "edit");
+    const edit = await webview(page).waitForPosted("edit");
     expect(edit.text).toMatch(/^size \[1440, 900\]$/m);
-    expect(countOf(await postedMessages(page), "edit")).toBe(1);
+    expect(countOf(await webview(page).posted(), "edit")).toBe(1);
     await expect(page.locator('[data-chrome="menu"]')).toBeFocused();
   });
 
   test("X-axis labels… writes the typed stage names into the document", async ({ page }) => {
-    await openWebview(page);
+    await webview(page).open();
     const dropdown = await openMenu(page);
     await dropdown.locator('[data-menu-id="x-axis-labels"]').click();
     const popover = page.locator('.cd-shell .wardley-axis-labels[role="dialog"]');
@@ -194,12 +187,12 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await first.fill("Idea");
     await first.press("Enter");
     await expect(popover).toBeHidden();
-    const edit = await waitForPosted(page, "edit");
+    const edit = await webview(page).waitForPosted("edit");
     expect(edit.text).toMatch(/^evolution Idea->/m);
   });
 
   test("a canvas edit posts the new document text", async ({ page }) => {
-    await openWebview(page, { map: "empty" });
+    await webview(page).open({ document: "empty" });
     await page.locator('.djs-palette [data-action="create.component"]').click();
     const canvas = (await page.locator(".cd-shell-canvas").boundingBox())!;
     await page.mouse.move(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.5, {
@@ -208,7 +201,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await page.mouse.down();
     await page.mouse.up();
 
-    const edit = await waitForPosted(page, "edit");
+    const edit = await webview(page).waitForPosted("edit");
     expect(edit.text).toMatch(/^title New map$/m);
     expect(edit.text).toMatch(/^component Component \[[\d.]+, [\d.]+\]$/m);
   });
@@ -216,14 +209,14 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("undo on the canvas belongs to the VS Code document, not to the canvas", async ({
     page,
   }) => {
-    await openWebview(page, { map: "empty" });
+    await webview(page).open({ document: "empty" });
     await page
       .locator('.djs-palette[data-chrome="palette"] [data-action="create.component"]')
       .focus();
     await page.keyboard.press("Enter");
-    await waitForPosted(page, "edit");
+    await webview(page).waitForPosted("edit");
     await page.keyboard.press("Escape");
-    const editsBefore = countOf(await postedMessages(page), "edit");
+    const editsBefore = countOf(await webview(page).posted(), "edit");
     expect(await shapeCount(page)).toBe(1);
 
     await canvasSvg(page).focus();
@@ -232,13 +225,13 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await page.waitForTimeout(300);
 
     expect(await shapeCount(page)).toBe(1);
-    expect(countOf(await postedMessages(page), "edit")).toBe(editsBefore);
+    expect(countOf(await webview(page).posted(), "edit")).toBe(editsBefore);
   });
 
   test("a dark VS Code theme keeps the map light; high contrast passes at runtime", async ({
     page,
   }) => {
-    await openWebview(page, { requested: { theme: "dark" } });
+    await webview(page).open({ requested: { theme: "dark" } });
     const html = page.locator("html");
     const colours = () =>
       page.evaluate(() => ({
@@ -264,7 +257,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("an empty map shows the hint; Insert example asks the host, whose update fits", async ({
     page,
   }) => {
-    await openWebview(page, { map: "empty" });
+    await webview(page).open({ document: "empty" });
     const hint = page.locator(".cd-shell-hint");
     await expect(hint).toBeVisible();
     await expect(hint.locator(".cd-shell-hint-text")).toHaveText(
@@ -272,10 +265,13 @@ test.describe("VS Code webview: protocol and chrome", () => {
     );
 
     await hint.locator(".cd-shell-hint-action").click();
-    await waitForPosted(page, "insertExample");
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    await webview(page).waitForPosted("insertExample");
+    expect(countOf(await webview(page).posted(), "edit")).toBe(0);
 
-    await postFromHost(page, { type: "update", text: withExampleInserted(EMPTY_MAP) });
+    await webview(page).postFromHost({
+      type: "update",
+      text: wardleyNotation.withExampleInserted(EMPTY_MAP),
+    });
     await expect(hint).toBeHidden();
     await expect(page.locator('.cd-shell-canvas [data-element-id="cmp_kettle"]')).toBeVisible();
     await expect
@@ -290,23 +286,23 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("a problems message shows the pill; activating it asks for the Problems view", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     const pill = page.locator('[data-chrome="problems"]');
     await expect(pill).toBeHidden();
 
-    await postFromHost(page, { type: "problems", count: 2, errors: 0 });
+    await webview(page).postFromHost({ type: "problems", count: 2, errors: 0 });
     await expect(pill).toBeVisible();
     await expect(pill).toHaveAttribute("aria-label", "2 problems, no errors");
 
     await pill.click();
-    await waitForPosted(page, "showProblems");
+    await webview(page).waitForPosted("showProblems");
 
-    await postFromHost(page, { type: "problems", count: 0, errors: 0 });
+    await webview(page).postFromHost({ type: "problems", count: 0, errors: 0 });
     await expect(pill).toBeHidden();
   });
 
   test("the fitView command fits the map again after a zoom", async ({ page }) => {
-    await openWebview(page);
+    await webview(page).open();
     const fitted = await viewboxOf(page);
 
     await page.locator('[data-chrome="zoom"] [data-zoom="in"]').click();
@@ -315,7 +311,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
       .toBe(false);
     expect((await viewboxOf(page)).width).toBeLessThan(fitted.width);
 
-    await postFromHost(page, { type: "command", name: "fitView" });
+    await webview(page).postFromHost({ type: "command", name: "fitView" });
     await expect
       .poll(async () => {
         const now = await viewboxOf(page);
@@ -330,8 +326,8 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the fitView command frames a name that runs past the plot in the free area", async ({
     page,
   }) => {
-    await openWebview(page);
-    await postFromHost(page, { type: "update", text: LONG_NAME_MAP });
+    await webview(page).open();
+    await webview(page).postFromHost({ type: "update", text: LONG_NAME_MAP });
     await expect(page.locator(`.cd-shell-canvas ${LONG_NAME_DRAWING}`)).toHaveCount(1);
     const outside = async (): Promise<number> =>
       overhang(page, LONG_NAME_DRAWING, await page.evaluate(() => window.shell!.fitInsets()));
@@ -340,14 +336,14 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await zoomIn.click();
     await zoomIn.click();
     await expect.poll(outside).toBeGreaterThan(FIT_TOLERANCE);
-    await postFromHost(page, { type: "command", name: "fitView" });
+    await webview(page).postFromHost({ type: "command", name: "fitView" });
     await expect.poll(outside).toBeLessThanOrEqual(FIT_TOLERANCE);
   });
 
   test("the export commands and menu entries post the exported image", async ({ page }) => {
-    await openWebview(page);
-    await postFromHost(page, { type: "command", name: "exportSvg" });
-    const svg = await waitForPosted(page, "export");
+    await webview(page).open();
+    await webview(page).postFromHost({ type: "command", name: "exportSvg" });
+    const svg = await webview(page).waitForPosted("export");
     expect(svg.format).toBe("svg");
     expect(typeof svg.data).toBe("string");
     // The map itself, not a palette icon (the chrome moves the palette in front of the canvas).
@@ -358,21 +354,21 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await dropdown.locator('[data-menu-id="export-png"]').click();
     await expect
       .poll(async () =>
-        (await postedMessages(page))
+        (await webview(page).posted())
           .filter((message) => message.type === "export")
           .map((message) => message.format),
       )
       .toEqual(["svg", "png"]);
 
-    await postFromHost(page, { type: "command", name: "exportPngTransparent" });
+    await webview(page).postFromHost({ type: "command", name: "exportPngTransparent" });
     await expect
       .poll(async () =>
-        (await postedMessages(page))
+        (await webview(page).posted())
           .filter((message) => message.type === "export")
           .map((message) => message.format),
       )
       .toEqual(["svg", "png", "png-transparent"]);
-    const transparent = (await postedMessages(page)).find(
+    const transparent = (await webview(page).posted()).find(
       (message) => message.type === "export" && message.format === "png-transparent",
     );
     expect(String(transparent?.data)).toMatch(/^[A-Za-z0-9+/]+=*$/);
@@ -382,13 +378,13 @@ test.describe("VS Code webview: protocol and chrome", () => {
     page,
   }) => {
     await recordSvgImages(page);
-    await openWebview(page);
-    await postFromHost(page, { type: "command", name: "exportPng" });
-    await postFromHost(page, { type: "command", name: "exportPngTransparent" });
+    await webview(page).open();
+    await webview(page).postFromHost({ type: "command", name: "exportPng" });
+    await webview(page).postFromHost({ type: "command", name: "exportPngTransparent" });
     await expect
-      .poll(async () => (await postedMessages(page)).filter((m) => m.type === "export").length)
+      .poll(async () => (await webview(page).posted()).filter((m) => m.type === "export").length)
       .toBe(2);
-    const exported = (await postedMessages(page)).filter((message) => message.type === "export");
+    const exported = (await webview(page).posted()).filter((message) => message.type === "export");
     const pngOf = (format: string) =>
       Buffer.from(String(exported.find((message) => message.format === format)?.data), "base64");
 
@@ -419,13 +415,13 @@ test.describe("VS Code webview: protocol and chrome", () => {
       if (/Content Security Policy|violates/i.test(message.text())) blocked.push(message.text());
     });
     await recordSvgImages(page);
-    await openShippedWebview(page, { size: WIDE, requested: { theme: "light" } });
-    await postFromHost(page, { type: "update", text: TEA_IN_EVERY_GEIST_SUBSET });
+    await shippedWebview.open(page, { size: WIDE, requested: { theme: "light" } });
+    await webview(page).postFromHost({ type: "update", text: TEA_IN_EVERY_GEIST_SUBSET });
     await expect(page.locator(".cd-shell-canvas text", { hasText: "Чәй" }).first()).toBeVisible();
 
-    await postFromHost(page, { type: "command", name: "exportPng" });
+    await webview(page).postFromHost({ type: "command", name: "exportPng" });
 
-    const exported = await waitForPosted(page, "export");
+    const exported = await webview(page).waitForPosted("export");
     expect(exported).toMatchObject({ type: "export", format: "png" });
     expect(exported).not.toHaveProperty("fontFallback");
     expect(await cornerPixel(page, Buffer.from(String(exported.data), "base64"))).toEqual(
@@ -445,41 +441,41 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("a PNG that can't be drawn posts the app's own text, never the rasteriser's", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     await page.evaluate(() => {
       window.modeler!.diagram.saveSVG = () => Promise.resolve({ svg: "this is not an SVG" });
     });
 
-    await postFromHost(page, { type: "command", name: "exportPng" });
+    await webview(page).postFromHost({ type: "command", name: "exportPng" });
 
-    expect(await waitForPosted(page, "error")).toEqual({
+    expect(await webview(page).waitForPosted("error")).toEqual({
       type: "error",
       message: "Couldn't export the map as PNG. Try again, or export it as SVG.",
     });
-    expect(countOf(await postedMessages(page), "export")).toBe(0);
+    expect(countOf(await webview(page).posted(), "export")).toBe(0);
   });
 
   test("an SVG that can't be saved posts the app's own text, never the error's", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     await page.evaluate(() => {
       window.modeler!.diagram.saveSVG = () => Promise.reject(new Error("saveSVG internals"));
     });
 
-    await postFromHost(page, { type: "command", name: "exportSvg" });
+    await webview(page).postFromHost({ type: "command", name: "exportSvg" });
 
-    expect(await waitForPosted(page, "error")).toEqual({
+    expect(await webview(page).waitForPosted("error")).toEqual({
       type: "error",
       message: "Couldn't export the map as SVG. Try again.",
     });
-    expect(countOf(await postedMessages(page), "export")).toBe(0);
+    expect(countOf(await webview(page).posted(), "export")).toBe(0);
   });
 
   test("the keyboard shortcuts dialog opens from Help, closes on Escape and backdrop", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     const trigger = page.locator('[data-chrome="menu"]');
     const dialog = page.locator("dialog.cd-shell-shortcuts");
 
@@ -504,7 +500,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the keyboard shortcuts dialog opens from Help by keyboard and hands the focus back", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     const trigger = page.locator('[data-chrome="menu"]');
     const dialog = page.locator("dialog.cd-shell-shortcuts");
 
@@ -524,7 +520,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the keyboard shortcuts dialog lists the chrome's zoom keys and the map's own", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     await (await openMenu(page)).locator('[data-menu-id="keyboard-shortcuts"]').click();
 
     const dialog = page.locator("dialog.cd-shell-shortcuts");
@@ -540,7 +536,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   });
 
   test("palette entries name their tool and expose its key", async ({ page }) => {
-    await openWebview(page);
+    await webview(page).open();
     const entries = [
       { action: "lasso-tool", label: "Lasso", key: "L" },
       { action: "create.component", label: "Component", key: "C" },
@@ -558,8 +554,8 @@ test.describe("VS Code webview: protocol and chrome", () => {
 
   test("Open link on a relative address asks the host and opens no window", async ({ page }) => {
     await recordWindowOpens(page);
-    await openWebview(page);
-    await postFromHost(page, {
+    await webview(page).open();
+    await webview(page).postFromHost({
       type: "update",
       text: `title Overview
 url Payment URL [details/payment.wmap]
@@ -572,7 +568,7 @@ component Payment [0.5, 0.5] url(Payment URL)
       .click();
     await page.locator('.djs-context-pad [data-action="open-link"]').click();
 
-    expect(await waitForPosted(page, "openLink")).toEqual({
+    expect(await webview(page).waitForPosted("openLink")).toEqual({
       type: "openLink",
       address: "details/payment.wmap",
     });
@@ -583,8 +579,8 @@ component Payment [0.5, 0.5] url(Payment URL)
     page,
   }) => {
     await recordWindowOpens(page);
-    await openWebview(page);
-    await postFromHost(page, {
+    await webview(page).open();
+    await webview(page).postFromHost({
       type: "update",
       text: `title Overview
 url Docs URL [https://example.com/docs]
@@ -597,7 +593,7 @@ component Docs [0.5, 0.5] url(Docs URL)
       .click();
     await page.locator('.djs-context-pad [data-action="open-link"]').click();
 
-    expect(await waitForPosted(page, "openLink")).toEqual({
+    expect(await webview(page).waitForPosted("openLink")).toEqual({
       type: "openLink",
       address: "https://example.com/docs",
     });
@@ -607,21 +603,21 @@ component Docs [0.5, 0.5] url(Docs URL)
   test("Link to map… writes the map the host's Quick Pick chose into the document", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
 
     await page
       .locator('.cd-shell-canvas .djs-shape[data-element-id="cmp_kettle"] > .djs-hit')
       .click();
     await page.locator('.djs-context-pad [data-action="link-map"]').click();
-    const request = await waitForPosted(page, "chooseLinkTarget");
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
-    await postFromHost(page, {
+    const request = await webview(page).waitForPosted("chooseLinkTarget");
+    expect(countOf(await webview(page).posted(), "edit")).toBe(0);
+    await webview(page).postFromHost({
       type: "linkTargetChosen",
       requestId: request.requestId,
       address: "details/kettle.wmap",
     });
 
-    const edit = await waitForPosted(page, "edit");
+    const edit = await webview(page).waitForPosted("edit");
     expect(edit.text).toMatch(/^url \S.* \[details\/kettle\.wmap\]$/m);
     expect(edit.text).toMatch(/^component Kettle \[[^\]]+\].* url\(.+\)$/m);
     await expect(page.locator('.djs-context-pad [data-action="open-link"]')).toHaveAttribute(
@@ -633,18 +629,22 @@ component Docs [0.5, 0.5] url(Docs URL)
   test("Link to map… leaves the document alone when the host's Quick Pick was cancelled", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
 
     await page
       .locator('.cd-shell-canvas .djs-shape[data-element-id="cmp_kettle"] > .djs-hit')
       .click();
     await page.locator('.djs-context-pad [data-action="link-map"]').click();
-    const request = await waitForPosted(page, "chooseLinkTarget");
-    await postFromHost(page, { type: "linkTargetChosen", requestId: request.requestId });
-    await postFromHost(page, { type: "linkTargetChosen", requestId: 999, address: "x.wmap" });
+    const request = await webview(page).waitForPosted("chooseLinkTarget");
+    await webview(page).postFromHost({ type: "linkTargetChosen", requestId: request.requestId });
+    await webview(page).postFromHost({
+      type: "linkTargetChosen",
+      requestId: 999,
+      address: "x.wmap",
+    });
 
     await expect(page.locator('.djs-context-pad [data-action="open-link"]')).toHaveCount(0);
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await webview(page).posted(), "edit")).toBe(0);
   });
 });
 
@@ -655,8 +655,8 @@ test.describe("VS Code webview: canvas", () => {
   // sits under light chrome, in a light or a dark VS Code theme.
   for (const theme of ["light", "dark"] as const) {
     test(`a \`style dark\` map stays light in a ${theme} theme`, async ({ page }) => {
-      await openWebview(page, { requested: { theme } });
-      await postFromHost(page, {
+      await webview(page).open({ requested: { theme } });
+      await webview(page).postFromHost({
         type: "update",
         text: "title Night\nstyle dark\ncomponent A [0.5, 0.5]\n",
       });
@@ -684,7 +684,7 @@ test.describe("VS Code webview: canvas", () => {
     test(`the focus on the chosen colour stands 1px outside its ring (forced colours: ${forcedColors})`, async ({
       page,
     }) => {
-      await openWebview(page);
+      await webview(page).open();
       await page.emulateMedia({ forcedColors });
       const chosen = await focusChosenColour(page);
 
@@ -701,7 +701,7 @@ test.describe("VS Code webview: canvas", () => {
   // Guide §5.9: a Wardley map always has its plot, so an empty file fits the plot like any map,
   // never past 100%.
   test("an empty file fits its plot", async ({ page }) => {
-    await openWebview(page, { map: "empty" });
+    await webview(page).open({ document: "empty" });
     await expect
       .poll(() => page.evaluate(() => window.connection!.viewport.isAutomatic()))
       .toBe(true);
@@ -716,16 +716,16 @@ test.describe("VS Code webview: canvas", () => {
   test("Enter on a creating palette entry adds one selected component with its label editor", async ({
     page,
   }) => {
-    await openWebview(page, { map: "empty" });
+    await webview(page).open({ document: "empty" });
     const entry = page.locator(
       '.djs-palette[data-chrome="palette"] [data-action="create.component"]',
     );
     await entry.focus();
     await page.keyboard.press("Enter");
 
-    const edit = await waitForPosted(page, "edit");
+    const edit = await webview(page).waitForPosted("edit");
     expect(edit.text).toMatch(/^component Component \[[\d.]+, [\d.]+\]$/m);
-    expect(countOf(await postedMessages(page), "edit")).toBe(1);
+    expect(countOf(await webview(page).posted(), "edit")).toBe(1);
     expect(await shapeCount(page)).toBe(1);
     await expect(page.locator(".cd-shell-canvas .djs-shape.selected")).toHaveCount(1);
     const field = page.locator("textarea.wardley-label-input");
@@ -733,8 +733,8 @@ test.describe("VS Code webview: canvas", () => {
 
     await field.fill("Kettle");
     await page.keyboard.press("Enter");
-    await expect.poll(async () => countOf(await postedMessages(page), "edit")).toBe(2);
-    expect((await waitForPosted(page, "edit")).text).toMatch(
+    await expect.poll(async () => countOf(await webview(page).posted(), "edit")).toBe(2);
+    expect((await webview(page).waitForPosted("edit")).text).toMatch(
       /^component Kettle \[[\d.]+, [\d.]+\]$/m,
     );
   });
@@ -742,7 +742,7 @@ test.describe("VS Code webview: canvas", () => {
   test("Cmd/Ctrl+A on the canvas selects the whole map and never reaches VS Code", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     await page.evaluate(() => {
       const seen: boolean[] = [];
       (window as unknown as { selectAllAtWindow: boolean[] }).selectAllAtWindow = seen;
@@ -772,7 +772,7 @@ test.describe("VS Code webview: canvas", () => {
   test("a failed import locks the canvas: no context pad, no delete, no edit, no Model entries", async ({
     page,
   }) => {
-    await openWebview(page);
+    await webview(page).open();
     await page.evaluate(() => {
       const modeler = window.modeler!;
       const importText = modeler.importText.bind(modeler);
@@ -781,7 +781,7 @@ test.describe("VS Code webview: canvas", () => {
         return Promise.reject(new Error("not importable"));
       };
     });
-    await postFromHost(page, { type: "update", text: "title Broken\n" });
+    await webview(page).postFromHost({ type: "update", text: "title Broken\n" });
     await expect(page.locator('[data-chrome="status"]')).toBeVisible();
 
     // Water's own hit area: Cup of Tea sits under its links.
@@ -796,7 +796,7 @@ test.describe("VS Code webview: canvas", () => {
     await water.dblclick();
     await expect(page.locator("textarea.wardley-label-input")).toHaveCount(0);
     expect(await shapeCount(page)).toBe(shapes);
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await webview(page).posted(), "edit")).toBe(0);
 
     const dropdown = await openMenu(page);
     await expect(dropdown.locator('[data-menu-id="map-size"]')).toHaveAttribute(
@@ -816,7 +816,10 @@ test.describe("VS Code webview: canvas", () => {
 
     // The next valid import lifts the lock (the context pad opens on a selection change, so start
     // from an empty selection).
-    await postFromHost(page, { type: "update", text: withExampleInserted(EMPTY_MAP) });
+    await webview(page).postFromHost({
+      type: "update",
+      text: wardleyNotation.withExampleInserted(EMPTY_MAP),
+    });
     await expect(page.locator('[data-chrome="status"]')).toBeHidden();
     await page.evaluate(() =>
       window.modeler!.diagram.get<{ select(elements: unknown): void }>("selection").select(null),

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import tokens from "../../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
+import tokens from "@miragon/wardley-renderer/theme/cd-tokens.generated.json" with { type: "json" };
 import type { GeistFace, PngExportOptions } from "@miragon/modeler-shell/export";
 import { PNG_EXPORT_FAILED, pngExport, pngExportOptions } from "../src/png-export.js";
 

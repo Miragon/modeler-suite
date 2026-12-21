@@ -9,7 +9,7 @@ import {
   openMenu,
   selectShape,
   startNewMap,
-  waitForViewer,
+  webApp,
 } from "./support/viewer.js";
 
 /**
@@ -30,7 +30,7 @@ test.beforeEach(({ page }) => {
 
 async function openTeaShop(page: Page): Promise<void> {
   await page.goto("/");
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
   await openExample(page);
 }
 

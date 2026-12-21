@@ -46,10 +46,10 @@ On taken ports: `E2E_PORT=6101 E2E_WEBVIEW_PORT=6111 npm run wardley-maps test:e
 
 ## VS Code smoke test
 
-`npm run wardley-maps test:vscode:docker` runs [`apps/vscode/test/smoke/`](apps/vscode/test/smoke/)
+`npm run wardley-maps test:vscode:docker` runs [`apps/vscode/test-smoke/`](apps/vscode/test-smoke/)
 in a real VS Code in a container (how it works for every modeler: the suite's
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md#tests)). It opens
-[`tea-shop.wmap`](apps/vscode/test/smoke/tea-shop.wmap), checks the chrome, evolves a component
+[`tea-shop.wmap`](apps/vscode/test-smoke/tea-shop.wmap), checks the chrome, evolves a component
 (click, Shift+→), saves (`parseDSLWithDiagnostics` finds nothing), undoes, and screenshots the four
 default themes (the webview stays light, `WARDLEY_THEMES`) into `test-results/vscode-smoke/`
 (`wardley-<theme>.png`, or `wardley-open-failure.png`). It builds from source, so no `build` is

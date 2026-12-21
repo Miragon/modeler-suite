@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { parseSync } from "oxc-parser";
 
 /**
  * Drift guard: guide §2 (brand-lint A2) allows no dash as a connector in what the modeler says to
@@ -18,7 +18,6 @@ const CONNECTOR_DASH = /—| –(?=[\s,;.:!?)]|$)/;
 const SOURCE_DIRECTORIES = [
   "packages/schema-model/src",
   "packages/dsl/src",
-  "packages/transforms/src",
   "packages/renderer/src",
   "apps/webapp/src",
   "apps/vscode/src",
@@ -28,34 +27,38 @@ const MANIFESTS = SOURCE_DIRECTORIES.map((directory) => join(dirname(directory),
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.ts$/.test(entry.name) && !/\.d\.ts$/.test(entry.name))
+    .filter(
+      (entry) => entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts"),
+    )
     .map((entry) => join(entry.parentPath, entry.name));
+}
+
+interface Node {
+  readonly type: string;
+  readonly start: number;
+  readonly [field: string]: unknown;
 }
 
 /** Every string, template and regular-expression literal of a file, with its line; no comments. */
 function literals(file: string): { line: number; text: string }[] {
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(file, "utf8"),
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  const text = readFileSync(file, "utf8");
+  const lineOf = (offset: number) => text.slice(0, offset).split("\n").length;
   const found: { line: number; text: string }[] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isStringLiteral(node) ||
-      ts.isNoSubstitutionTemplateLiteral(node) ||
-      ts.isTemplateHead(node) ||
-      ts.isTemplateMiddle(node) ||
-      ts.isTemplateTail(node) ||
-      ts.isRegularExpressionLiteral(node)
-    ) {
-      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-      found.push({ line, text: node.text });
+  const visit = (node: Node): void => {
+    if (node.type === "Literal" && typeof node["value"] === "string") {
+      found.push({ line: lineOf(node.start), text: node["value"] });
+    } else if (node.type === "Literal" && node["regex"]) {
+      found.push({ line: lineOf(node.start), text: String(node["raw"]) });
+    } else if (node.type === "TemplateElement") {
+      found.push({ line: lineOf(node.start), text: (node["value"] as { cooked: string }).cooked });
     }
-    ts.forEachChild(node, visit);
+    for (const value of Object.values(node)) {
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (child && typeof child === "object" && typeof child.type === "string") visit(child);
+      }
+    }
   };
-  visit(source);
+  visit(parseSync(file, text).program as unknown as Node);
   return found;
 }
 
@@ -74,8 +77,10 @@ function manifestStrings(manifest: string): { path: string; text: string }[] {
 
 describe("user-texts.sync: the modeler's texts join without a connector dash (guide §2)", () => {
   it("finds the literals to check", () => {
-    const parser = join(modelerRoot, "packages/dsl/src/parser.ts");
-    expect(literals(parser).some(({ text }) => text.includes("Line not understood"))).toBe(true);
+    const readingState = join(modelerRoot, "packages/dsl/src/reading-state.ts");
+    expect(literals(readingState).some(({ text }) => text.includes("Line not understood"))).toBe(
+      true,
+    );
   });
 
   it("finds the manifest strings to check, down to the VS Code walkthrough", () => {

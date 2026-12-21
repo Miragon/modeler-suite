@@ -1,10 +1,10 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type { Injector } from "didi";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
+import type { EvolutionGrid } from "../draw/index.js";
 import type { FreeRect, FreeRectInsets } from "../free-rect/index.js";
 import { exportBounds } from "../io/index.js";
-import { EXPLORE_MARKERS } from "../draw/styles.js";
+import { EXPLORE_MARKERS } from "../draw/index.js";
 
 /** Margins in diagram px, for hosts that report no chrome insets. */
 const PAD_TOP = 180;
@@ -34,78 +34,14 @@ interface FreeAxis {
   slack: number;
 }
 
+/** Where something lies along one axis, in diagram px. */
+interface AxisRange {
+  readonly min: number;
+  readonly max: number;
+}
+
 type ViewBox = { x: number; y: number; width: number; height: number; scale?: number };
 type Bounds = { x: number; y: number; width: number; height: number };
-
-const clamp = (value: number, lo: number, hi: number): number =>
-  value < lo ? lo : value > hi ? hi : value;
-
-/**
- * Clamps one axis of the view into `[min, max]` widened by the padding on both sides.
- *
- * @param recentre a view larger than the padded bounds is centred on them; without it the view
- *        only moves as far as needed to keep `[min, max]` fully visible (after a resize the plot
- *        must not jump away from the corner the user just dragged).
- */
-function constrainAxis(
-  position: number,
-  viewSize: number,
-  bounds: { min: number; max: number; padBefore: number; padAfter: number },
-  recentre: boolean,
-): number {
-  const lowest = bounds.min - bounds.padBefore;
-  const highest = bounds.max + bounds.padAfter;
-  if (!recentre && viewSize >= bounds.max - bounds.min) {
-    // Either stay within the padded bounds, or show the whole content: whichever moves less.
-    return clamp(
-      position,
-      Math.min(bounds.max - viewSize, lowest),
-      Math.max(bounds.min, highest - viewSize),
-    );
-  }
-  if (viewSize <= highest - lowest) return clamp(position, lowest, highest - viewSize);
-  return (lowest + highest) / 2 - viewSize / 2;
-}
-
-/**
- * The view positions along one axis that keep `bounds` in the host's free rectangle: bounds
- * smaller than the free part may sit anywhere inside it, larger ones may be panned along it, each
- * up to `slack` beyond.
- */
-function freeAreaRange(
-  viewSize: number,
-  bounds: { min: number; max: number },
-  free: FreeAxis,
-): { lowest: number; highest: number } {
-  const freeEnd = viewSize - free.after;
-  return {
-    lowest: Math.min(bounds.min - free.before - free.slack, bounds.max - freeEnd - free.slack),
-    highest: Math.max(bounds.max - freeEnd + free.slack, bounds.min - free.before + free.slack),
-  };
-}
-
-/**
- * Clamps one axis of the view so the content stays in the host's free rectangle. Never centres,
- * so a view the host placed in its free rectangle stays put. A view that keeps the plot there is
- * accepted as well: the import and hosts fit the plot, and a long label beyond it that makes the
- * content wider than the free part must not pull that fit sideways. The plot lies inside the
- * content, so the two ranges overlap and their hull is one range.
- */
-function constrainAxisToFreeArea(
-  position: number,
-  viewSize: number,
-  content: { min: number; max: number },
-  plot: { min: number; max: number },
-  free: FreeAxis,
-): number {
-  const byContent = freeAreaRange(viewSize, content, free);
-  const byPlot = freeAreaRange(viewSize, plot, free);
-  return clamp(
-    position,
-    Math.min(byContent.lowest, byPlot.lowest),
-    Math.max(byContent.highest, byPlot.highest),
-  );
-}
 
 /**
  * Keeps the map in view while scrolling and zooming.
@@ -209,28 +145,26 @@ export default class PanConstraint {
     const plot = this.grid.outerBounds();
     const pads: Pads = { top: PAD_TOP, right: PAD_SIDE, bottom: PAD_BOTTOM, left: PAD_SIDE };
     const clampedX = free
-      ? constrainAxisToFreeArea(
+      ? PanConstraint.#constrainAxisToFreeArea(
           current.x,
           current.width,
-          horizontal,
-          { min: plot.x, max: plot.x + plot.width },
+          { content: horizontal, plot: { min: plot.x, max: plot.x + plot.width } },
           free.x,
         )
-      : constrainAxis(
+      : PanConstraint.#constrainAxis(
           current.x,
           current.width,
           { ...horizontal, padBefore: pads.left, padAfter: pads.right },
           recentre,
         );
     const clampedY = free
-      ? constrainAxisToFreeArea(
+      ? PanConstraint.#constrainAxisToFreeArea(
           current.y,
           current.height,
-          vertical,
-          { min: plot.y, max: plot.y + plot.height },
+          { content: vertical, plot: { min: plot.y, max: plot.y + plot.height } },
           free.y,
         )
-      : constrainAxis(
+      : PanConstraint.#constrainAxis(
           current.y,
           current.height,
           { ...vertical, padBefore: pads.top, padAfter: pads.bottom },
@@ -251,5 +185,76 @@ export default class PanConstraint {
     } finally {
       this.applying = false;
     }
+  }
+
+  static #clamp(value: number, lo: number, hi: number): number {
+    return value < lo ? lo : value > hi ? hi : value;
+  }
+
+  /**
+   * Clamps one axis of the view into `[min, max]` widened by the padding on both sides.
+   *
+   * @param recentre a view larger than the padded bounds is centred on them; without it the view
+   *        only moves as far as needed to keep `[min, max]` fully visible (after a resize the plot
+   *        must not jump away from the corner the user just dragged).
+   */
+  static #constrainAxis(
+    position: number,
+    viewSize: number,
+    bounds: { min: number; max: number; padBefore: number; padAfter: number },
+    recentre: boolean,
+  ): number {
+    const lowest = bounds.min - bounds.padBefore;
+    const highest = bounds.max + bounds.padAfter;
+    if (!recentre && viewSize >= bounds.max - bounds.min) {
+      // Either stay within the padded bounds, or show the whole content: whichever moves less.
+      return PanConstraint.#clamp(
+        position,
+        Math.min(bounds.max - viewSize, lowest),
+        Math.max(bounds.min, highest - viewSize),
+      );
+    }
+    if (viewSize <= highest - lowest)
+      return PanConstraint.#clamp(position, lowest, highest - viewSize);
+    return (lowest + highest) / 2 - viewSize / 2;
+  }
+
+  /**
+   * The view positions along one axis that keep `bounds` in the host's free rectangle: bounds
+   * smaller than the free part may sit anywhere inside it, larger ones may be panned along it, each
+   * up to `slack` beyond.
+   */
+  static #freeAreaRange(
+    viewSize: number,
+    bounds: { min: number; max: number },
+    free: FreeAxis,
+  ): { lowest: number; highest: number } {
+    const freeEnd = viewSize - free.after;
+    return {
+      lowest: Math.min(bounds.min - free.before - free.slack, bounds.max - freeEnd - free.slack),
+      highest: Math.max(bounds.max - freeEnd + free.slack, bounds.min - free.before + free.slack),
+    };
+  }
+
+  /**
+   * Clamps one axis of the view so the content stays in the host's free rectangle. Never centres,
+   * so a view the host placed in its free rectangle stays put. A view that keeps the plot there is
+   * accepted as well: the import and hosts fit the plot, and a long label beyond it that makes the
+   * content wider than the free part must not pull that fit sideways. The plot lies inside the
+   * content, so the two ranges overlap and their hull is one range.
+   */
+  static #constrainAxisToFreeArea(
+    position: number,
+    viewSize: number,
+    { content, plot }: { readonly content: AxisRange; readonly plot: AxisRange },
+    free: FreeAxis,
+  ): number {
+    const byContent = PanConstraint.#freeAreaRange(viewSize, content, free);
+    const byPlot = PanConstraint.#freeAreaRange(viewSize, plot, free);
+    return PanConstraint.#clamp(
+      position,
+      Math.min(byContent.lowest, byPlot.lowest),
+      Math.max(byContent.highest, byPlot.highest),
+    );
   }
 }

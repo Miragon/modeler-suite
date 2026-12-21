@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  newModelText,
-  parseDSL,
-  parseDSLWithDiagnostics,
-  patchDSL,
-  serializeDSL,
-} from "../src/index.js";
+import { parseDSL, parseDSLWithDiagnostics, patchDSL, serializeDSL } from "../src/index.js";
+import { wardleyNotation } from "../src/notation/index.js";
 
 const PLAIN = "Tea Shop";
 const UNICODE = "Teeladen 🍵 Straße · 東京 · مقهى";
@@ -31,7 +26,7 @@ function asOneLine(title: string): string {
 }
 
 function expectSavedUnchanged(title: string): string {
-  const text = newModelText(title);
+  const text = wardleyNotation.newModelText(title);
   const { map, diagnostics } = parseDSLWithDiagnostics(text);
   expect(diagnostics).toEqual([]);
   expect(map.elements).toEqual([]);
@@ -46,18 +41,18 @@ function expectSavedUnchanged(title: string): string {
 
 describe("newModelText", () => {
   it("is the title line serializeDSL writes for an empty map", () => {
-    expect(newModelText(PLAIN)).toBe("title Tea Shop\n");
+    expect(wardleyNotation.newModelText(PLAIN)).toBe("title Tea Shop\n");
     expect(expectSavedUnchanged(PLAIN)).toBe(PLAIN);
   });
 
   it("keeps a title in any script", () => {
-    expect(newModelText(UNICODE)).toBe(`title ${UNICODE}\n`);
+    expect(wardleyNotation.newModelText(UNICODE)).toBe(`title ${UNICODE}\n`);
     expect(expectSavedUnchanged(UNICODE)).toBe(UNICODE);
   });
 
   it("writes an empty title as an empty title", () => {
-    expect(newModelText("")).toBe("title \n");
-    expect(newModelText(" \n\t ")).toBe("title \n");
+    expect(wardleyNotation.newModelText("")).toBe("title \n");
+    expect(wardleyNotation.newModelText(" \n\t ")).toBe("title \n");
     expect(expectSavedUnchanged("")).toBe("");
   });
 
@@ -71,7 +66,13 @@ describe("newModelText", () => {
   );
 
   it("writes comment markers as serializeDSL writes them, so they stay in the title", () => {
-    expect(newModelText("a // b /* c")).toBe("title a ∕∕ b ∕* c\n");
-    expect(newModelText("https://example.com")).toBe("title https://example.com\n");
+    expect(wardleyNotation.newModelText("a // b /* c")).toBe("title a ∕∕ b ∕* c\n");
+    expect(wardleyNotation.newModelText("https://example.com")).toBe("title https://example.com\n");
+  });
+});
+
+describe("the Wardley Maps notation", () => {
+  it("writes a new map as the serializer does", () => {
+    expect(wardleyNotation.newModelText("New map")).toBe("title New map\n");
   });
 });

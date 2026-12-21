@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { wardleyNotation } from "../../src/notation/index.js";
 
 const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", "'": "'", '"': '"', "`": "`" };
 
@@ -21,7 +22,7 @@ const STATEMENT_START_RE =
  * quoted string with a line break that starts like a DSL statement.
  */
 export function collectParserTestFixtures(): string[] {
-  const testFile = fileURLToPath(new URL("../dsl.test.ts", import.meta.url));
+  const testFile = fileURLToPath(new URL("../parser.test.ts", import.meta.url));
   const source = readFileSync(testFile, "utf8");
   const fixtures = new Set<string>();
   for (const match of source.matchAll(/`((?:[^`\\$]|\\[\s\S]|\$(?!\{))*)`/g)) {
@@ -39,12 +40,7 @@ export function collectParserTestFixtures(): string[] {
 
 /** The example map the VS Code extension offers for a new file. */
 export function vscodeExampleMap(): string {
-  const examplesFile = fileURLToPath(
-    new URL("../../../../apps/ide-editor/src/examples.ts", import.meta.url),
-  );
-  const match = /const EXAMPLE_MAP = `([^`]*)`/.exec(readFileSync(examplesFile, "utf8"));
-  if (!match) throw new Error("EXAMPLE_MAP not found in apps/ide-editor/src/examples.ts");
-  return unescape(match[1]!);
+  return wardleyNotation.exampleText;
 }
 
 /** The repository's own documentation map. */
