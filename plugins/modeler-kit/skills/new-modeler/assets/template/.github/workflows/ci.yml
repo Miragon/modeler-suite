@@ -119,7 +119,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: miragon/pin-npm-dependencies@3f7f02fa2454cdd2cdb65df19b081c0d77d301a5 # v1.2.2
+      - uses: miragon/pin-npm-dependencies@d2acf74caf2f8e536d79267adb75e1d0b6a3d8ce # v1.2.3
 
   dependency-review:
     if: github.event_name == 'pull_request'
