@@ -1,12 +1,12 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
 import { NEW_DIAGRAM_COMMAND, NEW_DIAGRAM_FROM_EXAMPLE_COMMAND } from "./commands.js";
-import { registerUseForWorkspaceDslCommand } from "./defaultEditor.js";
+import { DefaultEditor } from "./defaultEditor.js";
 import { C4Diagnostics } from "./diagnostics.js";
-import { registerDiagramEditor } from "./diagramEditor.js";
+import { C4DiagramEditor } from "./diagramEditor.js";
 import { DIAGRAM_VIEW_TYPE } from "./diagramEditorOptions.js";
-import { EMPTY_DIAGRAM, EXAMPLE_DIAGRAM } from "./examples.js";
-import { registerLanguageCorrection } from "./likeC4.js";
+import { c4Notation } from "@miragon/c4-dsl/notation";
+import { LikeC4 } from "./likeC4.js";
 
 /** The save dialog of New Empty C4 Diagram and New C4 Diagram from Example (guide §13.5). */
 const NEW_DIAGRAM = {
@@ -24,17 +24,17 @@ export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = new C4Diagnostics();
   context.subscriptions.push(
     diagnostics,
-    registerDiagramEditor(context, diagnostics),
+    new C4DiagramEditor(context, diagnostics).register(),
     registerNewDocumentCommand(vscode, NEW_DIAGRAM_COMMAND, {
       ...NEW_DIAGRAM,
-      text: EMPTY_DIAGRAM,
+      text: c4Notation.newModelText(""),
     }),
     registerNewDocumentCommand(vscode, NEW_DIAGRAM_FROM_EXAMPLE_COMMAND, {
       ...NEW_DIAGRAM,
-      text: EXAMPLE_DIAGRAM,
+      text: c4Notation.exampleText,
     }),
-    registerUseForWorkspaceDslCommand(),
-    registerLanguageCorrection(),
+    DefaultEditor.forWorkspaceDsl().registerUseForWorkspaceDslCommand(),
+    LikeC4.registerLanguageCorrection(),
   );
 }
 

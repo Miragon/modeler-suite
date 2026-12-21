@@ -150,14 +150,14 @@ Esc back to the canvas), then the breadcrumb.
 ## Look and export
 
 The default look is monochrome in the Miragon design system's roles, like Structurizr's default;
-workspace style colours are drawn as written, with text kept readable. `newWorkspaceText()` of
-`@miragon/c4-dsl` carries the C4 colours, and `modeler.c4.applyC4Colours()` adds them. Relationship
+workspace style colours are drawn as written, with text kept readable. `c4Notation.newModelText("")` of
+`@miragon/c4-dsl/notation` carries the C4 colours, and `modeler.c4.applyC4Colours()` adds them. Relationship
 labels sit above every line, and what is dragged shows above every label.
 
 `saveSVG()` exports the current view with its title block, always light, without selection,
 handles, drill badges, role classes or accessibility attributes. It has no background: label grounds
 are cut out with a mask, so the page shows through. Rasterise it on `COLORS.paper` for a PNG.
-`THEMES` (also `@miragon/c4-renderer/themes`) is `["light"]`.
+`THEMES` (also `@miragon/c4-renderer/themes`) is `["light"]`, the themes of `c4Notation` in `@miragon/c4-dsl/notation`.
 
 ## Development
 

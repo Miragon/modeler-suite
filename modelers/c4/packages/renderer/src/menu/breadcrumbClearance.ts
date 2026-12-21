@@ -1,4 +1,4 @@
-import { BREADCRUMBS_CLASS } from "../navigation/Breadcrumbs.js";
+import { BREADCRUMBS_CLASS } from "../navigation/index.js";
 
 /** The room the fit leaves between the breadcrumb and the content below it. */
 export const BREADCRUMB_FIT_GAP = 8;

@@ -14,9 +14,9 @@ const watch = process.argv.includes("--watch");
 const production = process.argv.includes("--production");
 
 const alias = {
-  "@miragon/c4-renderer/themes": fromRoot("packages/renderer/src/themes.ts"),
   "@miragon/c4-renderer": fromRoot("packages/renderer/src/index.ts"),
   "@miragon/c4-schema-model": fromRoot("packages/schema-model/src/index.ts"),
+  "@miragon/c4-dsl/notation": fromRoot("packages/dsl/src/notation/index.ts"),
   "@miragon/c4-dsl": fromRoot("packages/dsl/src/index.ts"),
   "@miragon/c4-layout": fromRoot("packages/layout/src/index.ts"),
 };
@@ -45,30 +45,6 @@ const dataUrlImports = {
   },
 };
 
-/**
- * `import text from 'file?raw'` inlines that file as a string, as Vite does: the example the
- * extension writes is the repository's `example/bookshop.c4`, the one file both apps ship.
- * @type {import('esbuild').Plugin}
- */
-const rawImports = {
-  name: "raw-imports",
-  setup(build) {
-    build.onResolve({ filter: /\?raw$/ }, async (args) => {
-      const resolved = await build.resolve(args.path.slice(0, -"?raw".length), {
-        kind: args.kind,
-        resolveDir: args.resolveDir,
-      });
-      if (resolved.errors.length > 0) return { errors: resolved.errors };
-      return { path: resolved.path, namespace: "raw" };
-    });
-    build.onLoad({ filter: /.*/, namespace: "raw" }, async (args) => ({
-      contents: await readFile(args.path, "utf8"),
-      loader: "text",
-      watchFiles: [args.path],
-    }));
-  },
-};
-
 const common = {
   bundle: true,
   sourcemap: !production,
@@ -87,7 +63,6 @@ export const host = {
   // VS Code 1.96 (engines) runs extensions on Node 20; the shell's createNonce needs its crypto.
   target: "node20",
   external: ["vscode"],
-  plugins: [rawImports],
 };
 
 /** @type {import('esbuild').BuildOptions} */

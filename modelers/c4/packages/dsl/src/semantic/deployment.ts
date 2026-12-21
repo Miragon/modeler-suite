@@ -4,213 +4,210 @@
  * statements that name them (SPEC 3.5 delete cascade step 3).
  */
 import type { Context } from "./context.js";
-import { archetypeOf } from "./elements.js";
-import { checkArity, type Outcome } from "./outcome.js";
+import { ElementStatements } from "./elements.js";
+import { StatementShape, type Outcome } from "./outcome.js";
 import type { DeploymentKind, DeploymentRecord, ElementRecord, GroupRecord } from "./records.js";
-import type { Build, Values } from "./state.js";
+import type { Build } from "./state.js";
+import type { Values } from "./sites.js";
 
-function register(
-  build: Build,
-  values: Values,
-  context: Context,
-  kind: DeploymentKind,
-  name: string,
-  parent: DeploymentRecord | undefined,
-  instanceOf?: ElementRecord,
-): DeploymentRecord {
-  const identifier = values.assignee;
-  const local = identifier?.toLowerCase() ?? build.anonymousKey();
-  const scopeKey = parent?.registerKey ?? context.environmentKey;
-  const hierarchical = build.mode === "hierarchical" && identifier !== undefined;
-  const registerKey =
-    hierarchical && kind !== "deploymentEnvironment" && scopeKey ? `${scopeKey}.${local}` : local;
-  const record: DeploymentRecord = {
-    type: "deployment",
-    kind,
-    name,
-    identifier,
-    registerKey,
-    parent,
-    environment: context.environmentName ?? name,
-    statement: values.statement,
-    instanceOf,
-  };
-  if (identifier !== undefined) {
-    build.registerKey(registerKey, record, values, context);
-  }
-  build.deployments.push(record);
-  return record;
+interface DeploymentItem {
+  readonly kind: DeploymentKind;
+  readonly name: string;
+  readonly parent?: DeploymentRecord | undefined;
+  readonly instanceOf?: ElementRecord | undefined;
 }
 
-/** `[id =] deploymentEnvironment <name> {` in the model. */
-export function deploymentEnvironment(build: Build, values: Values, context: Context): Outcome {
-  build.role(values.statement, "deploymentEnvironment");
-  checkArity(build, values, context, "deploymentEnvironment <name> {", 2, 2);
-  const name = values.tokens[1] ?? "";
-  const record = register(
-    build,
-    values,
-    { ...context, environmentName: name },
-    "deploymentEnvironment",
-    name,
-    undefined,
-  );
-  if (build.parents.get(values.statement) === build.modelStatement) {
-    build.deploymentEnvironments.push(values.statement);
-  }
-  return {
-    kind: "deploymentEnvironment",
-    environmentKey: record.registerKey,
-    environmentName: name,
-    anchor: () => `${name} `,
-  };
-}
+export class DeploymentStatements {
+  constructor(private readonly build: Build) {}
 
-/**
- * `[id =] group <name> {` in an environment or a node: not drawn, but its identifier takes a
- * place in the one register (Structurizr keys it flat, it has no parent element).
- */
-export function deploymentElementGroup(build: Build, values: Values, context: Context): Outcome {
-  const identifier = values.assignee;
-  if (identifier !== undefined) {
-    const group: GroupRecord = {
-      type: "group",
-      name: values.tokens[1] ?? "",
-      identifier,
-      hierarchical: false,
-      path: values.tokens[1] ?? "",
-      parent: undefined,
-      outer: undefined,
-      statement: values.statement,
-      members: [],
-    };
-    build.registerKey(identifier.toLowerCase(), group, values, context);
-  }
-  return { ...context };
-}
-
-/** `[id =] deploymentGroup <name>` in an environment, `deploymentGroup <ids>` in a node. */
-export function deploymentGroup(build: Build, values: Values, context: Context): Outcome {
-  build.role(values.statement, "deploymentGroup");
-  if (context.kind === "deploymentEnvironment") {
-    register(build, values, context, "deploymentGroup", values.tokens[1] ?? "", undefined);
-  }
-  return "leaf";
-}
-
-/** `[id =] deploymentNode` (or its archetype) in an environment or a node. */
-export function deploymentNode(build: Build, values: Values, context: Context): Outcome {
-  build.role(values.statement, "deploymentNode");
-  checkArity(
-    build,
-    values,
-    context,
-    "deploymentNode <name> [description] [technology] [tags] [instances]",
-    2,
-    6,
-  );
-  const parent = context.kind === "deploymentNode" ? context.deployment : undefined;
-  const record = register(build, values, context, "deploymentNode", values.tokens[1] ?? "", parent);
-  return { ...context, kind: "deploymentNode", deployment: record, group: undefined };
-}
-
-/** `[id =] infrastructureNode` (or its archetype) in a node. */
-export function infrastructureNode(build: Build, values: Values, context: Context): Outcome {
-  build.role(values.statement, "deploymentNode");
-  checkArity(
-    build,
-    values,
-    context,
-    "infrastructureNode <name> [description] [technology] [tags]",
-    2,
-    5,
-  );
-  const record = register(
-    build,
-    values,
-    context,
-    "infrastructureNode",
-    values.tokens[1] ?? "",
-    context.deployment,
-  );
-  return { ...context, kind: "infrastructureNode", deployment: record, group: undefined };
-}
-
-/** `softwareSystemInstance`, `containerInstance`, `instanceOf` in a node. */
-export function instance(build: Build, values: Values, context: Context): Outcome {
-  const statement = values.statement;
-  build.role(statement, "instance");
-  checkArity(
-    build,
-    values,
-    context,
-    `${values.keyword} <identifier> [deploymentGroups] [tags]`,
-    2,
-    4,
-  );
-  const reference = values.tokens[1] ?? "";
-  const wanted =
-    values.lower === "softwaresysteminstance"
-      ? ["softwareSystem"]
-      : values.lower === "containerinstance"
-        ? ["container"]
-        : ["softwareSystem", "container"];
-  const found = build.lookup(
-    reference,
-    context,
-    (candidate) => candidate.type === "element" && wanted.includes(candidate.kind),
-  );
-  const target = found?.target.type === "element" ? found.target : undefined;
-  if (found === undefined) {
-    build.unresolved(
-      values,
-      context,
-      1,
-      `Nothing above this line is identified by “${reference}”. Check the identifier, or define the element first.`,
-    );
-  } else if (target === undefined || !wanted.includes(target.kind)) {
-    build.incompatible(
-      values,
-      context,
-      `“${reference}” isn't a ${wanted.join(" or a ").replace("softwareSystem", "software system")}, so Structurizr can't deploy an instance of it.`,
-      "invalid-statement",
-      1,
-    );
-  }
-  const record = register(
-    build,
-    values,
-    context,
-    wanted.length === 1 && wanted[0] === "container"
-      ? "containerInstance"
-      : "softwareSystemInstance",
-    reference,
-    context.deployment,
-    target,
-  );
-  if (target && wanted.includes(target.kind)) {
-    const list = build.instances.get(target) ?? [];
-    list.push(values.assignee ?? "");
-    build.instances.set(target, list);
-    build.references.push({
-      statement,
-      token: 1,
-      kind: "instance",
-      written: reference,
-      exact: true,
-      relativeTo: found?.relativeTo,
-      target,
+  /** `[id =] deploymentEnvironment <name> {` in the model. */
+  deploymentEnvironment(values: Values, context: Context): Outcome {
+    this.build.role(values.statement, "deploymentEnvironment");
+    new StatementShape(this.build).checkArity(values, context, {
+      grammar: "deploymentEnvironment <name> {",
+      minimum: 2,
+      maximum: 2,
     });
+    const name = values.tokens[1] ?? "";
+    const record = this.#register(
+      values,
+      { ...context, environmentName: name },
+      { kind: "deploymentEnvironment", name },
+    );
+    if (this.build.parents.get(values.statement) === this.build.modelStatement) {
+      this.build.addDeploymentEnvironment(values.statement);
+    }
+    return {
+      kind: "deploymentEnvironment",
+      environmentKey: record.registerKey,
+      environmentName: name,
+      anchor: () => `${name} `,
+    };
   }
-  return { ...context, kind: "instance", deployment: record, group: undefined };
-}
 
-export function deploymentNodeKeyword(build: Build, lower: string): boolean {
-  return lower === "deploymentnode" || archetypeOf(build, "deploymentNode", lower) !== undefined;
-}
+  /**
+   * `[id =] group <name> {` in an environment or a node: not drawn, but its identifier takes a
+   * place in the one register (Structurizr keys it flat, it has no parent element).
+   */
+  deploymentElementGroup(values: Values, context: Context): Outcome {
+    const identifier = values.assignee;
+    if (identifier !== undefined) {
+      const group: GroupRecord = {
+        type: "group",
+        name: values.tokens[1] ?? "",
+        identifier,
+        hierarchical: false,
+        path: values.tokens[1] ?? "",
+        parent: undefined,
+        outer: undefined,
+        statement: values.statement,
+        members: [],
+      };
+      this.build.registerKey(identifier.toLowerCase(), group, values, context);
+    }
+    return { ...context };
+  }
 
-export function infrastructureNodeKeyword(build: Build, lower: string): boolean {
-  return (
-    lower === "infrastructurenode" || archetypeOf(build, "infrastructureNode", lower) !== undefined
-  );
+  /** `[id =] deploymentGroup <name>` in an environment, `deploymentGroup <ids>` in a node. */
+  deploymentGroup(values: Values, context: Context): Outcome {
+    this.build.role(values.statement, "deploymentGroup");
+    if (context.kind === "deploymentEnvironment") {
+      this.#register(values, context, { kind: "deploymentGroup", name: values.tokens[1] ?? "" });
+    }
+    return "leaf";
+  }
+
+  /** `[id =] deploymentNode` (or its archetype) in an environment or a node. */
+  deploymentNode(values: Values, context: Context): Outcome {
+    this.build.role(values.statement, "deploymentNode");
+    new StatementShape(this.build).checkArity(values, context, {
+      grammar: "deploymentNode <name> [description] [technology] [tags] [instances]",
+      minimum: 2,
+      maximum: 6,
+    });
+    const parent = context.kind === "deploymentNode" ? context.deployment : undefined;
+    const record = this.#register(values, context, {
+      kind: "deploymentNode",
+      name: values.tokens[1] ?? "",
+      parent,
+    });
+    return { ...context, kind: "deploymentNode", deployment: record, group: undefined };
+  }
+
+  /** `[id =] infrastructureNode` (or its archetype) in a node. */
+  infrastructureNode(values: Values, context: Context): Outcome {
+    this.build.role(values.statement, "deploymentNode");
+    new StatementShape(this.build).checkArity(values, context, {
+      grammar: "infrastructureNode <name> [description] [technology] [tags]",
+      minimum: 2,
+      maximum: 5,
+    });
+    const record = this.#register(values, context, {
+      kind: "infrastructureNode",
+      name: values.tokens[1] ?? "",
+      parent: context.deployment,
+    });
+    return { ...context, kind: "infrastructureNode", deployment: record, group: undefined };
+  }
+
+  /** `softwareSystemInstance`, `containerInstance`, `instanceOf` in a node. */
+  instance(values: Values, context: Context): Outcome {
+    const statement = values.statement;
+    this.build.role(statement, "instance");
+    new StatementShape(this.build).checkArity(values, context, {
+      grammar: `${values.keyword} <identifier> [deploymentGroups] [tags]`,
+      minimum: 2,
+      maximum: 4,
+    });
+    const reference = values.tokens[1] ?? "";
+    const wanted =
+      values.lower === "softwaresysteminstance"
+        ? ["softwareSystem"]
+        : values.lower === "containerinstance"
+          ? ["container"]
+          : ["softwareSystem", "container"];
+    const found = this.build.lookup(
+      reference,
+      context,
+      (candidate) => candidate.type === "element" && wanted.includes(candidate.kind),
+    );
+    const target = found?.target.type === "element" ? found.target : undefined;
+    if (found === undefined) {
+      this.build.unresolved(
+        values,
+        context,
+        1,
+        `Nothing above this line is identified by “${reference}”. Check the identifier, or define the element first.`,
+      );
+    } else if (target === undefined || !wanted.includes(target.kind)) {
+      this.build.incompatible(
+        values,
+        context,
+        `“${reference}” isn't a ${wanted.join(" or a ").replace("softwareSystem", "software system")}, so Structurizr can't deploy an instance of it.`,
+        { code: "invalid-statement", token: 1 },
+      );
+    }
+    const record = this.#register(values, context, {
+      kind:
+        wanted.length === 1 && wanted[0] === "container"
+          ? "containerInstance"
+          : "softwareSystemInstance",
+      name: reference,
+      parent: context.deployment,
+      instanceOf: target,
+    });
+    if (target && wanted.includes(target.kind)) {
+      this.build.addInstance(target, values.assignee ?? "");
+      this.build.addReference({
+        statement,
+        token: 1,
+        kind: "instance",
+        written: reference,
+        exact: true,
+        relativeTo: found?.relativeTo,
+        target,
+      });
+    }
+    return { ...context, kind: "instance", deployment: record, group: undefined };
+  }
+
+  deploymentNodeKeyword(lower: string): boolean {
+    return (
+      lower === "deploymentnode" ||
+      new ElementStatements(this.build).archetypeOf("deploymentNode", lower) !== undefined
+    );
+  }
+
+  infrastructureNodeKeyword(lower: string): boolean {
+    return (
+      lower === "infrastructurenode" ||
+      new ElementStatements(this.build).archetypeOf("infrastructureNode", lower) !== undefined
+    );
+  }
+
+  #register(values: Values, context: Context, item: DeploymentItem): DeploymentRecord {
+    const { kind, name, parent, instanceOf } = item;
+    const identifier = values.assignee;
+    const local = identifier?.toLowerCase() ?? this.build.anonymousKey();
+    const scopeKey = parent?.registerKey ?? context.environmentKey;
+    const hierarchical = this.build.mode === "hierarchical" && identifier !== undefined;
+    const registerKey =
+      hierarchical && kind !== "deploymentEnvironment" && scopeKey ? `${scopeKey}.${local}` : local;
+    const record: DeploymentRecord = {
+      type: "deployment",
+      kind,
+      name,
+      identifier,
+      registerKey,
+      parent,
+      environment: context.environmentName ?? name,
+      statement: values.statement,
+      instanceOf,
+    };
+    if (identifier !== undefined) {
+      this.build.registerKey(registerKey, record, values, context);
+    }
+    this.build.addDeployment(record);
+    return record;
+  }
 }

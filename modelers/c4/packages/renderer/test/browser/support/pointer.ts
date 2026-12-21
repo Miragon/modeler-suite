@@ -5,7 +5,7 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type Dragging from "diagram-js/lib/features/dragging/Dragging";
-import type { BaseViewer } from "../../../src/BaseViewer.js";
+import type { BaseViewer } from "../../../src/viewer/index.js";
 
 export interface Point {
   readonly x: number;

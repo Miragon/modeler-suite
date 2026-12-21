@@ -9,14 +9,14 @@ const NUMBER = /^[+-]?\d+(?:\.\d+)?$/;
  * when both `width` and `height` are given: the caller leaves them out for the shape's default.
  */
 export function encodeElementLayout(box: StoredBox): string {
-  const corner = `${integer(box.x)},${integer(box.y)}`;
+  const corner = `${LayoutNumbers.integer(box.x)},${LayoutNumbers.integer(box.y)}`;
   if (box.width === undefined || box.height === undefined) return corner;
-  return `${corner},${integer(box.width)},${integer(box.height)}`;
+  return `${corner},${LayoutNumbers.integer(box.width)},${LayoutNumbers.integer(box.height)}`;
 }
 
 /** Undefined for a malformed value (SPEC 3.6: ignored with a warning, rewritten by the next edit). */
 export function decodeElementLayout(value: string): StoredBox | undefined {
-  const numbers = readNumbers(value, ",");
+  const numbers = new LayoutNumbers(value).split(",");
   if (numbers === undefined) return undefined;
   const [x, y, width, height] = numbers;
   if (x === undefined || y === undefined) return undefined;
@@ -28,7 +28,9 @@ export function decodeElementLayout(value: string): StoredBox | undefined {
 
 /** `"x1,y1 x2,y2 …"`; no points is the empty string. */
 export function encodeVertices(points: readonly Point[]): string {
-  return points.map((point) => `${integer(point.x)},${integer(point.y)}`).join(" ");
+  return points
+    .map((point) => `${LayoutNumbers.integer(point.x)},${LayoutNumbers.integer(point.y)}`)
+    .join(" ");
 }
 
 /** Undefined for a malformed value; an empty value is a straight line. */
@@ -37,7 +39,7 @@ export function decodeVertices(value: string): Point[] | undefined {
   if (trimmed.length === 0) return [];
   const points: Point[] = [];
   for (const pair of trimmed.split(/\s+/)) {
-    const numbers = readNumbers(pair, ",");
+    const numbers = new LayoutNumbers(pair).split(",");
     const [x, y] = numbers ?? [];
     if (numbers?.length !== 2 || x === undefined || y === undefined) return undefined;
     points.push({ x, y });
@@ -55,13 +57,17 @@ export function relationshipLayoutKey(key: RelationshipKey): string {
   return `${RELATIONSHIP_KEY_PREFIX}${key}`;
 }
 
-function integer(value: number): number {
-  const rounded = Math.sign(value) * Math.round(Math.abs(value));
-  return rounded === 0 ? 0 : rounded;
-}
+class LayoutNumbers {
+  constructor(private readonly text: string) {}
 
-function readNumbers(value: string, separator: string): number[] | undefined {
-  const parts = value.split(separator).map((part) => part.trim());
-  if (parts.some((part) => !NUMBER.test(part))) return undefined;
-  return parts.map((part) => integer(Number(part)));
+  static integer(value: number): number {
+    const rounded = Math.sign(value) * Math.round(Math.abs(value));
+    return rounded === 0 ? 0 : rounded;
+  }
+
+  split(separator: string): number[] | undefined {
+    const parts = this.text.split(separator).map((part) => part.trim());
+    if (parts.some((part) => !NUMBER.test(part))) return undefined;
+    return parts.map((part) => LayoutNumbers.integer(Number(part)));
+  }
 }

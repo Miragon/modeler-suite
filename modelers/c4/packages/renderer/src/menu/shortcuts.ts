@@ -5,41 +5,26 @@
  */
 import { PARENT_VIEW_KEY, TEXT_EXPORT_LABEL, VIEWS_KEY } from "./menu.js";
 
-export type ShortcutPlatform = "mac" | "other";
+export { SHORTCUTS_KEY } from "./menu.js";
+
+import {
+  ARROW_KEYS,
+  type ShortcutGroup,
+  type ShortcutKeyNames,
+  type ShortcutPlatform,
+  type ShortcutRow,
+  type ShortcutsChrome,
+} from "@miragon/modeler-diagram-js/shortcuts";
+
+export type {
+  ShortcutGroup,
+  ShortcutKeyNames,
+  ShortcutPlatform,
+  ShortcutRow,
+  ShortcutsChrome,
+} from "@miragon/modeler-diagram-js/shortcuts";
 
 export type ShortcutHost = "web" | "ide";
-
-export interface ShortcutKeyNames {
-  readonly ctrl: string;
-  readonly shift: string;
-  readonly plus: string;
-  readonly minus: string;
-}
-
-/** What the rows need of the chrome around the diagram; a `@miragon/modeler-shell` handle fits. */
-export interface ShortcutsChrome {
-  readonly platform: ShortcutPlatform;
-  readonly lang: string;
-  readonly messages: {
-    readonly zoomIn: string;
-    readonly zoomOut: string;
-    zoomToActual(percent: string): string;
-    readonly fit: string;
-    /** The File group's "Open…" (the shell's `messages.openFile`); default "Open…". */
-    readonly openFile?: string | undefined;
-    readonly keyNames: ShortcutKeyNames;
-  };
-}
-
-export interface ShortcutRow {
-  readonly action: string;
-  readonly keys: readonly string[];
-}
-
-export interface ShortcutGroup {
-  readonly title: string;
-  readonly rows: readonly ShortcutRow[];
-}
 
 export interface C4ShortcutsOptions {
   /** Default "other". */
@@ -63,21 +48,11 @@ export interface DiagramShortcutsOptions {
   readonly fileKeys?: boolean | undefined;
 }
 
-const ARROWS = ["←", "↑", "→", "↓"] as const;
 const ENGLISH_KEYS: Pick<ShortcutKeyNames, "ctrl" | "shift"> = { ctrl: "Ctrl", shift: "Shift" };
 
 /** The Delete row (SPEC 5.4): what Delete does depends on the other views. */
 export const SMART_DELETE_ROW =
   "Delete: remove from this view, or from the model when no other view shows it";
-
-/** A Cmd/Ctrl key chip: `⌘Z` on macOS, `Ctrl+Z` elsewhere, as the shell's `commandKeyLabel`. */
-export function commandKeyLabel(
-  key: string,
-  platform: ShortcutPlatform,
-  keyNames: Pick<ShortcutKeyNames, "ctrl">,
-): string {
-  return platform === "mac" ? `⌘${key}` : `${keyNames.ctrl}+${key}`;
-}
 
 /**
  * The diagram's own groups (SPEC 5.7): File where the web app binds its keys, View with the keys
@@ -111,7 +86,7 @@ export function c4Shortcuts(host: ShortcutHost, options: C4ShortcutsOptions = {}
     : [];
   return [
     ...file,
-    { title: "View", rows: [{ action: "Move the canvas", keys: ARROWS.map(command) }] },
+    { title: "View", rows: [{ action: "Move the canvas", keys: ARROW_KEYS.map(command) }] },
     {
       title: "Edit",
       rows: [
@@ -126,8 +101,8 @@ export function c4Shortcuts(host: ShortcutHost, options: C4ShortcutsOptions = {}
         { action: "Discard a label edit", keys: ["Esc"] },
         { action: SMART_DELETE_ROW, keys: mac ? ["⌫"] : ["Del", "Backspace"] },
         { action: "Delete from model…", keys: mac ? ["⇧⌫"] : [`${shift}+Del`] },
-        { action: "Move selection", keys: ARROWS },
-        { action: "Move selection in large steps", keys: ARROWS.map(shifted) },
+        { action: "Move selection", keys: ARROW_KEYS },
+        { action: "Move selection in large steps", keys: ARROW_KEYS.map(shifted) },
         { action: "Go to the context pad of the selection", keys: ["Tab"] },
         { action: "Move through the context pad", keys: ["↑", "↓", "Home", "End"] },
         { action: "Run a context pad entry", keys: ["Enter", "Space"] },
@@ -172,8 +147,14 @@ export function diagramShortcuts(
   const { platform, messages } = chrome;
   const { keyNames } = messages;
   const mac = platform === "mac";
-  const command = (key: string) => commandKeyLabel(key, platform, keyNames);
-  const percent = percentOfActualSize(chrome.lang);
+  // A Cmd/Ctrl key chip as the shell's `commandKeyLabel` writes it.
+  const command = (key: string) => (mac ? `⌘${key}` : `${keyNames.ctrl}+${key}`);
+  let percent: string;
+  try {
+    percent = new Intl.NumberFormat(chrome.lang, { style: "percent" }).format(1);
+  } catch {
+    percent = new Intl.NumberFormat("en", { style: "percent" }).format(1);
+  }
   const zoomRows: ShortcutRow[] = [
     { action: messages.zoomIn, keys: [mac ? "⌘+" : `${keyNames.ctrl}+${keyNames.plus}`] },
     { action: messages.zoomOut, keys: [mac ? "⌘−" : `${keyNames.ctrl}+${keyNames.minus}`] },
@@ -190,12 +171,4 @@ export function diagramShortcuts(
   return groups.map((group) =>
     group.title === "View" ? { title: group.title, rows: [...zoomRows, ...group.rows] } : group,
   );
-}
-
-function percentOfActualSize(lang: string): string {
-  try {
-    return new Intl.NumberFormat(lang, { style: "percent" }).format(1);
-  } catch {
-    return new Intl.NumberFormat("en", { style: "percent" }).format(1);
-  }
 }

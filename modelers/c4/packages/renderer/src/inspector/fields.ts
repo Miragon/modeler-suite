@@ -1,94 +1,43 @@
-import type { ParseResult } from "@miragon/c4-dsl";
-import type {
-  ElementId,
-  FieldName,
-  FieldSource,
-  ModelElement,
-  Workspace,
-} from "@miragon/c4-schema-model";
+import type { EditOutcome } from "@miragon/c4-dsl";
+import type { ModelElement, Workspace } from "@miragon/c4-schema-model";
+import { Forms, type TextField } from "../navigation/index.js";
 
-/** Why a field cannot be edited here (SPEC 5.6), or undefined when it can. */
-export function readOnlyReason(
-  parse: ParseResult,
-  id: ElementId | undefined,
-  field: FieldName,
-  source: FieldSource,
-  bulk: "element" | "relationship" | undefined,
-): string | undefined {
-  if (bulk === "relationship") return "Set by a !relationships statement. Edit it in the text.";
-  if (source.editable) return undefined;
-  switch (source.reason) {
-    case "substitution": {
-      const constant = substitutedToken(parse, id, field);
-      return constant
-        ? `Set with “${constant}”. Edit the constant in the text.`
-        : "Set with a constant. Edit the constant in the text.";
+/** The tags of an element or relationship as the inspector's field shows them. */
+export class TagsField {
+  readonly #tags: readonly string[];
+
+  constructor(tags: readonly string[]) {
+    this.#tags = tags;
+  }
+
+  /** The tags as the field shows them; `tagsOf` reads them back. */
+  text(): string {
+    return this.#tags.join(", ");
+  }
+
+  static tagsOf(text: string): string[] {
+    return text
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter((tag) => tag !== "");
+  }
+
+  /** The tags the workspace's element styles use that these tags don't hold yet, in style order. */
+  styledSuggestions(styles: Workspace["styles"]): string[] {
+    const carried = new Set(this.#tags);
+    const suggested = new Set<string>();
+    for (const { tag } of styles.elements) {
+      if (!KIND_TAGS.has(tag) && !carried.has(tag)) suggested.add(tag);
     }
-    case "bulk":
-      return "Set by an !elements statement. Edit it in the text.";
-    case "several-statements":
-      return field === "tags"
-        ? "Tags are set in several places. Edit them in the text."
-        : "Set in several places. Edit it in the text.";
-    case "include":
-      return "Set in an included file. Edit it there.";
-    default:
-      return "Can't be edited here. Edit it in the text.";
+    return [...suggested];
   }
-}
-
-/**
- * The constant as written, `${PAYMENTS_NAME}`, without the quotes of the token around it (the edit
- * layer names it the same way), read from the parse's source index when it has it.
- */
-function substitutedToken(
-  parse: ParseResult,
-  id: ElementId | undefined,
-  field: FieldName,
-): string | undefined {
-  if (id === undefined) return undefined;
-  try {
-    const source = parse.sources.field(id, field);
-    if (!source || source.token === undefined) return undefined;
-    const raw = source.statement.tokens[source.token]?.raw;
-    return raw === undefined ? undefined : (/\$\{[^}]+\}/.exec(raw)?.[0] ?? raw);
-  } catch {
-    return undefined;
-  }
-}
-
-/** The 1-based line of the element's defining statement, when the parse knows it. */
-export function definitionLine(parse: ParseResult, id: ElementId): number | undefined {
-  try {
-    const start = parse.sources.element(id)?.definition.range.start;
-    if (start === undefined) return undefined;
-    let line = 1;
-    for (let index = 0; index < start && index < parse.text.length; index += 1) {
-      if (parse.text.charCodeAt(index) === 10) line += 1;
-    }
-    return line;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Own tags as the field shows them, and back. */
-export function tagsText(tags: readonly string[]): string {
-  return tags.join(", ");
-}
-
-export function tagsOf(text: string): string[] {
-  return text
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag !== "");
 }
 
 /** The tag the C4 colours draw an external software system with (Big Bank's "Existing System"). */
-export const EXTERNAL_TAG = "Existing System";
+const EXTERNAL_TAG = "Existing System";
 
 /** The tags Structurizr gives by kind; styling one of them never needs a tag of the element's own. */
-const KIND_TAGS = new Set([
+const KIND_TAGS: ReadonlySet<string> = new Set([
   "Element",
   "Person",
   "Software System",
@@ -102,15 +51,126 @@ const KIND_TAGS = new Set([
   "Container Instance",
 ]);
 
-/** The tags the workspace's element styles use that the element doesn't carry yet, in style order. */
-export function styledTagSuggestions(
-  styles: Workspace["styles"],
-  element: Pick<ModelElement, "tags">,
-): string[] {
-  const carried = new Set(element.tags);
-  const suggested = new Set<string>();
-  for (const { tag } of styles.elements) {
-    if (!KIND_TAGS.has(tag) && !carried.has(tag)) suggested.add(tag);
+/** A field of the inspector, as its content describes it. */
+export interface FieldSpec {
+  readonly name: string;
+  readonly label: string;
+  readonly value: string;
+  readonly multiline?: boolean;
+  readonly reason?: string | undefined;
+  /** Read-only for the reason the note of this id gives, which several fields share. */
+  readonly describedBy?: string;
+  /** What follows the field and acts on it (the tags' choices). */
+  readonly extras?: FieldExtras;
+  commit(value: string): EditOutcome | undefined;
+}
+
+export interface FieldExtras {
+  /** What the choices offer; they are drawn again only when it changes. */
+  readonly signature: string;
+  draw(control: FieldControl, forms: Forms): HTMLElement[];
+}
+
+/** A field as the inspector drew it, with the value it last committed. */
+export interface FieldControl {
+  spec: FieldSpec;
+  readonly field: TextField;
+  committed: string;
+  readonly extras: HTMLElement | undefined;
+  extrasSignature: string | undefined;
+}
+
+/** The choices of the Tags field, each one command through the inspector's commit. */
+export class TagChoices {
+  readonly #commit: (control: FieldControl) => boolean;
+
+  constructor(commit: (control: FieldControl) => boolean) {
+    this.#commit = commit;
   }
-  return [...suggested];
+
+  /**
+   * What the tags offer beside typing (SPEC 5.6): External for a software system where the styles
+   * draw "Existing System", and the other tags the styles use; each choice is one command.
+   */
+  of(workspace: Workspace, element: ModelElement, reason: string | undefined): FieldExtras {
+    const editable = reason === undefined;
+    const external =
+      editable &&
+      element.kind === "softwareSystem" &&
+      workspace.styles.elements.some(({ tag }) => tag === EXTERNAL_TAG);
+    const checked = element.tags.includes(EXTERNAL_TAG);
+    // A tag an archetype gives can't be taken off here.
+    const inherited = checked && !element.ownTags.includes(EXTERNAL_TAG);
+    const suggestions = editable
+      ? new TagsField(element.tags)
+          .styledSuggestions(workspace.styles)
+          .filter((tag) => !external || tag !== EXTERNAL_TAG)
+      : [];
+    return {
+      signature: JSON.stringify([external, checked, inherited, suggestions]),
+      draw: (control, forms) => [
+        ...(external ? [this.externalChoice(forms, control, checked, inherited)] : []),
+        ...(suggestions.length > 0 ? [this.tagSuggestions(forms, control, suggestions)] : []),
+      ],
+    };
+  }
+
+  private commitTags(control: FieldControl, change: (tags: string[]) => string[]): boolean {
+    const input = control.field.control;
+    input.value = new TagsField(change(TagsField.tagsOf(input.value))).text();
+    return this.#commit(control);
+  }
+
+  private externalChoice(
+    forms: Forms,
+    control: FieldControl,
+    checked: boolean,
+    inherited: boolean,
+  ): HTMLElement {
+    const box = forms.node("input");
+    box.type = "checkbox";
+    box.dataset.field = "external";
+    box.dataset.focusKey = "external";
+    box.checked = checked;
+    box.disabled = inherited;
+    const note = forms.node("span", "c4-field-note", `Sets the tag “${EXTERNAL_TAG}”.`);
+    note.id = Forms.uniqueId("c4-inspector-external");
+    box.setAttribute("aria-describedby", note.id);
+    box.addEventListener("change", () => {
+      const external = box.checked;
+      const written = this.commitTags(control, (tags) => [
+        ...tags.filter((tag) => tag !== EXTERNAL_TAG),
+        ...(external ? [EXTERNAL_TAG] : []),
+      ]);
+      if (!written) box.checked = !external;
+    });
+    return forms.node(
+      "div",
+      "c4-field c4-inspector-external",
+      forms.node("label", "c4-field-check", box, forms.node("span", "", "External")),
+      note,
+    );
+  }
+
+  private tagSuggestions(
+    forms: Forms,
+    control: FieldControl,
+    suggestions: readonly string[],
+  ): HTMLElement {
+    const label = forms.node("span", "c4-field-note", "Tags with a style");
+    label.id = Forms.uniqueId("c4-inspector-tag-suggestions");
+    const group = forms.node("div", "c4-tag-suggestions");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-labelledby", label.id);
+    for (const tag of suggestions) {
+      const add = forms.button(tag, "secondary", () =>
+        this.commitTags(control, (tags) => [...tags.filter((own) => own !== tag), tag]),
+      );
+      add.classList.add("c4-tag-suggestion");
+      add.setAttribute("aria-label", `Add the tag “${tag}”`);
+      add.dataset.focusKey = `tag:${tag}`;
+      group.append(add);
+    }
+    return forms.node("div", "c4-field", label, group);
+  }
 }

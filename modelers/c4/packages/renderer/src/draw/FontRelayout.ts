@@ -1,16 +1,19 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type GraphicsFactory from "diagram-js/lib/core/GraphicsFactory";
-import { c4ReferenceOf } from "../scene/types.js";
-import { cssFont, resetTextMeasurement } from "../text/textMetrics.js";
-import { ELEMENT_FONTS } from "../text/typography.js";
+import { c4ReferenceOf } from "../model/index.js";
+import { TextMetrics } from "./textMetrics.js";
+import { ELEMENT_FONTS } from "./typography.js";
 import type C4Layers from "./C4Layers.js";
 
 /** Fired after the drawing was laid out again in the web font; the label editor follows it. */
 export const TEXT_RELAYOUT_EVENT = "c4.text.relayout";
 
 /** The faces every band uses: Geist is one variable file, so these two load every weight. */
-const FACES = [cssFont(ELEMENT_FONTS.name), cssFont(ELEMENT_FONTS.description)];
+const FACES = [
+  new TextMetrics(ELEMENT_FONTS.name).cssFont(),
+  new TextMetrics(ELEMENT_FONTS.description).cssFont(),
+];
 
 type FontSet = Pick<FontFaceSet, "check" | "load">;
 
@@ -60,7 +63,7 @@ export default class FontRelayout {
   /** Measures again and redraws everything that shows text. */
   relayout(): void {
     if (this.destroyed) return;
-    resetTextMeasurement();
+    TextMetrics.resetTextMeasurement();
     for (const element of this.elementRegistry.getAll()) {
       const reference = c4ReferenceOf(element);
       if (!reference) continue;

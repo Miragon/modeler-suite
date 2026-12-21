@@ -1,4 +1,4 @@
-import type { C4ModelingMethods, C4Views } from "../services.js";
+import type { C4ModelingMethods, C4Views } from "../model/index.js";
 
 /** What a dialog of guide §8 takes to open: the shell's `ShellDialogOptions`, structurally. */
 export interface DialogOptions {

@@ -27,16 +27,16 @@ export default defineConfig({
         replacement: fromRoot("packages/renderer/src/assets/c4.css"),
       },
       {
-        find: "@miragon/c4-renderer/themes",
-        replacement: fromRoot("packages/renderer/src/themes.ts"),
-      },
-      {
         find: "@miragon/c4-renderer",
         replacement: fromRoot("packages/renderer/src/index.ts"),
       },
       {
         find: "@miragon/c4-schema-model",
         replacement: fromRoot("packages/schema-model/src/index.ts"),
+      },
+      {
+        find: "@miragon/c4-dsl/notation",
+        replacement: fromRoot("packages/dsl/src/notation/index.ts"),
       },
       { find: "@miragon/c4-dsl", replacement: fromRoot("packages/dsl/src/index.ts") },
       { find: "@miragon/c4-layout", replacement: fromRoot("packages/layout/src/index.ts") },

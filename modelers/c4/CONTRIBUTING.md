@@ -44,7 +44,7 @@ npm run c4 lint    # what the pre-commit hook runs
 Rebuild after changing a package others' tests read: `dsl` and `layout` read `schema-model` from
 `dist` (the dsl's edit tests also `layout`), the renderer and apps read all of them. One package:
 `npm run build -w modelers/c4/packages/<name>`. One test file, from `modelers/c4`:
-`npx vitest run --project=unit packages/dsl/test/edit/golden.test.ts`. `dev:webapp:plain` honours
+`npx vitest run --project=unit packages/dsl/test/edit/place.test.ts`. `dev:webapp:plain` honours
 `PORT`; debug `dev:vscode` with "Run C4 Modeler VS Code extension" in `.vscode/launch.json`.
 
 ## The DSL against Structurizr
@@ -57,12 +57,12 @@ stay out of CI; the tests read their records in `packages/dsl/test/fixtures/snap
   commit) and for `packages/dsl/test/semantic/cases/`. Rerun after adding a case or vendoring new
   fixtures ([script README](packages/dsl/scripts/structurizr-snapshots/README.md)).
 - `edit-acceptance.json`: Structurizr accepts every golden of `packages/dsl/test/edit/golden/` and
-  200 edit-fuzz outputs. `acceptance.test.ts` fails when the edit layer or a golden changes without
+  200 edit-fuzz outputs. The edit acceptance of `document.test.ts` fails when the edit layer or a golden changes without
   a new run, so every change under `packages/dsl/src/edit/` brings one
   ([`packages/dsl/test/README.md`](packages/dsl/test/README.md)).
 
 A deliberate change of what an edit writes rewrites the goldens
-(`UPDATE_GOLDENS=1 npx vitest run --project=unit packages/dsl/test/edit/golden.test.ts`); review
+(`UPDATE_GOLDENS=1 npx vitest run --project=unit packages/dsl/test/edit/place.test.ts`); review
 the diff byte by byte, then rerun the acceptance. Never change the vendored fixtures: the lexer's
 round trip reads every byte.
 
@@ -91,7 +91,7 @@ the example as `workspace.c4`, creates an element from the palette, saves (the f
 - Tokens: re-copy the three files into `packages/renderer/src/theme/` with `brand-assets.mjs` (see
   the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#design-system)), run `test` and `test:e2e`.
 - C4 colours (`C4_COLOUR_STYLES` in `packages/schema-model/src/notation.ts`) must pass
-  `notation-contrast.test.ts`. They are also in `newWorkspaceText()` and `example/bookshop.c4`, so
+  the schema model's `notation.test.ts`. They are also in `c4Notation.newModelText("")` and `example/bookshop.c4`, so
   a change means: rewrite the example's block, the goldens that start blank or apply the colours,
   and rerun the edit acceptance.
 - When a bundled dependency of the extension changes, run `npm run notices -w modelers/c4/apps/vscode`

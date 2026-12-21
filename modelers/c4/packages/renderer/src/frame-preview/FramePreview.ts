@@ -5,45 +5,40 @@ import type { Element, Shape } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { ViewFrame } from "@miragon/c4-layout";
 import type { Box, ElementId, ViewMembers } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { FRAMES_LAYER, FRAMES_LAYER_INDEX } from "../draw/C4Layers.js";
-import { rectanglePath } from "../draw/shapes.js";
-import { append, clearChildren, svgElement } from "../draw/svg.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import { BREADCRUMBS_CLASS } from "../navigation/Breadcrumbs.js";
-import { HIDDEN_RELATIONSHIPS_CLASS } from "../navigation/HiddenRelationshipsHint.js";
-import { boundaryCanvasId } from "../reconcile/Reconciler.js";
+import type { DocumentStore } from "../document/index.js";
+import { FRAMES_LAYER, FRAMES_LAYER_INDEX } from "../draw/index.js";
+import { ShapeGeometry } from "../draw/index.js";
+import { Svg } from "../draw/index.js";
+import type { C4Engine } from "../engine/index.js";
+import { BREADCRUMBS_CLASS } from "../navigation/index.js";
+import { HIDDEN_RELATIONSHIPS_CLASS } from "../navigation/index.js";
 import {
   c4ReferenceOf,
   isBoundaryShape,
   isElementShape,
   type SceneBoundary,
   type SceneGroup,
-} from "../scene/types.js";
-import type { C4SceneService, C4Views } from "../services.js";
+} from "../model/index.js";
+import type { C4SceneService, C4Views } from "../model/index.js";
 import type { ChipSurroundings } from "./chipPlace.js";
-import { createdParentId, membersWithCreated } from "./createdMembers.js";
-import {
-  appendBoundaryCaption,
-  appendGroupCaption,
-  appendWarningChip,
-  overlapText,
-} from "./frameCaption.js";
+import { CreatedMembers } from "./createdMembers.js";
+import { FrameCaption } from "./frameCaption.js";
 import "./feedback.css";
+import { boundaryCanvasId } from "../model/index.js";
 
 /** After diagram-js's move, create and resize settled the drag (snapping included). */
 const AFTER_THE_DRAG = 250;
 
-export const FRAME_PREVIEW_LAYER = "c4-frame-preview";
+const FRAME_PREVIEW_LAYER = "c4-frame-preview";
 /** Above the plane: a warning frame stays visible over the elements it runs across. */
 const FRAME_PREVIEW_LAYER_INDEX = 1;
 
-export const FRAME_PREVIEW_CLASS = "c4-frame-preview";
-export const FRAME_WARNING_CLASS = "c4-frame-preview-warning";
+const FRAME_PREVIEW_CLASS = "c4-frame-preview";
+const FRAME_WARNING_CLASS = "c4-frame-preview-warning";
 /** One previewed frame: its outline, its caption and, when it warns, the chip that says why. */
-export const FRAME_PREVIEW_ITEM_CLASS = "c4-frame-preview-item";
+const FRAME_PREVIEW_ITEM_CLASS = "c4-frame-preview-item";
 /** The frame as it was drawn before the drag, faded while its preview shows. */
-export const STALE_FRAME_CLASS = "c4-frame-stale";
+const STALE_FRAME_CLASS = "c4-frame-stale";
 
 /** Between a warning chip and the host's chrome, as the breadcrumb keeps from an island. */
 const CHROME_GAP = 8;
@@ -80,7 +75,6 @@ interface DragBase {
   readonly boxes: ReadonlyMap<ElementId, Box>;
   readonly boundaries: ReadonlyMap<ElementId, Box>;
   readonly groups: ReadonlyMap<string, Box>;
-  /** What each frame's caption shows. */
   readonly boundaryLooks: ReadonlyMap<ElementId, SceneBoundary>;
   readonly groupLooks: ReadonlyMap<string, SceneGroup>;
   /** The names a warning gives the elements a frame would run over. */
@@ -90,6 +84,17 @@ interface DragBase {
    * left: it stays put while the drag runs, and reading it on every move would force a layout.
    */
   readonly chrome: readonly ScreenBox[];
+}
+
+interface DropDraft {
+  readonly members: ViewMembers;
+  readonly boxes: ReadonlyMap<ElementId, Box>;
+  readonly boundaries: ReadonlyMap<ElementId, Box>;
+  /** The boundaries the drag carries along. */
+  readonly carried: ReadonlySet<ElementId>;
+  readonly dragged: ReadonlySet<ElementId>;
+  /** The names of elements the drop creates. */
+  readonly createdNames?: Readonly<Record<ElementId, string>>;
 }
 
 interface ScreenBox {
@@ -107,12 +112,10 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The live frames of a drag (SPEC 4.3: boundaries and groups are derived from their members, never
- * stored): while a member moves, a palette create follows the pointer or an element is resized,
- * every frame the drop would change is drawn where it will be, dashed in the interaction colour,
- * and the frame as drawn now fades. A frame that would run over an element it does not hold is
- * drawn in the danger colour: Structurizr allows the picture, so the drop goes through, but the
- * user sees it before letting go. Nothing here runs a layout.
+ * The live frames of a drag (SPEC 4.3): every frame the drop would change is drawn where it will
+ * be, dashed in the interaction colour, while the frame as drawn now fades. A frame that would run
+ * over an element it does not hold is drawn in the danger colour: Structurizr allows it, so the
+ * drop goes through, but the user sees it first. Nothing here runs a layout.
  */
 export default class FramePreview {
   static $inject = ["eventBus", "canvas", "elementRegistry", "injector"];
@@ -178,7 +181,8 @@ export default class FramePreview {
     ];
     const chrome: ScreenBox[] = [];
     for (const node of candidates) {
-      if (!(node instanceof HTMLElement) || node.contains(container) || !isShown(node)) continue;
+      if (!(node instanceof HTMLElement) || node.contains(container) || !FramePreview.isShown(node))
+        continue;
       const box = node.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       chrome.push({
@@ -220,14 +224,14 @@ export default class FramePreview {
     for (const shape of shapes) {
       if (isElementShape(shape)) {
         moved.add(shape.c4.id);
-        boxes.set(shape.c4.id, movedBox(shape, dx, dy));
+        boxes.set(shape.c4.id, FramePreview.movedBox(shape, dx, dy));
       }
       if (isBoundaryShape(shape)) {
         carried.add(shape.c4.id);
-        boundaries.set(shape.c4.id, movedBox(shape, dx, dy));
+        boundaries.set(shape.c4.id, FramePreview.movedBox(shape, dx, dy));
       }
     }
-    this.draw(base, base.members, boxes, boundaries, carried, moved);
+    this.draw(base, { members: base.members, boxes, boundaries, carried, dragged: moved });
   }
 
   private previewCreate(event: DragEvent<CreateContext>): void {
@@ -241,8 +245,8 @@ export default class FramePreview {
     }
     const { workspace } = this.injector.get<DocumentStore>("c4Document").current().parse;
     const view = this.injector.get<C4Views>("c4Views").active();
-    const parentId = createdParentId(reference.kind, view, workspace);
-    const members = membersWithCreated(base.members, shape.id, parentId);
+    const parentId = CreatedMembers.createdParentId(reference.kind, view, workspace);
+    const members = new CreatedMembers(base.members).membersWithCreated(shape.id, parentId);
     const boxes = new Map(base.boxes);
     boxes.set(shape.id, {
       x: event.x + shape.x,
@@ -251,8 +255,13 @@ export default class FramePreview {
       height: shape.height,
     });
     const name = reference.name ?? `the new ${KIND_WORDS[reference.kind] ?? "element"}`;
-    this.draw(base, members, boxes, base.boundaries, new Set(), new Set([shape.id]), {
-      [shape.id]: name,
+    this.draw(base, {
+      members,
+      boxes,
+      boundaries: base.boundaries,
+      carried: new Set(),
+      dragged: new Set([shape.id]),
+      createdNames: { [shape.id]: name },
     });
   }
 
@@ -268,7 +277,13 @@ export default class FramePreview {
       width: bounds.width,
       height: bounds.height,
     });
-    this.draw(base, base.members, boxes, base.boundaries, new Set(), new Set([shape.c4.id]));
+    this.draw(base, {
+      members: base.members,
+      boxes,
+      boundaries: base.boundaries,
+      carried: new Set(),
+      dragged: new Set([shape.c4.id]),
+    });
   }
 
   /**
@@ -277,53 +292,54 @@ export default class FramePreview {
    * boundary the drag carries along shows in diagram-js's own drag preview already, so it is drawn
    * only when its frame differs from that or warns.
    */
-  private draw(
-    base: DragBase,
-    members: ViewMembers,
-    boxes: ReadonlyMap<ElementId, Box>,
-    boundaries: ReadonlyMap<ElementId, Box>,
-    carried: ReadonlySet<ElementId>,
-    dragged: ReadonlySet<ElementId>,
-    createdNames: Readonly<Record<ElementId, string>> = {},
-  ): void {
+  private draw(base: DragBase, drop: DropDraft): void {
+    const { members, boxes, boundaries, carried, dragged, createdNames = {} } = drop;
     const frames = this.injector.get<C4Engine>("c4Engine").frames(members, boxes, boundaries);
     const nameOf = (id: ElementId) => createdNames[id] ?? base.names.get(id) ?? id;
     const layer = this.previewLayer();
-    clearChildren(layer);
+    new Svg(layer).clearChildren();
     const stale = new Set<string>();
     const strayedInto = (frame: ViewFrame) => frame.intruders.some((id) => dragged.has(id));
     const surroundings = this.chipSurroundings(base);
     for (const [id, frame] of frames.boundaries) {
       const before = base.boundaries.get(id);
-      if (before && sameBox(before, frame.box) && !strayedInto(frame)) continue;
+      if (before && FramePreview.sameBox(before, frame.box) && !strayedInto(frame)) continue;
       const shown = boundaries.get(id);
       const warns = frame.intruders.length > 0;
-      if (carried.has(id) && shown && sameBox(shown, frame.box) && !warns) continue;
-      const item = append(layer, svgElement("g", { class: FRAME_PREVIEW_ITEM_CLASS }));
-      append(item, frameNode(frame, BOUNDARY_RADIUS, { "data-boundary": id }));
+      if (carried.has(id) && shown && FramePreview.sameBox(shown, frame.box) && !warns) continue;
+      const item = new Svg(layer).append(Svg.element("g", { class: FRAME_PREVIEW_ITEM_CLASS }));
+      new Svg(item).append(FramePreview.frameNode(frame, BOUNDARY_RADIUS, { "data-boundary": id }));
       const look = base.boundaryLooks.get(id);
-      if (look) appendBoundaryCaption(item, look, frame.box);
+      if (look) new FrameCaption(item).appendBoundaryCaption(look, frame.box);
       if (warns) {
-        appendWarningChip(item, frame.box, overlapText(frame.intruders.map(nameOf)), {
-          roomInside: true,
-          surroundings,
-        });
+        new FrameCaption(item).appendWarningChip(
+          frame.box,
+          FrameCaption.overlapText(frame.intruders.map(nameOf)),
+          {
+            roomInside: true,
+            surroundings,
+          },
+        );
       }
       if (!carried.has(id)) stale.add(boundaryCanvasId(id));
     }
     for (const [key, frame] of frames.groups) {
       const before = base.groups.get(key);
-      if (before && sameBox(before, frame.box) && !strayedInto(frame)) continue;
-      const item = append(layer, svgElement("g", { class: FRAME_PREVIEW_ITEM_CLASS }));
-      append(item, frameNode(frame, GROUP_RADIUS, { "data-group": key }));
+      if (before && FramePreview.sameBox(before, frame.box) && !strayedInto(frame)) continue;
+      const item = new Svg(layer).append(Svg.element("g", { class: FRAME_PREVIEW_ITEM_CLASS }));
+      new Svg(item).append(FramePreview.frameNode(frame, GROUP_RADIUS, { "data-group": key }));
       const look = base.groupLooks.get(key);
-      if (look) appendGroupCaption(item, look, frame.box);
+      if (look) new FrameCaption(item).appendGroupCaption(look, frame.box);
       if (frame.intruders.length > 0) {
-        appendWarningChip(item, frame.box, overlapText(frame.intruders.map(nameOf)), {
-          surroundings,
-        });
+        new FrameCaption(item).appendWarningChip(
+          frame.box,
+          FrameCaption.overlapText(frame.intruders.map(nameOf)),
+          {
+            surroundings,
+          },
+        );
       }
-      stale.add(groupSelector(key));
+      stale.add(FramePreview.groupSelector(key));
     }
     this.markStale(stale);
   }
@@ -351,7 +367,7 @@ export default class FramePreview {
   }
 
   private clear(): void {
-    clearChildren(this.previewLayer());
+    new Svg(this.previewLayer()).clearChildren();
     this.markStale(new Set());
   }
 
@@ -373,49 +389,51 @@ export default class FramePreview {
   private framesLayer(): SVGGElement {
     return this.canvas.getLayer(FRAMES_LAYER, FRAMES_LAYER_INDEX) as SVGGElement;
   }
+
+  private static groupSelector(key: string): string {
+    return `${GROUP_SELECTOR_PREFIX}[data-group="${CSS.escape(key)}"]`;
+  }
+
+  private static isShown(element: HTMLElement): boolean {
+    if (element.hidden) return false;
+    if (typeof element.checkVisibility === "function") {
+      return element.checkVisibility({ visibilityProperty: true });
+    }
+    const style = getComputedStyle(element);
+    return style.display !== "none" && style.visibility !== "hidden";
+  }
+
+  private static frameNode(
+    frame: ViewFrame,
+    radius: number,
+    data: Readonly<Record<string, string>>,
+  ): SVGPathElement {
+    const inset = PREVIEW_STROKE / 2;
+    const warns = frame.intruders.length > 0;
+    return Svg.element("path", {
+      class: warns ? `${FRAME_PREVIEW_CLASS} ${FRAME_WARNING_CLASS}` : FRAME_PREVIEW_CLASS,
+      d: ShapeGeometry.rectanglePath(
+        {
+          x: frame.box.x + inset,
+          y: frame.box.y + inset,
+          width: frame.box.width - PREVIEW_STROKE,
+          height: frame.box.height - PREVIEW_STROKE,
+        },
+        radius,
+      ),
+      fill: "none",
+      "stroke-width": PREVIEW_STROKE,
+      ...data,
+    });
+  }
+
+  private static movedBox(shape: Box, dx: number, dy: number): Box {
+    return { x: shape.x + dx, y: shape.y + dy, width: shape.width, height: shape.height };
+  }
+
+  private static sameBox(a: Box, b: Box): boolean {
+    return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  }
 }
 
 const GROUP_SELECTOR_PREFIX = "group:";
-
-function groupSelector(key: string): string {
-  return `${GROUP_SELECTOR_PREFIX}[data-group="${CSS.escape(key)}"]`;
-}
-
-function isShown(element: HTMLElement): boolean {
-  if (element.hidden) return false;
-  if (typeof element.checkVisibility === "function") {
-    return element.checkVisibility({ visibilityProperty: true });
-  }
-  const style = getComputedStyle(element);
-  return style.display !== "none" && style.visibility !== "hidden";
-}
-
-function frameNode(
-  frame: ViewFrame,
-  radius: number,
-  data: Readonly<Record<string, string>>,
-): SVGPathElement {
-  const inset = PREVIEW_STROKE / 2;
-  const warns = frame.intruders.length > 0;
-  return svgElement("path", {
-    class: warns ? `${FRAME_PREVIEW_CLASS} ${FRAME_WARNING_CLASS}` : FRAME_PREVIEW_CLASS,
-    d: rectanglePath(
-      frame.box.x + inset,
-      frame.box.y + inset,
-      frame.box.width - PREVIEW_STROKE,
-      frame.box.height - PREVIEW_STROKE,
-      radius,
-    ),
-    fill: "none",
-    "stroke-width": PREVIEW_STROKE,
-    ...data,
-  });
-}
-
-function movedBox(shape: Box, dx: number, dy: number): Box {
-  return { x: shape.x + dx, y: shape.y + dy, width: shape.width, height: shape.height };
-}
-
-function sameBox(a: Box, b: Box): boolean {
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-}

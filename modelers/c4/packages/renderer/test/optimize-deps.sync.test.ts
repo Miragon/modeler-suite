@@ -15,6 +15,8 @@ const SCANNED = [
   "packages/layout/src/",
   "packages/dsl/src/",
   "packages/schema-model/src/",
+  // The diagram-js kit is a workspace package: Vite loads it as source, and its imports with it.
+  "../../packages/diagram-js/src/",
 ];
 
 function sourceFiles(directory: URL): URL[] {

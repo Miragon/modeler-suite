@@ -6,24 +6,20 @@ import {
   type StubTextDocument,
   type StubWebviewPanel,
 } from "@miragon/modeler-shell/testing/vscode-stub";
-import { THEMES } from "@miragon/c4-renderer/themes";
-import {
-  DIAGRAM_EDITOR_OPTIONS,
-  DIAGRAM_VIEW_TYPE,
-} from "../../apps/vscode/src/diagramEditorOptions.js";
-import { EMPTY_DIAGRAM, EXAMPLE_DIAGRAM } from "../../apps/vscode/src/examples.js";
-import type { WebviewToHost } from "../../apps/vscode/src/protocol.js";
-import { webviewFlushes, type WebviewFlushes } from "../../apps/vscode/src/saveFlush.js";
+import { DIAGRAM_EDITOR_OPTIONS, DIAGRAM_VIEW_TYPE } from "c4-modeler/editor-options";
+import { c4Notation } from "@miragon/c4-dsl/notation";
+import type { WebviewToHost } from "c4-modeler/protocol";
+import { webviewFlushes, type WebviewFlushes } from "c4-modeler/save-flush";
 
-// `?doc=empty` is EMPTY_DIAGRAM, the file the "New Empty C4 Diagram" command writes, `?doc=blank`
+// `?doc=empty` is `c4Notation.newModelText("")`, the file the "New Empty C4 Diagram" command writes, `?doc=blank`
 // a file of zero bytes.
 const DOCUMENTS: Record<string, string> = {
-  example: EXAMPLE_DIAGRAM,
-  empty: EMPTY_DIAGRAM,
+  example: c4Notation.exampleText,
+  empty: c4Notation.newModelText(""),
   blank: "",
 };
 const search = new URLSearchParams(location.search);
-const text = DOCUMENTS[search.get("doc") ?? "example"] ?? EXAMPLE_DIAGRAM;
+const text = DOCUMENTS[search.get("doc") ?? "example"] ?? c4Notation.exampleText;
 
 // `?state=<json>`: what the webview stored before, as VS Code's getState() returns it after a
 // window reload or for a tab that comes back.
@@ -33,7 +29,7 @@ const storedState = search.get("state");
  * `?host`: the extension's document plumbing runs in the page as well, with the diagram editor's
  * options, against the shell's stand-in for VS Code's documents, so a test edits a document and
  * the canvas both ways. The stand-in has no save participants, so the page runs the extension's
- * own flush round trip (apps/vscode/src/saveFlush.ts) before a save, as `onWillSaveTextDocument`
+ * own flush round trip (`c4-modeler/save-flush`) before a save, as `onWillSaveTextDocument`
  * does in VS Code; Cmd/Ctrl+S, which the webview passes on to the workbench, saves the same way.
  */
 async function openInHost(): Promise<StubWebviewPanel> {
@@ -78,11 +74,11 @@ const panel = search.has("host") ? await openInHost() : undefined;
 // webview runs.
 installVsCodeWebviewStub({
   ...stubOptionsFromSearch(location.search),
-  themes: THEMES,
+  themes: c4Notation.themes,
   ...(storedState ? { state: JSON.parse(storedState) as unknown } : {}),
   onPostMessage: panel && ((message) => void panel.receive(message)),
 });
-const { webview } = await import("../../apps/vscode/src/webview/main.js");
+const { webview } = await import("c4-modeler/webview");
 
 // For the tests only: the shipped bundle publishes nothing on window.
 window.shell = webview.shell;

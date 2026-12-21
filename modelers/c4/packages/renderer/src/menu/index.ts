@@ -19,7 +19,7 @@ export type {
   DiagramMenuEntry,
   DiagramMenuIcon,
 } from "./menu.js";
-export { SMART_DELETE_ROW, c4Shortcuts, commandKeyLabel, diagramShortcuts } from "./shortcuts.js";
+export { SMART_DELETE_ROW, c4Shortcuts, diagramShortcuts } from "./shortcuts.js";
 export type {
   C4ShortcutsOptions,
   DiagramShortcutsOptions,
@@ -46,47 +46,3 @@ export type {
 
 // The other parts the apps mount around the diagram, exported with the menu: the package index
 // re-exports this module as a whole.
-export {
-  mountInspector,
-  type InspectorHandle,
-  type InspectorOptions,
-  type InspectorSlot,
-} from "../inspector/index.js";
-export {
-  ADD_ELEMENT_TITLE,
-  C4Dialogs,
-  NO_CONFIRMATION_MESSAGE,
-  VIEWS_DIALOG_TITLE,
-  VIEW_SETTINGS_TITLE,
-  WORKSPACE_SETTINGS_TITLE,
-  addableElements,
-  confirmDeleteFromModel,
-  confirmDestructive,
-  connectDialogs,
-  deleteImpactIn,
-  deleteImpactOf,
-  deleteQuestion,
-  navigationModule,
-  reachesBeyondSelection,
-  showAddElementDialog,
-  showViewSettingsDialog,
-  showViewsDialog,
-  showWorkspaceSettingsDialog,
-  type C4DialogModeler,
-  type ConfirmRequest,
-  type DeleteImpact,
-  type DeleteQuestion,
-  type DeleteSelection,
-  type DialogChrome,
-  type DialogOptions,
-  type DialogTarget,
-  type OpenDialog,
-  type OpenedDialog,
-} from "../navigation/index.js";
-export { VIEW_TYPE_LABELS } from "../navigation/ViewsDialog.js";
-export {
-  editAtField,
-  type FieldEdit,
-  type LabelField,
-  type LabelTarget,
-} from "../label-editing/index.js";

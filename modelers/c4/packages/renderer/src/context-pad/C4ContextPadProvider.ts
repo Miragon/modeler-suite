@@ -7,25 +7,25 @@ import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { FieldName } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { shapePreviewSvg } from "../draw/preview.js";
-import type SceneLookup from "../draw/SceneLookup.js";
-import { focusCanvasWithoutRing } from "../keyboard/CanvasKeys.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
-import type { LabelField } from "../label-editing/LabelEditing.js";
-import type C4Dialogs from "../navigation/C4Dialogs.js";
-import { CREATING_ENTRIES } from "../palette/PaletteProvider.js";
-import { READ_ONLY_CHANGED_EVENT } from "../read-only/ReadOnly.js";
+import type { DocumentStore } from "../document/index.js";
+import { shapePreviewSvg } from "../draw/index.js";
+import type { SceneLookup } from "../draw/index.js";
+import { focusCanvasWithoutRing } from "@miragon/modeler-diagram-js";
+import type { LabelEditing } from "../label-editing/index.js";
+import type { LabelField } from "../label-editing/index.js";
+import type { C4Dialogs } from "../navigation/index.js";
+import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
 import {
   isElementShape,
   isRelationshipConnection,
   type C4Connection,
   type C4ElementShape,
-} from "../scene/types.js";
-import type { C4ModelingMethods, C4Views } from "../services.js";
+} from "../model/index.js";
+import type { C4ModelingMethods, C4Views } from "../model/index.js";
 import type C4Append from "./C4Append.js";
-import { padEntryHtml, padPreviewEntryHtml, type PadIconName } from "./icons.js";
+import { PadIcon, type PadIconName } from "../draw/index.js";
 import { KEYBOARD_ACTION } from "./PadKeyboard.js";
+import { CREATING_ENTRIES } from "../model/index.js";
 
 interface ContextPadEntry {
   group: string;
@@ -66,6 +66,7 @@ const EDIT_ICONS: Readonly<Record<LabelField, PadIconName>> = {
 export default class C4ContextPadProvider {
   static $inject = ["eventBus", "contextPad", "connect", "canvas", "injector"];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     contextPad: ContextPad,
@@ -117,7 +118,7 @@ export default class C4ContextPadProvider {
       connect: {
         group: "edit",
         title: "Connect",
-        html: padEntryHtml("workflow", { draggable: true }),
+        html: new PadIcon("workflow").entryHtml({ draggable: true }),
         action: {
           click: startConnect,
           dragstart: startConnect,
@@ -152,7 +153,7 @@ export default class C4ContextPadProvider {
       entries[entry.action.replace(/^create\./, "append.")] = {
         group: "append",
         title: `Append ${entry.title.toLowerCase()}`,
-        html: padPreviewEntryHtml(shapePreviewSvg(look?.shape ?? entry.shape, look)),
+        html: PadIcon.previewEntryHtml(shapePreviewSvg(look?.shape ?? entry.shape, look)),
         action: {
           click: this.focusingCanvas(() => append.append(shape, entry)),
           dragstart: this.focusingCanvas((event) => append.startAppend(event, shape, entry)),
@@ -187,7 +188,7 @@ export default class C4ContextPadProvider {
     return {
       group: "edit",
       title: EDIT_TITLES[field],
-      html: padEntryHtml(EDIT_ICONS[field]),
+      html: new PadIcon(EDIT_ICONS[field]).entryHtml(),
       action: { click: edit, [KEYBOARD_ACTION]: edit },
     };
   }
@@ -198,7 +199,7 @@ export default class C4ContextPadProvider {
     return {
       group: "delete",
       title: "Remove from view",
-      html: padEntryHtml("eye-off"),
+      html: new PadIcon("eye-off").entryHtml(),
       action: { click: this.focusingCanvas(remove), [KEYBOARD_ACTION]: remove },
     };
   }
@@ -209,7 +210,7 @@ export default class C4ContextPadProvider {
     return {
       group: "delete",
       title: "Delete from model…",
-      html: padEntryHtml("trash-2", { danger: true }),
+      html: new PadIcon("trash-2").entryHtml({ danger: true }),
       action: { click: this.focusingCanvas(remove), [KEYBOARD_ACTION]: remove },
     };
   }

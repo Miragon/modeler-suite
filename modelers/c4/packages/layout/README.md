@@ -27,12 +27,13 @@ npm install @miragon/c4-layout @miragon/c4-schema-model
 
 ```ts
 import { parseWorkspace } from "@miragon/c4-dsl";
-import { defaultShape, defaultSize, viewCatalog, viewMembers } from "@miragon/c4-schema-model";
+import { C4Workspace, defaultShape, defaultSize } from "@miragon/c4-schema-model";
 import { layoutView } from "@miragon/c4-layout";
 
 const { workspace } = parseWorkspace(text);
-const view = viewCatalog(workspace).defaultView();
-const members = viewMembers(workspace, view);
+const model = C4Workspace.of(workspace);
+const view = model.catalog().defaultView();
+const members = model.members(view);
 const elements = new Map(workspace.elements.map((element) => [element.id, element]));
 
 const geometry = layoutView({

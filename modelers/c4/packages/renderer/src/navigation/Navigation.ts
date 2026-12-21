@@ -4,9 +4,9 @@ import { hasModifier, isKey } from "diagram-js/lib/features/keyboard/KeyboardUti
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Injector } from "didi";
 import type { ElementId } from "@miragon/c4-schema-model";
-import { DRILL_CLASS } from "../draw/drillBadge.js";
-import { isElementShape } from "../scene/types.js";
-import type { C4Views } from "../services.js";
+import { DRILL_CLASS } from "../draw/index.js";
+import { isElementShape } from "../model/index.js";
+import type { C4Views } from "../model/index.js";
 import type C4Dialogs from "./C4Dialogs.js";
 
 /** Ahead of the selection on click (diagram-js's at 500 and the default 1000). */

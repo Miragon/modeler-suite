@@ -13,15 +13,17 @@ import type {
 } from "@miragon/c4-schema-model";
 import type { RawBlock, SourceIndex, Statement } from "../types.js";
 import {
-  groupIdentifier,
+  type ElementRecord,
   type PropertiesBlockSite,
   type ReferenceSite,
   type RelationshipRecord,
   type ViewContentStatement,
   type ViewRecord,
+  GroupName,
 } from "./records.js";
 import type { FinishedRelationships } from "./relations.js";
-import type { Build, StatementRole } from "./state.js";
+import type { Build } from "./state.js";
+import type { StatementRole } from "./sites.js";
 
 /** What a reference names, by the ids of the finished model. */
 export type ReferenceTarget =
@@ -44,7 +46,7 @@ export interface ResolvedReference {
   readonly target: ReferenceTarget;
 }
 
-export interface ElementSite {
+interface ElementSite {
   readonly id: ElementId;
   readonly definition: Statement;
   readonly reopens: readonly Statement[];
@@ -56,7 +58,7 @@ export interface ElementSite {
   readonly mode: IdentifierMode;
 }
 
-export interface RelationshipSite {
+interface RelationshipSite {
   readonly key: string | undefined;
   readonly canvasKey: string;
   readonly statement: Statement;
@@ -103,7 +105,7 @@ export interface DynamicStep {
   readonly relationship: string | undefined;
 }
 
-export interface WorkspaceSite {
+interface WorkspaceSite {
   readonly statement: Statement | undefined;
   readonly extendsSource: string | undefined;
   readonly nameToken: number | undefined;
@@ -112,7 +114,7 @@ export interface WorkspaceSite {
   readonly descriptionStatements: readonly Statement[];
 }
 
-export interface StyleSite {
+interface StyleSite {
   readonly type: "elementStyle" | "relationshipStyle";
   readonly tag: string;
   readonly scheme: "light" | "dark" | undefined;
@@ -151,189 +153,205 @@ export interface SemanticSources extends SourceIndex {
 
 const indexes = new WeakSet<object>();
 
-/** The sources of a parse of this package; a parse from elsewhere (a test's fake) yields none. */
-export function semanticSources(sources: SourceIndex): SemanticSources | undefined {
-  return indexes.has(sources) ? (sources as SemanticSources) : undefined;
-}
+export class SourceIndexing {
+  constructor(private readonly build: Build) {}
 
-export function sourceIndex(
-  build: Build,
-  workspace: Workspace,
-  finished: FinishedRelationships,
-): SemanticSources {
-  const elements = new Map(build.elements.map((record) => [record.id, record]));
-  const modelElements = new Map(workspace.elements.map((element) => [element.id, element]));
-  const views = new Map<ViewKey, ViewRecord>();
-  for (const view of build.views) if (!views.has(view.key)) views.set(view.key, view);
-  const relationshipKey = (record: RelationshipRecord) => finished.byRecord.get(record);
-  const references = build.references.flatMap((site) => resolve(site, relationshipKey));
-  const groupStatementOf = (statement: Statement): Statement | undefined => {
-    const parent = build.parents.get(statement);
-    return parent && build.roles.get(parent) === "group" ? parent : undefined;
-  };
-  const relationshipRecord = (key: string) =>
-    finished.records.get(key) ??
-    [...finished.byRecord].find(([, relationship]) => relationship.key === key)?.[0];
-  const index: SemanticSources = {
-    statements: build.statements,
-    statementAt: (position) => build.statements[position],
-    indexOf: (statement) => build.indexOf(statement),
-    parentOf: (statement) => build.parents.get(statement),
-    roleOf: (statement) => build.roles.get(statement),
-    element: (id) => {
-      const record = elements.get(id);
-      return record && { definition: record.definition, reopens: record.reopens };
-    },
-    field: (id, field: FieldName) => fieldSite(build, modelElements.get(id), field),
-    relationship: (key) => relationshipRecord(key)?.statement,
-    view: (key) => views.get(key)?.statement,
-    modelBlock: () => build.modelStatement,
-    viewsBlock: () => build.viewsStatement,
-    stylesBlock: () => build.stylesStatement,
-    identifierModeAt: (offset) => {
-      let mode: IdentifierMode = "flat";
-      for (const change of build.modeChanges) if (change.offset <= offset) mode = change.mode;
-      return mode;
-    },
-    references: (id) =>
-      references.filter((site) => site.target.kind === "element" && site.target.id === id),
-    workspace: () => ({ ...build.workspace }),
-    elementSite: (id) => {
-      const record = elements.get(id);
-      if (record === undefined) return undefined;
-      return {
-        id,
-        definition: record.definition,
-        reopens: record.reopens,
-        parentStatement: build.parents.get(record.definition),
-        groupStatement: groupStatementOf(record.definition),
-        anonymous: record.anonymous,
-        mode: record.mode,
+  sourceIndex(workspace: Workspace, finished: FinishedRelationships): SemanticSources {
+    const elements = new Map(this.build.elements.map((record) => [record.id, record]));
+    const modelElements = new Map(workspace.elements.map((element) => [element.id, element]));
+    const views = new Map<ViewKey, ViewRecord>();
+    for (const view of this.build.views) if (!views.has(view.key)) views.set(view.key, view);
+    const relationshipKey = (record: RelationshipRecord) => finished.byRecord.get(record);
+    const references = this.build.references.flatMap((site) =>
+      SourceIndexing.#resolve(site, relationshipKey),
+    );
+    const relationshipRecord = (key: string) =>
+      finished.records.get(key) ??
+      [...finished.byRecord].find(([, relationship]) => relationship.key === key)?.[0];
+    const index: SemanticSources = {
+      statements: this.build.statements,
+      statementAt: (position) => this.build.statements[position],
+      indexOf: (statement) => this.build.indexOf(statement),
+      parentOf: (statement) => this.build.parents.get(statement),
+      roleOf: (statement) => this.build.roles.get(statement),
+      element: (id) => {
+        const record = elements.get(id);
+        return record && { definition: record.definition, reopens: record.reopens };
+      },
+      field: (id, field: FieldName) =>
+        SourceIndexing.#fieldSite(this.build, modelElements.get(id), field),
+      relationship: (key) => relationshipRecord(key)?.statement,
+      view: (key) => views.get(key)?.statement,
+      modelBlock: () => this.build.modelStatement,
+      viewsBlock: () => this.build.viewsStatement,
+      stylesBlock: () => this.build.stylesStatement,
+      identifierModeAt: (offset) => {
+        let mode: IdentifierMode = "flat";
+        for (const change of this.build.modeChanges)
+          if (change.offset <= offset) mode = change.mode;
+        return mode;
+      },
+      references: (id) =>
+        references.filter((site) => site.target.kind === "element" && site.target.id === id),
+      workspace: () => ({ ...this.build.workspaceHead.info }),
+      elementSite: (id) => this.#elementSite(id, elements.get(id)),
+      relationshipSite: (key) => {
+        const record = relationshipRecord(key);
+        const relationship = record && finished.byRecord.get(record);
+        if (record === undefined || relationship === undefined) return undefined;
+        return {
+          key: relationship.key,
+          canvasKey: relationship.canvasKey,
+          statement: record.statement,
+          form: record.form,
+          sourceToken: record.sourceToken,
+          destinationToken: record.destinationToken,
+          reopens: record.reopens,
+          parentStatement: this.build.parents.get(record.statement),
+        };
+      },
+      viewSite: (key) => {
+        const view = views.get(key);
+        return view && SourceIndexing.#viewSite(view);
+      },
+      groups: () =>
+        this.build.groups.map((group) => ({
+          statement: group.statement,
+          name: group.name,
+          identifier: new GroupName(group).identifier(),
+          path: group.path,
+          parentId: group.parent?.id,
+          members: group.members.map((member) => member.id),
+        })),
+      deploymentEnvironments: () => this.build.deploymentEnvironments,
+      dynamicSteps: () =>
+        this.build.dynamicSteps.map((step) => ({
+          view: step.view.key,
+          statement: step.statement,
+          elements: step.elements.map((element) => element.id),
+          relationship:
+            (step.relationship && finished.byRecord.get(step.relationship)?.canvasKey) ??
+            step.resolved?.canvasKey,
+        })),
+      allReferences: () => references,
+      referencesTo: (target) =>
+        references.filter((site) => SourceIndexing.#sameTarget(site.target, target)),
+      opaque: () => this.build.opaque,
+      styles: () =>
+        this.build.styles.map(({ type, tag, scheme, statement }) => ({
+          type,
+          tag,
+          scheme,
+          statement,
+        })),
+      uncheckedAnimationSteps: () =>
+        this.build.uncheckedSteps.map(({ view, statement }) => ({ view: view.key, statement })),
+    };
+    indexes.add(index);
+    return index;
+  }
+
+  #elementSite(id: ElementId, record: ElementRecord | undefined) {
+    if (record === undefined) return undefined;
+    return {
+      id,
+      definition: record.definition,
+      reopens: record.reopens,
+      parentStatement: this.build.parents.get(record.definition),
+      groupStatement: this.#groupStatementOf(record.definition),
+      anonymous: record.anonymous,
+      mode: record.mode,
+    };
+  }
+
+  #groupStatementOf(statement: Statement): Statement | undefined {
+    const parent = this.build.parents.get(statement);
+    return parent && this.build.roles.get(parent) === "group" ? parent : undefined;
+  }
+
+  /** The sources of a parse of this package; a parse from elsewhere (a test's fake) yields none. */
+  static semanticSources(sources: SourceIndex): SemanticSources | undefined {
+    return indexes.has(sources) ? (sources as SemanticSources) : undefined;
+  }
+
+  static #fieldSite(
+    build: Build,
+    element: ModelElement | undefined,
+    field: FieldName,
+  ): { readonly statement: Statement; readonly token: number | undefined } | undefined {
+    const source = element?.fields[field];
+    const statement = source === undefined ? undefined : build.statements[source.statement];
+    return statement && source ? { statement, token: source.token } : undefined;
+  }
+
+  static #viewSite(view: ViewRecord): ViewSite {
+    return {
+      key: view.key,
+      statement: view.statement,
+      keyGenerated: view.keyGenerated,
+      keyToken: view.keyToken,
+      scopeToken: view.scopeToken,
+      positionalDescriptionToken: view.positionalDescriptionToken,
+      positionalTitleToken: view.positionalTitleToken,
+      titleStatements: view.titleStatements,
+      descriptionStatements: view.descriptionStatements,
+      defaultStatements: view.defaultStatements,
+      autoLayoutStatements: view.autoLayoutStatements,
+      contents: view.contents,
+      animations: view.animations,
+      propertiesBlocks: view.propertiesBlocks,
+    };
+  }
+
+  static #resolve(
+    site: ReferenceSite,
+    relationshipKey: (
+      record: RelationshipRecord,
+    ) => { readonly key: string | undefined; readonly canvasKey: string } | undefined,
+  ): ResolvedReference[] {
+    const target = site.target;
+    let resolved: ReferenceTarget | undefined;
+    if (site.viewKey !== undefined) resolved = { kind: "view", key: site.viewKey };
+    else if (target?.type === "element") resolved = { kind: "element", id: target.id };
+    else if (target?.type === "relationship") {
+      const relationship = relationshipKey(target);
+      resolved = relationship && { kind: "relationship", key: relationship.canvasKey };
+    } else if (target?.type === "group")
+      resolved = {
+        kind: "group",
+        path: target.path,
+        identifier: new GroupName(target).identifier(),
       };
-    },
-    relationshipSite: (key) => {
-      const record = relationshipRecord(key);
-      const relationship = record && finished.byRecord.get(record);
-      if (record === undefined || relationship === undefined) return undefined;
-      return {
-        key: relationship.key,
-        canvasKey: relationship.canvasKey,
-        statement: record.statement,
-        form: record.form,
-        sourceToken: record.sourceToken,
-        destinationToken: record.destinationToken,
-        reopens: record.reopens,
-        parentStatement: build.parents.get(record.statement),
-      };
-    },
-    viewSite: (key) => {
-      const view = views.get(key);
-      return view && viewSite(view);
-    },
-    groups: () =>
-      build.groups.map((group) => ({
-        statement: group.statement,
-        name: group.name,
-        identifier: groupIdentifier(group),
-        path: group.path,
-        parentId: group.parent?.id,
-        members: group.members.map((member) => member.id),
-      })),
-    deploymentEnvironments: () => build.deploymentEnvironments,
-    dynamicSteps: () =>
-      build.dynamicSteps.map((step) => ({
-        view: step.view.key,
-        statement: step.statement,
-        elements: step.elements.map((element) => element.id),
-        relationship:
-          (step.relationship && finished.byRecord.get(step.relationship)?.canvasKey) ??
-          step.resolved?.canvasKey,
-      })),
-    allReferences: () => references,
-    referencesTo: (target) => references.filter((site) => sameTarget(site.target, target)),
-    opaque: () => build.opaque,
-    styles: () =>
-      build.styles.map(({ type, tag, scheme, statement }) => ({ type, tag, scheme, statement })),
-    uncheckedAnimationSteps: () =>
-      build.uncheckedSteps.map(({ view, statement }) => ({ view: view.key, statement })),
-  };
-  indexes.add(index);
-  return index;
-}
+    else if (target?.type === "deployment")
+      resolved = { kind: "deployment", identifier: target.identifier };
+    if (resolved === undefined) return [];
+    return [
+      {
+        statement: site.statement,
+        token: site.token,
+        kind: site.kind,
+        written: site.written,
+        exact: site.exact,
+        relativeTo: site.relativeTo?.id,
+        target: resolved,
+      },
+    ];
+  }
 
-function fieldSite(
-  build: Build,
-  element: ModelElement | undefined,
-  field: FieldName,
-): { readonly statement: Statement; readonly token: number | undefined } | undefined {
-  const source = element?.fields[field];
-  const statement = source === undefined ? undefined : build.statements[source.statement];
-  return statement && source ? { statement, token: source.token } : undefined;
-}
-
-function viewSite(view: ViewRecord): ViewSite {
-  return {
-    key: view.key,
-    statement: view.statement,
-    keyGenerated: view.keyGenerated,
-    keyToken: view.keyToken,
-    scopeToken: view.scopeToken,
-    positionalDescriptionToken: view.positionalDescriptionToken,
-    positionalTitleToken: view.positionalTitleToken,
-    titleStatements: view.titleStatements,
-    descriptionStatements: view.descriptionStatements,
-    defaultStatements: view.defaultStatements,
-    autoLayoutStatements: view.autoLayoutStatements,
-    contents: view.contents,
-    animations: view.animations,
-    propertiesBlocks: view.propertiesBlocks,
-  };
-}
-
-function resolve(
-  site: ReferenceSite,
-  relationshipKey: (
-    record: RelationshipRecord,
-  ) => { readonly key: string | undefined; readonly canvasKey: string } | undefined,
-): ResolvedReference[] {
-  const target = site.target;
-  let resolved: ReferenceTarget | undefined;
-  if (site.viewKey !== undefined) resolved = { kind: "view", key: site.viewKey };
-  else if (target?.type === "element") resolved = { kind: "element", id: target.id };
-  else if (target?.type === "relationship") {
-    const relationship = relationshipKey(target);
-    resolved = relationship && { kind: "relationship", key: relationship.canvasKey };
-  } else if (target?.type === "group")
-    resolved = { kind: "group", path: target.path, identifier: groupIdentifier(target) };
-  else if (target?.type === "deployment")
-    resolved = { kind: "deployment", identifier: target.identifier };
-  if (resolved === undefined) return [];
-  return [
-    {
-      statement: site.statement,
-      token: site.token,
-      kind: site.kind,
-      written: site.written,
-      exact: site.exact,
-      relativeTo: site.relativeTo?.id,
-      target: resolved,
-    },
-  ];
-}
-
-function sameTarget(left: ReferenceTarget, right: ReferenceTarget): boolean {
-  switch (left.kind) {
-    case "element":
-      return right.kind === "element" && right.id === left.id;
-    case "relationship":
-      return right.kind === "relationship" && right.key === left.key;
-    case "view":
-      return right.kind === "view" && right.key === left.key;
-    case "group":
-      return (
-        right.kind === "group" && right.path === left.path && right.identifier === left.identifier
-      );
-    case "deployment":
-      return right.kind === "deployment" && right.identifier === left.identifier;
+  static #sameTarget(left: ReferenceTarget, right: ReferenceTarget): boolean {
+    switch (left.kind) {
+      case "element":
+        return right.kind === "element" && right.id === left.id;
+      case "relationship":
+        return right.kind === "relationship" && right.key === left.key;
+      case "view":
+        return right.kind === "view" && right.key === left.key;
+      case "group":
+        return (
+          right.kind === "group" && right.path === left.path && right.identifier === left.identifier
+        );
+      case "deployment":
+        return right.kind === "deployment" && right.identifier === left.identifier;
+    }
   }
 }

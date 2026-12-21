@@ -3,7 +3,7 @@ import {
   shellConformanceCases,
   type ShellConformanceHarness,
 } from "@miragon/modeler-shell/testing";
-import { THEMES } from "@miragon/c4-renderer/themes";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 import {
   EXAMPLE_COMPONENT_VIEW,
   breadcrumb,
@@ -40,7 +40,7 @@ const CASES_ON_THE_CANVAS = new Set(["aria", "overlayLayers"]);
 
 const harness: ShellConformanceHarness<Page> = {
   host: "web",
-  themes: THEMES,
+  themes: c4Notation.themes,
   async open(page, { size }) {
     await page.setViewportSize(size);
     await open(page, EXAMPLE_COMPONENT_VIEW);

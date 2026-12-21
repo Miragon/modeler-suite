@@ -3,10 +3,10 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type BaseEditorActions from "diagram-js/lib/features/editor-actions/EditorActions";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Injector } from "didi";
-import type C4Dialogs from "../navigation/C4Dialogs.js";
-import type Navigation from "../navigation/Navigation.js";
-import { isElementShape, isRelationshipConnection } from "../scene/types.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
+import type { C4Dialogs } from "../navigation/index.js";
+import type { Navigation } from "../navigation/index.js";
+import { isElementShape, isRelationshipConnection } from "../model/index.js";
+import type { LabelEditing } from "../label-editing/index.js";
 
 interface Toggle {
   toggle(): void;

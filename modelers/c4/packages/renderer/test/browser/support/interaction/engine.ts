@@ -19,6 +19,7 @@ import type {
 } from "@miragon/c4-dsl";
 import { layoutView, viewFrames } from "@miragon/c4-layout";
 import {
+  C4Workspace,
   C4_COLOUR_STYLES,
   decodeElementLayout,
   decodeVertices,
@@ -35,8 +36,6 @@ import {
   isValidIdentifier,
   parseExpression,
   relationshipLayoutKey,
-  viewCatalog,
-  viewMembers,
   type AutoLayout,
   type Box,
   type Diagnostic,
@@ -710,7 +709,7 @@ function sourcesOf(offsets: ReadonlyMap<string, number>): SourceIndex {
   };
 }
 
-export function parseText(text: string): ParseResult {
+function parseText(text: string): ParseResult {
   const scanned = text.trim() === "" ? undefined : scanText(text);
   const diagnostics = scanned?.diagnostics ?? [];
   return {
@@ -803,7 +802,7 @@ function printView(view: TView | TRawView, out: string[]): void {
   out.push(`${indent}}`);
 }
 
-export function printModel(model: TModel): string {
+function printModel(model: TModel): string {
   const out: string[] = [];
   out.push(`workspace${positional([model.name, model.description])} {`);
   out.push(`${INDENT}model {`);
@@ -861,7 +860,7 @@ interface EditState {
 }
 
 function catalogBefore(state: EditState): ViewCatalog {
-  return viewCatalog(state.before.workspace);
+  return C4Workspace.of(state.before.workspace).catalog();
 }
 
 function snapshot(state: EditState): Workspace {
@@ -1096,9 +1095,9 @@ function parentFor(state: EditState, entry: ViewEntry, kind: Kind): string | und
 
 function includeIfMissing(state: EditState, view: TView, ids: readonly ElementId[]): void {
   const workspace = snapshot(state);
-  const entry = viewCatalog(workspace).resolve(view.key);
+  const entry = C4Workspace.of(workspace).catalog().resolve(view.key);
   if (!entry) return;
-  const members = new Set(viewMembers(workspace, entry).elements);
+  const members = new Set(C4Workspace.of(workspace).members(entry).elements);
   for (const id of ids) {
     if (members.has(id)) continue;
     const before = view.statements.length;
@@ -1107,11 +1106,11 @@ function includeIfMissing(state: EditState, view: TView, ids: readonly ElementId
     }
     view.statements = view.statements.filter((statement) => statement.terms.length > 0);
     const after = snapshot(state);
-    const again = viewCatalog(after).resolve(view.key);
+    const again = C4Workspace.of(after).catalog().resolve(view.key);
     if (
       before !== view.statements.length &&
       again &&
-      viewMembers(after, again).elements.includes(id)
+      C4Workspace.of(after).members(again).elements.includes(id)
     ) {
       continue;
     }
@@ -1391,8 +1390,8 @@ function removeFromView(
     }
     view.statements = view.statements.filter((statement) => statement.terms.length > 0);
     const workspace = snapshot(state);
-    const again = viewCatalog(workspace).resolve(view.key);
-    if (again && viewMembers(workspace, again).elements.includes(id)) {
+    const again = C4Workspace.of(workspace).catalog().resolve(view.key);
+    if (again && C4Workspace.of(workspace).members(again).elements.includes(id)) {
       view.statements.push({ kind: "exclude", terms: [id] });
     }
     setProperty(view, elementLayoutKey(id), null);
@@ -1412,7 +1411,7 @@ function smartDelete(state: EditState, edit: Extract<C4Edit, { type: "smartDelet
     .filter(
       (entry) => entry.state === "written" && entry.key !== state.context.view && entry.editable,
     )
-    .map((entry) => ({ entry, members: viewMembers(workspace, entry) }));
+    .map((entry) => ({ entry, members: C4Workspace.of(workspace).members(entry) }));
   const dynamic = [...workspace.dynamicReferences.values()];
   const subtree = (id: ElementId) => descendantsOf(state.model, new Set([id]));
   const fromView: ElementId[] = [];
@@ -1532,7 +1531,7 @@ function diffOf(before: string, after: string): { edits: TextEdit[]; inverse: Te
   };
 }
 
-export function applyTextEditsTo(text: string, edits: readonly TextEdit[]): string {
+function applyTextEditsTo(text: string, edits: readonly TextEdit[]): string {
   let result = text;
   for (const edit of [...edits].sort((left, right) => right.start - left.start)) {
     result = result.slice(0, edit.start) + edit.insert + result.slice(edit.end);
@@ -1544,7 +1543,7 @@ export function applyTextEditsTo(text: string, edits: readonly TextEdit[]): stri
 function viewAfter(state: EditState, after: ParseResult): ViewKey {
   if (state.createdView !== undefined) return state.createdView;
   const before = catalogBefore(state);
-  const catalog = viewCatalog(after.workspace);
+  const catalog = C4Workspace.of(after.workspace).catalog();
   const current = before.resolve(state.context.view);
   let key = state.context.view;
   if (current && current.state !== "written" && current.scopeId !== undefined) {
@@ -1610,11 +1609,7 @@ function run(state: EditState, edit: C4Edit): void {
   }
 }
 
-export function applyEditTo(
-  document: ParseResult,
-  edit: C4Edit,
-  context: EditContext,
-): EditOutcome {
+function applyEditTo(document: ParseResult, edit: C4Edit, context: EditContext): EditOutcome {
   const state: EditState = {
     model: modelOf(document.text) ?? emptyModel(),
     before: document,
@@ -1678,8 +1673,8 @@ export function createInteractionEngine(): InteractionEngine {
     },
     applyTextEdits: applyTextEditsTo,
     semanticallyEqual: (left, right) => left.ok && right.ok && canonical(left) === canonical(right),
-    catalog: viewCatalog,
-    members: viewMembers,
+    catalog: (workspace) => C4Workspace.of(workspace).catalog(),
+    members: (workspace, view) => C4Workspace.of(workspace).members(view),
     layout: layoutView,
     frames: viewFrames,
   };

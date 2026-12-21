@@ -16,28 +16,23 @@ import type {
   Box,
   ElementId,
   ResolvedElementStyle,
-  ShapeName,
   Size,
   ViewEntry,
-  ViewType,
 } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { ICONS, paletteEntryHtml } from "../draw/icons.js";
-import { shapePreviewSvg } from "../draw/preview.js";
-import type SceneLookup from "../draw/SceneLookup.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import {
-  createdParentId,
-  framingBoundaries,
-  membersWithCreated,
-} from "../frame-preview/createdMembers.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
-import type C4Modeling from "../modeling/C4Modeling.js";
-import type { SceneNotation } from "../scene/notation.js";
-import { isElementShape } from "../scene/types.js";
-import type { C4ElementFactory, C4SceneService, C4Views } from "../services.js";
-import { boxAround, findFreeSpot, panToShow } from "./freeSpot.js";
-import { inspectorCover } from "./inspectorCover.js";
+import type { DocumentStore } from "../document/index.js";
+import { ICONS } from "../draw/index.js";
+import { shapePreviewSvg } from "../draw/index.js";
+import type { SceneLookup } from "../draw/index.js";
+import type { C4Engine } from "../engine/index.js";
+import { CreatedMembers } from "../frame-preview/index.js";
+import type { LabelEditing } from "../label-editing/index.js";
+import type { C4Modeling } from "../modeling/index.js";
+import type { SceneNotation } from "../model/index.js";
+import { CREATING_ENTRIES, isElementShape, type CreatingEntry } from "../model/index.js";
+import type { C4ElementFactory, C4SceneService, C4Views } from "../model/index.js";
+import { Rectangle } from "../geometry/index.js";
+import { FreeSpot } from "./freeSpot.js";
+import { InspectorCover } from "./inspectorCover.js";
 
 export interface PaletteConfig {
   /**
@@ -60,61 +55,12 @@ interface EditLock {
   isReadOnly(): boolean;
 }
 
-export interface CreatingEntry {
-  readonly action: string;
-  readonly title: string;
-  readonly kind: CreatableKind;
-  readonly shape: ShapeName;
-  readonly tags?: readonly string[];
-}
-
 /** Guide §5.5: a keyboard-created element lands this far down-right of a spot that is taken. */
 const KEYBOARD_CREATE_OFFSET = 24;
 /** Room kept around a keyboard-created element: a relationship's label (48 high) fits between. */
 const KEYBOARD_CREATE_GAP = 48;
 /** The search out of sight runs on a coarser lattice: it may span the whole view. */
 const BEYOND_STEP = 48;
-
-const PERSON: CreatingEntry = {
-  action: "create.person",
-  title: "Person",
-  kind: "person",
-  shape: "Person",
-};
-const SOFTWARE_SYSTEM: CreatingEntry = {
-  action: "create.softwareSystem",
-  title: "Software system",
-  kind: "softwareSystem",
-  shape: "Box",
-};
-const CONTAINER: CreatingEntry = {
-  action: "create.container",
-  title: "Container",
-  kind: "container",
-  shape: "Box",
-};
-/** A container with the tag `Database`, drawn as a cylinder (SPEC 5.1). */
-const DATABASE: CreatingEntry = {
-  action: "create.database",
-  title: "Database",
-  kind: "container",
-  shape: "Cylinder",
-  tags: ["Database"],
-};
-const COMPONENT: CreatingEntry = {
-  action: "create.component",
-  title: "Component",
-  kind: "component",
-  shape: "Box",
-};
-
-/** What each editable view type creates (SPEC 5.1); the parent comes from the view's scope. */
-export const CREATING_ENTRIES: Readonly<Partial<Record<ViewType, readonly CreatingEntry[]>>> = {
-  systemLandscape: [PERSON, SOFTWARE_SYSTEM],
-  systemContext: [PERSON, SOFTWARE_SYSTEM],
-  container: [PERSON, SOFTWARE_SYSTEM, CONTAINER, DATABASE],
-  component: [PERSON, SOFTWARE_SYSTEM, CONTAINER, DATABASE, COMPONENT],
-};
 
 /** The drag that holds the connect tool armed until its next press. */
 const ARMED_CONNECT = "global-connect";
@@ -141,6 +87,7 @@ export default class PaletteProvider {
     "config.palette",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     palette: Palette,
     private readonly create: Create,
@@ -163,21 +110,21 @@ export default class PaletteProvider {
         group: "tools",
         title: "Lasso",
         shortcut: "L",
-        html: paletteEntryHtml(ICONS.lassoTool),
+        html: PaletteProvider.#entryHtml(ICONS.lassoTool),
         action: { click: (event) => this.lassoTool.activateSelection(event as MouseEvent, false) },
       },
       "hand-tool": {
         group: "tools",
         title: "Hand",
         shortcut: "H",
-        html: paletteEntryHtml(ICONS.handTool),
+        html: PaletteProvider.#entryHtml(ICONS.handTool),
         action: { click: (event) => this.handTool.activateHand(event as MouseEvent, false, false) },
       },
       "global-connect-tool": {
         group: "tools",
         title: "Connect",
         shortcut: "C",
-        html: paletteEntryHtml(ICONS.connectTool),
+        html: PaletteProvider.#entryHtml(ICONS.connectTool),
         action: { click: (event) => this.armConnect(event as MouseEvent) },
       },
     };
@@ -189,7 +136,7 @@ export default class PaletteProvider {
       entries[entry.action] = {
         group: "elements",
         title: entry.title,
-        html: paletteEntryHtml(shapePreviewSvg(look?.shape ?? entry.shape, look), true),
+        html: PaletteProvider.#entryHtml(shapePreviewSvg(look?.shape ?? entry.shape, look), true),
         action: { click: start, dragstart: start },
       };
     }
@@ -217,7 +164,10 @@ export default class PaletteProvider {
   /** Enter or Space on the armed connect tool puts it down, as on any pressed toggle button. */
   private armConnect(event: MouseEvent): void {
     if (this.isLocked()) return;
-    if (isKeyboardClick(event) && this.dragging.context()?.prefix === ARMED_CONNECT) {
+    if (
+      PaletteProvider.isKeyboardClick(event) &&
+      this.dragging.context()?.prefix === ARMED_CONNECT
+    ) {
       this.dragging.cancel(true);
       return;
     }
@@ -230,7 +180,7 @@ export default class PaletteProvider {
     const shape = factory.createNew(entry.kind, undefined, entry.tags);
     const size = this.sizeOf(entry);
     if (size) Object.assign(shape, size);
-    if (isKeyboardClick(event)) this.placeInFreeArea(shape, entry.kind);
+    if (PaletteProvider.isKeyboardClick(event)) this.placeInFreeArea(shape, entry.kind);
     else this.create.start(event as MouseEvent, shape);
   }
 
@@ -252,7 +202,10 @@ export default class PaletteProvider {
   private placeInFreeArea(shape: Shape, kind: CreatableKind): void {
     const centre = this.freeAreaCentre() ?? this.visibleCentre();
     const { position, area } = this.freeSpot(centre, this.freeAreaBox(), shape, kind);
-    this.panToShow(area, boxAround(position, { width: shape.width, height: shape.height }));
+    this.panToShow(
+      area,
+      FreeSpot.boxAround(position, { width: shape.width, height: shape.height }),
+    );
     const modeling = this.injector.get<C4Modeling>("modeling");
     const created = modeling.createShape(shape, position);
     if (!created || this.elementRegistry.get(created.id) !== created) return;
@@ -282,8 +235,8 @@ export default class PaletteProvider {
     const view = this.injector.get<C4Views>("c4Views").active();
     const engine = this.injector.get<C4Engine>("c4Engine");
     const members = engine.members(workspace, view);
-    const parentId = createdParentId(kind, view, workspace);
-    const framing = framingBoundaries(members, parentId);
+    const parentId = CreatedMembers.createdParentId(kind, view, workspace);
+    const framing = new CreatedMembers(members).framingBoundaries(parentId);
     const obstacles: Box[] = [
       ...scene.elements.map((element) => element.box),
       ...scene.relationships.map((relationship) => relationship.labelBox),
@@ -294,7 +247,7 @@ export default class PaletteProvider {
       framing.size > 0 ? this.growsOverStrangers(view, framing, shape, parentId) : undefined;
     const size = { width: shape.width, height: shape.height };
     const area = obstacles.length > 0 ? this.clearOfInspector(freeArea) : freeArea;
-    const position = findFreeSpot({
+    const position = new FreeSpot({
       centre,
       size,
       area,
@@ -302,8 +255,8 @@ export default class PaletteProvider {
       gap: KEYBOARD_CREATE_GAP,
       step: KEYBOARD_CREATE_OFFSET,
       ...(grows ? { accepts: (box: Box) => !grows(box) } : {}),
-      beyond: { area: beyondArea(area, obstacles, size), step: BEYOND_STEP },
-    });
+      beyond: { area: PaletteProvider.beyondArea(area, obstacles, size), step: BEYOND_STEP },
+    }).find();
     return { position, area };
   }
 
@@ -312,7 +265,7 @@ export default class PaletteProvider {
    * shell's fit insets count it only while it is open, and a keyboard create opens it.
    */
   private clearOfInspector(area: Box): Box {
-    const cover = inspectorCover(this.canvas.getContainer());
+    const cover = new InspectorCover(this.canvas.getContainer()).insets();
     const { width, height } = this.canvas.getSize();
     if (!cover || !(width > 0 && height > 0)) return area;
     const { x, y, scale } = this.canvas.viewbox();
@@ -327,7 +280,7 @@ export default class PaletteProvider {
    * placing an element never moves the view otherwise (guide §5.9).
    */
   private panToShow(area: Box, box: Box): void {
-    const { x, y } = panToShow(area, box);
+    const { x, y } = Rectangle.of(area).panToShow(box);
     if (x === 0 && y === 0) return;
     const viewbox = this.canvas.viewbox();
     this.canvas.viewbox({
@@ -348,7 +301,10 @@ export default class PaletteProvider {
     const scene = this.injector.get<C4SceneService>("c4Scene").current();
     const { workspace } = this.injector.get<DocumentStore>("c4Document").current().parse;
     const engine = this.injector.get<C4Engine>("c4Engine");
-    const members = membersWithCreated(engine.members(workspace, view), shape.id, parentId);
+    const members = new CreatedMembers(engine.members(workspace, view)).membersWithCreated(
+      shape.id,
+      parentId,
+    );
     const leaves = new Map(scene.boundaries.map((boundary) => [boundary.id, boundary.box]));
     return (box) => {
       const boxes = new Map(scene.boxes);
@@ -401,23 +357,28 @@ export default class PaletteProvider {
   private isLocked(): boolean {
     return this.injector.get<EditLock>("readOnly", false)?.isReadOnly() === true;
   }
-}
 
-/**
- * The visible area and everything drawn, widened by a free element's room on every side: past
- * the content there is always a clear spot.
- */
-function beyondArea(area: Box, obstacles: readonly Box[], size: Size): Box {
-  const room = 2 * (Math.max(size.width, size.height) + KEYBOARD_CREATE_GAP);
-  const boxes = [area, ...obstacles];
-  const left = Math.min(...boxes.map((box) => box.x)) - room;
-  const top = Math.min(...boxes.map((box) => box.y)) - room;
-  const right = Math.max(...boxes.map((box) => box.x + box.width)) + room;
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height)) + room;
-  return { x: left, y: top, width: right - left, height: bottom - top };
-}
+  /**
+   * The visible area and everything drawn, widened by a free element's room on every side: past
+   * the content there is always a clear spot.
+   */
+  /** No native `title`: the chrome's tooltip names the entry from `title` and `shortcut`. */
+  static #entryHtml(iconSvg: string, draggable = false): string {
+    return `<div class="entry"${draggable ? ' draggable="true"' : ""}>${iconSvg}</div>`;
+  }
 
-/** The click the shell synthesises for Enter or Space on an entry: no pointer, detail 0. */
-function isKeyboardClick(event: Event): boolean {
-  return event.type === "click" && (event as MouseEvent).detail === 0;
+  private static beyondArea(area: Box, obstacles: readonly Box[], size: Size): Box {
+    const room = 2 * (Math.max(size.width, size.height) + KEYBOARD_CREATE_GAP);
+    const boxes = [area, ...obstacles];
+    const left = Math.min(...boxes.map((box) => box.x)) - room;
+    const top = Math.min(...boxes.map((box) => box.y)) - room;
+    const right = Math.max(...boxes.map((box) => box.x + box.width)) + room;
+    const bottom = Math.max(...boxes.map((box) => box.y + box.height)) + room;
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  /** The click the shell synthesises for Enter or Space on an entry: no pointer, detail 0. */
+  private static isKeyboardClick(event: Event): boolean {
+    return event.type === "click" && (event as MouseEvent).detail === 0;
+  }
 }

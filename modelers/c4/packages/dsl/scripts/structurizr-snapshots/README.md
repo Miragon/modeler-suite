@@ -29,7 +29,7 @@ light-scheme styles.
 at the commit named in `test/fixtures/structurizr/NOTICE.md`: some fixtures include files, JSON
 workspaces or images the vendored folder leaves out. Without `--source` the vendored folder is
 read and those fixtures fail for the missing files. Fixtures that fail only for what the machine
-lacks (a scripting engine, network access) are listed as such in `test/semantic/fixtures.test.ts`.
+lacks (a scripting engine, network access) are listed as such in `test/parse.test.ts`.
 
 ## Edit acceptance
 

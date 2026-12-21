@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { COLORS, FONT, ROLE_LIGHT, SELF_SET_TEXT } from "../src/draw/styles.js";
+import { COLORS, FONT, ROLE_LIGHT, SELF_SET_TEXT } from "../src/draw/index.js";
 
 /**
  * Drift guard: `assets/c4.css` reads the design-system roles only, and the files in `theme/` are
@@ -133,7 +133,7 @@ describe("theme.sync: the vendored files are complete, unchanged copies (.mirago
 });
 
 /** The drawing's own sources: every role class it writes and every colour it could hard-code. */
-const DRAWING_FOLDERS = ["draw", "text", "legend"] as const;
+const DRAWING_FOLDERS = ["draw", "legend"] as const;
 const drawingSources = DRAWING_FOLDERS.flatMap((folder) => {
   const directory = new URL(`../src/${folder}/`, import.meta.url);
   return readdirSync(directory)
@@ -168,7 +168,7 @@ describe("theme.sync: the drawing paints with roles and their light values (SPEC
     }
   });
 
-  it("every role class the drawing, the previews and drawSignature use has a ROLE_LIGHT entry", () => {
+  it("every role class the drawing, the previews and DrawSignature use has a ROLE_LIGHT entry", () => {
     const used = new Set(
       drawingSources.flatMap(({ source }) =>
         [...withoutComments(source).matchAll(/["'](cd-c-[\w-]+)["']/g)].map((match) => match[1]!),

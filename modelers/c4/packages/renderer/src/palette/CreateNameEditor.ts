@@ -2,10 +2,10 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
-import type Gestures from "../gestures/Gestures.js";
-import type LabelEditing from "../label-editing/LabelEditing.js";
-import { isElementShape } from "../scene/types.js";
-import type { C4Views } from "../services.js";
+import type { Gestures } from "../gestures/index.js";
+import type { LabelEditing } from "../label-editing/index.js";
+import { isElementShape } from "../model/index.js";
+import type { C4Views } from "../model/index.js";
 
 /** After diagram-js's create (1000) and its selection (500): the shape is registered and selected. */
 const AFTER_THE_DROP = 250;

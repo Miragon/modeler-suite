@@ -2,9 +2,9 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
-import type Gestures from "../gestures/Gestures.js";
-import { isRelationshipConnection } from "../scene/types.js";
-import type { C4Views } from "../services.js";
+import type { Gestures } from "../gestures/index.js";
+import { isRelationshipConnection } from "../model/index.js";
+import type { C4Views } from "../model/index.js";
 import type LabelEditing from "./LabelEditing.js";
 
 /** After diagram-js's connect (1000) and its selection (500): the relationship is drawn and selected. */

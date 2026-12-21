@@ -2,11 +2,9 @@ import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
-import { EDIT_REFUSED_EVENT } from "../services.js";
+import { CONNECT_SOURCE_MARKER } from "../model/index.js";
+import { EDIT_REFUSED_EVENT } from "../model/index.js";
 import type C4Rules from "./C4Rules.js";
-
-/** The source of a running connect, outlined like a selection (guide §10.4). */
-export const CONNECT_SOURCE_MARKER = "c4-connect-source";
 
 /** After diagram-js's Connect has asked the rules (1000), before ConnectPreview marks the hover (900). */
 const AFTER_THE_RULES = 950;

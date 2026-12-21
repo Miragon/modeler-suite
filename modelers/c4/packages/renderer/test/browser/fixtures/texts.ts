@@ -48,14 +48,14 @@ export const FOREIGN_FRAGMENTS: readonly string[] = [
 export const UNCLOSED = 'workspace {\n    model {\n        a = person "A"\n';
 
 /** Two elements under one identifier (rule 3). */
-export const DUPLICATE_IDENTIFIER =
+const DUPLICATE_IDENTIFIER =
   'workspace {\n    model {\n        a = person "A"\n        a = person "B"\n    }\n}\n';
 
 /** A container at model level (rule 5). */
-export const WRONG_CONTEXT = 'workspace {\n    model {\n        c = container "Orphan"\n    }\n}\n';
+const WRONG_CONTEXT = 'workspace {\n    model {\n        c = container "Orphan"\n    }\n}\n';
 
 /** A view key a view earlier in the document holds (rule 4). */
-export const DUPLICATE_VIEW_KEY =
+const DUPLICATE_VIEW_KEY =
   'workspace {\n    model {\n        a = softwareSystem "A"\n    }\n    views {\n        systemLandscape "L" {\n            include *\n        }\n        systemContext a "L" {\n            include *\n        }\n    }\n}\n';
 
 export const INVALID_TEXTS: readonly string[] = [

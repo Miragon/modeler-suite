@@ -55,9 +55,6 @@ export const SHOP = `workspace "Shop" "An online bookshop." {
 }
 `;
 
-/** The same document with another comment and indentation: a rebase, never a render. */
-export const SHOP_REFORMATTED = `// Formatted by the text editor\n${SHOP.replace(/\n {8}customer = /, "\n\n        customer = ")}`;
-
 /** Another workspace, which shares no element and no view key with `SHOP`. */
 export const LIBRARY = `workspace "Library" {
     model {

@@ -148,7 +148,7 @@ export interface ReferenceSite {
   readonly viewKey?: ViewKey;
 }
 
-export interface ViewTermSite {
+interface ViewTermSite {
   readonly token: number;
   readonly text: string;
 }
@@ -221,19 +221,26 @@ export interface OpaqueSite {
 
 export type Target = ElementRecord | RelationshipRecord | GroupRecord | DeploymentRecord;
 
-/** The identifier text names the group by, once the parent's id is assigned. */
-export function groupIdentifier(group: GroupRecord): string | undefined {
-  if (group.identifier === undefined) return undefined;
-  return group.hierarchical && group.parent
-    ? `${group.parent.id}.${group.identifier}`
-    : group.identifier;
+export class GroupName {
+  constructor(private readonly group: GroupRecord) {}
+
+  /** The identifier text names the group by, once the parent's id is assigned. */
+  identifier(): string | undefined {
+    const { group } = this;
+    if (group.identifier === undefined) return undefined;
+    return group.hierarchical && group.parent
+      ? `${group.parent.id}.${group.identifier}`
+      : group.identifier;
+  }
 }
 
-export function emptyWrites<Field extends string>(
-  fields: readonly Field[],
-): Record<Field, FieldWrite[]> {
-  return Object.fromEntries(fields.map((field) => [field, [] as FieldWrite[]])) as Record<
-    Field,
-    FieldWrite[]
-  >;
+export class FieldWrites<Field extends string> {
+  constructor(private readonly fields: readonly Field[]) {}
+
+  empty(): Record<Field, FieldWrite[]> {
+    return Object.fromEntries(this.fields.map((field) => [field, [] as FieldWrite[]])) as Record<
+      Field,
+      FieldWrite[]
+    >;
+  }
 }

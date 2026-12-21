@@ -2,35 +2,19 @@ import BaseRenderer from "diagram-js/lib/draw/BaseRenderer";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { ConnectionLike, ElementLike, ShapeLike } from "diagram-js/lib/model/Types";
 import type { Box, Point } from "@miragon/c4-schema-model";
-import { c4ReferenceOf, isRelationshipPreview, type SceneRelationship } from "../scene/types.js";
-import { contrastRatio } from "./colour.js";
-import {
-  drawBoundary,
-  drawElement,
-  drawPlaceholder,
-  drawRelationship,
-  drawRelationshipPreview,
-  shapeOutline,
-} from "./drawItems.js";
-import { polylinePath } from "./lines.js";
+import { c4ReferenceOf, type SceneRelationship } from "../model/index.js";
+import { Colour } from "./colour.js";
+import { ItemDrawing } from "./drawItems.js";
+import { LinePath } from "./lines.js";
 import type RelationshipLabels from "./RelationshipLabels.js";
 import type SceneLookup from "./SceneLookup.js";
-import { rectanglePath } from "./shapes.js";
-import { paintValue, ROLE_LIGHT, type FillRole, type Paint } from "./styles.js";
-import { clearChildren } from "./svg.js";
+import { ShapeGeometry } from "./shapes.js";
+import { Paints, ROLE_LIGHT, type FillRole, type Paint } from "./styles.js";
+import { Svg } from "./svg.js";
 
 /** Above diagram-js's default renderer (1000). */
 const RENDER_PRIORITY = 1500;
 const TEXT_CONTRAST = 4.5;
-
-function contains(box: Box, point: Point): boolean {
-  return (
-    point.x >= box.x &&
-    point.y >= box.y &&
-    point.x <= box.x + box.width &&
-    point.y <= box.y + box.height
-  );
-}
 
 /**
  * Draws every element that carries a C4 reference from the current scene (SPEC 6): element shapes
@@ -54,28 +38,29 @@ export default class C4Renderer extends BaseRenderer {
   }
 
   override drawShape(visuals: SVGElement, shape: ShapeLike): SVGElement {
-    clearChildren(visuals);
+    new Svg(visuals).clearChildren();
     if (c4ReferenceOf(shape)?.role === "boundary") {
       const boundary = this.lookup.boundary(shape);
-      return boundary ? drawBoundary(visuals, boundary) : drawPlaceholder(visuals, shape);
+      return boundary
+        ? new ItemDrawing(visuals).boundary(boundary)
+        : new ItemDrawing(visuals).placeholder(shape);
     }
     const element = this.lookup.element(shape);
-    return element ? drawElement(visuals, element) : drawPlaceholder(visuals, shape);
+    return element
+      ? new ItemDrawing(visuals).element(element)
+      : new ItemDrawing(visuals).placeholder(shape);
   }
 
   override drawConnection(visuals: SVGElement, connection: ConnectionLike): SVGElement {
-    clearChildren(visuals);
-    if (isRelationshipPreview(connection)) {
-      return drawRelationshipPreview(visuals, connection.waypoints ?? []);
+    new Svg(visuals).clearChildren();
+    if (C4Renderer.#isRelationshipPreview(connection)) {
+      return new ItemDrawing(visuals).relationshipPreview(connection.waypoints ?? []);
     }
     const relationship = this.lookup.relationship(connection);
-    return drawRelationship(
-      visuals,
-      relationship,
-      connection.waypoints ?? [],
-      relationship && this.labelGround(relationship),
-      this.labels.visual(connection) ?? visuals,
-    );
+    return new ItemDrawing(visuals).relationship(relationship, connection.waypoints ?? [], {
+      ground: relationship && this.labelGround(relationship),
+      visuals: this.labels.visual(connection) ?? visuals,
+    });
   }
 
   /**
@@ -89,7 +74,10 @@ export default class C4Renderer extends BaseRenderer {
       y: relationship.labelBox.y + relationship.labelBox.height / 2,
     };
     const filled = (this.lookup.scene()?.boundaries ?? [])
-      .filter((boundary) => boundary.style.fill !== undefined && contains(boundary.box, centre))
+      .filter(
+        (boundary) =>
+          boundary.style.fill !== undefined && C4Renderer.contains(boundary.box, centre),
+      )
       .sort((left, right) => right.depth - left.depth)[0];
     const behind: Paint<FillRole> =
       filled?.style.fill === undefined
@@ -100,7 +88,7 @@ export default class C4Renderer extends BaseRenderer {
         ? [ROLE_LIGHT["cd-c-fill-text"].value, ROLE_LIGHT["cd-c-fill-text-leise"].value]
         : [relationship.style.text];
     const readable = texts.every(
-      (text) => (contrastRatio(text, paintValue(behind)) ?? 0) >= TEXT_CONTRAST,
+      (text) => (new Colour(text).contrastWith(Paints.valueOf(behind)) ?? 0) >= TEXT_CONTRAST,
     );
     return readable ? behind : { role: "cd-c-fill-plot" };
   }
@@ -109,11 +97,29 @@ export default class C4Renderer extends BaseRenderer {
   override getShapePath(shape: ShapeLike): string {
     const element =
       c4ReferenceOf(shape)?.role === "boundary" ? undefined : this.lookup.element(shape);
-    if (element) return shapeOutline(element);
-    return rectanglePath(shape.x, shape.y, shape.width, shape.height);
+    if (element) return ShapeGeometry.ofShape(element.shape).outlinePath(element.box);
+    return ShapeGeometry.rectanglePath({
+      x: shape.x,
+      y: shape.y,
+      width: shape.width,
+      height: shape.height,
+    });
   }
 
   override getConnectionPath(connection: ConnectionLike): string {
-    return polylinePath(connection.waypoints ?? []);
+    return new LinePath(connection.waypoints ?? []).polyline();
+  }
+
+  static #isRelationshipPreview(element: unknown): boolean {
+    return c4ReferenceOf(element)?.role === "relationshipPreview";
+  }
+
+  private static contains(box: Box, point: Point): boolean {
+    return (
+      point.x >= box.x &&
+      point.y >= box.y &&
+      point.x <= box.x + box.width &&
+      point.y <= box.y + box.height
+    );
   }
 }

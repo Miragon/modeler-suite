@@ -24,6 +24,4 @@ export type {
 } from "./types.js";
 export { parseCst, printCst } from "./syntax/index.js";
 export { parseWorkspace } from "./parse.js";
-export { applyEdit, applyTextEdits } from "./edit/apply.js";
-export { deleteImpact, planSmartDelete } from "./edit/smartDelete.js";
-export { NEW_VIEW_AUTO_LAYOUT, newModelText, newWorkspaceText } from "./edit/skeleton.js";
+export { C4Document, NEW_VIEW_AUTO_LAYOUT, applyTextEdits } from "./edit/index.js";

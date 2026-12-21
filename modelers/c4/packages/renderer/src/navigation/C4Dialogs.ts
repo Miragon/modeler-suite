@@ -2,22 +2,21 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Injector } from "didi";
 import type { ElementId, ViewKey } from "@miragon/c4-schema-model";
-import { refusedEvent } from "../modeling/refusalLevel.js";
-import { isElementShape } from "../scene/types.js";
+import { RefusedEvent } from "../model/index.js";
+import { isElementShape } from "../model/index.js";
 import {
   EDIT_REFUSED_EVENT,
   type C4ModelingMethods,
   type C4Views,
   type EditRefusedEvent,
-} from "../services.js";
-import { showAddElementDialog } from "./AddElementDialog.js";
-import { showAddRelationshipDialog } from "./AddRelationshipDialog.js";
-import { deleteImpactIn, confirmDeleteFromModel, type DeleteSelection } from "./deleteFromModel.js";
-import { reachesBeyondSelection } from "./impact.js";
-import { showMoveRelationshipDialog } from "./MoveRelationshipDialog.js";
-import { showViewSettingsDialog, showWorkspaceSettingsDialog } from "./SettingsDialogs.js";
+} from "../model/index.js";
+import { AddElementDialog } from "./AddElementDialog.js";
+import { AddRelationshipDialog } from "./AddRelationshipDialog.js";
+import { DeleteFromModel, type DeleteSelection } from "./deleteFromModel.js";
+import { MoveRelationshipDialog } from "./MoveRelationshipDialog.js";
+import { SettingsDialogs } from "./SettingsDialogs.js";
 import type { C4DialogModeler, DialogChrome, DialogTarget, OpenedDialog } from "./types.js";
-import { showNewViewDialog, showViewsDialog } from "./ViewsDialog.js";
+import { ViewDialogs } from "./ViewsDialog.js";
 
 /** The viewer edits nothing. */
 const NO_EDITS: C4ModelingMethods = {
@@ -81,21 +80,23 @@ export default class C4Dialogs {
   }
 
   showViews(): OpenedDialog | undefined {
-    return this.show((target) => showViewsDialog(target, { onNewView: () => this.showNewView() }));
+    return this.show((target) =>
+      new ViewDialogs(target).views({ onNewView: () => this.showNewView() }),
+    );
   }
 
   /** "New view…" of the views dialog, which closes before this one opens. */
   showNewView(): OpenedDialog | undefined {
-    return this.show((target) => showNewViewDialog(target));
+    return this.show((target) => new ViewDialogs(target).newView());
   }
 
   showAddElement(): OpenedDialog | undefined {
-    return this.show((target) => showAddElementDialog(target));
+    return this.show((target) => new AddElementDialog(target).show());
   }
 
   /** "Add relationship…" of the inspector, from the element it shows. */
   showAddRelationship(sourceId: ElementId): OpenedDialog | undefined {
-    return this.show((target) => showAddRelationshipDialog({ ...target, sourceId }));
+    return this.show((target) => new AddRelationshipDialog({ ...target, sourceId }).show());
   }
 
   /**
@@ -105,27 +106,25 @@ export default class C4Dialogs {
   showNewRelationship(): OpenedDialog | undefined {
     const selected = this.injector.get<Selection>("selection", false)?.get() ?? [];
     const [from, to] = selected.filter(isElementShape).map((shape) => shape.c4.id);
-    return this.show((target) => showAddRelationshipDialog({ ...target, from, to }));
+    return this.show((target) => new AddRelationshipDialog({ ...target, from, to }).show());
   }
 
   /** The hidden relationships' chip: the scope's relationships the current view can't draw. */
   showHiddenRelationships(): OpenedDialog | undefined {
-    return this.show((target) => showMoveRelationshipDialog(target));
+    return this.show((target) => new MoveRelationshipDialog(target).show());
   }
 
   /** "Move to a container…" of the inspector, for the relationship it shows. */
   showMoveRelationship(relationshipKey: string): OpenedDialog | undefined {
-    return this.show((target) => showMoveRelationshipDialog({ ...target, relationshipKey }));
+    return this.show((target) => new MoveRelationshipDialog({ ...target, relationshipKey }).show());
   }
 
   showViewSettings(view?: ViewKey): OpenedDialog | undefined {
-    return this.show((target) =>
-      showViewSettingsDialog(view === undefined ? target : { ...target, view }),
-    );
+    return this.show((target) => new SettingsDialogs(target).view(view));
   }
 
   showWorkspaceSettings(): OpenedDialog | undefined {
-    return this.show((target) => showWorkspaceSettingsDialog(target));
+    return this.show((target) => new SettingsDialogs(target).workspace());
   }
 
   /**
@@ -137,17 +136,18 @@ export default class C4Dialogs {
       return;
     }
     const modeler = this.modeler();
-    if (!reachesBeyondSelection(deleteImpactIn(modeler, selection))) {
+    const deleteFromModel = new DeleteFromModel(modeler, selection);
+    if (!deleteFromModel.deletion().reachesBeyondSelection()) {
       modeler.c4.deleteFromModel(selection.ids, selection.relationships);
       return;
     }
     const chrome = this.chrome;
     if (!chrome) {
-      const refusal: EditRefusedEvent = refusedEvent("not-allowed", NO_CONFIRMATION_MESSAGE);
+      const refusal: EditRefusedEvent = new RefusedEvent("not-allowed", NO_CONFIRMATION_MESSAGE);
       this.eventBus.fire(EDIT_REFUSED_EVENT, refusal);
       return;
     }
-    void confirmDeleteFromModel({ ...chrome, modeler, ...selection }).then((confirmed) => {
+    void deleteFromModel.confirmed(chrome).then((confirmed) => {
       if (confirmed && !this.destroyed) {
         modeler.c4.deleteFromModel(selection.ids, selection.relationships);
       }

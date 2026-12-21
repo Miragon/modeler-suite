@@ -1,11 +1,11 @@
 import type { Box, ElementId, Point, ViewKey } from "@miragon/c4-schema-model";
-import { viewCatalog } from "@miragon/c4-schema-model";
-import { applyEdit, applyTextEdits } from "../../../src/edit/apply.js";
+import { C4Workspace } from "@miragon/c4-schema-model";
+import { C4Document, applyTextEdits } from "../../../src/index.js";
 import { parseWorkspace } from "../../../src/parse.js";
 import type { C4Edit, EditContext, EditOutcome, ParseResult } from "../../../src/types.js";
 
 /** A seeded generator of the 4-character suffixes `EditContext.random` hands out. */
-export function seededRandom(seed: number): () => string {
+function seededRandom(seed: number): () => string {
   let state = seed >>> 0 || 1;
   const next = () => {
     state ^= state << 13;
@@ -28,13 +28,13 @@ export interface ContextOptions {
   readonly seed?: number;
 }
 
-export function contextFor(document: ParseResult, options: ContextOptions = {}): EditContext {
+function contextFor(document: ParseResult, options: ContextOptions = {}): EditContext {
   const boxes =
     options.boxes instanceof Map
       ? options.boxes
       : new Map(Object.entries((options.boxes as Record<ElementId, Box> | undefined) ?? {}));
   return {
-    view: options.view ?? viewCatalog(document.workspace).defaultView().key,
+    view: options.view ?? C4Workspace.of(document.workspace).catalog().defaultView().key,
     boxes,
     vertices: options.vertices ?? new Map(),
     fresh: new Set(options.fresh ?? []),
@@ -45,7 +45,7 @@ export function contextFor(document: ParseResult, options: ContextOptions = {}):
 
 export function edit(text: string, change: C4Edit, options: ContextOptions = {}): EditOutcome {
   const document = parseWorkspace(text);
-  return applyEdit(document, change, contextFor(document, options));
+  return C4Document.of(document).applyEdit(change, contextFor(document, options));
 }
 
 /** The outcome's text, failing with the refusal when the edit was refused. */

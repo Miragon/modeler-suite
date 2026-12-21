@@ -46,14 +46,25 @@ cannot follow as diagnostics:
 - `!include`, `!script` and `!plugin` are kept, not run (the workspace is marked `openWorld`);
   `!elements` and `!relationships` are kept, not evaluated.
 
+## The notation, for a host without a canvas
+
+`@miragon/c4-dsl/notation` exports `c4Notation`, the `NotationDescriptor` of
+[`@miragon/modeler-api`](../../../../packages/api/README.md#the-notation-descriptor) that the VS Code extension and agents read instead of the renderer: its names, the `.c4` and `.dsl` suffixes, the themes the canvas draws in (light only), the Bookshop example and `withExampleInserted` (which leaves a workspace that holds more than the skeleton New writes as it is), `newModelText`, the three-way merge of two edits (line by line, since the text is the document; a conflict throws a `MergeConflictError`), the parser's errors and warnings as findings with their codes and ranges (an info is none), and the outline (the elements, the relationships written between them and the written views).
+
+```ts
+import { c4Notation } from "@miragon/c4-dsl/notation";
+
+c4Notation.findings(text); // [{ code: "unresolved-reference", severity: "error", line, column, … }]
+c4Notation.merge(lastSynced, external, draft); // the merged workspace text
+```
+
 ## Edit
 
 ```ts
-import { applyEdit, parseWorkspace } from "@miragon/c4-dsl";
+import { C4Document, parseWorkspace } from "@miragon/c4-dsl";
 
-const document = parseWorkspace(text);
-const outcome = applyEdit(
-  document,
+const document = C4Document.of(parseWorkspace(text));
+const outcome = document.applyEdit(
   { type: "createElement", kind: "softwareSystem", name: "Warehouse", center: { x: 1400, y: 600 } },
   {
     view: "SystemLandscape", // the view the edit happens in
@@ -76,7 +87,7 @@ if (outcome.ok) {
 }
 ```
 
-`applyEdit` is pure and never throws. A `C4Edit` creates, updates or deletes elements and
+`C4Document.applyEdit` is pure and never throws. A `C4Edit` creates, updates or deletes elements and
 relationships, moves a relationship's end to a child, renames an identifier everywhere, moves and
 resizes (`setLayout`), removes from or includes in a view, creates, retitles and deletes views,
 clears a view's layout, edits the workspace's name and description, applies the C4 colours, and
@@ -88,13 +99,13 @@ there or gone. A failed check is refused with a reason and a message.
 Other exports:
 
 - `applyTextEdits(text, edits)` applies the splices of an outcome.
-- `planSmartDelete(document, view, ids, relationships)` splits a deletion into what goes from the
-  model (shown in no other view) and what goes from the view only; `deleteImpact` counts what a
-  deletion from the model reaches (descendants, views, dynamic steps, deployment instances).
-- `newWorkspaceText()` is an empty workspace with the C4 colours as tag styles (what
-  `applyC4Colours` writes, so it changes nothing there); `NEW_VIEW_AUTO_LAYOUT` (`"tb 300 160"`) is
-  the `autoLayout` new views get.
-- `newModelText(title)` is `newWorkspaceText()` with that title as the workspace's name, written as
+- `C4Document.planSmartDelete(view, ids, relationships)` splits a deletion into what goes from the
+  model (shown in no other view) and what goes from the view only; `C4Document.deleteImpact` counts
+  what a deletion from the model reaches (descendants, views, dynamic steps, deployment instances).
+- `c4Notation.newModelText("")` (from `@miragon/c4-dsl/notation`) is an empty workspace with the
+  C4 colours as tag styles (what `applyC4Colours` writes, so it changes nothing there);
+  `NEW_VIEW_AUTO_LAYOUT` (`"tb 300 160"`) is the `autoLayout` new views get.
+- `c4Notation.newModelText(title)` is that workspace with the title as the workspace's name, written as
   Workspace settings writes it (`workspace "<title>" {`), and without a name for a blank title.
   The title becomes one line, and what a quoted token can't hold gets a look-alike: a backslash
   before `n`, before a quote or at the end becomes `＼` (U+FF3C), the `$` of a `${…}` `＄` (U+FF04).

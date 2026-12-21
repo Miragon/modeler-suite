@@ -5,15 +5,15 @@ import type Overlays from "diagram-js/lib/features/overlays/Overlays";
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { ViewEntry } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import { READ_ONLY_CHANGED_EVENT } from "../read-only/ReadOnly.js";
-import { boundaryCanvasId } from "../reconcile/Reconciler.js";
-import { TEXT_REBASED_EVENT, VIEW_CHANGED_EVENT, type C4Views } from "../services.js";
-import { BOUNDARY_CAPTION } from "../text/typography.js";
+import type { DocumentStore } from "../document/index.js";
+import type { C4Engine } from "../engine/index.js";
+import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
+import { TEXT_REBASED_EVENT, VIEW_CHANGED_EVENT, type C4Views } from "../model/index.js";
+import { BOUNDARY_CAPTION } from "../draw/index.js";
 import "./emptyScopeHint.css";
+import { boundaryCanvasId } from "../model/index.js";
 
-export const EMPTY_SCOPE_HINT_CLASS = "c4-empty-scope-hint";
+const EMPTY_SCOPE_HINT_CLASS = "c4-empty-scope-hint";
 const OVERLAY_TYPE = "c4-empty-scope-hint";
 
 const UPDATE_EVENTS = [
@@ -30,7 +30,7 @@ const LACKING: Partial<Record<ViewEntry["type"], string>> = {
   component: "No components yet",
 };
 
-export const EMPTY_SCOPE_HINT_ACTION = "Add one from the palette.";
+const EMPTY_SCOPE_HINT_ACTION = "Add one from the palette.";
 
 interface EditLock {
   isReadOnly(): boolean;
@@ -49,6 +49,7 @@ export default class EmptyScopeHint {
   private overlayId: string | undefined;
   private html: HTMLElement | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,

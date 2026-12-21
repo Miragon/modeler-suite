@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deleteDoneText } from "../src/modeling/deleteDoneText.js";
-import type { DeleteDoneEvent } from "../src/services.js";
+import { deleteDoneText } from "../src/modeling/index.js";
+import type { DeleteDoneEvent } from "../src/model/index.js";
 
 const NONE = { elements: [], relationships: [] };
 

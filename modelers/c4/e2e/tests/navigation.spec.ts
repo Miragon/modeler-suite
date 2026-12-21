@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readLink } from "../../apps/webapp/src/link.js";
+import { readLink } from "./support/link.js";
 import { select } from "./support/canvas.js";
 import { EXAMPLE, EXAMPLE_CONTAINER_VIEW, EXAMPLE_DEFAULT_VIEW } from "./support/documents.js";
 import {

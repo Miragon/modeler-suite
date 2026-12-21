@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { uninterpretedDifference } from "../../src/edit/uninterpreted.js";
-import { Intent } from "../../src/edit/verify.js";
+import { UninterpretedFrame } from "../../src/edit/uninterpreted.js";
+import { Intent } from "../../src/edit/intent.js";
 import type { IdChange } from "../../src/types.js";
 import { dsl, edit, edited, parseWorkspace } from "./support/edit.js";
 
@@ -47,7 +47,12 @@ function difference(
   intent: Intent = new Intent(),
   changes: readonly IdChange[] = [],
 ): string | undefined {
-  return uninterpretedDifference(parseWorkspace(DEPLOYED), parseWorkspace(after), intent, changes);
+  return new UninterpretedFrame(
+    parseWorkspace(DEPLOYED),
+    parseWorkspace(after),
+    intent,
+    changes,
+  ).difference();
 }
 
 describe("the frame condition over content the modeler doesn't draw (SPEC 3.4 step 4)", () => {
@@ -85,7 +90,7 @@ describe("the frame condition over content the modeler doesn't draw (SPEC 3.4 st
 
   it("expects what names a removed element to go, with the deployment items it defines", () => {
     const intent = new Intent();
-    intent.removedElements.add("api");
+    intent.removeElement("api");
     const after = edited(
       DEPLOYED,
       { type: "deleteFromModel", ids: ["api"], relationships: [] },
@@ -96,7 +101,12 @@ describe("the frame condition over content the modeler doesn't draw (SPEC 3.4 st
     expect(after).not.toMatch(/apiInstance/);
     expect(after).toMatch(/proxy\n/);
     expect(
-      uninterpretedDifference(parseWorkspace(DEPLOYED), parseWorkspace(after), intent, []),
+      new UninterpretedFrame(
+        parseWorkspace(DEPLOYED),
+        parseWorkspace(after),
+        intent,
+        [],
+      ).difference(),
     ).toBeUndefined();
     expect(difference(after)).toBeDefined();
   });

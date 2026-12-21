@@ -3,7 +3,7 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 /** After diagram-js's CreatePreview (750) drew the preview of a create. */
 const AFTER_CREATE_PREVIEW = 500;
 
-export const CREATE_PREVIEW_CLASS = "c4-create-preview";
+const CREATE_PREVIEW_CLASS = "c4-create-preview";
 const DRAGGER_CLASS = "djs-dragger";
 
 interface CreateMoveEvent {

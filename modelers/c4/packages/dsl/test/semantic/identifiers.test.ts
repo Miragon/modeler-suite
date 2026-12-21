@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { semanticSources } from "../../src/semantic/index.js";
+import { SourceIndexing } from "../../src/semantic/index.js";
 import { codes, dsl, model, parse } from "./support/parse.js";
 
 const ids = (text: string) => parse(text).workspace.elements.map((element) => element.id);
@@ -162,7 +162,7 @@ describe("element ids (SPEC 3.3)", () => {
       "team",
       "Shop.Backend",
     ]);
-    const sources = semanticSources(result.sources);
+    const sources = SourceIndexing.semanticSources(result.sources);
     expect(sources?.groups().map((group) => group.identifier)).toEqual(["team", "Shop.Backend"]);
     expect(
       sources

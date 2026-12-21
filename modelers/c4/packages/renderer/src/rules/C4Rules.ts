@@ -5,12 +5,11 @@ import type { Injector } from "didi";
 import type { CreatableKind } from "@miragon/c4-dsl";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type { ElementId, ShapeName, Size, ViewType, Workspace } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import { framedClosure } from "../modeling/closure.js";
-import { refusedEvent } from "../modeling/refusalLevel.js";
-import { boundaryCanvasId } from "../reconcile/Reconciler.js";
-import type { SceneNotation } from "../scene/notation.js";
+import type { DocumentStore } from "../document/index.js";
+import type { C4Engine } from "../engine/index.js";
+import { FramedClosure } from "../modeling/index.js";
+import { RefusedEvent } from "../model/index.js";
+import type { SceneNotation } from "../model/index.js";
 import {
   c4ReferenceOf,
   type C4ElementShape,
@@ -18,8 +17,9 @@ import {
   isElementShape,
   isRelationshipConnection,
   RELATIONSHIP_PREVIEW,
-} from "../scene/types.js";
-import type { C4SceneService, C4Views, EditRefusedEvent } from "../services.js";
+} from "../model/index.js";
+import type { C4SceneService, C4Views, EditRefusedEvent } from "../model/index.js";
+import { boundaryCanvasId } from "../model/index.js";
 
 /** Below the read-only lock (5000), which vetoes every edit while it holds. */
 const PRIORITY = 1000;
@@ -135,7 +135,7 @@ export default class C4Rules extends RuleProvider {
       return reference?.role === "preview" && allowed.includes(reference.kind);
     });
     if (!creatable || created.length !== 1) return false;
-    return isRoot(target) ? true : null;
+    return C4Rules.isRoot(target) ? true : null;
   }
 
   /**
@@ -148,7 +148,7 @@ export default class C4Rules extends RuleProvider {
     const placed = (shape: Element) => isElementShape(shape) || isBoundaryShape(shape);
     if (!moved.some(placed)) return false;
     if (!moved.every((shape) => placed(shape) || isRelationshipConnection(shape))) return false;
-    if (target === undefined || isRoot(target)) return true;
+    if (target === undefined || C4Rules.isRoot(target)) return true;
     return null;
   }
 
@@ -188,11 +188,11 @@ export default class C4Rules extends RuleProvider {
     const from = source.c4.id;
     const to = target.c4.id;
     if (from === to) {
-      return refusedEvent("not-allowed", "An element can't have a relationship to itself.");
+      return new RefusedEvent("not-allowed", "An element can't have a relationship to itself.");
     }
     const { workspace } = this.injector.get<DocumentStore>("c4Document").current().parse;
-    if (isAncestor(workspace, from, to) || isAncestor(workspace, to, from)) {
-      return refusedEvent(
+    if (C4Rules.isAncestor(workspace, from, to) || C4Rules.isAncestor(workspace, to, from)) {
+      return new RefusedEvent(
         "not-allowed",
         "Structurizr refuses a relationship between an element and its parent or child.",
       );
@@ -204,7 +204,7 @@ export default class C4Rules extends RuleProvider {
         relationship.description === "",
     );
     if (!duplicate) return undefined;
-    return refusedEvent(
+    return new RefusedEvent(
       "relationship-exists",
       duplicate.implied
         ? "An implied relationship already connects these. Give the new one a description."
@@ -220,7 +220,7 @@ export default class C4Rules extends RuleProvider {
     const members = this.injector
       .get<C4Engine>("c4Engine")
       .members(workspace, this.views().active());
-    const closure = framedClosure(members, boundaries);
+    const closure = new FramedClosure(members, boundaries);
     const registry = this.injector.get<ElementRegistry>("elementRegistry");
     const all = new Set(shapes);
     for (const id of closure.boundaries) {
@@ -257,18 +257,18 @@ export default class C4Rules extends RuleProvider {
   private views(): C4Views {
     return this.injector.get<C4Views>("c4Views");
   }
-}
 
-function isRoot(element: Element | null | undefined): boolean {
-  return !!element && !(element as { parent?: unknown }).parent && !c4ReferenceOf(element);
-}
-
-function isAncestor(workspace: Workspace, ancestor: ElementId, of: ElementId): boolean {
-  const parents = new Map(workspace.elements.map((element) => [element.id, element.parentId]));
-  let current = parents.get(of);
-  while (current !== undefined) {
-    if (current === ancestor) return true;
-    current = parents.get(current);
+  private static isRoot(element: Element | null | undefined): boolean {
+    return !!element && !(element as { parent?: unknown }).parent && !c4ReferenceOf(element);
   }
-  return false;
+
+  private static isAncestor(workspace: Workspace, ancestor: ElementId, of: ElementId): boolean {
+    const parents = new Map(workspace.elements.map((element) => [element.id, element.parentId]));
+    let current = parents.get(of);
+    while (current !== undefined) {
+      if (current === ancestor) return true;
+      current = parents.get(current);
+    }
+    return false;
+  }
 }

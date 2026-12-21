@@ -12,7 +12,6 @@ import {
   createCollaborativeModeler,
   createCollaborativeViewer,
   type CollaborativeDiagram,
-  type CollaborativeOptions,
 } from "../../../src/collaborative/index.js";
 import { createC4Engine, type C4Engine } from "../../../src/engine/C4Engine.js";
 
@@ -58,19 +57,16 @@ export interface TestModeler {
 }
 
 /** A modeler on the probed real engine, attached to a host of the kit's size. */
-export function createTestModeler(options: CollaborativeOptions = {}): TestModeler {
+export function createTestModeler(): TestModeler {
   const engine = probedEngine();
-  const modeler = createCollaborativeModeler({
-    ...options,
-    additionalModules: [engineModule(engine), ...(options.additionalModules ?? [])],
-  });
+  const modeler = createCollaborativeModeler({ additionalModules: [engineModule(engine)] });
   modeler.attachTo(attachedHost());
   return { modeler, engine };
 }
 
 /** The read-only mount on the real engine, attached. */
-export function createTestViewer(options: CollaborativeOptions = {}): CollaborativeDiagram {
-  const viewer = createCollaborativeViewer(options);
+export function createTestViewer(): CollaborativeDiagram {
+  const viewer = createCollaborativeViewer();
   viewer.attachTo(attachedHost());
   return viewer;
 }
