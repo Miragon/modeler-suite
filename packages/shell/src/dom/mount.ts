@@ -7,9 +7,12 @@ import {
   legalLineHeight,
   resolveMessages,
   toastStackBottom,
+  watermarkPlace,
   withChromeShortcuts,
   zoomRowRaised,
   type BottomObstacle,
+  type WatermarkObstacle,
+  type ShellMessages,
   type FitLayout,
   type Insets,
   type PaletteRow,
@@ -33,7 +36,7 @@ import {
   stopEscapeKeyup,
 } from "./keys.js";
 import { Ledger } from "./ledger.js";
-import { createLegend } from "./legend.js";
+import { createLegend, type LegendController } from "./legend.js";
 import { createMenu, type MenuGroupName } from "./menu.js";
 import { createProblemsPill } from "./problems.js";
 import { openShortcutsDialog } from "./shortcuts-dialog.js";
@@ -59,6 +62,7 @@ import { createEmptyState } from "./web/empty-state.js";
 import { createLegalLine } from "./web/legal.js";
 import { appearanceMenuEntries, fileMenuEntries } from "./web/menu-groups.js";
 import { createPrimaryAction } from "./web/primary.js";
+import { createWatermark } from "./watermark.js";
 import { createZoomPanel } from "./zoom-panel.js";
 
 // Page-global: every modeler bundles its own copy of the shell (and the CJS entries inline one each),
@@ -77,6 +81,11 @@ const DEFAULT_THEMES: readonly Theme[] = ["light"];
 const defined = (element: HTMLElement | undefined): element is HTMLElement => element !== undefined;
 
 /** The legal line's height on the root, which the stack above it (pill, legend, zoom row) adds. */
+/** The watermark's distance from the bottom on the root; `shell-dom.css` reads it. */
+const WATERMARK_BOTTOM_PROPERTY = "--modeler-shell-watermark-bottom";
+const WATERMARK_CENTER_PROPERTY = "--modeler-shell-watermark-center";
+const WATERMARK_FALLBACK_WIDTH = 160;
+const WATERMARK_FALLBACK_HEIGHT = 24;
 const LEGAL_HEIGHT_PROPERTY = "--modeler-shell-legal-height";
 
 /** What `toast()` returns where no toast shows (the IDE and embedded hosts, after `destroy`). */
@@ -115,11 +124,64 @@ function hostKontrast(root: HTMLElement): "hoch" | null {
   return carrier?.getAttribute("data-cd-kontrast") === "hoch" ? "hoch" : null;
 }
 
+function legendMenuEntry(legend: LegendController, messages: ShellMessages): MenuCheckboxEntry {
+  return {
+    kind: "checkbox",
+    id: "legend",
+    label: messages.legend,
+    checked: () => legend.isOpen(),
+    onToggle: (checked) => legend.setOpen(checked),
+    keepEnabledWhenReadOnly: true,
+  };
+}
+
+/** The watermark stands at the bottom centre, above what of the bottom stack comes beside it. */
+function placeWatermark(
+  watermark: HTMLElement,
+  stack: ReadonlyArray<HTMLElement | undefined>,
+  root: HTMLElement,
+  size: { width: number; height: number },
+): void {
+  const mark = visibleBoxIn(watermark, root);
+  const obstacles = stack.flatMap((element): WatermarkObstacle[] => {
+    const box = visibleBoxIn(element, root);
+    if (!box) return [];
+    const top = size.height - box.y;
+    return [{ left: box.x, right: box.x + box.width, top, bottom: top - box.height }];
+  });
+  const { centerX, bottom } = watermarkPlace({
+    containerWidth: size.width,
+    markWidth: mark?.width ?? WATERMARK_FALLBACK_WIDTH,
+    markHeight: mark?.height ?? WATERMARK_FALLBACK_HEIGHT,
+    obstacles,
+  });
+  root.style.setProperty(WATERMARK_BOTTOM_PROPERTY, `${bottom}px`);
+  root.style.setProperty(WATERMARK_CENTER_PROPERTY, `${centerX}px`);
+}
+
+function clearWatermarkPlace(root: HTMLElement): void {
+  root.style.removeProperty(WATERMARK_BOTTOM_PROPERTY);
+  root.style.removeProperty(WATERMARK_CENTER_PROPERTY);
+  if (root.getAttribute("style") === "") root.removeAttribute("style");
+}
+
+/** The boxes of the visible bottom-row elements, as the toast stack's obstacles. */
+function bottomObstacles(
+  elements: ReadonlyArray<HTMLElement | undefined>,
+  root: HTMLElement,
+  containerHeight: number,
+): BottomObstacle[] {
+  return elements.flatMap((element): BottomObstacle[] => {
+    const box = visibleBoxIn(element, root);
+    return box ? [{ left: box.x, right: box.x + box.width, top: containerHeight - box.y }] : [];
+  });
+}
+
 /**
  * Turns `root` into the shell (`.cd-shell`, container `cd-shell`) and renders the chrome in the
  * DOM order of guide §5.14: menu trigger, primary action (web), canvas slot, status box,
  * empty-file hint, empty state (web), inspector, problems pill, legend, legal line (web), zoom
- * panel, then the layer for dropdown, tooltip, problems popover and drop zone, and last the toast
+ * panel, the Miragon watermark, then the layer for dropdown, tooltip, problems popover and drop zone, and last the toast
  * stack (web). Installs the one `keydown` listener (see `ShellOptions.keyScope`), one in the
  * capture phase on the root for an Escape aimed at the chrome, and the root `ResizeObserver`.
  *
@@ -196,6 +258,7 @@ function renderShell(
         options: options.legend,
         onChange(open) {
           setState("data-legend", open ? "open" : null);
+          updateBottomRow();
           placeHint();
           menu.refresh();
         },
@@ -204,17 +267,8 @@ function renderShell(
     : undefined;
   if (legend) ledger.defer(() => legend.destroy());
 
-  const legendEntry: MenuCheckboxEntry | undefined =
-    legend && options.legend?.menuEntry !== false
-      ? {
-          kind: "checkbox",
-          id: "legend",
-          label: messages.legend,
-          checked: () => legend.isOpen(),
-          onToggle: (checked) => legend.setOpen(checked),
-          keepEnabledWhenReadOnly: true,
-        }
-      : undefined;
+  const legendEntry =
+    legend && options.legend?.menuEntry !== false ? legendMenuEntry(legend, messages) : undefined;
   const shellModelEntries: readonly MenuCheckboxEntry[] = legendEntry ? [legendEntry] : [];
   const fileEntries: readonly MenuEntry[] =
     web && options.file ? fileMenuEntries(options.file, messages) : [];
@@ -408,6 +462,7 @@ function renderShell(
     fullScreen: options.fullScreen,
   });
   ledger.defer(() => zoomPanel.destroy());
+  const watermark = createWatermark(ownerDocument, messages, index, ledger);
   // The IDE and the embedding host own all feedback (guide §5.2, §9, §13.5): no stack, no regions.
   const toaster = web
     ? createToaster({
@@ -431,6 +486,7 @@ function renderShell(
       legend?.element,
       legal?.element,
       zoomPanel.element,
+      watermark.element,
     ].filter(defined),
     layer,
     ...[toaster?.announcer, toaster?.element].filter(defined),
@@ -464,6 +520,7 @@ function renderShell(
   /** Web: the legal line's measured height, more than one line where a narrow container wraps it. */
   let legalHeight = LEGAL_LINE_HEIGHT;
   if (legal) ledger.defer(() => root.style.removeProperty(LEGAL_HEIGHT_PROPERTY));
+  ledger.defer(() => clearWatermarkPlace(root));
 
   function containerSize(): Size {
     return { width: root.clientWidth, height: root.clientHeight };
@@ -547,12 +604,17 @@ function renderShell(
       });
       setState("data-zoom-row", zoomRaised ? "raised" : null);
     }
+    placeWatermark(
+      watermark.element,
+      [zoomPanel.element, legal?.element, pill?.element, legend?.element],
+      root,
+      size,
+    );
     if (toaster) {
-      const obstacles = [zoomPanel.element, legal?.element, pill?.element].flatMap(
-        (element): BottomObstacle[] => {
-          const box = visibleBoxIn(element, root);
-          return box ? [{ left: box.x, right: box.x + box.width, top: size.height - box.y }] : [];
-        },
+      const obstacles = bottomObstacles(
+        [zoomPanel.element, watermark.element, legal?.element, pill?.element],
+        root,
+        size.height,
       );
       toaster.setBottom(
         toastStackBottom({

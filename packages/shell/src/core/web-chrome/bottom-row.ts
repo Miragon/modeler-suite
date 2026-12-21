@@ -36,3 +36,74 @@ export function zoomRowRaised(input: BottomRowInput): boolean {
   const zoomLeft = containerWidth - SHELL.edge - zoomWidth;
   return legalRight + SHELL.gap > zoomLeft;
 }
+
+/** A part of the bottom area, as distances from the container's edges. */
+export interface WatermarkObstacle {
+  left: number;
+  right: number;
+  /** Distance of its lower edge from the container's bottom. */
+  bottom: number;
+  /** Distance of its upper edge from the container's bottom. */
+  top: number;
+}
+
+export interface WatermarkPlaceInput {
+  containerWidth: number;
+  markWidth: number;
+  markHeight: number;
+  obstacles: readonly WatermarkObstacle[];
+}
+
+/** Where the watermark stands: its horizontal centre and its distance from the bottom. */
+export interface WatermarkPlace {
+  centerX: number;
+  bottom: number;
+}
+
+/**
+ * Where the watermark stands, so nothing of the bottom stack (pill, legal line, legend, zoom panel)
+ * comes within `SHELL.gap` of it: centred in the bottom row where that is free; else beside the
+ * part that is in its way (left of it first, then right), level with it, as in a narrow container
+ * left of the zoom panel; else centred above the stack.
+ */
+export function watermarkPlace(input: WatermarkPlaceInput): WatermarkPlace {
+  const { containerWidth, markWidth, markHeight, obstacles } = input;
+  const { edge, gap } = SHELL;
+  const fits = (centerX: number, bottom: number): boolean => {
+    const left = centerX - markWidth / 2;
+    const right = centerX + markWidth / 2;
+    if (left < edge || right > containerWidth - edge || bottom < edge) return false;
+    return !obstacles.some(
+      (obstacle) =>
+        obstacle.left < right + gap &&
+        obstacle.right + gap > left &&
+        obstacle.bottom < bottom + markHeight + gap &&
+        obstacle.top + gap > bottom,
+    );
+  };
+  const centre = containerWidth / 2;
+  if (fits(centre, edge)) return { centerX: centre, bottom: edge };
+  for (const obstacle of obstacles) {
+    const level = Math.max(
+      edge,
+      obstacle.bottom + (obstacle.top - obstacle.bottom - markHeight) / 2,
+    );
+    const left = obstacle.left - gap - markWidth / 2;
+    const right = obstacle.right + gap + markWidth / 2;
+    for (const centerX of [left, right])
+      if (fits(centerX, level)) return { centerX, bottom: level };
+  }
+  let bottom: number = edge;
+  for (let pass = 0; pass <= obstacles.length; pass++) {
+    const blocking = obstacles.find(
+      (obstacle) =>
+        obstacle.left < centre + markWidth / 2 + gap &&
+        obstacle.right + gap > centre - markWidth / 2 &&
+        obstacle.bottom < bottom + markHeight + gap &&
+        obstacle.top + gap > bottom,
+    );
+    if (!blocking) break;
+    bottom = blocking.top + gap;
+  }
+  return { centerX: centre, bottom };
+}

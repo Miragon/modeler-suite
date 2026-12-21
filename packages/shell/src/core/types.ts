@@ -38,7 +38,7 @@ export type ShellHost = "ide" | "web" | "embedded";
 
 /**
  * The `data-chrome` names of the chrome (guide §5.2, §13.4). The web column adds `primary`, `legal`,
- * `toasts`, `empty-state`, `drop-zone` and `problems-popover` (0.2); IDE and embedded hosts never
+ * `toasts`, `empty-state`, `drop-zone` and `problems-popover` (0.2) and every host the `watermark`; IDE and embedded hosts never
  * show `primary`, `legal`, `toasts`, `empty-state` and `drop-zone`, the IDE host never
  * `problems-popover`.
  */
@@ -52,6 +52,7 @@ export type ChromeIsland =
   | "inspector"
   | "status"
   | "legal"
+  | "watermark"
   | "toasts"
   | "empty-state"
   | "drop-zone"
@@ -67,6 +68,7 @@ export const CHROME_ISLANDS: readonly ChromeIsland[] = [
   "inspector",
   "status",
   "legal",
+  "watermark",
   "toasts",
   "empty-state",
   "drop-zone",

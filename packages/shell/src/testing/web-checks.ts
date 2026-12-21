@@ -519,8 +519,9 @@ export function zoomRowProbes(measurement: ChromeMeasurement): BottomRowProbe[] 
 
 /**
  * Container widths where the centred column of the widest toast card keeps 12px and 4px to the
- * nearer of the legal line (left of the column) and the zoom panel (right of it), both as
- * measured: at 12px the stack stays at `bottom: 12px` although a wider column (the stack's 480px)
+ * zoom panel (right of it), as measured, or of the legal line (left of it) where there is no zoom
+ * panel; the watermark in the middle always lifts the stack above the legal line's 40px, so only the
+ * zoom panel tells the columns apart: at 12px the stack stays at `bottom: 12px` although a wider column (the stack's 480px)
  * would come closer, at 4px it rises above that obstacle (guide §8, design system 1.15.0).
  */
 export function toastLiftProbes(measurement: ChromeMeasurement): BottomRowProbe[] {
@@ -530,7 +531,7 @@ export function toastLiftProbes(measurement: ChromeMeasurement): BottomRowProbe[
   return [SHELL.gap + BOTTOM_ROW_PROBE_PX, SHELL.gap - BOTTOM_ROW_PROBE_PX].map((distance) => {
     const besideLegal = legal ? 2 * (legal.left + legal.width + distance) + card : 0;
     const besideZoom = zoom ? 2 * (distance + SHELL.edge + zoom.width) + card : 0;
-    return { distance, width: Math.ceil(Math.max(besideLegal, besideZoom)) };
+    return { distance, width: Math.ceil(zoom ? besideZoom : besideLegal) };
   });
 }
 
@@ -707,7 +708,7 @@ export function emptyStateTabProblems(
 ): string[] {
   const problems: string[] = [];
   for (const stop of owners) {
-    if (["empty-state", "legal", "toasts", "body", "outside"].includes(stop.owner)) continue;
+    if (/^(empty-state|legal|watermark|toasts|body|outside)$/.test(stop.owner)) continue;
     problems.push(
       `empty-state: Tab reaches ${stop.description} (${stop.owner}) behind the start screen; only the card and the legal links take the focus (guide §8)`,
     );
