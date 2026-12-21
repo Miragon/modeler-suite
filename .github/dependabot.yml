@@ -28,7 +28,7 @@ updates:
       prefix-development: "chore"
       include: "scope"
     cooldown:
-      default-days: 3
+      default-days: 7
       semver-major-days: 14
     ignore:
       # The suite's own packages are workspaces, linked and released by release-please; a
@@ -101,7 +101,7 @@ updates:
       prefix-development: "chore"
       include: "scope"
     cooldown:
-      default-days: 3
+      default-days: 7
       semver-major-days: 14
     ignore:
       # @miragon/docs-starter asks for the peer mermaid ^12.0.0, so mermaid 13 breaks `npm ci`:
@@ -150,7 +150,7 @@ updates:
       prefix: "chore"
       include: "scope"
     cooldown:
-      default-days: 3
+      default-days: 7
     groups:
       github-actions:
         applies-to: version-updates
