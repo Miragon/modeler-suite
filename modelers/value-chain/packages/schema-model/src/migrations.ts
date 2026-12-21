@@ -5,10 +5,7 @@ type Json = Record<string, unknown>;
 /** Ordered migration chain; index 0 migrates v1 → v2, and so on. */
 const MIGRATIONS: ReadonlyArray<(json: Json) => Json> = [];
 
-/**
- * Brings a raw parsed JSON document up to CURRENT_SCHEMA_VERSION.
- * Runs before Zod validation, so it must tolerate malformed input.
- */
+/** Brings a raw document up to CURRENT_SCHEMA_VERSION before validation, so it takes any input. */
 export function migrate(input: unknown): unknown {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return input;

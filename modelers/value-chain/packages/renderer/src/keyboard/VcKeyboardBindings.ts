@@ -9,20 +9,13 @@ interface KeyContext {
 }
 
 export interface VcKeyboardConfig {
-  /**
-   * Bind Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z and Ctrl+Y to the canvas command stack (default true). A
-   * host that owns the history (the VS Code document) passes false, so the keys reach it.
-   */
+  /** Bind the undo and redo keys to the canvas (default true); false leaves them to the host. */
   undoRedoKeys?: boolean | undefined;
 }
 
-const UNDO_REDO_ACTIONS = new Set(["undo", "redo"]);
+const UNDO_REDO_ACTIONS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
-/**
- * Default diagram-js bindings (undo/redo/copy/paste/zoom/delete) plus the single-key tool
- * shortcuts L lasso, H hand, S space, C connect, E label editing, and Cmd/Ctrl+A for select all.
- * The keyboard listens on the focused canvas only.
- */
+/** diagram-js's bindings plus the tool keys L, H, S, C, E and Cmd/Ctrl+A, on the focused canvas. */
 export default class VcKeyboardBindings extends KeyboardBindings {
   static override $inject = ["eventBus", "keyboard", "config.vcKeyboard"];
 
@@ -34,8 +27,7 @@ export default class VcKeyboardBindings extends KeyboardBindings {
   }
 
   override registerBindings(keyboard: Keyboard, editorActions: EditorActions): void {
-    // Hiding undo and redo from the stock bindings leaves the keys unprevented, so they travel on
-    // to whoever owns the history.
+    // Unbound, the keys stay unprevented and reach whoever owns the history.
     const boundActions = this.undoRedoKeys
       ? editorActions
       : (Object.create(editorActions, {

@@ -36,6 +36,8 @@ export {
   metaExtensions,
   elementExtensions,
   connectionExtensions,
+  DOCUMENT_ISSUE_CODES,
   type DocumentIssue,
+  type DocumentIssueCode,
 } from "./serialize.js";
-export { newModelText } from "./new-model.js";
+export { BLANK_DOCUMENT_NAME, documentFromText } from "./new-model.js";

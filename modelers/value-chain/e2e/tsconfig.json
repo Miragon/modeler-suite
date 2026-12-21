@@ -6,7 +6,13 @@
     "types": ["node"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
+      "@miragon/value-chain-schema-model/notation": [
+        "../packages/schema-model/src/notation/index.ts"
+      ],
       "@miragon/value-chain-schema-model": ["../packages/schema-model/src/index.ts"],
+      "@miragon/value-chain-renderer/diagram-menu": [
+        "../packages/renderer/src/diagram-menu/index.ts"
+      ],
       "@miragon/value-chain-renderer": ["../packages/renderer/src/index.ts"]
     }
   },

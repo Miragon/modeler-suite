@@ -1,5 +1,5 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
-import type VcBounds from "../bounds/VcBounds.js";
+import type { VcBounds } from "../bounds/index.js";
 
 const EXPORT_PADDING = 20;
 
@@ -9,14 +9,9 @@ const EMPTY_EXPORT = { x: 0, y: 0, width: 800, height: 600 };
 /** Attributes the live canvas carries for keyboard and screen-reader use, not for a picture. */
 const LIVE_CANVAS_ATTRIBUTES = ["tabindex", "role", "aria-label", "aria-roledescription"];
 
-/**
- * Standalone SVG export: clones the live SVG, sets a viewBox around the diagram contents and
- * strips the pan/zoom transform. Fonts and colours are SVG presentation attributes, so the
- * result renders identically outside the editor and stays light in every mode.
- */
+/** A standalone SVG of the content, light in every mode: its fonts and colours are attributes. */
 export function saveSVG(canvas: Canvas, bounds: Pick<VcBounds, "contentBounds">): { svg: string } {
-  // The canvas's own <svg> child: a host chrome may move the palette, with its icon <svg>s, in
-  // front of it inside the same container.
+  // A host's chrome may put the palette's icon <svg>s ahead of it in the container.
   const source = [...canvas.getContainer().children].find(
     (child): child is SVGSVGElement => child instanceof SVGSVGElement,
   );

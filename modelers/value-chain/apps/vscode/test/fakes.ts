@@ -8,7 +8,7 @@ import {
   vscodeMock,
   workspace,
 } from "./__mocks__/vscode";
-import { registerDiagramEditor } from "../src/diagramEditor.js";
+import { DiagramEditor } from "../src/diagramEditor.js";
 import type { HostToWebview, WebviewToHost } from "../src/protocol.js";
 
 /** A TextDocument stand-in with VS Code's line semantics and a settable text. */
@@ -45,7 +45,7 @@ function offsetOf(text: string, line: number, character: number): number {
   return offset + character;
 }
 
-export function applyRangeEdit(text: string, range: Range, replacement: string): string {
+function applyRangeEdit(text: string, range: Range, replacement: string): string {
   const start = offsetOf(text, range.start.line, range.start.character);
   const end = offsetOf(text, range.end.line, range.end.character);
   return text.slice(0, start) + replacement + text.slice(end);
@@ -83,7 +83,7 @@ export interface FakePanel {
   dispose(): void;
 }
 
-export function fakeWebviewPanel(state: { active?: boolean; visible?: boolean } = {}): FakePanel {
+function fakeWebviewPanel(state: { active?: boolean; visible?: boolean } = {}): FakePanel {
   const posted: unknown[] = [];
   let onMessage: ((msg: WebviewToHost) => unknown) | undefined;
   const viewStateEmitter = new EventEmitter<{ webviewPanel: unknown }>();
@@ -137,14 +137,14 @@ export function fakeWebviewPanel(state: { active?: boolean; visible?: boolean } 
   };
 }
 
-export const context = {
+const context = {
   extensionUri: Uri.parse("file:/ext"),
 } as unknown as vscode.ExtensionContext;
-export const token = {} as vscode.CancellationToken;
+const token = {} as vscode.CancellationToken;
 
 /** Registers the diagram editor and its commands as `activate` does; returns its provider. */
 export function newProvider(): vscode.CustomTextEditorProvider {
-  registerDiagramEditor(context);
+  new DiagramEditor(context).register();
   return vscodeMock.lastRegisteredProvider<vscode.CustomTextEditorProvider>();
 }
 

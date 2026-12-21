@@ -13,21 +13,22 @@ adds what is special to value chains. Run its scripts from the repository root a
 
 ## Packages
 
-| Package                             | Purpose                                                            | DOM |
-| ----------------------------------- | ------------------------------------------------------------------ | --- |
-| `@miragon/value-chain-schema-model` | Metamodel, Zod validation, migrations, stable JSON serialization   | no  |
-| `@miragon/value-chain-renderer`     | diagram-js bootstrap, renderer, modeler, import/export, CSS        | yes |
-| `apps/webapp`                       | Vite editor app on the shell's web host                            | yes |
-| `apps/ide-editor`                   | The diagram's IDE editor, mounted by `apps/vscode` and `apps/orca` | yes |
-| `apps/vscode`                       | VS Code extension: `*.vc`/`*.vc.json` custom editor (esbuild)      | yes |
-| `apps/orca`                         | Orca plugin: the same editor as an Orca custom editor              | yes |
-| `e2e`                               | Playwright: the webapp and the VS Code webview (shell kit, both)   | yes |
+| Package                             | Purpose                                                                        | DOM |
+| ----------------------------------- | ------------------------------------------------------------------------------ | --- |
+| `@miragon/value-chain-schema-model` | Metamodel, Zod validation, migrations, stable JSON serialization; `./notation` | no  |
+| `@miragon/value-chain-renderer`     | diagram-js bootstrap, renderer, modeler, import/export, CSS                    | yes |
+| `apps/webapp`                       | Vite editor app on the shell's web host                                        | yes |
+| `apps/ide-editor`                   | The diagram's IDE editor, mounted by `apps/vscode` and `apps/orca`             | yes |
+| `apps/vscode`                       | VS Code extension: `*.vc`/`*.vc.json` custom editor (esbuild)                  | yes |
+| `apps/orca`                         | Orca plugin: the same editor as an Orca custom editor                          | yes |
+| `e2e`                               | Playwright: the webapp and the VS Code webview (shell kit, both)               | yes |
 
 **DOM boundary (P1):** `schema-model` must never import diagram-js/DOM libraries
-(`tiny-svg`, `min-dom`) or use `window`/`document`. Enforced twice: ESLint
+(`tiny-svg`, `min-dom`) or use `window`/`document`. Enforced twice: Oxlint
 (`no-restricted-imports`/`no-restricted-globals`) and `dependency-cruiser`. The same two tools
 keep `@miragon/modeler-shell` out of every package (only the apps mount the chrome) and let
-`schema-model` take nothing but types from `@miragon/modeler-api`.
+`schema-model` take nothing but types from `@miragon/modeler-api`, but for its `src/notation/`,
+which builds the descriptor on the contract's merge functions and `ModelOutline` (S6).
 
 ## Domain model
 
@@ -68,13 +69,13 @@ missing at its other places; the verdict stays the same).
   as presentation values, so exports stay light. A shape's own `color` is its fill (guide §10.6,
   `draw/fill.ts`): the contour stays ink and the label is black or white, whichever contrasts
   more. Every label line carries the halo of the surface behind it (guide §10.1): the fill where
-  the line lies mostly on its shape; a line that runs past the shape (`shapeHoldsLine` in
+  the line lies mostly on its shape; a line that runs past the shape (`ShapeGeometry.holdsLine` in
   `draw/geometry.ts`) is ink with the `--cd-ui-grund` halo, whatever the shape's colour. A stored
   value the picker no longer offers (the former `hsl()` accents) keeps rendering. Known gap of
   keeping it: on the former Blue `hsl(205, 100%, 45%)` (`#0086E6`) neither label colour reaches
   4.5:1 (black 4.46:1, white 3.78:1); the other four former accents do. The picker
   (`COLOR_OPTIONS`) offers "Default", then the palette and status colours from the vendored
-  tokens; `test/color-options.test.ts` pins them. Labels drawn before the web font arrived are
+  tokens; `test/styles.test.ts` pins them. Labels drawn before the web font arrived are
   laid out again once it has. Tool and chrome icons are Lucide, inlined in `draw/lucide.ts`.
 - `src/theme/` holds the design system's `cd-tokens.generated.css`/`.json` and `cd-canvas.css`,
   vendored unchanged; re-copy them with `brand-assets.mjs` (root `.miragon/brand-assets.yaml`),
@@ -106,13 +107,13 @@ missing at its other places; the verdict stays the same).
   that the connect tool starts from a removed shape is refused at `connect.init`, which also puts
   the tool down; a drop being applied is never cancelled, told apart by its drag context, not a
   flag; `clear()` treats all of them the same way;
-  `test/browser/import-cancels-gesture.browser.test.ts`). `importText` and `clear()` called while
+  `test/browser/VcGestures.browser.test.ts`). `importText` and `clear()` called while
   a user action runs (from a host's change listener or any other listener inside it) wait until it
   has finished (`vcGestures.afterUserAction`, one queue in call order). A drop finishes at
   `drag.ended` or `drag.canceled` (#248; the queue flushes a microtask later, also when a throwing
   cleanup listener keeps diagram-js from firing either), so no listener of the drop, diagram-js's
   `SelectionBehavior` or the label editor a dragged append opens, meets a replaced diagram
-  (`test/browser/import-during-drop.browser.test.ts`). Any other action that runs a command, an
+  (`test/browser/VcGestures.browser.test.ts`). Any other action that runs a command, an
   undo or a redo (a click append, a keyboard create, a label commit at a press, a delete) runs from
   its first `commandStack.execute` or `commandStack.revert` until the handler that ran it has
   returned, a microtask later (#285): the selection and label editor of an append or a create open
@@ -129,37 +130,37 @@ missing at its other places; the verdict stays the same).
   start, drop, cancel or cleanup, or a command) tears the diagram down once that handler has
   returned (`vcGestures.tearDownAfterHandler`, #346, #380, #373), one from the selection listener
   that `elements.reveal` or an import's clear calls once that call has returned
-  (`selectionListeners`, #415), and the selection the cancelled drag brings back reaches no host
+  (`SelectionListeners.delivering()`, #415), and the selection the cancelled drag brings back reaches no host
   listener; no delivery calls a listener after `destroy()` or one an earlier listener of it
-  unsubscribed (`test/browser/import-during-user-action.browser.test.ts`,
-  `destroy-from-listener.browser.test.ts`). The
+  unsubscribed (`test/browser/VcGestures.browser.test.ts`,
+  `CollaborativeValueChain.browser.test.ts`). The
   direct `importDocument` cannot wait, it returns its warnings, and it first runs what still waits
   (`vcGestures.runHeldWork`), so the calls keep their order. The 1.5 surfaces: `interaction` is
   `vcGestures.isActive()` (set on the first `drag.move` of an activated drag that is no armed tool
   and no pan, cleared on `drag.ended`/`drag.canceled`, `GESTURE_CHANGED_EVENT`; the delivery skips
   a listener once the modeler is destroyed or the listener unsubscribed, and a `drag.move` whose
   listener ended the drag stops there; the viewer, which has no `vcGestures`, reports false;
-  `interaction.browser.test.ts`); `appearance` (`appearance/`)
-  reports `VALUE_CHAIN_THEMES` (`["light"]`, `appearance/themes.ts`, no runtime import, which
-  both apps, the e2e suites, the smoke test and the extension host's theme bridge read) and writes
+  `CollaborativeValueChain.browser.test.ts`); `appearance` (`appearance/`)
+  reports `VALUE_CHAIN_THEMES` (`["light"]`, the themes of `valueChainNotation`, which both apps,
+  the e2e suites, the smoke test and the extension host's theme bridge read there) and writes
   `data-cd-theme="light"` and `data-cd-kontrast="hoch"` on `diagram.container`; the container sets
   `color` from `--cd-ui-text` and its high-contrast rules key on the nearest carrier, so the
   computed colours equal light on a dark page (`appearance.browser.test.ts`).
-  `test/browser/support/pointer.ts` holds the pointer helpers, a `startGesture` on Order to Cash
-  and the kit's harness fields `armTool` and `exportImage`; the conformance harness fills
+  `test/browser/support/pointer.ts` holds the pointer helpers (`CanvasPointer`, with a
+  `startGesture` on Order to Cash and the kit's harness field `armTool`) and `exportImage`; the conformance harness fills
   `startGesture` and `startPan` (the hand tool) on the Porter example. A view change never
   commits a label edit: the text box follows the view (`canvas.viewbox.changed`), only Enter,
   blur, `element.mousedown` and `drag.init` commit. The factories take the contract's
   `freeArea`/`fitOnImport`/`undoRedoKeys`. New elements get random ids.
   `test/browser/conformance.browser.test.ts` runs the kit, where a skip or an advisory fails.
-- `palette/`: `VcPaletteProvider` (the entries, keyboard creation in the `freeArea`, `LOCKED_ENTRIES`
-  that `vcReadOnly` refuses, and the tool manager kept in step with the drag that arms each tool:
+- `palette/`: `VcPaletteProvider` (the entries, keyboard creation in the `freeArea`, the entries
+  `vcReadOnly` refuses: all but `ENTRIES_ACTIVE_WHILE_LOCKED`, Lasso and Hand, and the tool manager kept in step with the drag that arms each tool:
   diagram-js misses the cancel of a drag the pointer has not moved, keeps a tool shown after a press
   on a tool entry whose click arms nothing, and shows the hand and the space tool released during
   and after a pan or making space, #458, #462) and, for a host
-  without the shell (designIQ, #252), `VcPaletteToolbar` (`role="toolbar"`, the roving tab stop and
+  without the shell (designIQ, #252), `VcPaletteToolbar`, the kit's `PaletteToolbar` (`role="toolbar"`, the roving tab stop and
   its keys, `aria-pressed` from `tool-manager.update`, `aria-keyshortcuts`, `aria-disabled` on
-  `LOCKED_ENTRIES` under the lock, the palette ahead of the `<svg>`) and `VcPaletteTooltip` (diagram-js's `paletteTooltip`, its own `role="tooltip"` element
+  the locked entries under the lock, the palette ahead of the `<svg>`) and the kit's `PaletteTooltip` (diagram-js's `paletteTooltip`, its own `role="tooltip"` element
   8px below the palette with the timing, focus, press, Escape and touch rules of guide §5.6; right
   of the entry for a palette a chrome skins); `value-chain.css` lays out
   `.vc-container .djs-palette:not([data-chrome="palette"])` after guide §5.5 on the roles and the
@@ -167,12 +168,12 @@ missing at its other places; the verdict stays the same).
   (`value-chain`, inline size) of at most 760px. The toolbar does nothing where
   `modelerShell` is registered or a chrome marks the palette `data-chrome="palette"`, and
   `shellModule` replaces the tooltip, so the shell's palette stays the shell's
-  (`test/browser/palette-without-shell.browser.test.ts`, the apps' e2e for the shell's).
-  `VcHoverTooltipTeardown`, which `vcPaletteModule` brings along, cancels a show of diagram-js's
-  `hoverTooltip` on `diagram.destroy`. `VcPaletteTooltip` does not use that service, but a host that
+  (`test/browser/VcPaletteToolbar.browser.test.ts`, the apps' e2e for the shell's).
+  The kit's `hoverTooltipTeardownModule`, which `vcPaletteModule` brings along, cancels a show of
+  diagram-js's `hoverTooltip` on `diagram.destroy`. `PaletteTooltip` does not use that service, but a host that
   brings diagram-js's palette tooltip back does, and its tooltip would otherwise render into the
-  destroyed canvas (#400, `test/browser/palette-tooltip-destroy.browser.test.ts`).
-- `read-only/VcReadOnly` is the edit lock of an invalid file (`setReadOnly(true, { delayMs })` locks
+  destroyed canvas (#400, `test/browser/VcPaletteProvider.browser.test.ts`).
+- `read-only/VcReadOnly`, the kit's `EditLock`, is the edit lock of an invalid file (`setReadOnly(true, { delayMs })` locks
   at once and shows the palette's marks after the delay, as the shell's does, guide §13.5);
   `diagram-menu/` holds the Export and
   Help entries and the shortcut groups (`diagramShortcuts`) both apps hand the shell, typed
@@ -180,7 +181,8 @@ missing at its other places; the verdict stays the same).
   `shell.showShortcutsDialog(diagramShortcuts(shell, …))`; the dialog and the PNG export are the
   shell's, and the renderer keeps no copy of either
   ([#257](https://github.com/Miragon/modeler-suite/issues/257)).
-- Mutations funnel through `vcModeling.updateProperties` (one undoable command handler).
+- Only `VcModeling` writes an element's properties, one method per intent (`updateLabel`, `setColor`,
+  `setConnectionType`), on the kit's private `PropertyCommands`.
 - Copy and paste (#286): `copy-paste/VcCopyPaste` replaces diagram-js's `copyPaste`, `VcRules`
   allows `element.copy` for steps, org units and relations (diagram-js keeps a relation only
   with both ends, and its cut removes only what it copied), `VcCopyPasteBehavior` carries
@@ -193,11 +195,42 @@ missing at its other places; the verdict stays the same).
   canvas down after that, and no host listener hears the selection; a direct `Modeler.destroy()`
   from a listener of the command leaves it out). Under
   `vcReadOnly` copy works and cut, paste and duplicate do nothing
-  (`test/browser/copy-paste.browser.test.ts`).
+  (`test/browser/VcCopyPaste.browser.test.ts`).
 - `modeling/VcLayouter` + `CroppingConnectionDocking` crop connections at the chevron
   contour (via the renderer's `getShapePath`).
 - Connection type during connect/create drags comes from `vcConnect.pendingType`
   (read by `VcRules`, reset on interaction cleanup).
+
+## Architecture
+
+The modeler meets every rule of the suite's [architecture rules](../../docs/architecture/rules.md)
+with no exception: keep it that way. What it looks like:
+
+- The schema model's data is read-only, and each finding of `documentIssues` carries a code of
+  `DOCUMENT_ISSUE_CODES`. Value Chain has no DSL, so the schema model's `./notation` entry is the
+  `NotationDescriptor` (`valueChainNotation`): names, the suffixes, the themes, the Porter example
+  (`example/porter.vc.json` holds the same text, a test keeps them equal), `newModelText`, the
+  merge, the findings with their ranges (`json-unreadable` for a text that is no JSON) and the
+  outline. Hosts take what they know of the notation from there, never from the renderer. Its
+  unit tests run the notation kit, every case.
+- The renderer builds on `@miragon/modeler-diagram-js` (the edit lock, the palette toolbar and
+  tooltip, the key scope, the property command, the shortcut chips). Its folders stand in layers,
+  named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs): types, theme, model, appearance,
+  the diagram menu, gesture and read-only ← draw ← bounds, connect, copy-paste, keyboard, modeling,
+  ordering, resize ← append, io, label editing, popup, rules ← context pad and palette ← viewer ←
+  collaborative. A folder is used through its `index.ts`; a new folder needs its place in a layer.
+  Only `VcModeling` writes an element's properties, with one method per intent.
+- The web app is the shell's `startWebModeler` around a `DiagramCanvas`; the extension's
+  diagnostics are the shell's `NotationDiagnostics`; the IDE editor sets Zod up itself.
+- The e2e suite runs on the shell's test pages, its page objects and fixtures
+  (`WebAppPage`, `VsCodeWebviewPage`, `OrcaPage`, `LabelEditor`, `CodeEditor`, `BrowserEngine`
+  of `@miragon/modeler-shell/testing`) and `tooling/playwright.mjs`. What `e2e/tests/support`
+  keeps is Value Chain's own: the web app's handle and its document, the diagram's label editor
+  and shortcut groups for the kit, and the PNG pixel check. The web app's download names are the
+  shell's (`fileBase` `value-chain`, the placeholder titles), the same as the app's own before it;
+  `webapp-chrome.spec.ts` pins them.
+- Every function has an owner (C11): what was a free function is a method of the class that does the work, only the entries stand free, and no class holds static members alone, private ones included (`encapsulation/no-static-only-class`). Worth knowing: the schema model's `serialize.ts` keeps its published functions and delegates to `new DocumentChecks(data)` (`validated()`, `issues()`), `new CanonicalJson(document).text()` and an `ExtensionFields` per document part; the example is `PorterExample` (its `text`, and `new PorterExample(documentText).withExampleInserted()`), the merge `new ValueChainTextMerge(lastSynced, external, draft).merged()`. In the renderer the draw folder shares `new ShapeFill(color).colors()` (with `ColourReadings`, which holds its own detached canvas), `ShapeGeometry` (`new ShapeGeometry(width, height)`) and the icons, built on `IconFrame` and the Lucide table; `VcRenderer` measures labels with its own `LabelBox`, and the palette and context pad providers write their entries' markup themselves; the contract's mount is an instance of `CollaborativeValueChain` (its `surface()` the object a host gets) with `SelectionListeners`, the appearance surface `Appearance.surface()`; `VcLayouter.isRowArrangement` and `hierarchyChildren` are the predicate routing and auto-placement share. The extension's commands are `new DiagramCommands(editors).register()`, its editor `new DiagramEditor(context).register()`; the web app reads a text with `new DiagramText(text).opens()`.
+- Every test is named after its file (T1): `foo.test.ts` and `test/browser/foo.browser.test.ts` test `foo.ts`, one of each per file. A browser test that grew from several files keeps each former file as one `describe` block: `VcGestures.browser.test.ts` holds an import that cancels a gesture and one during a drop or a user action, `CollaborativeValueChain.browser.test.ts` the destroy and interaction cases, `Modeler.browser.test.ts` the integration and regression cases. Drift tests end in `.sync.test.ts` (the docs' format page, the extension's contributions and notices).
 
 ## Commands
 
@@ -234,13 +267,13 @@ missing at its other places; the verdict stays the same).
   container. **From an agent, run this one, never `test:vscode` on macOS**: its VS Code window
   takes the user's focus (see [`CONTRIBUTING.md`](CONTRIBUTING.md#vs-code-smoke-test))
 - `npm run value-chain build:orca`: the Orca plugin into `apps/orca/plugin/` (the editor definition
-  the VS Code webview mounts too, `apps/ide-editor/src/editor.ts`, on `orcaEditorHost` with `mergeValueChainText`, see
+  the VS Code webview mounts too, `apps/ide-editor/src/editor.ts`, on `orcaEditorHost` with the merge of `valueChainNotation`, see
   the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#orca-plugins)) ·
   `npm run value-chain test:orca:docker`: the plugin in a real Orca in a Linux container
   (`modeler-shell-orca-docker`); the e2e project `orca-editor` runs it in the shell's Orca stub
 - `npm run check:build -w modelers/value-chain/apps/webapp`: after `build:webapp`, checks the head
   markup and the licence comments the production bundle must carry
-- `npm run value-chain lint`: ESLint + typecheck · `npm run value-chain depcruise`: module-graph
+- `npm run value-chain lint`: Oxlint + typecheck · `npm run value-chain depcruise`: module-graph
   rules
 
 Build packages before running unit tests (workspace deps resolve to `dist`). What CI runs, when the
@@ -265,17 +298,18 @@ passed on the VSIX it uploads) is in the suite's
 - For value-chain domain work (notation, `*.vc` / `*.vc.json`), use the skill in
   [`.claude/skills/value-chain-modeling/`](.claude/skills/value-chain-modeling/).
 - Contributor notes for this modeler in [`CONTRIBUTING.md`](CONTRIBUTING.md).
-- The VS Code webview mounts `@miragon/modeler-shell` (`mountVsCodeShell`, IDE host, themes
-  `VALUE_CHAIN_THEMES` of the renderer); the extension host renders its HTML with
-  `renderWebviewHtml` and runs the theme bridge, both on the same list. Undo belongs to the
-  document (`undoRedoKeys: false`); an invalid file locks the canvas
+- The VS Code webview mounts the IDE editor (`apps/ide-editor`) with `mountIdeEditor` of
+  `@miragon/modeler-shell/ide` on `vsCodeEditorHost()`; the editor and the extension host
+  (`diagramEditorOptions.ts`) both take their themes from `valueChainNotation.themes`. Undo
+  belongs to the document (`undoRedoKeys: false`); an invalid file locks the canvas
   (`vcReadOnly` + `shell.setReadOnly`). `apps/vscode/THIRD_PARTY_NOTICES.md` is generated
   (`npm run notices -w modelers/value-chain/apps/vscode`) and checked by a unit test.
 - The extension's document plumbing is the shell's too: `apps/vscode/src/diagramEditor.ts`
   registers the custom editor with `registerModelerEditor` of
   `@miragon/modeler-shell/vscode/extension` (sync, echo suppression, minimal line edits, undo
   through the document, "Insert example", the problems pill), handing it `withExampleInserted`,
-  the findings of `diagnostics.ts` (each one an error on the pill, dropped from the Problems view
+  the findings of `valueChainNotation` through the shell's `NotationDiagnostics` (`diagnostics.ts`,
+  each one an error with its code on the pill, dropped from the Problems view
   when the editor closes) and the export, and registers the commands with it (fit and export from
   an editor title button go to that button's diagram, from the Command Palette to the focused
   one). The webview's half is `connectDocumentSync`, whose `exportText` writes the canonical JSON,
@@ -284,28 +318,34 @@ passed on the VSIX it uploads) is in the suite's
   `apps/vscode/src/diagramEditorOptions.ts`, which the e2e page also registers against the shell's
   host stub (`?host`, `e2e/tests/vscode/document-sync.spec.ts`).
 - Both apps export the PNG through `svgToPng` of `@miragon/modeler-shell/export` with
-  `background: COLORS.surround` (guide §10.7, `#F9F7F7`) and `onFontFallback`: the web app then
-  toasts a warning ("Exported … in a system font. Geist couldn't be embedded.") instead of the
-  success toast, the webview posts `fontFallback: true` with the export and the extension host
-  shows the same sentence as a warning notification. A rejection shows the app's own sentence
-  ("Couldn't export the diagram as PNG. Try again, or export it as SVG."), never `error.message`.
+  `background: COLORS.surround` (guide §10.7, `#F9F7F7`) and `onFontFallback`. In the web app the
+  shell's `startWebModeler` exports (`pictureBackground`) and its toasts are the shell's, worded
+  with `documentNoun: "diagram"`: a warning ("Exported … in a system font. Geist couldn't be
+  embedded.") instead of the success toast, and on a rejection "Couldn't export the diagram as
+  PNG. Try again, or export it as SVG.", never `error.message`. The IDE editor hands
+  `fontFallback: true` on with the export and the extension host shows the same sentence as a
+  warning notification; its own `failure` sentences in `apps/ide-editor/src/editor.ts` say the
+  same on a rejection.
   The web app lets the shell read the page's Geist faces; the webview cannot fetch its font files
   (no `connect-src`), so `apps/ide-editor/src/geist.ts` hands the shell all five Geist subsets as
   `data:` URLs, which the `?dataurl` esbuild plugin of `apps/ide-editor/esbuild.mjs` (and the Vite plugin
   of `e2e/webview/vite.config.ts`) inlines. The e2e suites read the corner pixel of the PNG.
 - Both apps connect the shell with `connectDiagramJs(shell, diagram, { modeler, isEmpty })`: the
   shell fits to the contract instance's `contentBounds()`, `isEmpty` is the cheap
-  `vcBounds.isEmpty()`. Both shell-conformance suites feed the kit's `labelEditor` hooks
-  (`e2e/tests/support/label-editor.ts`: a double-click on a shape, then typing); the IDE suite
-  declares `canvasMenuAction` absent, since its menu has no File or Model action.
-- The web app mounts the same shell on its web host (`mountShell`, `host: 'web'`, themes
-  `VALUE_CHAIN_THEMES`, also in `vite.config.ts`'s head markup): File/Export/Help menu, Share,
-  legal line, toasts, start screen, the empty-file hint after "New diagram" (without "Insert
-  example"), drop zone; no problems list, since a document that validates imports without
-  warnings. `index.html` is static `data-cd-theme="light"`; the Vite plugin puts `webHeadMarkup`
-  in place of `<!-- miragon-mode -->`. It runs `createCollaborativeModeler` (canvas undo keys on), autosaves
-  the canonical JSON in `localStorage` and writes a share link (`#mz=`, deflate-raw) only on Share;
-  the address bar keeps it only while it holds the diagram on the canvas. A link that inflates past 5 MiB reads as broken. Replacing a diagram
-  offers Undo instead of `confirm()`. `window.__valueChainApp` (shell, modeler, connection,
-  `destroy()`) is the e2e handle.
+  `vcBounds.isEmpty()`. Every shell-conformance suite feeds the kit's `labelEditor` the shell's
+  `LabelEditor` on diagram-js's direct editing (`e2e/tests/support/label-editor.ts`); the IDE suites
+  declare `canvasMenuAction` absent, since their menu has no File or Model action.
+- The web app is the shell's `startWebModeler` (`@miragon/modeler-shell/web`) around a
+  `DiagramCanvas` (`apps/webapp/src/diagram-canvas.ts`) on the renderer's collaborative modeler:
+  File/Export/Help menu, Share, legal line, toasts, start screen, the empty-file hint after "New
+  diagram" (without "Insert example"), drop zone; no problems list, since a document that validates
+  imports without warnings. `index.html` is static `data-cd-theme="light"`; the Vite plugin puts
+  `webHeadMarkup` in place of `<!-- miragon-mode -->` and defines `__START_SCREEN__` from the
+  listing. It keeps the canvas's undo keys, autosaves the canonical JSON in `localStorage`
+  (`BrowserDocumentStore`; a kept text the canvas refuses gets the shell's error toast and stays
+  in the store until the next document or edit) and writes a share link (`#mz=`, deflate-raw, `DiagramLinkCodec`, which reads a link
+  whose text is no diagram as broken) only on Share; the address bar keeps it only while it holds the
+  diagram on the canvas (`following: "until-change"`). A link that inflates past 5 MiB reads as
+  broken. Replacing a diagram offers Undo instead of `confirm()`. Cmd/Ctrl+S saves the `.vc.json`.
+  `window.__valueChainApp` (shell, modeler, connection, `destroy()`) is the e2e handle.
 - Write comments only for constraints the code cannot express itself.

@@ -4,11 +4,7 @@
  * Derived from Feather, as Lucide's LICENSE lists it: trash. Feather @license MIT
  * Copyright (c) 2013-present Cole Bemis */
 
-/*
- * The Lucide icons of the palette tools and the context pad, copied unchanged from
- * `icon-nodes.json` so the renderer has no icon runtime dependency. Renderers never import the
- * modeler shell, so they cannot take its copy.
- */
+/** Lucide's `icon-nodes.json`, copied unchanged: renderers never import the shell's copy. */
 export const LUCIDE = {
   "square-dashed-mouse-pointer":
     '<path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/>' +
@@ -41,28 +37,3 @@ export const LUCIDE = {
     '<rect width="9" height="6" x="6" y="14" rx="2"/><rect width="16" height="6" x="6" y="4" rx="2"/>' +
     '<path d="M2 2v20"/>',
 } as const;
-
-export type LucideIconName = keyof typeof LUCIDE;
-
-export interface LucideIconOptions {
-  /** Rendered width and height in px. */
-  size: number;
-  /** Stroke width on the 24 grid. */
-  strokeWidth: number;
-}
-
-/**
- * Guide §11: chrome icons are 16px at stroke 2.5 and palette tools 20px at stroke 2, both
- * 1.67px on screen. `currentColor`, so the surrounding role (rest, hover, pressed) decides.
- */
-export const CHROME_ICON: LucideIconOptions = { size: 16, strokeWidth: 2.5 };
-export const PALETTE_TOOL_ICON: LucideIconOptions = { size: 20, strokeWidth: 2 };
-
-export function lucideIcon(name: LucideIconName, options: LucideIconOptions = CHROME_ICON): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${options.size}" height="${options.size}" ` +
-    `viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${options.strokeWidth}" ` +
-    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">` +
-    `${LUCIDE[name]}</svg>`
-  );
-}

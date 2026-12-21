@@ -1,11 +1,14 @@
 import { expect, type Download, type Locator, type Page } from "@playwright/test";
 import type { ShellHandle } from "@miragon/modeler-shell";
 import type { DiagramJsConnection } from "@miragon/modeler-shell/diagram-js";
+import { WebAppPage } from "@miragon/modeler-shell/testing";
 import type { CollaborativeValueChainModeler } from "@miragon/value-chain-renderer";
-import { encodeDocument } from "../../../apps/webapp/src/share.js";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
+
+const shareLink = new DeflateLinkCodec();
 
 /** The web app's parts (apps/webapp/src/main.ts), published once its first diagram is in place. */
-export interface ValueChainApp {
+interface ValueChainApp {
   readonly ready: boolean;
   readonly shell: ShellHandle;
   readonly modeler: CollaborativeValueChainModeler;
@@ -25,17 +28,19 @@ export interface ExportedDocument {
   readonly connections: ReadonlyArray<{ id: string; connectionType: string }>;
 }
 
-export async function waitForApp(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__valueChainApp?.ready === true);
+/** The web app's page object: its parts are `window.__valueChainApp`. */
+export function webApp(page: Page): WebAppPage {
+  return new WebAppPage(page, { appHandle: "__valueChainApp" });
 }
 
+/** Opens the web app at `path` and waits until its first diagram is in place. */
 export async function openApp(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
-  await waitForApp(page);
+  await webApp(page).waitUntilReady();
 }
 
 export async function linkTo(text: string): Promise<string> {
-  return `/#mz=${await encodeDocument(text)}`;
+  return `/${await shareLink.hashOf(text)}`;
 }
 
 export function exportText(page: Page): Promise<string> {
@@ -46,10 +51,6 @@ export async function exportDocument(page: Page): Promise<ExportedDocument> {
   return JSON.parse(await exportText(page)) as ExportedDocument;
 }
 
-export function startScreen(page: Page): Locator {
-  return page.locator('[data-chrome="empty-state"]');
-}
-
 export function toast(page: Page, text: string | RegExp): Locator {
   return page.locator('[data-chrome="toasts"] .cd-shell-toast').filter({ hasText: text });
 }
@@ -58,21 +59,9 @@ export function fileInput(page: Page): Locator {
   return page.locator('body > input[type="file"]');
 }
 
-export async function openMenu(page: Page): Promise<Locator> {
-  await page.locator('[data-chrome="menu"]').click();
-  const dropdown = page.locator('.cd-shell-menu[role="menu"]');
-  await expect(dropdown).toBeVisible();
-  return dropdown;
-}
-
 export interface Point {
   readonly x: number;
   readonly y: number;
-}
-
-/** The shell's canvas slot: diagram-js's container. */
-export function canvasSlot(page: Page): Locator {
-  return page.locator(".cd-shell-canvas");
 }
 
 /**
@@ -80,7 +69,7 @@ export function canvasSlot(page: Page): Locator {
  * stays on the same place of the diagram whatever the zoom.
  */
 export async function diagramPoint(page: Page, point: Point): Promise<Point> {
-  const box = await canvasSlot(page).boundingBox();
+  const box = await page.locator(".cd-shell-canvas").boundingBox();
   if (!box) throw new Error("the canvas slot has no bounding box");
   const viewbox = await page.evaluate(() =>
     window
@@ -97,8 +86,9 @@ export async function diagramPoint(page: Page, point: Point): Promise<Point> {
 
 /** "Show example" on the start screen of a fresh visit. */
 export async function openExample(page: Page): Promise<void> {
-  await startScreen(page).getByRole("button", { name: "Show example" }).click();
-  await expect(startScreen(page)).toBeHidden();
+  const startScreen = webApp(page).startScreen();
+  await startScreen.getByRole("button", { name: "Show example" }).click();
+  await expect(startScreen).toBeHidden();
   await expect(page.locator(".djs-shape[data-element-id]").first()).toBeVisible();
 }
 

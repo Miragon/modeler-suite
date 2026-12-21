@@ -145,7 +145,7 @@ frames. `diagram` is the wrapped `Modeler` or `NavigatedViewer`.
 Typed structurally like `@miragon/modeler-shell` (the renderer never imports it): `diagramMenu()`
 (Export as PNG, SVG, optionally JSON; Help with "Keyboard shortcuts…"), `diagramShortcuts(shell)`
 (shortcut groups for `showShortcutsDialog`; `{ fileKeys: true }` adds Cmd/Ctrl+O and Cmd/Ctrl+S),
-`blobToBase64()` for handing a PNG to an extension host, and `vcBounds.isEmpty()` for the shell's
+and `vcBounds.isEmpty()` for the shell's
 empty-file hint. For PNG use `svgToPng(svg, { background: COLORS.surround })` of
 `@miragon/modeler-shell/export`.
 

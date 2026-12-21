@@ -5,10 +5,7 @@ import VcCanvasKeys from "./VcCanvasKeys.js";
 import VcKeyboardBindings from "./VcKeyboardBindings.js";
 import VcEditorActions from "./VcEditorActions.js";
 
-/**
- * Overrides the stock `keyboardBindings` with the tool shortcuts and select all, and keeps the keys
- * on the canvas (`vcCanvasKeys`).
- */
+/** The stock `keyboardBindings` with the tool keys and select all, the keys kept on the canvas. */
 export const vcKeyboardModule: ModuleDeclaration = {
   __depends__: [KeyboardModule, EditorActionsModule],
   __init__: ["vcEditorActions", "vcCanvasKeys"],

@@ -4,7 +4,7 @@ import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type { Connection, Shape } from "diagram-js/lib/model/Types";
 import type { Point } from "diagram-js/lib/util/Types";
 import type VcLayouter from "./VcLayouter.js";
-import { isVcConnection, isVcShape } from "../model/di-types.js";
+import { isVcConnection, isVcShape } from "../model/index.js";
 
 interface CommandContext {
   shape?: unknown;
@@ -14,10 +14,8 @@ interface CommandContext {
 }
 
 /**
- * Hierarchy routing depends on the whole sibling group (row vs column), but diagram-js
- * only re-layouts the edges of the shape that moved. This behavior re-layouts ALL
- * hierarchy edges of every affected parent — nested into the triggering command, so
- * arrangement flips stay one undo step and no sibling keeps a stale route.
+ * Re-routes every hierarchy edge of each affected parent inside the triggering command: the route
+ * depends on the whole sibling group, diagram-js re-routes only the moved shape's edges.
  */
 export default class VcHierarchyRelayoutBehavior extends CommandInterceptor {
   static override $inject = ["eventBus", "modeling", "layouter"];
@@ -49,7 +47,7 @@ export default class VcHierarchyRelayoutBehavior extends CommandInterceptor {
     }
 
     for (const shape of shapes) {
-      if (hierarchyEdges(shape as Shape).length) {
+      if (VcHierarchyRelayoutBehavior.hierarchyEdges(shape as Shape).length) {
         parents.add(shape as Shape);
       }
       for (const incoming of (shape as Shape).incoming ?? []) {
@@ -60,25 +58,25 @@ export default class VcHierarchyRelayoutBehavior extends CommandInterceptor {
     }
 
     for (const parent of parents) {
-      for (const edge of hierarchyEdges(parent)) {
+      for (const edge of VcHierarchyRelayoutBehavior.hierarchyEdges(parent)) {
         const fresh = this.layouter.layoutConnection(edge);
-        if (!sameWaypoints(fresh, edge.waypoints ?? [])) {
+        if (!VcHierarchyRelayoutBehavior.sameWaypoints(fresh, edge.waypoints ?? [])) {
           this.modeling.layoutConnection(edge);
         }
       }
     }
   }
-}
 
-function hierarchyEdges(shape: Shape): Connection[] {
-  return ((shape.outgoing ?? []) as Connection[]).filter(
-    (connection) => isVcConnection(connection) && connection.vcType === "hierarchy",
-  );
-}
+  private static hierarchyEdges(shape: Shape): Connection[] {
+    return ((shape.outgoing ?? []) as Connection[]).filter(
+      (connection) => isVcConnection(connection) && connection.vcType === "hierarchy",
+    );
+  }
 
-function sameWaypoints(a: Point[], b: Point[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((point, index) => point.x === b[index]!.x && point.y === b[index]!.y)
-  );
+  private static sameWaypoints(a: Point[], b: Point[]): boolean {
+    return (
+      a.length === b.length &&
+      a.every((point, index) => point.x === b[index]!.x && point.y === b[index]!.y)
+    );
+  }
 }

@@ -1,9 +1,12 @@
 import "./assets/value-chain.css";
 
-export { VcBaseViewer, type VcViewerOptions } from "./VcBaseViewer.js";
-export { Viewer } from "./Viewer.js";
-export { NavigatedViewer } from "./NavigatedViewer.js";
-export { Modeler } from "./Modeler.js";
+export {
+  VcBaseViewer,
+  Viewer,
+  NavigatedViewer,
+  Modeler,
+  type VcViewerOptions,
+} from "./viewer/index.js";
 
 export {
   isOrgUnit,
@@ -11,11 +14,13 @@ export {
   isVcConnection,
   isVcElement,
   isVcShape,
+  vcModelModule,
+  VcElementFactory,
+  VcDiagramElementFactory,
   type VcConnection,
   type VcShape,
   type VcShapeType,
-} from "./model/di-types.js";
-export { vcModelModule, VcElementFactory, VcDiagramElementFactory } from "./model/index.js";
+} from "./model/index.js";
 export {
   vcDrawModule,
   VcRenderer,
@@ -33,16 +38,12 @@ export {
   VcExporter,
   type VcImportConfig,
   saveSVG,
-  blobToBase64,
   ROOT_ID,
 } from "./io/index.js";
 export { vcBoundsModule, VcBounds } from "./bounds/index.js";
 export {
-  BLANK_DOCUMENT_NAME,
-  VALUE_CHAIN_NOTATION,
   createCollaborativeModeler,
   createCollaborativeViewer,
-  mergeValueChainText,
   type CollaborativeValueChainModeler,
   type CollaborativeValueChainOptions,
 } from "./collaborative/index.js";
@@ -88,7 +89,7 @@ export { vcOrderingModule, VcOrderingProvider } from "./ordering/index.js";
 export { vcCopyPasteModule, VcCopyPasteBehavior } from "./copy-paste/index.js";
 export { vcResizeModule, VcResizeBehavior } from "./resize/index.js";
 export { vcGestureModule, VcGestures, GESTURE_CHANGED_EVENT } from "./gesture/index.js";
-export { ICONS } from "./draw/icons.js";
+export { ICONS } from "./draw/index.js";
 export {
   JSON_EXPORT_LABEL,
   diagramMenu,

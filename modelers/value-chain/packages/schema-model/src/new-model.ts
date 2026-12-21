@@ -1,19 +1,30 @@
-import { createEmptyDocument, serializeDocument } from "./serialize.js";
+import { createEmptyDocument, parseDocumentJSON, serializeDocument } from "./serialize.js";
+import type { ValueChainDocument } from "./types.js";
+
+/** What a blank text (a file just created in the explorer) opens as. */
+export const BLANK_DOCUMENT_NAME = "New value chain";
 
 /**
- * A title is one line of text: each run of white space, control characters (line breaks, U+2028
- * and U+2029 among them) and halves of a broken surrogate pair becomes one space, and the ends
- * go. A file on disk could not hold half a surrogate pair.
+ * The diagram a `.vc` text describes: a blank text is an empty one named `BLANK_DOCUMENT_NAME`,
+ * any other text must be a valid document (`parseDocumentJSON`, which throws).
  */
-function oneLineTitle(title: string): string {
-  return title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
+export function documentFromText(text: string): ValueChainDocument {
+  return text.trim() === "" ? createEmptyDocument(BLANK_DOCUMENT_NAME) : parseDocumentJSON(text);
 }
 
 /**
- * The text of a new, empty value chain with this title as its name: exactly what
- * `serializeDocument` writes for it, so the first save of a chain created from it changes nothing.
- * The title becomes one line.
+ * A new, empty value chain named after a title. Its text is canonical, so its first save changes
+ * nothing. The title becomes one line; halves of a broken surrogate pair, which no file could
+ * hold, become a space too.
  */
-export function newModelText(title: string): string {
-  return serializeDocument(createEmptyDocument(oneLineTitle(title)));
+export class NewValueChain {
+  readonly #oneLineTitle: string;
+
+  constructor(title: string) {
+    this.#oneLineTitle = title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
+  }
+
+  text(): string {
+    return serializeDocument(createEmptyDocument(this.#oneLineTitle));
+  }
 }

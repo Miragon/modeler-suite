@@ -1,10 +1,8 @@
-import { fest, hell } from "../theme/cd-tokens.generated.json";
+import { fest, hell } from "../theme/index.js";
 
 /**
- * Canvas colours, the light roles of the vendored design tokens (guide §10.1): contours,
- * connections and labels in the text role, element fills in the plot role, the surround around the
- * shapes in the grund role. The renderer writes them as presentation values, so exports look the
- * same everywhere and stay light in every mode.
+ * Canvas colours, the light roles of the vendored tokens (guide §10.1), written as presentation
+ * values, so exports look the same everywhere and stay light.
  */
 export const COLORS = {
   ink: hell["--cd-ui-text"],
@@ -13,9 +11,8 @@ export const COLORS = {
 } as const;
 
 /**
- * The family goes onto every SVG text node, since SVG text does not inherit the container's font
- * (guide §4). "Geist Variable" is the name `@fontsource-variable/geist` registers; the hosts load
- * it, and an exported SVG opened elsewhere falls back to "Geist" or a system sans.
+ * Set on every SVG text node, which does not inherit the container's font (guide §4). "Geist
+ * Variable" is the name `@fontsource-variable/geist` registers.
  */
 export const FONT = {
   family: "'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif",
@@ -27,18 +24,12 @@ export const STROKE_WIDTH = 2;
 
 export const LABEL_PADDING = 7;
 
-/**
- * The label halo (guide §10.1), 1.5px around every glyph in the surface behind the line: a label
- * line that runs past its shape stays readable where it crosses a neighbour or a connection.
- */
+/** The label halo (guide §10.1): a line past its shape stays readable over a neighbour. */
 export const LABEL_HALO_WIDTH = 3;
 
 /**
- * The colour picker (guide §10.6): "Default" stores no colour and follows the roles, then the
- * palette and the status colours as fill colours, each once (success is gruen, info is blau).
- * Blau-link and blau-hell are the link and focus tones of blau, no fill colours (guide §3.1).
- * White is a fixed fill: it looks like Default on the light canvas, not once Default follows a
- * dark plot.
+ * The colour picker (guide §10.6): "Default" stores no colour, then the palette and status colours,
+ * each once. Blau-link and blau-hell are no fill colours (guide §3.1); white is a fixed fill.
  */
 export const COLOR_OPTIONS: ReadonlyArray<{ label: string; color?: string }> = [
   { label: "Default" },

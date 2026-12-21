@@ -10,5 +10,5 @@ export const vcCopyPasteModule: ModuleDeclaration = {
   vcCopyPasteBehavior: ["type", VcCopyPasteBehavior],
 };
 
-export { default as VcCopyPaste, PASTE_OFFSET } from "./VcCopyPaste.js";
+export { PASTE_OFFSET } from "./VcCopyPaste.js";
 export { default as VcCopyPasteBehavior } from "./VcCopyPasteBehavior.js";

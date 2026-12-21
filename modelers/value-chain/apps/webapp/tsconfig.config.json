@@ -4,7 +4,13 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "lib": ["ES2022"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@miragon/value-chain-schema-model": ["../../packages/schema-model/src/index.ts"],
+      "@miragon/value-chain-schema-model/notation": [
+        "../../packages/schema-model/src/notation/index.ts"
+      ]
+    }
   },
   "include": ["vite.config.ts"]
 }

@@ -2,10 +2,7 @@ import type { ModuleDeclaration } from "didi";
 import VcElementFactory from "./VcElementFactory.js";
 import VcDiagramElementFactory from "./VcDiagramElementFactory.js";
 
-/**
- * Domain-aware element creation (schema-model element → diagram-js element) plus an
- * elementFactory override with registry-probed id generation.
- */
+/** Element creation from the schema model, and an elementFactory with random, probed ids. */
 export const vcModelModule: ModuleDeclaration = {
   elementFactory: ["type", VcDiagramElementFactory],
   vcElementFactory: ["type", VcElementFactory],
@@ -13,4 +10,13 @@ export const vcModelModule: ModuleDeclaration = {
 
 export { default as VcElementFactory } from "./VcElementFactory.js";
 export { default as VcDiagramElementFactory } from "./VcDiagramElementFactory.js";
-export * from "./di-types.js";
+export {
+  isOrgUnit,
+  isStep,
+  isVcConnection,
+  isVcElement,
+  isVcShape,
+  type VcConnection,
+  type VcShape,
+  type VcShapeType,
+} from "./di-types.js";

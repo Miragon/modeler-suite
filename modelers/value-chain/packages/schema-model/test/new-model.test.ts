@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { newModelText, parseDocumentJSON, serializeDocument } from "../src/index.js";
+import {
+  BLANK_DOCUMENT_NAME,
+  documentFromText,
+  parseDocumentJSON,
+  serializeDocument,
+} from "../src/index.js";
+import { valueChainNotation } from "../src/notation/index.js";
 
 const PLAIN = "Order to cash";
 const UNICODE = "Teeladen 🍵 Straße · 東京 · مقهى";
@@ -27,7 +33,7 @@ function expectedText(title: string): string {
 }
 
 function expectSavedUnchanged(title: string): string {
-  const text = newModelText(title);
+  const text = valueChainNotation.newModelText(title);
   const document = parseDocumentJSON(text);
   expect(serializeDocument(document)).toBe(text);
   expect(document).toMatchObject({ elements: [], connections: [] });
@@ -36,18 +42,18 @@ function expectSavedUnchanged(title: string): string {
 
 describe("newModelText", () => {
   it("is what serializeDocument writes for an empty document", () => {
-    expect(newModelText(PLAIN)).toBe(expectedText(PLAIN));
+    expect(valueChainNotation.newModelText(PLAIN)).toBe(expectedText(PLAIN));
     expect(expectSavedUnchanged(PLAIN)).toBe(PLAIN);
   });
 
   it("keeps a title in any script", () => {
-    expect(newModelText(UNICODE)).toBe(expectedText(UNICODE));
+    expect(valueChainNotation.newModelText(UNICODE)).toBe(expectedText(UNICODE));
     expect(expectSavedUnchanged(UNICODE)).toBe(UNICODE);
   });
 
   it("writes an empty title as an empty title", () => {
-    expect(newModelText("")).toBe(expectedText(""));
-    expect(newModelText(" \n\t ")).toBe(expectedText(""));
+    expect(valueChainNotation.newModelText("")).toBe(expectedText(""));
+    expect(valueChainNotation.newModelText(" \n\t ")).toBe(expectedText(""));
     expect(expectSavedUnchanged("")).toBe("");
   });
 
@@ -55,7 +61,25 @@ describe("newModelText", () => {
     "makes %s one line that a save writes back unchanged",
     (_name, title) => {
       expect(expectSavedUnchanged(title)).toBe(asOneLine(title));
-      expect(newModelText(title)).toBe(expectedText(asOneLine(title)));
+      expect(valueChainNotation.newModelText(title)).toBe(expectedText(asOneLine(title)));
     },
   );
+});
+
+describe("documentFromText", () => {
+  it("reads a blank text as an empty diagram with the blank name", () => {
+    for (const blank of ["", " \n\t "]) {
+      expect(documentFromText(blank)).toMatchObject({
+        meta: { name: BLANK_DOCUMENT_NAME },
+        elements: [],
+        connections: [],
+      });
+    }
+  });
+
+  it("reads any other text as parseDocumentJSON does, and throws on one that is no diagram", () => {
+    const text = valueChainNotation.newModelText(PLAIN);
+    expect(documentFromText(text)).toEqual(parseDocumentJSON(text));
+    expect(() => documentFromText('{ "elements": ')).toThrow();
+  });
 });

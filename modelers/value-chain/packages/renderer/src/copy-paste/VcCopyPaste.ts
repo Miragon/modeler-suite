@@ -17,10 +17,7 @@ import type { ElementLike, ShapeLike } from "diagram-js/lib/core/Types";
 import type { Element } from "diagram-js/lib/model/Types";
 import { getBBox } from "diagram-js/lib/util/Elements";
 
-/**
- * How far to the right and down a copy that follows no pointer lands from what it copies: two cells
- * of the grid.
- */
+/** How far right and down a copy that follows no pointer lands: two grid cells. */
 export const PASTE_OFFSET = 20;
 
 /** A copied element as diagram-js keeps it in the clipboard. */
@@ -34,16 +31,10 @@ interface Descriptor {
 }
 
 /**
- * Copy, cut, paste and duplicate on diagram-js's own feature, which copies an element as the rules
- * allow (`element.copy` in `VcRules`), gives every copy a fresh id and pastes it as one command.
- *
- * - A paste follows the pointer while it is on the canvas, until a click places it (Escape ends
- *   it). Without the pointer there (the keyboard alone) the copy lands next to what was copied,
- *   one offset further with each paste, and the first paste after a cut lands where the cut
- *   elements were, unless they are back (an undo or an import), so a copy never hides under its
- *   original.
- * - A duplicate always lands next to the original, so it never waits for a click.
- * - What a paste or a duplicate places is selected.
+ * Copy, cut, paste and duplicate on diagram-js's feature (`element.copy` in `VcRules`). A paste
+ * follows the pointer on the canvas until a click; without it the copy lands one offset further
+ * with each paste (after a cut, where the cut elements were, unless they are back), never under
+ * its original. A duplicate lands next to the original. What either places is selected.
  */
 export default class VcCopyPaste extends CopyPaste {
   static override $inject = [
@@ -63,6 +54,7 @@ export default class VcCopyPaste extends CopyPaste {
   private offsetsOfNextPaste = 1;
   private destroyed = false;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly diagramCanvas: Canvas,
     create: Create,
@@ -85,9 +77,8 @@ export default class VcCopyPaste extends CopyPaste {
       mouse,
       rules,
     );
-    // diagram-js's mouse remembers only the last move over the canvas <svg>, also once the pointer
-    // has left it for the palette, an overlay or the page, and makes up one at the page's corner
-    // before the first.
+    // diagram-js's mouse keeps the last move over the canvas after the pointer left it, and makes
+    // one up at the page's corner before the first.
     const svg = diagramCanvas.getContainer().querySelector<SVGSVGElement>(":scope > svg");
     const onPointerMove = (): void => {
       this.pointerOnCanvas = true;
@@ -117,7 +108,7 @@ export default class VcCopyPaste extends CopyPaste {
   }
 
   override paste(context: PasteContext = {}): Element[] {
-    if (isDirect(context) || this.pointerOnCanvas) return super.paste(context);
+    if (VcCopyPaste.isDirect(context) || this.pointerOnCanvas) return super.paste(context);
     const tree: Tree = context.tree ?? this.elementClipboard.get();
     const offsets = this.isAnyOriginalOnCanvas(tree)
       ? Math.max(this.offsetsOfNextPaste, 1)
@@ -131,7 +122,7 @@ export default class VcCopyPaste extends CopyPaste {
     elements: ElementLike[],
     context: DuplicateContext = {},
   ): ElementLike[] | undefined {
-    if (isDirect(context)) return super.duplicate(elements, context);
+    if (VcCopyPaste.isDirect(context)) return super.duplicate(elements, context);
     return this.pasteNextTo(this.copy(elements, { clip: false }), 1, context.hints);
   }
 
@@ -141,8 +132,8 @@ export default class VcCopyPaste extends CopyPaste {
     offsets: number,
     hints: Record<string, unknown> | undefined,
   ): Element[] | undefined {
-    const descriptors = descriptorsOf(tree);
-    if (!descriptors.some(isShapeDescriptor)) return undefined;
+    const descriptors = VcCopyPaste.descriptorsOf(tree);
+    if (!descriptors.some(VcCopyPaste.isShapeDescriptor)) return undefined;
     // The box diagram-js centres the pasted elements in, waypoints included.
     const box = getBBox(descriptors as unknown as Element[]);
     const point = {
@@ -153,29 +144,28 @@ export default class VcCopyPaste extends CopyPaste {
     const pasted = super.paste({ tree, hints: { ...hints }, element, point }) as
       Element[] | undefined;
     if (!pasted?.length) return undefined;
-    // A host on the `Modeler` itself may destroy it from a listener of the paste's command; the
-    // contract's `destroy()` waits until the paste has returned.
+    // A host on the `Modeler` may destroy it from the paste's command listener.
     if (!this.destroyed) this.selection.select(pasted);
     return pasted;
   }
 
   private isAnyOriginalOnCanvas(tree: Tree): boolean {
-    return descriptorsOf(tree).some(
+    return VcCopyPaste.descriptorsOf(tree).some(
       (descriptor) =>
         descriptor.id !== undefined && this.elementRegistry.get(descriptor.id) !== undefined,
     );
   }
-}
 
-function isDirect(context: PasteContext | DuplicateContext): boolean {
-  return "element" in context && context.element !== undefined;
-}
+  private static isDirect(context: PasteContext | DuplicateContext): boolean {
+    return "element" in context && context.element !== undefined;
+  }
 
-function descriptorsOf(tree: Tree): Descriptor[] {
-  if (typeof tree !== "object" || tree === null) return [];
-  return Object.values(tree as Record<string, Descriptor[]>).flat();
-}
+  private static descriptorsOf(tree: Tree): Descriptor[] {
+    if (typeof tree !== "object" || tree === null) return [];
+    return Object.values(tree as Record<string, Descriptor[]>).flat();
+  }
 
-function isShapeDescriptor(descriptor: Descriptor): boolean {
-  return descriptor.waypoints === undefined && typeof descriptor.width === "number";
+  private static isShapeDescriptor(descriptor: Descriptor): boolean {
+    return descriptor.waypoints === undefined && typeof descriptor.width === "number";
+  }
 }

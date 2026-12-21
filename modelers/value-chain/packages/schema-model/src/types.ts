@@ -1,8 +1,4 @@
-/**
- * Serialization/interface format of a value chain document (ARIS-style
- * "Wertschöpfungskettendiagramm"). The runtime source of truth while editing is the
- * renderer's diagram-js element properties; these types describe the persisted JSON.
- */
+/** The persisted JSON of a value chain document (ARIS "Wertschöpfungskettendiagramm"). */
 
 /** Absolute canvas coordinates of a shape's top-left corner. */
 export interface Bounds {
@@ -19,19 +15,13 @@ export interface Point {
 
 export type ElementType = "step" | "orgUnit";
 
-/**
- * A value chain step ("Wertschöpfungskette"), rendered as a right-pointing chevron
- * (block arrow with a notched left edge).
- */
+/** A value chain step ("Wertschöpfungskette"), drawn as a chevron. */
 export interface StepElement {
   readonly id: string;
   readonly elementType: "step";
   readonly name: string;
   readonly bounds: Bounds;
-  /**
-   * Optional fill colour (CSS colour string). The contour stays ink and the label turns black or
-   * white, whichever contrasts more with the fill.
-   */
+  /** Optional fill colour (CSS colour); the label turns black or white, whichever contrasts more. */
   readonly color?: string;
   /** Opaque reference to a more detailed model (drill-down), unused by the editor UI. */
   readonly link?: string;
@@ -43,10 +33,7 @@ export interface OrgUnitElement {
   readonly elementType: "orgUnit";
   readonly name: string;
   readonly bounds: Bounds;
-  /**
-   * Optional fill colour (CSS colour string). The contour stays ink and the label turns black or
-   * white, whichever contrasts more with the fill.
-   */
+  /** Optional fill colour (CSS colour); the label turns black or white, whichever contrasts more. */
   readonly color?: string;
 }
 
@@ -55,11 +42,8 @@ export type DiagramElement = StepElement | OrgUnitElement;
 export type ConnectionType = "sequence" | "hierarchy" | "assignment";
 
 /**
- * A relation between diagram elements:
- * - `sequence`: "ist Vorgänger von" between steps, dashed with an arrowhead.
- * - `hierarchy`: "ist prozessorientiert übergeordnet" between steps, solid with an arrowhead
- *   (rendered as a rake below the superior step).
- * - `assignment`: links an organizational unit to a step, plain solid line.
+ * A relation: `sequence` ("ist Vorgänger von") and `hierarchy` ("ist prozessorientiert
+ * übergeordnet") between steps, `assignment` between an organizational unit and a step, in either direction.
  */
 export interface ChainConnection {
   readonly id: string;

@@ -63,6 +63,9 @@ SOFTWARE.
 
 const sources = (path) => resolve(root, path);
 const alias = {
+  "@miragon/value-chain-schema-model/notation": sources(
+    "packages/schema-model/src/notation/index.ts",
+  ),
   "@miragon/value-chain-renderer": sources("packages/renderer/src/index.ts"),
   "@miragon/value-chain-schema-model": sources("packages/schema-model/src/index.ts"),
 };

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  EMPTY_DOCUMENT,
-  EXAMPLE_DOCUMENT,
-  withExampleInserted,
-} from "../../../apps/ide-editor/src/examples.js";
-import { openWebview } from "./support/webview.js";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+import { VsCodeWebviewPage } from "@miragon/modeler-shell/testing";
+
+const EMPTY_DOCUMENT = valueChainNotation.newModelText("New value chain");
+const EXAMPLE_DOCUMENT = valueChainNotation.exampleText;
+const { withExampleInserted } = valueChainNotation;
 
 /**
  * The webview and the extension's document plumbing (`registerModelerEditor` of the shell, with the
@@ -59,7 +59,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a label typed on the canvas rewrites only its name line, whose echo is not imported", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await rename(page, "step-service", "After-sales");
 
     await expect.poll(() => documentText(page)).not.toBe(EXAMPLE_DOCUMENT);
@@ -76,7 +76,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a move on the canvas is one edit of the lines it changes, and no update comes back", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     const box = (await page.locator('.djs-shape[data-element-id="step-service"]').boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -96,7 +96,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("a change in the text editor reaches the canvas", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await page.evaluate(
       (text) => {
         const { host, document } = window.vscodeHost!;
@@ -114,7 +114,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("undo and redo in VS Code take the canvas back and forth, one canvas change per step", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await rename(page, "step-service", "After-sales");
     await expect.poll(() => documentText(page)).toContain('"name": "After-sales"');
     await rename(page, "step-service", "Support");
@@ -137,7 +137,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("Insert example is one edit the canvas imports and fits, and one undo step", async ({
     page,
   }) => {
-    await openWebview(page, { host: true, diagram: "empty" });
+    await new VsCodeWebviewPage(page).open({ host: true, document: "empty" });
     const hint = page.locator(".cd-shell-hint");
     await hint.getByRole("button", { name: "Insert example" }).click();
 
@@ -152,7 +152,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("an edit VS Code refuses takes the canvas back to the document", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await page.evaluate(() => {
       window.vscodeHost!.document.readOnly = true;
     });
@@ -167,7 +167,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a change that leaves the diagram as it was keeps the document's own formatting", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     const reformatted = JSON.stringify(JSON.parse(EXAMPLE_DOCUMENT), null, 4);
     await page.evaluate((text) => {
       const { host, document } = window.vscodeHost!;
@@ -197,7 +197,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("a save posts nothing to the canvas", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     const before = await postedTypes(page);
 
     await page.evaluate(() => window.vscodeHost!.host.save(window.vscodeHost!.document));

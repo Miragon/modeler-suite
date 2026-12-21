@@ -7,8 +7,6 @@
   "type": "module",
   "exports": {
     ".": "./src/editor.ts",
-    "./examples": "./src/examples.ts",
-    "./zod-jitless": "./src/zod-jitless.ts",
     "./geist": "./src/geist.ts",
     "./esbuild": "./esbuild.mjs",
     "./package.json": "./package.json"
