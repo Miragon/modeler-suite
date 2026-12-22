@@ -18,6 +18,6 @@
     "typescript": "7.1.2",
     "value-chain-modeler": "0.11.9",
     "value-chain-orca": "0.4.8",
-    "vite": "8.4.1"
+    "vite": "8.4.3"
   }
 }

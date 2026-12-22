@@ -41,8 +41,10 @@ export class FakeResizeObserver {
   static readonly #instances: FakeResizeObserver[] = [];
   readonly #observed = new Set<Element>();
   #disconnected = false;
+  readonly #callback: ResizeObserverCallback;
 
-  constructor(private readonly callback: ResizeObserverCallback) {
+  constructor(callback: ResizeObserverCallback) {
+    this.#callback = callback;
     FakeResizeObserver.#instances.push(this);
   }
 
@@ -79,7 +81,7 @@ export class FakeResizeObserver {
   static resize(element: Element): void {
     for (const observer of FakeResizeObserver.#instances) {
       if (observer.#observed.has(element)) {
-        observer.callback([], observer as unknown as ResizeObserver);
+        observer.#callback([], observer as unknown as ResizeObserver);
       }
     }
   }

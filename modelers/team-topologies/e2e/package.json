@@ -19,7 +19,7 @@
     "team-topologies-orca": "0.25.0",
     "lz-string": "1.5.0",
     "typescript": "7.1.2",
-    "vite": "8.4.1"
+    "vite": "8.4.3"
   },
   "dependencies": {
     "playwright-core": "1.65.2"
