@@ -47,9 +47,11 @@ defaults:
     shell: bash
 
 # Two release-please runs at once race for the same release PR and tags. Queued, the later run
-# still tags and publishes a release PR an earlier, replaced run would have.
+# still tags and publishes a release PR an earlier, replaced run would have. A dry run and a
+# redeploy tag nothing, so each has a group of its own: in the shared one it would replace a waiting
+# release, or wait behind one that nobody has approved yet.
 concurrency:
-  group: release
+  group: ${{ (inputs.dry_run || inputs.redeploy_webapp) && format('release-{0}', github.run_id) || 'release' }}
   cancel-in-progress: false
 
 jobs:

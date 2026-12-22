@@ -33,7 +33,10 @@ interface Job {
   steps?: { uses?: string; if?: string; run?: string; env?: Record<string, string> }[];
 }
 
-const jobs = (parseYaml(readFileSync(RELEASE, "utf8")) as { jobs: Record<string, Job> }).jobs;
+const { jobs, concurrency } = parseYaml(readFileSync(RELEASE, "utf8")) as {
+  jobs: Record<string, Job>;
+  concurrency: { group: string };
+};
 const ids = Object.keys(jobs);
 const buildJobs = ids.filter((id) => id.startsWith("build-"));
 const publishJobs = ids.filter((id) => id.startsWith("publish-"));
@@ -90,6 +93,13 @@ describe("the release workflow", () => {
     expect(deploying).toEqual(["publish-webapp"]);
     expect(jobs["publish-webapp"]?.environment).toBe("netlify");
     expect(jobs["publish-webapp"]?.if).toContain("!inputs.dry_run");
+  });
+
+  // GitHub keeps one waiting run per group and cancels the one it replaces.
+  it("keeps a dry run and a redeploy out of the releases' queue", () => {
+    expect(concurrency.group).toBe(
+      "${{ (inputs.dry_run || inputs.redeploy_webapp) && format('release-{0}', github.run_id) || 'release' }}",
+    );
   });
 
   it("releases nothing when it deploys a web app again", () => {
