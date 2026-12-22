@@ -153,7 +153,7 @@ class BpmnSession {
     const definitions = eventBus.fire("saveXML.start", { definitions: loaded }) ?? loaded;
     let xml: string;
     try {
-      const written = new Writer({ format: true }).toXML(definitions);
+      const { xml: written } = new Writer({ format: true }).toXML(definitions);
       const serialised = eventBus.fire("saveXML.serialized", { xml: written });
       xml = typeof serialised === "string" ? serialised : written;
     } catch (error) {
