@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.26.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.25.0...team-topologies-v0.26.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **team-topologies:** the fields of TtDocument, its elements, the notation specs, DocumentIssue and ParseResult are readonly, and their arrays readonly arrays; code that changed a parsed document in place builds a new one instead.
+* **team-topologies:** @miragon/team-topologies-renderer no longer exports mergeTeamTopologiesText. Use teamTopologiesNotation.merge of @miragon/team-topologies-schema-model/notation.
+* **team-topologies:** TtModeling no longer has updateProperties. Use its methods per intent: updateLabel, setTeamType, setInteractionMode, setColors and setDescription.
+* **team-topologies:** @miragon/team-topologies-renderer no longer exports TEAM_TOPOLOGIES_NOTATION, parseDocumentText, iconMarkup or the type IconMarkupOptions: use teamTopologiesNotation.id, Topology.parse(text).document of @miragon/team-topologies-schema-model, and iconMarkup of @miragon/modeler-shell for the exported ICON_* nodes.
+
+### Features
+
+* **team-topologies:** the apps and e2e suite through the packages' exports ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce))
+* **team-topologies:** the notation's descriptor in the schema model's ./notation entry ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce))
+
+
+### Bug Fixes
+
+* **deps:** bump lucide-react to 1.91.0 and @dagrejs/dagre to 3.1.5 ([#752](https://github.com/Miragon/modeler-suite/issues/752)) ([bf9ce5f](https://github.com/Miragon/modeler-suite/commit/bf9ce5fb8f36bd0691a87e4fbc08ed5190e4642c))
+* **team-topologies:** Confluence saves a diagram whose annotation only loses its connector ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce))
+* **team-topologies:** the title dialog's functions work taken off it again ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce)), refs [#728](https://github.com/Miragon/modeler-suite/issues/728)
+
+
+### Code Refactoring
+
+* **team-topologies:** read-only schema data and a Topology class around it ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce))
+* **team-topologies:** remove the published API the new patterns replace ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce))
+* **team-topologies:** the renderer on @miragon/modeler-diagram-js ([baf9a98](https://github.com/Miragon/modeler-suite/commit/baf9a98be07efa5f2a5be7a0df12f3c38e7ecfce))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @miragon/modeler-shell bumped from 0.18.0 to 0.19.0
+
 ## [0.25.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.24.1...team-topologies-v0.25.0) (2026-12-19)
 
 

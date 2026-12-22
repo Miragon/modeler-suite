@@ -1,6 +1,6 @@
 {
   "name": "@miragon/modeler-diagram-js",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "What every Miragon modeler on diagram-js shares: the edit lock, the property command, the palette toolbar and tooltip, the key scope and the contract's plumbing.",
   "keywords": [
     "modeler",
@@ -53,7 +53,7 @@
     "test:browser": "vitest run --project browser"
   },
   "dependencies": {
-    "@miragon/modeler-api": "2.0.0"
+    "@miragon/modeler-api": "2.1.0"
   },
   "peerDependencies": {
     "diagram-js": "^15.28.0",

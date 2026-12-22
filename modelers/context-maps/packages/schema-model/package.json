@@ -1,6 +1,6 @@
 {
   "name": "@miragon/context-maps-schema-model",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "The Context Maps data model with types, the notation specification, runtime validation, migrations and deterministic JSON serialization.",
   "keywords": [
     "context map",
@@ -55,7 +55,7 @@
     "test": "npm --prefix ../.. run test"
   },
   "dependencies": {
-    "@miragon/modeler-api": "2.0.0",
+    "@miragon/modeler-api": "2.1.0",
     "jsonc-parser": "3.3.1",
     "nanoid": "6.0.2"
   },

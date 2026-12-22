@@ -1,7 +1,7 @@
 {
   "name": "business-model-canvas-modeler",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.3.0",
   "displayName": "Business Model Canvas Modeler",
   "description": "View and edit Business Model Canvases directly in VS Code as plain-text *.bmc files.",
   "publisher": "miragon-gmbh",
@@ -247,10 +247,10 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/business-model-canvas-dsl": "0.4.0",
-    "@miragon/business-model-canvas-renderer": "0.3.1",
-    "@miragon/modeler-shell": "0.18.0",
-    "business-model-canvas-ide-editor": "0.1.7"
+    "@miragon/business-model-canvas-dsl": "0.5.0",
+    "@miragon/business-model-canvas-renderer": "0.4.0",
+    "@miragon/modeler-shell": "0.19.0",
+    "business-model-canvas-ide-editor": "0.2.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

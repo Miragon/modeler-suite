@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/Miragon/modeler-suite/compare/confluence-app-v0.1.0...confluence-app-v0.2.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **confluence:** @miragon/modeler-confluence's ConfluenceNotation is a class built with ConfluenceNotation.of({ moduleKey, notation, refusals? }) instead of an object of names, texts and functions, and the package no longer exports ModelOutline or OutlineSection; take them from @miragon/modeler-api.
+
+### Code Refactoring
+
+* **confluence:** Confluence reads each notation from its NotationDescriptor ([a23fff4](https://github.com/Miragon/modeler-suite/commit/a23fff496e39f8568ca4bf9e67795c5e0a76380b))
+
 ## 0.1.0 (2026-12-19)
 
 

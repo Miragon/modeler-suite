@@ -1,6 +1,6 @@
 {
   "name": "miragon-modeler-confluence",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Miragon Modelers: the one Atlassian Forge app that carries every notation in notation-apps.mjs, on @miragon/modeler-confluence. Its own npm project, outside the suite's workspaces: @forge/bridge brings Atlaskit and React 18, which must stay out of the suite's lockfile.",
   "license": "MIT",

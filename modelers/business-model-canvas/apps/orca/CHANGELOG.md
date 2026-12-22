@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.2.0](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-orca-v0.1.7...business-model-canvas-orca-v0.2.0) (2026-12-22)
+
+
+### Features
+
+* **business-model-canvas:** the notation's descriptor in the DSL's ./notation entry ([95f298f](https://github.com/Miragon/modeler-suite/commit/95f298fbfb3788c606311bea98b894e2e18ab4fd))
+* **business-model-canvas:** the renderer exports its canvas mapping cd-canvas.css ([95f298f](https://github.com/Miragon/modeler-suite/commit/95f298fbfb3788c606311bea98b894e2e18ab4fd))
+* **business-model-canvas:** the renderer's menu and shortcut tables in a ./menu entry ([95f298f](https://github.com/Miragon/modeler-suite/commit/95f298fbfb3788c606311bea98b894e2e18ab4fd))
+* **business-model-canvas:** the renderer's vendored tokens as package exports ([95f298f](https://github.com/Miragon/modeler-suite/commit/95f298fbfb3788c606311bea98b894e2e18ab4fd))
+
+
+### Bug Fixes
+
+* **business-model-canvas:** a kept canvas the web app cannot read again warns as a lost draft ([95f298f](https://github.com/Miragon/modeler-suite/commit/95f298fbfb3788c606311bea98b894e2e18ab4fd)), refs [#728](https://github.com/Miragon/modeler-suite/issues/728)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/business-model-canvas-dsl bumped from 0.4.0 to 0.5.0
+    * @miragon/modeler-shell bumped from 0.18.0 to 0.19.0
+    * business-model-canvas-ide-editor bumped from 0.1.7 to 0.2.0
+
 ## [0.1.7](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-orca-v0.1.6...business-model-canvas-orca-v0.1.7) (2026-12-19)
 
 
