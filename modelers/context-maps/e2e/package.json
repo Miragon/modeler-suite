@@ -15,7 +15,7 @@
     "@miragon/context-maps-schema-model": "0.6.0",
     "@miragon/context-maps-webapp": "0.10.2",
     "@miragon/modeler-shell": "0.18.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.65.2",
     "context-maps-modeler": "0.13.9",
     "context-maps-orca": "0.4.8"
   }

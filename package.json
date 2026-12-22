@@ -56,7 +56,7 @@
     "*.{js,mjs,cjs,json,jsonc,md,yaml,yml,css,html}": "prettier --write"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.12",
     "@types/semver": "7.8.0",
     "@typescript/typescript6": "6.0.2",
@@ -71,7 +71,7 @@
     "oxc-parser": "0.163.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
-    "playwright": "1.66.0",
+    "playwright": "1.65.2",
     "prettier": "3.10.3",
     "publint": "0.3.25",
     "release-please": "17.12.0",

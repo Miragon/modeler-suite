@@ -12,7 +12,7 @@
     "@miragon/c4-dsl": "0.2.0",
     "@miragon/c4-renderer": "0.2.3",
     "@miragon/modeler-shell": "0.18.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.65.2",
     "c4-modeler": "0.1.11",
     "typescript": "7.1.2",
     "vite": "8.4.3"
