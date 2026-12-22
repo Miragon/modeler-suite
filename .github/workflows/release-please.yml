@@ -365,9 +365,11 @@ jobs:
         working-directory: ${{ matrix.extension.directory }}
         run: npx vsce publish --packagePath "$VSIX" --skip-duplicate --oidc
       # ovsx is no dependency of the suite, so npx fetches it: pinned, it cannot change under a release.
+      # npx reads strict-allow-scripts from .npmrc but not allowScripts from package.json, so
+      # --ignore-scripts denies @vscode/vsce-sign's install script here as allowScripts does elsewhere.
       - if: matrix.marketplace == 'open-vsx'
         working-directory: ${{ matrix.extension.directory }}
-        run: npx --yes ovsx@1.3.0 publish --packagePath "$VSIX" --skip-duplicate --trusted-publishing
+        run: npx --yes --ignore-scripts ovsx@1.3.0 publish --packagePath "$VSIX" --skip-duplicate --trusted-publishing
 
   # One publish for every plugin of this release, by the publish-plugin action of
   # Miragon/orca-plugin-kit with the release-please app's token: it opens a pull request for the
