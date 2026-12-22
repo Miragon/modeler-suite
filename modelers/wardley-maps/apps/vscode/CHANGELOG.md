@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/Miragon/modeler-suite/compare/wardley-vscode-v0.19.0...wardley-vscode-v0.19.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* send the extensions' marketplace questions to GitHub issues ([#786](https://github.com/Miragon/modeler-suite/issues/786)) ([ba1777f](https://github.com/Miragon/modeler-suite/commit/ba1777fddc39f177b21fe7a9e003b560f6fe930c))
+
 ## [0.19.0](https://github.com/Miragon/modeler-suite/compare/wardley-vscode-v0.18.7...wardley-vscode-v0.19.0) (2026-12-22)
 
 

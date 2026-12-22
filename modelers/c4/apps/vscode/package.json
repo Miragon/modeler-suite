@@ -1,7 +1,7 @@
 {
   "name": "c4-modeler",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "C4 Modeler",
   "description": "View and edit C4 model diagrams directly in VS Code, backed by plain-text Structurizr DSL files (.c4, .dsl).",
   "publisher": "miragon-gmbh",

@@ -1,7 +1,7 @@
 {
   "name": "team-topologies-modeler",
   "private": true,
-  "version": "0.26.0",
+  "version": "0.26.1",
   "displayName": "Team Topologies Modeler",
   "description": "View and edit Team Topologies diagrams directly in VS Code, including .tt and .ttm.json files.",
   "publisher": "miragon-gmbh",
@@ -282,11 +282,11 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/modeler-shell": "0.19.0",
-    "@miragon/team-topologies-renderer": "0.26.0",
-    "@miragon/team-topologies-schema-model": "0.26.0",
+    "@miragon/team-topologies-renderer": "0.26.1",
+    "@miragon/team-topologies-schema-model": "0.26.1",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
-    "team-topologies-ide-editor": "0.26.0",
+    "team-topologies-ide-editor": "0.26.1",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"
   },

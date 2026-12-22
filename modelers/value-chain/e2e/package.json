@@ -16,7 +16,7 @@
     "@miragon/value-chain-schema-model": "0.9.0",
     "@playwright/test": "1.65.2",
     "typescript": "7.1.2",
-    "value-chain-modeler": "0.12.0",
+    "value-chain-modeler": "0.12.1",
     "value-chain-orca": "0.5.0",
     "vite": "8.4.3"
   }
