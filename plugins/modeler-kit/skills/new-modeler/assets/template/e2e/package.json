@@ -12,7 +12,7 @@
     "@miragon/__NOTATION__-dsl": "0.0.0",
     "@miragon/__NOTATION__-orca": "0.0.0",
     "@miragon/__NOTATION__-renderer": "0.0.0",
-    "@miragon/modeler-shell": "0.18.0",
+    "@miragon/modeler-shell": "0.19.0",
     "@playwright/test": "1.65.2",
     "__REPO__": "0.0.0",
     "typescript": "6.0.3",

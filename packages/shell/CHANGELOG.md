@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.19.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.18.0...modeler-shell-v0.19.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **shell:** webListingMarkup, webListingFiles, softwareApplication, listingImageUrl, robotsTxt, sitemapXml and webNotFoundPage are gone from @miragon/modeler-shell and ./core: use WebListingSite.of(listing).headMarkup(), .files(notFound), .softwareApplication(), .imageUrl(), .robotsTxt(), .sitemapXml() and .notFoundPage(options).
+* **shell:** vsCodeStubSearch(requested, extra) of ./testing is vsCodeStubSearch({ requested, colorTheme, reduceMotion }).
+* **shell:** createNewDocument is no longer exported from ./vscode/extension: register the command with registerNewDocumentCommand.
+* **shell:** the option downloadName of startWebModeler (./web) is gone: give the canvas a downloadName(ending) instead.
+
+### Features
+
+* **shell:** a broken link may stay in the address under the start screen ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a modeler's whole web app in @miragon/modeler-shell/web ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a progress toast while a slow picture export runs ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a share link too long for the address bar ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a web canvas can keep Cmd/Ctrl+Z with nothing to undo ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a web canvas decides which problem rows reveal an element ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a web canvas fits clear of what it draws over its edge ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a web canvas names its downloads ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** a web finding's place without a line ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** an action after a refused copy of the share link, and the text for a link not made ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** an Import… entry with file types of its own in the web app ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** Cmd/Ctrl+S leaves the focus to a canvas that commits its own typing ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** EditorCommandTargets and ExportedBlob for every extension ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6)), refs [#728](https://github.com/Miragon/modeler-suite/issues/728)
+* **shell:** import problems that go with their element ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** NotationDiagnostics checks the notation's open text documents ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** NotationDiagnostics lists information findings beside the notation's ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** NotationDiagnostics puts a code prefix before each finding's code ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** NotationDiagnostics takes the host's own findings beside the notation's ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** NotationDiagnostics, a notation's findings in VS Code's Problems view ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** page objects and test-page fixtures for the modelers' e2e suites ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** Share can copy the address with the page's query ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the address follows a burst of changes at a least interval ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the import toast's text learns how many problems are errors ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the last import's findings beside the live ones in the web app ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app keeps the view a canvas shows in its link, store and undo ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app names an opened file in a toast ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app opens a text the modeler kept itself ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app tells a refused link or kept document instead of failing ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app's download names from the modeler ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app's file keys can run before a canvas that keeps its keys ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app's store learns which change opened a link ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web app's tab title from the modeler ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+
+
+### Bug Fixes
+
+* **shell:** a broken link is reported over the kept document too ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the web entry exports WebDocumentChange ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+
+
+### Code Refactoring
+
+* **shell:** a canvas names its downloads, the app option goes ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** appearances and VS Code theme kinds as value objects ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** key presses and web listings as value objects ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+* **shell:** the webview state as a store, new documents only through their command ([0ed374a](https://github.com/Miragon/modeler-suite/commit/0ed374a35e5af5e6f3fed0b99e158ea180c121f6))
+
 ## [0.18.0](https://github.com/Miragon/modeler-suite/compare/modeler-shell-v0.17.0...modeler-shell-v0.18.0) (2026-12-19)
 
 

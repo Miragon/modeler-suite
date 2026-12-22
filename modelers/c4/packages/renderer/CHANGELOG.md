@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.3.0](https://github.com/Miragon/modeler-suite/compare/c4-renderer-v0.2.3...c4-renderer-v0.3.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **c4:** @miragon/c4-schema-model no longer exports viewCatalog, viewMembers, semanticDigest, childElements, hiddenScopeRelationships and endsWithChildren: use C4Workspace.of(workspace).catalog(), members(view), digest(), children(id), hiddenScopeRelationships(view) and endsWithChildren(relationship, view).
+* **c4:** @miragon/c4-renderer no longer exports mergeC4Text. Use c4Notation.merge of @miragon/c4-dsl/notation.
+* **c4:** @miragon/c4-dsl no longer exports applyEdit, planSmartDelete and deleteImpact; use C4Document.of(parse).applyEdit(edit, context), .planSmartDelete(view, ids, relationships) and .deleteImpact(ids, relationships).
+* **c4:** @miragon/c4-renderer no longer exports deleteImpactIn, deleteImpactOf, deleteQuestion and reachesBeyondSelection; use modelDeletionIn(modeler, selection) or new ModelDeletion(input) with its impact, reachesBeyondSelection() and question().
+* **c4:** @miragon/c4-renderer no longer exports showViewsDialog, showViewSettingsDialog and showWorkspaceSettingsDialog; open them through the diagram's c4Dialogs service (showViews(), showViewSettings(view), showWorkspaceSettings()).
+* **c4:** @miragon/c4-renderer no longer exports NOTATION, commandKeyLabel (from . and ./shortcuts), showAddElementDialog, confirmDeleteFromModel, modelDeletionIn or buildScene: use c4Notation.id, commandKeyLabel of @miragon/modeler-shell (or ShortcutKeys.of(chrome).command(key) of @miragon/modeler-diagram-js/shortcuts), modeler.get("c4Dialogs").showAddElement() and .deleteFromModel(selection), and the c4Scene service (SceneService: of(view), ofParse(parse, view)).
+
+### Features
+
+* **c4:** a ./shortcuts entry of the renderer, the e2e suite on package names ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** the edit notices' texts in the renderer, the extension's state closed ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** the notation's descriptor in the DSL's ./notation entry ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** the renderer's vendored tokens as package exports, the web app's state in instances ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+
+
+### Bug Fixes
+
+* **c4:** a broken link at a fresh start stays in the web app's address bar ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde)), refs [#728](https://github.com/Miragon/modeler-suite/issues/728)
+* **c4:** the web app's store takes the view from the change the shell hands it ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+
+
+### Code Refactoring
+
+* **c4:** a C4Document around a parse carries the edit layer's operations ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** a C4Workspace class around the workspace's data ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** C4Workspace names an element and its kind, a ModelDeletion asks before a delete ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** remove the published API the new patterns replace ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+* **c4:** the views and settings dialogs open as ViewDialogs and SettingsDialogs ([d0d959f](https://github.com/Miragon/modeler-suite/commit/d0d959f1a821bae29549d3b7cd885768f660afde))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/c4-dsl bumped from 0.2.0 to 0.3.0
+    * @miragon/c4-layout bumped from 0.1.1 to 0.2.0
+    * @miragon/c4-schema-model bumped from 0.1.0 to 0.2.0
+    * @miragon/modeler-api bumped from 2.0.0 to 2.1.0
+    * @miragon/modeler-diagram-js bumped from 0.0.0 to 0.1.0
+
 ## [0.2.3](https://github.com/Miragon/modeler-suite/compare/c4-renderer-v0.2.2...c4-renderer-v0.2.3) (2026-12-19)
 
 

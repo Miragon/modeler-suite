@@ -1,6 +1,6 @@
 {
   "name": "@miragon/c4-renderer",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "View and edit C4 diagrams of Structurizr DSL workspaces in the browser: a diagram-js viewer and modeler implementing @miragon/modeler-api.",
   "keywords": [
     "c4 model",
@@ -66,11 +66,11 @@
     "test:browser": "npm --prefix ../.. run test:browser"
   },
   "dependencies": {
-    "@miragon/c4-dsl": "0.2.0",
-    "@miragon/c4-layout": "0.1.1",
-    "@miragon/c4-schema-model": "0.1.0",
-    "@miragon/modeler-api": "2.0.0",
-    "@miragon/modeler-diagram-js": "0.0.0"
+    "@miragon/c4-dsl": "0.3.0",
+    "@miragon/c4-layout": "0.2.0",
+    "@miragon/c4-schema-model": "0.2.0",
+    "@miragon/modeler-api": "2.1.0",
+    "@miragon/modeler-diagram-js": "0.1.0"
   },
   "peerDependencies": {
     "diagram-js": "^15.28.0",

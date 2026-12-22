@@ -15,7 +15,7 @@
     "@fontsource-variable/geist": "5.3.1",
     "@miragon/__NOTATION__-dsl": "0.0.0",
     "@miragon/__NOTATION__-renderer": "0.0.0",
-    "@miragon/modeler-shell": "0.18.0",
+    "@miragon/modeler-shell": "0.19.0",
     "zod": "4.6.7"
   }
 }
