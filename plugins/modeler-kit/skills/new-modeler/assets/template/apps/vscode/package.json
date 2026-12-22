@@ -11,6 +11,7 @@
     "directory": "apps/vscode"
   },
   "bugs": "https://github.com/Miragon/__REPO__/issues",
+  "qna": "https://github.com/Miragon/__REPO__/issues",
   "homepage": "https://github.com/Miragon/__REPO__/tree/main/apps/vscode#readme",
   "license": "MIT",
   "engines": {

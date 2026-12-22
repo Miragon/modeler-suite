@@ -20,6 +20,7 @@
     "directory": "modelers/board/apps/vscode"
   },
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "qna": "https://github.com/Miragon/modeler-suite/issues",
   "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/board#readme",
   "license": "MIT",
   "engines": {
