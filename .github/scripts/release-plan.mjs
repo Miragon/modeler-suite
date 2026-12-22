@@ -2,6 +2,7 @@
 // with engines.vscode) and every Orca plugin (a workspace with an orca-plugin.json) at or below the
 // path of a component that released, so team-topologies'
 // lockstep release publishes all of its packages and a new package is published without a new job.
+// The same goes for the web app (apps/webapp) of every modeler with a netlify.toml.
 // Nothing of a modeler in HELD_BACK is listed for a release.
 // And whether the Confluence app (extensions/confluence, Atlassian Forge) is deployed: when the app
 // itself released (its manifest, functions or frames), a shared package, or a package, the IDE
@@ -9,8 +10,10 @@
 // notation-apps.mjs), since the app bundles all of them.
 //   node .github/scripts/release-plan.mjs '<paths_released of release-please-action>'
 //   node .github/scripts/release-plan.mjs --all    (every component, for the dry run)
-// Writes `npm`, `vscode` and `orca`, JSON arrays for a job matrix, and `forge`, true or false, to
-// $GITHUB_OUTPUT.
+//   node .github/scripts/release-plan.mjs --webapp-tag <release tag>    (that web app alone, to
+//     deploy it again)
+// Writes `npm`, `vscode`, `orca` and `webapp`, JSON arrays for a job matrix, and `forge`, true or
+// false, to $GITHUB_OUTPUT.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { notationApps } from "../../extensions/confluence/notation-apps.mjs";
 
@@ -18,7 +21,19 @@ const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 const argument = process.argv[2] || "[]";
 const components = readJson("release-please-config.json").packages;
-const released = argument === "--all" ? Object.keys(components) : JSON.parse(argument);
+const webappTag = argument === "--webapp-tag" ? (process.argv[3] ?? "") : undefined;
+
+function componentsTagged(tag) {
+  const name = /^(.+)-v\d+\.\d+\.\d+$/.exec(tag)?.[1];
+  return Object.keys(components).filter((path) => name && components[path].component === name);
+}
+
+function releasedComponents() {
+  if (webappTag !== undefined) return componentsTagged(webappTag);
+  return argument === "--all" ? Object.keys(components) : JSON.parse(argument);
+}
+
+const released = releasedComponents();
 
 const workspaces = Object.keys(readJson("package-lock.json").packages).filter(
   (path) => path !== "" && !path.includes("node_modules/"),
@@ -56,11 +71,12 @@ function inConfluenceApp(component) {
   );
 }
 
-const forge = released.some(inConfluenceApp);
+const forge = webappTag === undefined && released.some(inConfluenceApp);
 
 const npm = [];
 const vscode = [];
 const orca = [];
+const webapp = [];
 const held = new Set();
 for (const directory of workspaces) {
   const component = released.find((path) => directory === path || directory.startsWith(`${path}/`));
@@ -71,6 +87,18 @@ for (const directory of workspaces) {
     held.add(modeler);
     continue;
   }
+  if (
+    directory === `modelers/${modeler}/apps/webapp` &&
+    existsSync(`modelers/${modeler}/netlify.toml`)
+  ) {
+    webapp.push({
+      modeler,
+      directory,
+      siteIdVariable: `NETLIFY_SITE_ID_${modeler.toUpperCase().replaceAll("-", "_")}`,
+      tag: webappTag ?? `${components[component]?.component ?? manifest.name}-v${manifest.version}`,
+    });
+  }
+  if (webappTag !== undefined) continue;
   if (existsSync(`${directory}/orca-plugin.json`)) {
     const plugin = readJson(`${directory}/orca-plugin.json`);
     const tag = `${components[component]?.component ?? manifest.name}-v${plugin.version}`;
@@ -89,15 +117,23 @@ for (const directory of workspaces) {
   }
 }
 
+if (webappTag !== undefined && webapp.length !== 1) {
+  console.error(
+    `::error::${webappTag || "(empty)"} is no release tag of a web app that is deployed.`,
+  );
+  process.exit(1);
+}
+
 console.log(`Released components: ${released.join(", ") || "none"}`);
 console.log(`npm: ${npm.map(({ name }) => name).join(", ") || "none"}`);
 console.log(`VS Code: ${vscode.map(({ name }) => name).join(", ") || "none"}`);
 console.log(`Orca: ${orca.map(({ id }) => id).join(", ") || "none"}`);
+console.log(`Web apps: ${webapp.map(({ tag }) => tag).join(", ") || "none"}`);
 console.log(`Confluence (Forge): ${forge ? "deploy" : "none"}`);
 if (held.size) console.log(`Held back, released without a publish: ${[...held].join(", ")}`);
 const output = process.env.GITHUB_OUTPUT;
 const lines =
   `npm=${JSON.stringify(npm)}\nvscode=${JSON.stringify(vscode)}\norca=${JSON.stringify(orca)}\n` +
-  `forge=${forge}\n`;
+  `webapp=${JSON.stringify(webapp)}\nforge=${forge}\n`;
 if (output) appendFileSync(output, lines);
 else process.stdout.write(lines);

@@ -337,7 +337,7 @@ The packages are consumed from **source** (Vite/esbuild/tsconfig aliases), so th
 and the unit and browser tests need no prior package build. Code that Node loads does: the web
 app's Vite config reads the notation's themes from the schema model's `dist`, and the e2e suite the
 renderer's `./shortcuts` entry, so run `npm run context-maps build` before `dev:webapp`,
-`build:webapp` and `test:e2e` (CI and Netlify do).
+`build:webapp` and `test:e2e` (CI and the release do).
 How the packages and the extension (`miragon-gmbh.context-maps-modeler`) are released is in the
 suite's [docs/ci-and-releases.md](../../docs/ci-and-releases.md).
 
