@@ -19,6 +19,7 @@
     "directory": "modelers/team-topologies/apps/vscode"
   },
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "qna": "https://github.com/Miragon/modeler-suite/issues",
   "homepage": "https://miragon.github.io/modeler-suite/modelers/team-topologies",
   "license": "MIT",
   "engines": {
