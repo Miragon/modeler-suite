@@ -391,7 +391,7 @@ extension that exists, so the first release of a new extension needs one manual 
 
 1. Merge the extension's first release PR. `publish / open-vsx (<extension>)` fails.
 2. A namespace owner downloads the artifact `vsix-<extension>` of that run and publishes it once
-   with an Open VSX access token: `npx --yes ovsx@1.3.0 publish --packagePath <file>.vsix -p <token>`.
+   with an Open VSX access token: `npx --yes --ignore-scripts ovsx@1.3.0 publish --packagePath <file>.vsix -p <token>`.
 3. Register the trusted publisher for the extension as above.
 4. Re-run the failed publish job. It passes with `--skip-duplicate`; later releases publish without
    a token.
