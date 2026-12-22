@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-vscode-v0.3.0...business-model-canvas-vscode-v0.3.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* send the extensions' marketplace questions to GitHub issues ([#786](https://github.com/Miragon/modeler-suite/issues/786)) ([ba1777f](https://github.com/Miragon/modeler-suite/commit/ba1777fddc39f177b21fe7a9e003b560f6fe930c))
+
 ## [0.3.0](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-vscode-v0.2.4...business-model-canvas-vscode-v0.3.0) (2026-12-22)
 
 

@@ -1,7 +1,7 @@
 {
   "name": "business-model-canvas-modeler",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "displayName": "Business Model Canvas Modeler",
   "description": "View and edit Business Model Canvases directly in VS Code as plain-text *.bmc files.",
   "publisher": "miragon-gmbh",

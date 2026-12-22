@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/Miragon/modeler-suite/compare/board-vscode-v0.5.0...board-vscode-v0.5.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* send the extensions' marketplace questions to GitHub issues ([#786](https://github.com/Miragon/modeler-suite/issues/786)) ([ba1777f](https://github.com/Miragon/modeler-suite/commit/ba1777fddc39f177b21fe7a9e003b560f6fe930c))
+
 ## [0.5.0](https://github.com/Miragon/modeler-suite/compare/board-vscode-v0.4.4...board-vscode-v0.5.0) (2026-12-22)
 
 
