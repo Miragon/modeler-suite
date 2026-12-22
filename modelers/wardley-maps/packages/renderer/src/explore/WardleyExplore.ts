@@ -134,7 +134,7 @@ export default class WardleyExplore {
     private readonly selection: Selection,
     private readonly overlays: Overlays,
     private readonly readOnly: WardleyReadOnly,
-    private readonly exporter: WardleyExporter,
+    exporter: WardleyExporter,
     private readonly injector: Injector,
   ) {
     this.outline = injector.get<Outline | null>("outline", false) ?? null;

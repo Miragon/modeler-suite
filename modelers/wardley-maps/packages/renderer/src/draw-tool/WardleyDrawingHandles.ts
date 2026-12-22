@@ -49,7 +49,7 @@ export default class WardleyDrawingHandles {
 
   // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
-    private readonly eventBus: EventBus,
+    eventBus: EventBus,
     private readonly canvas: Canvas,
     private readonly modeling: WardleyModeling,
     private readonly grid: EvolutionGrid,
