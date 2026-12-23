@@ -1,30 +1,13 @@
-// What a release publishes: every public workspace (npm), every VS Code extension (a workspace
-// with engines.vscode) and every Orca plugin (a workspace with an orca-plugin.json) at or below the
-// path of a component that released, so team-topologies'
-// lockstep release publishes all of its packages and a new package is published without a new job.
-// The same goes for the web app (apps/webapp) of every modeler with a netlify.toml.
-// Nothing of a modeler in HELD_BACK is listed for a release.
-// And whether the Confluence app (extensions/confluence, Atlassian Forge) is deployed: when the app
-// itself released (its manifest, functions or frames), a shared package, or a package, the IDE
-// editor or the apps/confluence of a notation the app carries (extensions/confluence/
-// notation-apps.mjs), since the app bundles all of them.
+// Lists what a release publishes, as job matrices in $GITHUB_OUTPUT.
 //   node .github/scripts/release-plan.mjs '<paths_released of release-please-action>'
-//   node .github/scripts/release-plan.mjs --all    (every component, for the dry run)
-//   node .github/scripts/release-plan.mjs --webapp-tag <release tag>    (that web app alone, to
-//     deploy it again)
-// Writes `npm`, `vscode`, `orca` and `webapp`, JSON arrays for a job matrix, and `forge`, true or
-// false, to $GITHUB_OUTPUT.
+//   node .github/scripts/release-plan.mjs --all                         (the dry run)
+//   node .github/scripts/release-plan.mjs --webapp-tag <release tag>    (deploys one web app again)
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notationApps } from "../../extensions/confluence/notation-apps.mjs";
 
-// Modelers (their folder under modelers/) that are on main and not public yet. A release still
-// gives a held modeler's components their versions, tags, changelogs and GitHub releases, and
-// publishes nothing of it: no package to npm, no extension to a marketplace, no plugin to the Orca
-// catalog. The dry run (--all) lists it like every other, so it is built and smoke-tested there.
-// A modeler leaves this list in the pull request that makes it public, and in no other: that
-// edit is the decision to publish, and the next release of its components carries it out.
-// test/release-workflow.test.ts names the same modelers and changes with this list.
+// Modelers on main that are not public yet: a release tags them and publishes nothing of them.
+// Taking one off is the decision to publish it (docs/ci-and-releases.md, "A modeler that is held back").
 const HELD_BACK = new Set([]);
 
 class Suite {
@@ -82,8 +65,7 @@ class Release {
     return argument === "--all" ? Object.keys(suite.components) : JSON.parse(argument || "[]");
   }
 
-  // The workflow also passes --all when a release names no path. Inside a workflow run the hold
-  // therefore gives way to the dry_run input alone, which the event's payload carries.
+  // The workflow also passes --all when a release names no path, so there the dry_run input decides.
   #allowsDryRun(eventPath) {
     if (!eventPath) return true;
     const event = JSON.parse(readFileSync(eventPath, "utf8"));

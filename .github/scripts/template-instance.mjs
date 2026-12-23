@@ -1,10 +1,6 @@
-// Creates a modeler from the new-modeler template the way a person starts one (the skill's "After
-// copying"), but on the shared packages of this checkout instead of the registry's, so a pull
-// request, a release pull request included, tests the versions it is about to publish.
+// Creates a modeler from the new-modeler template on the shared packages of this checkout, so a pull
+// request tests the versions it is about to publish. Needs npm run build:shared.
 //   node .github/scripts/template-instance.mjs <target directory, new or empty>
-// Needs the shared packages built (npm run build:shared). The install is not locked, as a new
-// modeler's first one is not, and the Playwright browsers come from the caller (CI's job runs in
-// the Playwright image; elsewhere: npx playwright install chromium).
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
@@ -23,8 +19,7 @@ const newModelerScript = join(
   "plugins/modeler-kit/skills/new-modeler/scripts/new-modeler.mjs",
 );
 
-// The template ships no design-system files (the skill has them copied from the brand plugin); the
-// renderers hold the same vendored copies, which stand in for them here.
+// The template ships no design-system files; a renderer's vendored copies stand in for them.
 const vendoredThemeSource = join(
   repositoryRoot,
   "modelers/event-storming/packages/renderer/src/theme",
@@ -78,8 +73,7 @@ class SharedPacks {
     return replaced;
   }
 
-  // A pin that no longer matches the pack would let npm fetch the registry's copy, and the job would
-  // pass without having tested the branch.
+  // Otherwise npm could fetch the registry's copy, and the job would pass without testing the branch.
   assertInstalledIn(lockfile) {
     for (const { name, version } of this.#packs) {
       const installed = Object.entries(lockfile.packages).filter(([path]) =>
