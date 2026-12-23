@@ -1,7 +1,8 @@
-# Netlify deployment of the Team Topologies web app (apps/webapp). The site's package directory is
-# modelers/team-topologies, its base directory the repository root: Netlify reads this file from the package
-# directory, installs the suite's one npm workspace from the root lockfile and runs command, publish
-# and ignore from the root.
+# Netlify deployment of the Team Topologies web app (apps/webapp). Netlify builds nothing itself: a release
+# deploys the web app (.github/workflows/release-please.yml), CI a preview of a pull request that
+# changes it (.github/workflows/ci.yml), and the ignore commands below skip Netlify's own builds.
+# This file is also what makes both deploy the modeler's web app. The site's package directory is
+# modelers/team-topologies, its base directory the repository root.
 
 [build]
   # The web app bundles the modeler's packages from source (Vite aliases, see apps/webapp/vite.config.ts)
@@ -9,10 +10,12 @@
   # the schema model's ./notation entry from its build.
   command = "npm run build:shared && npm run team-topologies build && npm run team-topologies build:webapp"
   publish = "modelers/team-topologies/apps/webapp/dist"
-  # Every push to the repository reaches every site; build only when the web app's inputs changed:
-  # this modeler, the shared packages or the root install. Exit 0 skips the build; without a
-  # previous build to compare with, or for a rebuild of the same commit, it builds.
-  ignore = "test -n \"$CACHED_COMMIT_REF\" && test \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" && git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- modelers/team-topologies packages package.json package-lock.json .npmrc"
+
+[context.production]
+  ignore = "exit 0"
+
+[context.deploy-preview]
+  ignore = "exit 0"
 
 [build.environment]
   NODE_VERSION = "22"

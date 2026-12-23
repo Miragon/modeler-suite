@@ -3,10 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  breakingChangeReport,
-  squashCommitMessage,
-} from "../../.github/scripts/release-notes/breaking-changes.mjs";
+import { SquashedPullRequest } from "../../.github/scripts/release-notes/breaking-changes.mjs";
 import { mergedPullRequest, overrideBody } from "./fixtures/merged-pull-requests";
 
 const DUPLICATE_IDS =
@@ -21,25 +18,29 @@ const INTERACTION_GEOMETRY =
 describe("the squash commit GitHub writes", () => {
   it.each([122, 129] as const)("is byte-identical to the one #%i left on main", (number) => {
     const pullRequest = mergedPullRequest(number);
-    const message = squashCommitMessage(pullRequest);
+    const message = new SquashedPullRequest(pullRequest).commitMessage;
     expect(createHash("sha256").update(message).digest("hex")).toBe(
       pullRequest.squashCommit.messageSha256,
     );
   });
 
   it("keeps a single commit's own title", () => {
-    expect(squashCommitMessage({ number: 7, title: "ignored", commits: ["fix: a\n\nbody"] })).toBe(
-      "fix: a (#7)\n\nbody",
-    );
+    expect(
+      new SquashedPullRequest({ number: 7, title: "ignored", commits: ["fix: a\n\nbody"] })
+        .commitMessage,
+    ).toBe("fix: a (#7)\n\nbody");
   });
 });
 
-describe("breakingChangeReport on the pull requests that lost a breaking change", () => {
+describe("the breaking change report on the pull requests that lost a breaking change", () => {
   it.each([
     [122, [DUPLICATE_IDS, CANVAS_KEYS], [CANVAS_KEYS]],
     [129, [BUILT_IN_IDS, INTERACTION_GEOMETRY], [INTERACTION_GEOMETRY]],
   ] as const)("names what #%i lost without an override", (number, declared, lost) => {
-    const report = breakingChangeReport({ ...mergedPullRequest(number), body: "" });
+    const report = new SquashedPullRequest({
+      ...mergedPullRequest(number),
+      body: "",
+    }).breakingChangeReport();
     expect(report.declaredByCommits).toEqual(declared);
     expect(report.released).toHaveLength(1);
     expect(report.lost).toEqual(lost);
@@ -47,10 +48,10 @@ describe("breakingChangeReport on the pull requests that lost a breaking change"
   });
 
   it.each([122, 129] as const)("passes #%i with its BEGIN_COMMIT_OVERRIDE block", (number) => {
-    const report = breakingChangeReport({
+    const report = new SquashedPullRequest({
       ...mergedPullRequest(number),
       body: `Summary of the change.\n\n${overrideBody(number)}`,
-    });
+    }).breakingChangeReport();
     expect(report.hasOverride).toBe(true);
     expect(report.released).toHaveLength(2);
     expect(report.lost).toEqual([]);
@@ -59,13 +60,13 @@ describe("breakingChangeReport on the pull requests that lost a breaking change"
 });
 
 function report(commits: string[], body = "", title = "feat: several changes") {
-  return breakingChangeReport({ number: 1, title, body, commits });
+  return new SquashedPullRequest({ number: 1, title, body, commits }).breakingChangeReport();
 }
 
 const override = (...messages: string[]) =>
   `BEGIN_COMMIT_OVERRIDE\n${messages.join("\n\n")}\nEND_COMMIT_OVERRIDE`;
 
-describe("breakingChangeReport", () => {
+describe("the breaking change report", () => {
   it("passes a pull request without breaking changes", () => {
     expect(report(["feat: a", "fix: b"])).toMatchObject({ expected: [], complete: true });
   });
@@ -187,7 +188,10 @@ describe("docs/ci-and-releases.md", () => {
       .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
       .join("\n");
     expect(example).toBeDefined();
-    const report = breakingChangeReport({ ...mergedPullRequest(129), body: example ?? "" });
+    const report = new SquashedPullRequest({
+      ...mergedPullRequest(129),
+      body: example ?? "",
+    }).breakingChangeReport();
     expect(report.released).toEqual([BUILT_IN_IDS, INTERACTION_GEOMETRY]);
     expect(report.complete).toBe(true);
   });

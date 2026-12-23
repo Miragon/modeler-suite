@@ -416,7 +416,7 @@ or an Orca plugin added later is held as well. Only the dry run lists the board,
 smoke-test it; inside a workflow run that takes the `dry_run` input, because the workflow passes
 `--all` whenever the released paths come out empty. `test/release-workflow.test.ts` runs the
 script (it fails with the script of the third increment) and also fails when a held modeler gets a
-`netlify.toml`, a page under `docs/modelers/`, an entry of the extension pack or a plugin in the
+page under `docs/modelers/`, an entry of the extension pack or a plugin in the
 Claude marketplace. Not stopped, and not meant to be: the components' versions, changelogs, tags
 and GitHub releases, which a squash title that releases nothing only delays, since a release of
 the contract, the shell or a pinned renderer gives the board's components a patch release. The

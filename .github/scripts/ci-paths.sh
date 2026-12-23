@@ -2,7 +2,8 @@
 # The path decisions of CI, so a change runs the jobs it can break and no more:
 #   ci-paths.sh affected   which modelers a change reaches (and which of them have an Orca plugin),
 #                          and whether it reaches the shared packages, the new-modeler template, the
-#                          docs site, the Confluence app and the operations packages
+#                          docs site, the Confluence app and the operations packages, and which
+#                          modelers' web apps it changes, for their previews
 #   ci-paths.sh modelers   every modeler and every modeler with an Orca plugin (the weekly smokes)
 # Each writes key=value lines to $GITHUB_OUTPUT. The event comes from EVENT_NAME and the base commit
 # from PULL_REQUEST_BASE_SHA or PUSH_BEFORE_SHA. Whenever there is nothing to compare with, or a
@@ -160,13 +161,34 @@ reaches_operations() {
   esac
 }
 
+# A modeler with a netlify.toml has its web app deployed.
+with_deployed_webapp() {
+  local modeler
+  while IFS= read -r modeler; do
+    if [[ -f "modelers/$modeler/netlify.toml" ]]; then echo "$modeler"; fi
+  done <<< "$1"
+}
+
+# The modelers whose web app a changed path is part of, for the previews of a pull request: a
+# modeler's own folder but its prose, or a shared package every web app bundles. CI, the root's
+# files and the docs run checks and preview nothing.
+webapps_changed_by() {
+  case "$1" in
+    packages/api/* | packages/shell/* | packages/diagram-js/*) all_modelers ;;
+    modelers/*/*)
+      case "$2" in "modeler "*) echo "${2#modeler }" ;; esac
+      ;;
+  esac
+}
+
 affected() {
-  local changed reach path all
+  local changed reach path all webapps=""
   local everything=false template=false docs=false confluence=false operations=false modelers=""
   all=$(all_modelers)
   changed=$(mktemp)
   if ! changed_paths "$changed"; then
     everything=true
+    webapps=$all
   else
     while IFS= read -r -d '' path; do
       reach=$(classify "$path")
@@ -176,6 +198,7 @@ affected() {
       if reaches_confluence "$path"; then confluence=true; fi
       if reaches_operations "$path"; then operations=true; fi
       if [[ "$path" == docs/* ]]; then docs=true; fi
+      webapps+=$(webapps_changed_by "$path" "$reach")$'\n'
       case "$reach" in
         all) everything=true ;;
         "modeler "*) modelers+="${reach#modeler }"$'\n' ;;
@@ -190,7 +213,8 @@ affected() {
     modelers=$all
   fi
   modelers=$(printf '%s' "$modelers" | sort -u | sed '/^$/d')
-  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Operations: $operations. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' ')"
+  webapps=$(with_deployed_webapp "$(printf '%s' "$webapps" | sort -u | sed '/^$/d')")
+  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Operations: $operations. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' '). Web apps: $(printf '%s' "${webapps:-none}" | tr '\n' ' ')"
   output shared "$everything"
   output template "$template"
   output docs "$docs"
@@ -198,6 +222,7 @@ affected() {
   output operations "$operations"
   output modelers "$(lines_to_json "$modelers")"
   output orca-modelers "$(lines_to_json "$(with_orca_plugin "$modelers")")"
+  output webapps "$(lines_to_json "$webapps")"
 }
 
 case "${1:-}" in

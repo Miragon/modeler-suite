@@ -28,9 +28,10 @@ The web app's `src/main.ts` mounts the renderer's `Modeler` inside `mountShell(â
 themes: ["light"] })` and `connectDiagramJs`, with the map's parts from the renderer
 (`contextMapMenu`, `contextMapShortcuts`, `createTitleDialog`, `renderLegend`); PNG export uses
 `svgToPng` of `@miragon/modeler-shell/export`. On load a shared link (`#d=â€¦`, LZ-compressed) wins
-over the `localStorage` autosave, which wins over the start screen. It deploys to Netlify
-([`netlify.toml`](netlify.toml)): `npm run build:webapp`, publish `apps/webapp/dist`, and no
-redirect, so an unknown path answers 404.
+over the `localStorage` autosave, which wins over the start screen. A release deploys
+its build, `apps/webapp/dist`, to Netlify
+([docs/ci-and-releases.md](../../docs/ci-and-releases.md#web-apps-on-netlify)), with no redirect, so
+an unknown path answers 404.
 
 ## Inner loop
 

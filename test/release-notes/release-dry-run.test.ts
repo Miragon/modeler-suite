@@ -4,10 +4,7 @@ import { readFileSync } from "node:fs";
 import { Errors, Manifest, setLogger } from "release-please";
 import type { Commit, GitHub } from "release-please";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  breakingChangeReport,
-  squashCommitMessage,
-} from "../../.github/scripts/release-notes/breaking-changes.mjs";
+import { SquashedPullRequest } from "../../.github/scripts/release-notes/breaking-changes.mjs";
 import {
   mergedPullRequest,
   overrideBody,
@@ -104,7 +101,7 @@ function squashMergedHistory(
     commitsSincePreviousRelease: [
       {
         sha: pullRequest.squashCommit.sha,
-        message: squashCommitMessage(pullRequest),
+        message: new SquashedPullRequest(pullRequest).commitMessage,
         files: [],
         pullRequest: {
           number,
@@ -166,7 +163,9 @@ describe("release 0.12.0 with #129 and an override whose footers' text starts on
   it("writes empty bullets, and the check fails", async () => {
     const notes = await releaseNotes(squashMergedHistory(129, "0.11.2", body));
     expect(breakingChangeBullets(notes)).toEqual(["* ", "* **schema-model:** "]);
-    expect(breakingChangeReport({ ...mergedPullRequest(129), body })).toMatchObject({
+    expect(
+      new SquashedPullRequest({ ...mergedPullRequest(129), body }).breakingChangeReport(),
+    ).toMatchObject({
       emptyNotes: 2,
       complete: false,
     });

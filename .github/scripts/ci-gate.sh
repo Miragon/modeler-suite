@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The verdict of ci-ok, the merge gate. Every gated job needs only `changes`, so a job skipped
-# because a job it needs failed comes with that failure in NEEDS: a failed or cancelled job fails
-# the gate, and a skip passes.
+# The verdict of ci-ok, the merge gate. Every gated job needs only `changes`, and webapp-preview
+# modeler-check as well, which ci-ok needs too, so a job skipped because a job it needs failed
+# comes with that failure in NEEDS: a failed or cancelled job fails the gate, and a skip passes.
 #   NEEDS          toJSON(needs) of the ci-ok job
 #   WORKFLOW_FILE  the workflow whose every other job ci-ok has to need
 set -euo pipefail

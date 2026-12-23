@@ -4,11 +4,19 @@
  * and one "Review deployments" approves them. npm's trusted publishing is bound to this file name
  * and to the environment `npm` of the job that runs `npm publish`.
  *
- * And what its plan lists: the three publish jobs take their matrices from the plan script alone,
- * so a modeler the script holds back reaches no registry, marketplace or catalog.
+ * And what its plan lists: the publish jobs take their matrices from the plan script alone, so a
+ * modeler the script holds back reaches no registry, marketplace, catalog or web app site.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,10 +30,13 @@ interface Job {
   needs?: string | string[];
   if?: string;
   environment?: string;
-  steps?: { run?: string; env?: Record<string, string> }[];
+  steps?: { uses?: string; if?: string; run?: string; env?: Record<string, string> }[];
 }
 
-const jobs = (parseYaml(readFileSync(RELEASE, "utf8")) as { jobs: Record<string, Job> }).jobs;
+const { jobs, concurrency } = parseYaml(readFileSync(RELEASE, "utf8")) as {
+  jobs: Record<string, Job>;
+  concurrency: { group: string };
+};
 const ids = Object.keys(jobs);
 const buildJobs = ids.filter((id) => id.startsWith("build-"));
 const publishJobs = ids.filter((id) => id.startsWith("publish-"));
@@ -37,8 +48,20 @@ describe("the release workflow", () => {
 
   it("plans, builds and publishes, with nothing in between", () => {
     expect(ids).toEqual(["plan", ...buildJobs, ...publishJobs]);
-    expect(buildJobs).toEqual(["build-npm", "build-vscode", "build-orca", "build-forge"]);
-    expect(publishJobs).toEqual(["publish-npm", "publish-vscode", "publish-orca", "publish-forge"]);
+    expect(buildJobs).toEqual([
+      "build-npm",
+      "build-vscode",
+      "build-orca",
+      "build-forge",
+      "build-webapp",
+    ]);
+    expect(publishJobs).toEqual([
+      "publish-npm",
+      "publish-vscode",
+      "publish-orca",
+      "publish-forge",
+      "publish-webapp",
+    ]);
   });
 
   it("builds without an environment, so nothing waits for an approval before it is checked", () => {
@@ -61,6 +84,29 @@ describe("the release workflow", () => {
     );
     expect(publishing).toEqual(["publish-npm"]);
     expect(jobs["publish-npm"]?.environment).toBe("npm");
+  });
+
+  it("deploys a web app in the environment netlify only, and never in a dry run", () => {
+    const deploying = ids.filter((id) =>
+      jobs[id]?.steps?.some((step) => /deploy-webapp\.sh/.test(step.run ?? "")),
+    );
+    expect(deploying).toEqual(["publish-webapp"]);
+    expect(jobs["publish-webapp"]?.environment).toBe("netlify");
+    expect(jobs["publish-webapp"]?.if).toContain("!inputs.dry_run");
+  });
+
+  // GitHub keeps one waiting run per group and cancels the one it replaces.
+  it("keeps a dry run and a redeploy out of the releases' queue", () => {
+    expect(concurrency.group).toBe(
+      "${{ (inputs.dry_run || inputs.redeploy_webapp) && format('release-{0}', github.run_id) || 'release' }}",
+    );
+  });
+
+  it("releases nothing when it deploys a web app again", () => {
+    const releasing = jobs["plan"]?.steps?.find((step) =>
+      step.uses?.startsWith("googleapis/release-please-action@"),
+    );
+    expect(releasing?.if).toBe("${{ !inputs.dry_run && !inputs.redeploy_webapp }}");
   });
 
   it("deploys the Confluence app in the environment atlassian only, and only while PUBLISH_CONFLUENCE is 'true'", () => {
@@ -94,30 +140,45 @@ describe("the release workflow", () => {
 const PLAN = join(ROOT, ".github/scripts/release-plan.mjs");
 const MATRICES = ["npm", "vscode", "orca"] as const;
 
-type Plan = Record<(typeof MATRICES)[number], { modeler: string; name: string }[]>;
+interface Webapp {
+  modeler: string;
+  directory: string;
+  siteIdVariable: string;
+  tag: string;
+}
+
+type Plan = Record<(typeof MATRICES)[number], { modeler: string; name: string }[]> & {
+  webapp: Webapp[];
+};
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(join(ROOT, path), "utf8")) as T;
 }
 
 /**
- * The three matrices the plan writes for a release of these paths, in the suite at `root`: run by
- * hand, or in a workflow run whose event is the file at `eventPath`.
+ * The matrices the plan writes for a release of these paths, or for other arguments of the script,
+ * in the suite at `root`: run by hand, or in a workflow run whose event is the file at `eventPath`.
  */
-function plan(argument: string, root = ROOT, eventPath = ""): Plan {
-  const printed = execFileSync(process.execPath, [PLAN, argument], {
+function plan(released: string | string[], root = ROOT, eventPath = ""): Plan {
+  const printed = execFileSync(process.execPath, [PLAN, ...[released].flat()], {
     cwd: root,
     encoding: "utf8",
     // CI sets both for the step that runs this test: the plan would write its matrices into that
     // run's output and read that run's event.
     env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_EVENT_PATH: eventPath },
+    stdio: ["ignore", "pipe", "pipe"],
   });
-  const matrix = (key: string): Plan["npm"] => {
+  const matrix = <Key extends keyof Plan>(key: Key): Plan[Key] => {
     const line = new RegExp(`^${key}=(.*)$`, "m").exec(printed)?.[1];
     if (line === undefined) throw new Error(`The plan printed no ${key} matrix:\n${printed}`);
-    return JSON.parse(line) as Plan["npm"];
+    return JSON.parse(line) as Plan[typeof key];
   };
-  return { npm: matrix("npm"), vscode: matrix("vscode"), orca: matrix("orca") };
+  return {
+    npm: matrix("npm"),
+    vscode: matrix("vscode"),
+    orca: matrix("orca"),
+    webapp: matrix("webapp"),
+  };
 }
 
 /** Whether the plan deploys the Confluence app for a release of these paths. */
@@ -137,13 +198,15 @@ function names(planned: Plan): Record<(typeof MATRICES)[number], string[]> {
 }
 
 function modelersIn(planned: Plan): string[] {
-  const modelers = MATRICES.flatMap((key) => planned[key].map(({ modeler }) => modeler));
+  const modelers = [...MATRICES, "webapp" as const].flatMap((key) =>
+    planned[key].map(({ modeler }) => modeler),
+  );
   return [...new Set(modelers)].filter((modeler) => modeler !== "").sort();
 }
 
 /**
  * A suite of its own in a temporary folder, as far as the plan reads one: per modeler a public
- * package, an extension and an Orca plugin, each a component.
+ * package, an extension, an Orca plugin and a deployed web app, each a component.
  */
 function suiteOf(modelers: string[]): { root: string; components: string[] } {
   const root = mkdtempSync(join(tmpdir(), "release-plan-"));
@@ -161,7 +224,11 @@ function suiteOf(modelers: string[]): { root: string; components: string[] } {
     });
     write(`${folder}/apps/orca/package.json`, { name: `${modeler}-orca`, private: true });
     write(`${folder}/apps/orca/orca-plugin.json`, { id: `${modeler}-modeler`, version: "0.1.0" });
-    return [`${folder}/packages/renderer`, `${folder}/apps/vscode`, `${folder}/apps/orca`];
+    write(`${folder}/apps/webapp/package.json`, { name: `${modeler}-webapp`, private: true });
+    writeFileSync(join(root, folder, "netlify.toml"), "");
+    return ["packages/renderer", "apps/vscode", "apps/orca", "apps/webapp"].map(
+      (workspace) => `${folder}/${workspace}`,
+    );
   });
   const keyed = (paths: string[]): Record<string, object> =>
     Object.fromEntries(paths.map((path) => [path, {}]));
@@ -222,6 +289,69 @@ describe("the release plan", () => {
     expect(deploysConfluence("--all")).toBe(true);
   });
 
+  it.each([
+    [
+      "a web app of its own component",
+      "modelers/wardley-maps/apps/webapp",
+      { modeler: "wardley-maps", siteIdVariable: "NETLIFY_SITE_ID_WARDLEY_MAPS" },
+      "wardley-webapp-v",
+    ],
+    [
+      "Team Topologies in lockstep",
+      "modelers/team-topologies",
+      { modeler: "team-topologies", siteIdVariable: "NETLIFY_SITE_ID_TEAM_TOPOLOGIES" },
+      "team-topologies-v",
+    ],
+  ])("deploys the web app for a release of %s", (_, component, webapp, tagPrefix) => {
+    const { version } = readJson<{ version: string }>(
+      `modelers/${webapp.modeler}/apps/webapp/package.json`,
+    );
+    const directory = `modelers/${webapp.modeler}/apps/webapp`;
+    expect(plan(JSON.stringify([component])).webapp).toEqual([
+      { ...webapp, directory, tag: `${tagPrefix}${version}` },
+    ]);
+  });
+
+  it.each([
+    "modelers/wardley-maps/packages/renderer",
+    "modelers/value-chain/apps/webapp",
+    "modelers/board/apps/webapp",
+  ])("deploys no web app for a release of %s", (component) => {
+    expect(plan(JSON.stringify([component])).webapp).toEqual([]);
+  });
+
+  it("lists every web app with a netlify.toml for the dry run", () => {
+    const deployed = readdirSync(join(ROOT, "modelers")).filter((modeler) =>
+      existsSync(join(ROOT, `modelers/${modeler}/netlify.toml`)),
+    );
+    expect(deployed).toContain("c4");
+    expect(
+      plan("--all")
+        .webapp.map(({ modeler }) => modeler)
+        .sort(),
+    ).toEqual(deployed.sort());
+  });
+
+  it.each([
+    ["wardley-webapp-v0.17.0", "wardley-maps"],
+    ["team-topologies-v0.25.0", "team-topologies"],
+  ])("deploys the web app of the release tag %s again, and nothing else", (tag, modeler) => {
+    const planned = plan(["--webapp-tag", tag]);
+    expect(names(planned)).toEqual({ npm: [], vscode: [], orca: [] });
+    expect(planned.webapp).toMatchObject([{ modeler, tag }]);
+  });
+
+  it.each([
+    "",
+    "main",
+    "wardley-webapp",
+    "unknown-v1.0.0",
+    "c4-vscode-v0.3.0",
+    "board-webapp-v0.5.0",
+  ])("refuses '%s' as the release tag of a deployed web app", (tag) => {
+    expect(() => plan(["--webapp-tag", tag])).toThrow(/is no release tag of a web app/);
+  });
+
   it("holds back exactly the modelers this test names", () => {
     const listedForADryRun = modelersIn(plan("--all"));
     const listedForARelease = modelersIn(plan(JSON.stringify(everyComponent)));
@@ -234,7 +364,7 @@ describe("the release plan", () => {
   it.each(HELD_BACK)("publishes nothing of %s, whichever of its components released", (modeler) => {
     const components = componentsOf(modeler);
     expect(components.length).toBeGreaterThan(0);
-    expect(names(plan(JSON.stringify(components)))).toEqual({ npm: [], vscode: [], orca: [] });
+    expect(modelersIn(plan(JSON.stringify(components)))).toEqual([]);
     for (const component of components) {
       expect(modelersIn(plan(JSON.stringify([component]))), component).toEqual([]);
     }
@@ -278,11 +408,13 @@ describe("the release plan", () => {
 
   // A held modeler may have no public package or no Orca plugin, so a suite that has both stands in.
   it.each(HELD_BACK)(
-    "holds the packages and the Orca plugin of %s back with its extension",
+    "holds the packages, the Orca plugin and the web app of %s back with its extension",
     (modeler) => {
       const suite = suiteOf([modeler, "other"]);
       try {
-        expect(names(plan(JSON.stringify(suite.components), suite.root))).toEqual({
+        const released = plan(JSON.stringify(suite.components), suite.root);
+        expect(released.webapp.map((webapp) => webapp.modeler)).toEqual(["other"]);
+        expect(names(released)).toEqual({
           npm: ["@miragon/other-renderer"],
           vscode: ["other-modeler"],
           orca: ["other-orca"],
@@ -300,8 +432,8 @@ describe("the release plan", () => {
 });
 
 /**
- * Where a modeler becomes public past the plan: a site Netlify builds from its netlify.toml and a
- * page of the docs site, both with the push to main; a plugin of the Claude marketplace, which is
+ * Where a modeler becomes public past the plan: a page of the docs site, with the push to main; a
+ * plugin of the Claude marketplace, which is
  * read from main; and an entry of the extension pack, which a release of the pack publishes.
  */
 function publicPastThePlan(modeler: string): string[] {
@@ -311,7 +443,6 @@ function publicPastThePlan(modeler: string): string[] {
     ".claude-plugin/marketplace.json",
   );
   const found = {
-    "a Netlify site": existsSync(join(ROOT, `modelers/${modeler}/netlify.toml`)),
     "a page of the docs site": existsSync(join(ROOT, `docs/modelers/${modeler}.md`)),
     "a plugin of the Claude marketplace": marketplace.plugins.some(({ source }) =>
       source.startsWith(`./modelers/${modeler}/`),
@@ -331,7 +462,6 @@ describe("a modeler the release plan holds back", () => {
 
   it("would be found in each of those places, as a public modeler is", () => {
     expect(publicPastThePlan("wardley-maps")).toEqual([
-      "a Netlify site",
       "a page of the docs site",
       "a plugin of the Claude marketplace",
       "an entry of the extension pack",
