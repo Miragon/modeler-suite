@@ -17,7 +17,7 @@ playwright-report/
 .vitest/
 __screenshots__/
 
-# Conductor workspace scratch (collaboration files, gitignored by design)
+# Agent scratch files
 .context/
 
 # Ignore only local Claude settings; project settings.json + rules/ stay tracked
