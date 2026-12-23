@@ -93,6 +93,41 @@ jobs:
             | select(.value != $root)
             | "\(input_filename): \(.key) \(.value), the root pins playwright \($root)"
 
+  # Every plugin folder and the marketplace that lists them, as Claude Code itself reads them.
+  validate-plugins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Pinned so that a new Claude Code release cannot fail an unrelated pull request.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.348
+      # modeler-kit has no version on purpose, so that installs follow the commits
+      # (test/new-modeler-skill.test.ts), and --strict fails on that. A version in this checkout
+      # only keeps every other warning about it an error.
+      - name: Give modeler-kit a stand-in version
+        run: |
+          manifest=plugins/modeler-kit/.claude-plugin/plugin.json
+          jq '.version = "0.0.0"' "$manifest" > "$RUNNER_TEMP/plugin.json"
+          mv "$RUNNER_TEMP/plugin.json" "$manifest"
+      - name: Validate the marketplace and every plugin
+        if: ${{ !cancelled() }}
+        run: |
+          failed=()
+          for target in .claude-plugin/marketplace.json plugins/*/ modelers/*/plugins/*/; do
+            claude plugin validate --strict "$target" || failed+=("$target")
+          done
+          if (( ${#failed[@]} > 0 )); then
+            echo "::error::Invalid: ${failed[*]}"
+            exit 1
+          fi
+
   # The lint (Oxlint and type check) and unit tests of the shared packages and the repository's own
   # tests (test:plugin), which read files of every modeler, the docs and .github: run on every
   # change, so no path rule has to know them.
@@ -562,6 +597,7 @@ jobs:
       - changes
       - format-check
       - pin-check
+      - validate-plugins
       - shared-test
       - shared-test-browser
       - shared-e2e

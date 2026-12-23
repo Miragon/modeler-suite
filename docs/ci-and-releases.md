@@ -52,8 +52,10 @@ that cannot be fetched run everything; so does any path no rule names.
 
 ### Jobs
 
-- **Always** (`format-check`, `pin-check`, `shared-test`, `dependency-review`): Prettier over the
+- **Always** (`format-check`, `pin-check`, `validate-plugins`, `shared-test`, `dependency-review`): Prettier over the
   whole suite; exact pins in every `package.json` and every Playwright pin equal to the root's;
+  `claude plugin validate --strict` of the marketplace and every plugin folder (with a stand-in
+  version for modeler-kit, which has none on purpose);
   Oxlint of modeler-api, modeler-shell, modeler-diagram-js, modeler-operations and
   modeler-confluence, the type check of each and of the root tests and knip over the whole suite,
   their unit tests (the operations kit's on its sources and then on its build, `test:dist`) plus
