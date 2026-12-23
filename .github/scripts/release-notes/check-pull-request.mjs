@@ -4,9 +4,6 @@
 import { readFileSync } from "node:fs";
 import { SquashedPullRequest } from "./breaking-changes.mjs";
 
-/**
- * The pull requests of one repository, read from the GitHub API.
- */
 class GitHubPullRequests {
   #repositoryUrl;
   #token;
@@ -43,10 +40,6 @@ class GitHubPullRequests {
   }
 }
 
-/**
- * What the check tells the author of a pull request: that every breaking change is released, or
- * which are lost and how to fix the description.
- */
 class ReleaseNotesVerdict {
   #number;
   #report;

@@ -27,9 +27,6 @@ import { notationApps } from "../../extensions/confluence/notation-apps.mjs";
 // test/release-workflow.test.ts names the same modelers and changes with this list.
 const HELD_BACK = new Set([]);
 
-/**
- * The suite in a folder, as far as a release reads it: its components, workspaces and manifests.
- */
 class Suite {
   #root;
 
@@ -61,10 +58,6 @@ class Suite {
   }
 }
 
-/**
- * What a run releases: the components the script's arguments name, and whether it is a dry run or
- * deploys one web app again.
- */
 class Release {
   constructor(suite, [argument = "", tag = ""], eventPath) {
     this.webappTag = argument === "--webapp-tag" ? tag : undefined;
@@ -98,9 +91,6 @@ class Release {
   }
 }
 
-/**
- * The Confluence app, which bundles the shared packages and the notations it carries.
- */
 class ConfluenceApp {
   #modelers;
 
@@ -130,9 +120,6 @@ class ConfluenceApp {
   }
 }
 
-/**
- * What a release publishes, one list per kind of target.
- */
 class ReleasePlan {
   #suite;
   #release;
@@ -150,7 +137,6 @@ class ReleasePlan {
     for (const directory of suite.workspaces) this.#add(directory);
   }
 
-  /** Whether a redeploy found the one web app its tag names; every other release is complete. */
   get isComplete() {
     return !this.#release.redeploysWebapp || this.#webapp.length === 1;
   }

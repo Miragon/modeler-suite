@@ -37,9 +37,6 @@ const sharedPackages = [
   { name: "@miragon/modeler-diagram-js", directory: "packages/diagram-js" },
 ];
 
-/**
- * The shared packages of this checkout, packed as npm would publish them.
- */
 class SharedPacks {
   #packs;
 
@@ -69,7 +66,6 @@ class SharedPacks {
     }));
   }
 
-  /** Points the manifest's dependencies on shared packages at the packs and counts them. */
   replaceIn(manifest) {
     let replaced = 0;
     for (const section of ["dependencies", "devDependencies"]) {
@@ -105,9 +101,6 @@ class SharedPacks {
   }
 }
 
-/**
- * A modeler made from the template in a folder of its own, installed on the packed shared packages.
- */
 class TemplateInstance {
   #target;
   #packs;

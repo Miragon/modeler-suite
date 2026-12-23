@@ -1,19 +1,11 @@
-// release-please writes CHANGELOG.md and the GitHub release from one breaking note per
-// conventional-commit message. A squash commit is one message, so of all the BREAKING CHANGE
-// footers its commits carry only one reaches the release (as a rule the first), and a
-// `type(scope)!:` line inside it counts for nothing. This module asks release-please's own parser,
-// at the version the Release workflow's action bundles, what it keeps of a pull request once it is
-// squash-merged.
+// release-please writes one breaking note per commit message, and a squash commit is one message. So
+// this asks its own parser, at the version the Release workflow bundles, which ones survive a merge.
 import { parseConventionalCommits } from "release-please/build/src/commit.js";
 
 const BREAKING_FOOTER = /^BREAKING[ -]CHANGE:[ \t]*(.*)$/;
 const BREAKING_HEADER = /^[\w-]+(?:\([^()]*\))?!:[ \t]*(.+)$/;
 const CO_AUTHOR_TRAILER = /^co-authored-by:[ \t]*(.+)$/i;
 
-/**
- * One breaking change as a commit message declares it: its whole text, and the summary a release
- * note of it starts with.
- */
 class BreakingChange {
   constructor(lines) {
     this.summary = BreakingChange.normalize(lines.find((line) => line.trim() !== "") ?? "");
@@ -24,18 +16,12 @@ class BreakingChange {
     return text.replace(/\s+/g, " ").trim();
   }
 
-  // A note starts with its footer's first line; the rest of the paragraph may be cut or joined
-  // differently, depending on where release-please found the footer. release-please keeps a footer's
-  // text only when it starts on the footer's own line: otherwise the note is an empty bullet, or
-  // missing when nothing follows the footer, so an empty note or summary never counts as written.
+  // release-please may cut or join the lines after the first, so only the summary counts.
   isWrittenAs(note) {
     return this.summary !== "" && note.startsWith(this.summary);
   }
 }
 
-/**
- * A commit message, or an override block of several, read for the breaking changes it declares.
- */
 class CommitMessage {
   #lines;
 
@@ -80,9 +66,6 @@ class CommitMessage {
   }
 }
 
-/**
- * A pull request as its squash merge puts it on main, and what release-please keeps of it there.
- */
 export class SquashedPullRequest {
   #number;
   #title;
@@ -96,8 +79,7 @@ export class SquashedPullRequest {
     this.#commits = commits;
   }
 
-  // Mirrors the repository's squash settings (title: the pull request's, or a single commit's own;
-  // message: the commit messages), so the check parses the very text the merge will write.
+  // Mirrors the repository's squash settings.
   get commitMessage() {
     if (this.#commits.length === 1) {
       const { subject, body } = new CommitMessage(this.#commits[0]);
@@ -147,8 +129,7 @@ export class SquashedPullRequest {
     return `\n\n---------\n\n${trailers.join("\n")}`;
   }
 
-  // Cut the way release-please's preprocessCommitMessage cuts it, so an override the release would
-  // ignore is ignored here too.
+  // Cuts as release-please's preprocessCommitMessage does.
   get #commitOverride() {
     const [, afterMarker = ""] = this.#body.split("BEGIN_COMMIT_OVERRIDE");
     return afterMarker.split("END_COMMIT_OVERRIDE")[0].trim();

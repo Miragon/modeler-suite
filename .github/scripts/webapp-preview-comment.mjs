@@ -11,9 +11,6 @@ import { join } from "node:path";
 
 const MARKER = "<!-- webapp-previews -->";
 
-/**
- * The previews of one commit, as the comment lists them.
- */
 class WebappPreviews {
   #modelers;
   #commit;
@@ -45,9 +42,6 @@ class WebappPreviews {
   }
 }
 
-/**
- * The comment of a pull request that carries the marker, of which there is at most one.
- */
 class MarkedComment {
   #repository;
   #pullRequest;
