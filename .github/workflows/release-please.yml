@@ -391,6 +391,15 @@ jobs:
         with:
           pattern: orca-plugin-*
           path: orca-plugins
+      # download-artifact extracts a pattern's one match into path itself, not into a folder of its
+      # own as it does for several, and publish-plugin reads one folder per plugin.
+      - name: Give a lone plugin a folder of its own
+        run: |
+          if [ -f orca-plugins/release.json ]; then
+            mv orca-plugins "$RUNNER_TEMP/orca-plugin"
+            mkdir orca-plugins
+            mv "$RUNNER_TEMP/orca-plugin" orca-plugins/orca-plugin
+          fi
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
