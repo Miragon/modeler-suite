@@ -19,9 +19,9 @@ in `renderer`), so a host such as Design IQ dedupes them against its own copy in
 a second, exact-pinned one: duplicate `zod`/diagram-js instances break `instanceof`, schema
 identity and the diagram-js DI injector. Every ranged peer is mirrored by an **exact**
 `devDependency` that satisfies the range (for local build and test), and the bundling apps
-(`webapp`, `vscode`) declare it as an exact `dependency`. The `miragon/pin-npm-dependencies`
+(`webapp`, `vscode`) declare it as an exact `dependency`. The `Miragon/actions/pin-npm-dependencies`
 check does not inspect `peerDependencies`, so these ranges pass CI.
 Exact pinning is enforced in CI by
-[`miragon/pin-npm-dependencies`](https://github.com/Miragon/pin-npm-dependencies).
+[`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies).
 
 When adding a new dependency: install it first with `npm install <pkg>` (the root `.npmrc` sets `save-exact=true`, so npm pins the exact version), then verify the installed version with `npm ls <pkg>` or in `package-lock.json` and make sure that exact version is written into `package.json`.

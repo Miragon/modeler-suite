@@ -187,7 +187,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   the root `.npmrc` sets `save-exact=true`. Internal `@miragon/*` dependencies, the shared packages
   included, pin the current version of that workspace (npm links the workspace because it satisfies
   the pin). CI checks exact pins with
-  [`miragon/pin-npm-dependencies`](https://github.com/Miragon/pin-npm-dependencies) (`pin-check`,
+  [`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies) (`pin-check`,
   see [docs/ci-and-releases.md](docs/ci-and-releases.md)), which reads `dependencies` and
   `devDependencies`.
 - **Exception: `peerDependencies`.** Runtime libraries a consumer shares (`zod`, the

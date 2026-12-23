@@ -65,7 +65,7 @@ The same config holds the folder rules of the suite's [architecture rules](https
 - Every `dependencies` and `devDependencies` entry is an exact version, internal
   `@miragon/<notation>-*` references included (they pin the referenced package's current version;
   release-please's `node-workspace` plugin bumps them). `.npmrc` has `save-exact=true`; the CI job
-  `pin-check` runs [miragon/pin-npm-dependencies](https://github.com/Miragon/pin-npm-dependencies).
+  `pin-check` runs [Miragon/actions/pin-npm-dependencies](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies).
   No `file:` or tarball references.
 - The exception: runtime libraries whose identity a consumer must share are **ranged
   `peerDependencies`**: `zod` (schema-model, and the renderer that re-exports its types),

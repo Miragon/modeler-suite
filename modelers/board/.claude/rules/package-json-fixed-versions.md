@@ -54,7 +54,7 @@ nested under `modelers/board`, and every workspace of this modeler pins the vers
 installs.
 
 Exact pinning is enforced in CI by
-[`miragon/pin-npm-dependencies`](https://github.com/Miragon/pin-npm-dependencies), which reads
+[`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies), which reads
 `dependencies` and `devDependencies` and leaves `peerDependencies` alone.
 
 When adding a dependency: install it with `npm install <pkg> -w <workspace>` from the repository

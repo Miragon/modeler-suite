@@ -18,7 +18,7 @@ This applies to `dependencies` and `devDependencies`, including internal
 exact-pinned duplicate: duplicate `zod`/diagram-js instances break `instanceof`/schema identity and
 the diagram-js DI injector. Every ranged peer is mirrored by an **exact** `devDependency` (for local
 build/test), and the bundling apps (`webapp`, `vscode`) declare it as an exact `dependency`. The
-`miragon/pin-npm-dependencies` CI check does **not** inspect `peerDependencies` by default, so these
+`Miragon/actions/pin-npm-dependencies` CI check does **not** inspect `peerDependencies` by default, so these
 ranges are allowed. A peer range must accept its exact `devDependency` mirror and the exact version
 the apps pin (e.g. `didi: "^11.0.0 || ^12.0.0"` while diagram-js still needs didi 11 and the repo
 pins 12): `packages/renderer/test/peer-dependencies.sync.test.ts` checks both, because npm inside
@@ -26,6 +26,6 @@ the monorepo does not. Each package is released with its own version, and releas
 `node-workspace` plugin bumps every internal `@miragon/wardley-*` reference (also in
 `peerDependencies`) when the package it names is released, so a new internal dependency edge needs
 no release config (see the suite's [docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)). Exact pinning is enforced in CI by
-[`miragon/pin-npm-dependencies`](https://github.com/Miragon/pin-npm-dependencies).
+[`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies).
 
 When adding a new dependency: install it first with `npm install <pkg>` (the root `.npmrc` sets `save-exact=true`, so npm pins the exact version), then verify the installed version with `npm ls <pkg>` or in `package-lock.json` and make sure that exact version is written into `package.json`.

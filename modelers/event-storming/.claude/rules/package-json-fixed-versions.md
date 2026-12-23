@@ -17,7 +17,7 @@ bumps dependency and peer-dependency pins whenever a workspace package is releas
 per-dependency config entries are needed (see the suite's
 [docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)). Exact
 pinning is enforced in CI by
-[`miragon/pin-npm-dependencies`](https://github.com/Miragon/pin-npm-dependencies).
+[`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies).
 
 ## Exception: `peerDependencies` for consumer-shared runtime libs use ranges
 
@@ -32,7 +32,7 @@ Each ranged peer is mirrored by an **exact** `devDependency` (e.g. `"zod": "4.6.
 build/test stay reproducible, and the bundling apps (`apps/webapp`, `apps/vscode`) declare the same
 exact versions as regular `dependencies`. This exception does **not** apply to internal
 `@miragon/event-storming-*` peers, which stay exactly pinned (kept in sync by release-please).
-`miragon/pin-npm-dependencies` does not check `peerDependencies` by default, so these ranges pass
+`Miragon/actions/pin-npm-dependencies` does not check `peerDependencies` by default, so these ranges pass
 `pin-check`.
 
 `pin-check` therefore also misses a bump that moves the exact pins out of a peer range, which makes
