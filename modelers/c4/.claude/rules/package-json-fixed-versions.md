@@ -9,7 +9,7 @@ Never use a version range (`^`, `~`, `>=`, `*`) in `dependencies` or `devDepende
 `@miragon/c4-*` workspace deps included: they pin the referenced package's current version, and
 release-please's `node-workspace` plugin bumps every reference on release; the pins it cannot
 reach (the lockfile, `e2e`) are `extra-files` entries of the pinned component (see the suite's
-[docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)). `miragon/pin-npm-dependencies`
+[docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)). `Miragon/actions/pin-npm-dependencies`
 enforces exact pins in CI, `test/release-config.test.ts` the `extra-files` entries.
 
 **Exception: ranged `peerDependencies`** for the runtime libraries whose identity a consumer must
