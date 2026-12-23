@@ -1,19 +1,11 @@
-// Writes THIRD_PARTY_NOTICES.md for the VSIX: the license of every npm package that ends up in
-// dist/ (read from esbuild's metafile of the real bundle options, so a new dependency cannot go
-// unlisted) and the Lucide icons the renderer and the modeler shell inline as geometry.
-// `node scripts/third-party-notices.mjs --check` fails when the committed file is stale; a unit
-// test runs that check.
-import * as esbuild from "esbuild";
-import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, resolve, sep } from "node:path";
+// Writes THIRD_PARTY_NOTICES.md for the VSIX; with `--check` it fails when the committed file is
+// stale, which the unit test runs.
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ThirdPartyNotices } from "../../../../../tooling/third-party-notices.mjs";
 import { host, web } from "../esbuild.config.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const app = resolve(here, "..");
-const root = resolve(app, "../..");
-const output = join(app, "THIRD_PARTY_NOTICES.md");
+const app = resolve(fileURLToPath(import.meta.url), "../..");
 
 // Inlined as geometry (no npm dependency), so not visible in the metafile.
 const LUCIDE = `## Lucide (lucide-static 1.59.0)
@@ -64,86 +56,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `;
 
-/** The npm packages with at least one byte in the production bundles, by package directory. */
-async function bundledPackages() {
-  const directories = new Map();
-  for (const options of [host, web]) {
-    const result = await esbuild.build({
-      ...options,
-      minify: true,
-      sourcemap: false,
-      write: false,
-      metafile: true,
-      logLevel: "silent",
-      absWorkingDir: root,
-      define: { ...options.define, "process.env.NODE_ENV": JSON.stringify("production") },
-    });
-    for (const out of Object.values(result.metafile.outputs)) {
-      for (const [namespacedInput, info] of Object.entries(out.inputs)) {
-        // esbuild names a file the dataurl-imports plugin loads `dataurl:<absolute path>`; without
-        // the namespace it finds its package like any other file, whichever output lists it last.
-        const input = namespacedInput.replace(/^dataurl:/, "");
-        if (info.bytesInOutput === 0 && !/\.(woff2?|ttf)$/.test(input)) continue;
-        const match = /^(.*node_modules\/((?:@[^/]+\/)?[^/]+))\//.exec(input);
-        if (match) directories.set(match[2], resolve(root, match[1]));
-        // The suite's shared packages (packages/shell) are workspace links, which esbuild reports by
-        // their real path: outside this modeler and outside node_modules.
-        const shared = /^((?:\.\.\/)+packages\/[^/]+)\//.exec(input);
-        if (shared) {
-          const directory = resolve(root, shared[1]);
-          const { name } = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
-          directories.set(name, directory);
-        }
-      }
-    }
-  }
-  // Not localeCompare: the notices would follow the language of the machine that builds them.
-  return [...directories.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-}
-
-function licenseText(directory) {
-  const file = readdirSync(directory).find((name) => /^licen[cs]e(\.md|\.txt)?$/i.test(name));
-  if (!file) throw new Error(`No license file in ${directory}`);
-  // Some packages ship their license with CRLF; Git stores the notices with LF.
-  return readFileSync(join(directory, file), "utf8").replace(/\r\n?/g, "\n").trim();
-}
-
-// The suite's own workspace packages (the contract, the shell) are Miragon's, under the same MIT
-// license as this extension, and every suite release bumps their version: with it in their heading,
-// each release pull request would find this file stale.
-function isSuiteWorkspacePackage(directory) {
-  return !realpathSync(directory).split(sep).includes("node_modules");
-}
-
-export async function noticesText() {
-  const require = createRequire(import.meta.url);
-  const sections = [];
-  for (const [name, directory] of await bundledPackages()) {
-    const manifest = require(join(directory, "package.json"));
-    const heading = isSuiteWorkspacePackage(directory) ? name : `${name} ${manifest.version}`;
-    sections.push(
-      `## ${heading} (${manifest.license})\n\n\`\`\`text\n${licenseText(directory)}\n\`\`\`\n`,
-    );
-  }
-  return [
-    "# Third-party notices",
-    "",
-    "The Team Topologies Modeler extension bundles the following third-party software. Generated",
-    "by `npm run notices -w apps/vscode`; do not edit by hand.",
-    "",
-    LUCIDE,
-    ...sections,
-  ].join("\n");
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const text = await noticesText();
-  if (process.argv.includes("--check")) {
-    if (readFileSync(output, "utf8") !== text) {
-      console.error("THIRD_PARTY_NOTICES.md is stale: run `npm run notices -w apps/vscode`.");
-      process.exit(1);
-    }
-  } else {
-    writeFileSync(output, text);
-  }
-}
+const notices = new ThirdPartyNotices({
+  app,
+  product: "Team Topologies Modeler",
+  builds: [host, web].map((options) => ({
+    ...options,
+    define: { ...options.define, "process.env.NODE_ENV": JSON.stringify("production") },
+  })),
+  copiedWorks: [LUCIDE],
+});
+await notices.writeOrCheck(process.argv.slice(2));
