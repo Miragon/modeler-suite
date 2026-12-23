@@ -16,8 +16,9 @@ export interface BreakingChangeReport {
   complete: boolean;
 }
 
-export declare function squashCommitMessage(
-  pullRequest: Pick<PullRequest, "number" | "title" | "commits">,
-): string;
-
-export declare function breakingChangeReport(pullRequest: PullRequest): BreakingChangeReport;
+/** A pull request as its squash merge puts it on main, and what release-please keeps of it there. */
+export declare class SquashedPullRequest {
+  constructor(pullRequest: Omit<PullRequest, "body"> & Partial<Pick<PullRequest, "body">>);
+  get commitMessage(): string;
+  breakingChangeReport(): BreakingChangeReport;
+}
