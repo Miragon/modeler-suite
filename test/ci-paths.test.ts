@@ -74,7 +74,10 @@ const withTheBoard = (name: string): Reach => ({
 });
 /** The Confluence app bundles a notation's apps/confluence, its IDE editor and its packages. */
 const inConfluence = (reach: Reach): Reach => ({ ...reach, confluence: true });
-/** The operations packages' tests run on Windows too: the kit's and each modeler's. */
+/**
+ * The operations packages' tests run on Windows too: the kit's and each modeler's, whose tests read
+ * its schema model's sources and its Vitest config. No app bundles such a package.
+ */
 const withOperations = (reach: Reach): Reach => ({ ...reach, operations: true });
 
 /** Edits only: the base commit holds each of these files. */
@@ -144,9 +147,19 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["packages/confluence/src/index.ts", EVERY_CHECK],
   ["modelers/wardley-maps/netlify.toml", modeler("wardley-maps")],
   [
-    "modelers/wardley-maps/packages/operations/src/index.ts",
-    withOperations(withTheBoard("wardley-maps")),
+    "modelers/event-storming/packages/operations/src/index.ts",
+    withOperations({ ...modeler("event-storming"), webapps: [] }),
   ],
+  [
+    "modelers/event-storming/packages/operations/package.json",
+    withOperations({ ...modeler("event-storming"), webapps: [] }),
+  ],
+  [
+    "modelers/event-storming/packages/schema-model/src/index.ts",
+    withOperations(inConfluence(withTheBoard("event-storming"))),
+  ],
+  ["modelers/event-storming/vitest.config.ts", withOperations(modeler("event-storming"))],
+  ["modelers/wardley-maps/packages/schema-model/src/index.ts", withTheBoard("wardley-maps")],
   ["modelers/wardley-maps/docs/packages/operations/notes.md", NOTHING],
   ["modelers/wardley-maps/apps/operations/src/index.ts", modeler("wardley-maps")],
   ["packages/shell/README.md", EVERYTHING],

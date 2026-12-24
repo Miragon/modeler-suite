@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
  * Every package of every modeler of the suite, by name, as its source. Most of them export a
  * `dist` that only a build of that modeler makes; the board's apps and tests take them from
  * `src`, so that no other modeler is built first and a change in one is live in the board.
+ *
+ * Not among them: a modeler's operations package (`packages/operations`, #755). It edits files for a
+ * host without a canvas, such as an MCP server, and no app bundles it.
  */
 
 const MODELERS = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -72,6 +75,7 @@ function packageRoots() {
     .filter((packages) => existsSync(packages))
     .flatMap((packages) =>
       readdirSync(packages)
+        .filter((name) => name !== "operations")
         .sort()
         .map((name) => join(packages, name)),
     );
