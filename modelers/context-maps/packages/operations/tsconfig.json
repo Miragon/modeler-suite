@@ -1,0 +1,17 @@
+{
+  "//": "DOM-free, on the modeler's flags and those designIQ measured these files with (NodeNext, unchecked index access). The schema model comes from source, so a typecheck needs no build of the modeler; the kit comes from its dist (npm run build:shared). Node's types are for the tests: tsconfig.build.json takes them away again.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
+    "paths": {
+      "@miragon/context-maps-schema-model": ["../schema-model/src/index.ts"]
+    }
+  },
+  "include": ["src", "test", "tsup.config.ts"]
+}

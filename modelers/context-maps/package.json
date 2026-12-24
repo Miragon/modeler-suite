@@ -11,7 +11,8 @@
   "modelerSuite": {
     "domFreePackages": [
       "schema-model",
-      "cml"
+      "cml",
+      "operations"
     ],
     "listing": {
       "name": "Context Maps Modeler",
@@ -32,16 +33,16 @@
     }
   },
   "scripts": {
-    "build": "npm run build -w packages/schema-model -w packages/cml -w packages/renderer",
+    "build": "npm run build -w packages/schema-model -w packages/cml -w packages/operations -w packages/renderer",
     "build:webapp": "npm run build -w apps/webapp",
     "build:vscode": "npm run build -w apps/vscode",
     "build:orca": "npm run build -w apps/orca",
     "package:vscode": "npm run package -w apps/vscode",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/webapp/tsconfig.node.json && npm run typecheck -w apps/ide-editor && npm run typecheck -w apps/vscode && npm run typecheck -w apps/orca && npm run typecheck -w apps/confluence && npm run typecheck -w e2e",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck -w packages/operations && tsc -p apps/webapp/tsconfig.node.json && npm run typecheck -w apps/ide-editor && npm run typecheck -w apps/vscode && npm run typecheck -w apps/orca && npm run typecheck -w apps/confluence && npm run typecheck -w e2e",
     "lint": "oxlint --type-aware --deny-warnings && npm run typecheck",
     "format": "prettier --write . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
-    "test": "vitest run --project=unit",
+    "test": "vitest run --project=unit --project=operations",
     "test:browser": "vitest run --project=browser",
     "test:vscode": "vitest run --project=vscode",
     "test:vscode:docker": "modeler-shell-vscode-docker --results modelers/context-maps/test-results/vscode-smoke",

@@ -3,10 +3,11 @@ import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath, URL } from "node:url";
 
 // The packages are consumed from SOURCE (mirrors the tsconfig paths / app aliases) so no project
-// needs a prior build. Three projects: `unit` keeps the default `npm test` fast and DOM-light; the
-// renderer browser-integration layer runs opt-in in real Chromium via `npm run test:browser` (jsdom
-// can't provide SVGElement.getBBox() / getComputedTextLength(), which the renderer relies on); and
-// the packaged extension runs opt-in in a real VS Code via `npm run test:vscode`.
+// needs a prior build. `npm test` runs two projects: `unit`, fast and DOM-light, and `operations`,
+// the operations package in plain Node. The renderer browser-integration layer runs opt-in in real
+// Chromium via `npm run test:browser` (jsdom can't provide SVGElement.getBBox() /
+// getComputedTextLength(), which the renderer relies on), and the packaged extension runs opt-in in
+// a real VS Code via `npm run test:vscode`.
 const alias = {
   "@miragon/context-maps-renderer": fileURLToPath(
     new URL("./packages/renderer/src/index.ts", import.meta.url),
@@ -38,7 +39,12 @@ export default defineConfig({
             "apps/*/src/**/*.{test,spec}.ts",
             "apps/*/test/**/*.{test,spec}.ts",
           ],
-          exclude: ["packages/renderer/test/browser/**", "**/node_modules/**", "**/dist/**"],
+          exclude: [
+            "packages/renderer/test/browser/**",
+            "packages/operations/**",
+            "**/node_modules/**",
+            "**/dist/**",
+          ],
           // The VS Code host imports the ambient `vscode` runtime, which only exists inside the
           // editor. Point it at a thin in-repo mock so the host logic is unit-testable.
           alias: {
@@ -46,6 +52,28 @@ export default defineConfig({
               new URL("./apps/vscode/test/__mocks__/vscode.ts", import.meta.url),
             ),
           },
+        },
+      },
+      {
+        // `npm run test -w @miragon/context-maps-operations`, on Windows too (CI job
+        // operations-windows) with nothing built: the kit comes from source here as well.
+        resolve: {
+          alias: {
+            ...alias,
+            "@miragon/modeler-operations/conformance": fileURLToPath(
+              new URL("../../packages/operations/src/conformance.ts", import.meta.url),
+            ),
+            "@miragon/modeler-operations": fileURLToPath(
+              new URL("../../packages/operations/src/index.ts", import.meta.url),
+            ),
+          },
+        },
+        test: {
+          name: "operations",
+          environment: "node",
+          include: ["packages/operations/test/**/*.test.ts"],
+          // as the kit's own: a timed check near the size cap takes up to three runs
+          testTimeout: 300_000,
         },
       },
       {

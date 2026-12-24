@@ -31,6 +31,7 @@ packages/
 modelers/<modeler>/      wardley-maps, event-storming, team-topologies, context-maps, value-chain, c4,
                          business-model-canvas, board (a preview, in progress)
   packages/              the npm libraries: schema-model, dsl / cml / layout / transforms, renderer;
+                         in Context Maps also operations, the engine and reading from designIQ;
                          in the board also files and host, which stay private
   apps/webapp            the web app
   apps/vscode            the VS Code extension
@@ -45,7 +46,7 @@ test/                    repository-level checks (plugin drift, boundaries, rele
 docs/                    the documentation site, https://miragon.github.io/modeler-suite/
 ```
 
-The `schema-model`, `dsl`, `cml`, `layout` and `transforms` packages are DOM-free; the renderer
+The `schema-model`, `dsl`, `cml`, `layout`, `transforms` and `operations` packages are DOM-free; the renderer
 implements `@miragon/modeler-api` on diagram-js with what the renderers share from
 `@miragon/modeler-diagram-js`, and both apps mount `@miragon/modeler-shell`. The
 board differs: its canvas is React Flow, its DOM-free packages are `schema-model` and `files`, its
@@ -306,6 +307,11 @@ A new engine check (a `K` case of `CONFORMANCE` in
 own message in `packages/operations/test/kit-conformance.test.ts`, so CI proves the check bites. Of
 the checks that came from designIQ, K4, K5, K8, K9, K10 and K17 have one; K1, K2, K3, K6, K7, K11,
 K13, K14, K15 and K18 do not yet.
+
+A modeler's operations package (`modelers/<modeler>/packages/operations`, so far
+[`@miragon/context-maps-operations`](modelers/context-maps/packages/operations/README.md)) builds on
+the kit and binds its checks to its own engine in `test/engine.conformance.test.ts`. Its engine,
+reading and tests are copied from designIQ under the same rule.
 
 ## Finding codes
 

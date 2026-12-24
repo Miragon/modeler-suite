@@ -19,6 +19,7 @@
   "modelers/team-topologies": "0.26.1",
   "modelers/context-maps/packages/schema-model": "0.7.0",
   "modelers/context-maps/packages/cml": "0.2.0",
+  "modelers/context-maps/packages/operations": "0.0.0",
   "modelers/context-maps/packages/renderer": "0.11.0",
   "modelers/context-maps/apps/ide-editor": "0.2.0",
   "modelers/context-maps/apps/vscode": "0.14.1",

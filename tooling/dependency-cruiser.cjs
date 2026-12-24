@@ -77,6 +77,51 @@ const confluenceRules = [
   },
 ];
 
+/**
+ * S8 of docs/architecture/rules.md: the boundaries of a modeler's operations package
+ * (packages/operations), its engine and reading on the kit @miragon/modeler-operations. They bind
+ * nothing in a modeler that has none yet.
+ */
+const operationsRules = [
+  {
+    name: "operations-no-designiq",
+    comment:
+      "S8: dependencies run from designIQ to the suite, never back (design-iq ADR 0011): an " +
+      "operations package imports no @designiq/* and none of designIQ's packages published under " +
+      "@miragon.",
+    severity: "error",
+    from: { path: "^packages/operations/" },
+    to: { path: "(^|/node_modules/)(@designiq/|@miragon/design-iq-)" },
+  },
+  {
+    name: "operations-runs-anywhere",
+    comment:
+      "S8: an operations package's src imports no Node builtin: a host runs it in a worker, a " +
+      "browser or an MCP App widget. Type-only imports are erased and pass.",
+    severity: "error",
+    from: { path: "^packages/operations/src/" },
+    to: { dependencyTypes: ["core"], dependencyTypesNot: ["type-only"] },
+  },
+  {
+    name: "operations-src-without-conformance",
+    comment:
+      "S8: the kit's ./conformance is the tests' (it runs on node:assert and carries a toy " +
+      "engine): an operations package's src imports the kit's root entry only.",
+    severity: "error",
+    from: { path: "^packages/operations/src/" },
+    to: { path: "(^|/node_modules/)@miragon/modeler-operations/(dist/)?conformance" },
+  },
+  {
+    name: "operations-for-hosts-only",
+    comment:
+      "S8: an operations package is for a host without a canvas (designIQ, a local tool): no other " +
+      "workspace of a modeler imports one or the kit, so no renderer and no app ships an engine.",
+    severity: "error",
+    from: { path: "^(packages|apps|e2e)/", pathNot: "^packages/operations/" },
+    to: { path: ["^packages/operations/", "(^|/node_modules/)@miragon/[^/]+-operations(/|$)"] },
+  },
+];
+
 /** The manifest of a workspace: its folder in the modeler and its npm name. */
 function workspaceAt(modelerRoot, folder) {
   const manifest = JSON.parse(readFileSync(join(modelerRoot, folder, "package.json"), "utf8"));
@@ -286,8 +331,8 @@ function layered(workspace, layers, { entryOnly = [] } = {}) {
 
 /**
  * The dependency-cruiser config of a modeler: the DOM boundary (P1), the shell and Confluence
- * boundaries, the suite rules S1 to S4, the folder rules F1, F2 and F4, the layers (F3) each
- * workspace names with `layered`, and the modeler's own rules.
+ * boundaries, the operations package's (S8), the suite rules S1 to S4, the folder rules F1, F2 and
+ * F4, the layers (F3) each workspace names with `layered`, and the modeler's own rules.
  */
 function modelerDependencyCruiserConfig(modelerRoot, modelerRules = {}) {
   const { domFreePackages } = readModelerBoundaries(modelerRoot);
@@ -337,6 +382,7 @@ function modelerDependencyCruiserConfig(modelerRoot, modelerRules = {}) {
         to: { circular: true },
       },
       ...confluenceRules,
+      ...operationsRules,
       ...suiteRules(modelerRoot),
       ...folderRules,
       ...layers.flatMap((layer) => layer.rules),

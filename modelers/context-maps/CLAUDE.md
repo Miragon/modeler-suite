@@ -247,16 +247,17 @@ bundler), separate from the `esbuild` that tsup brings along. That is intentiona
 vscode app also pins `playwright-core` and `@vscode/test-electron`, the optional peers of the shell's
 VS Code smoke driver; keep `playwright-core` equal to the root `playwright`.
 
-| Package                              | Purpose                                                                      | DOM |
-| ------------------------------------ | ---------------------------------------------------------------------------- | --- |
-| `@miragon/context-maps-schema-model` | Types, the notation spec, Zod validation, JSON serialization; `./notation`   | no  |
-| `@miragon/context-maps-cml`          | Context Mapper CML ↔ document (parse and serialize)                          | no  |
-| `@miragon/context-maps-renderer`     | diagram-js viewer/modeler, the collaborative-modeler contract, import/export | yes |
-| `apps/webapp`                        | Vite demo editor on the modeler shell (web host)                             | yes |
-| `apps/ide-editor`                    | The map's IDE editor, mounted by `apps/vscode` and `apps/orca`               | yes |
-| `apps/vscode`                        | VS Code extension: custom editors for `.cm`/`.cm.json` and `*.cm.png`        | yes |
+| Package                              | Purpose                                                                           | DOM |
+| ------------------------------------ | --------------------------------------------------------------------------------- | --- |
+| `@miragon/context-maps-schema-model` | Types, the notation spec, Zod validation, JSON serialization; `./notation`        | no  |
+| `@miragon/context-maps-cml`          | Context Mapper CML ↔ document (parse and serialize)                               | no  |
+| `@miragon/context-maps-operations`   | The engine and reading of a `.cm.json` for a host without a canvas, from designIQ | no  |
+| `@miragon/context-maps-renderer`     | diagram-js viewer/modeler, the collaborative-modeler contract, import/export      | yes |
+| `apps/webapp`                        | Vite demo editor on the modeler shell (web host)                                  | yes |
+| `apps/ide-editor`                    | The map's IDE editor, mounted by `apps/vscode` and `apps/orca`                    | yes |
+| `apps/vscode`                        | VS Code extension: custom editors for `.cm`/`.cm.json` and `*.cm.png`             | yes |
 
-**P1, the DOM boundary:** the DOM-free packages (`schema-model`, `cml`) must **never** import
+**P1, the DOM boundary:** the DOM-free packages (`schema-model`, `cml`, `operations`) must **never** import
 `diagram-js`/DOM libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`). Enforced
 twice, by Oxlint (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`, so a
 violating import fails `npm run context-maps lint` and `npm run context-maps depcruise`.
@@ -277,6 +278,14 @@ with no exception: keep it that way. What it looks like:
   the schema model reads and writes. Hosts take what they know of the notation from there, never
   from the renderer. The kit's case that wants an inserted example to start with the text it went
   into is pinned failing in `test/notation/index.test.ts`: a map is one JSON object.
+- The operations package ([README](packages/operations/README.md)) edits a map with operations and
+  reads it, on the kit `@miragon/modeler-operations` and the schema model. Its engine, reading and
+  copied tests came from designIQ, so a line of them changes only for a reason of
+  [moved as measured](packages/operations/README.md#moved-as-measured). `src/reading` stands below
+  `src/engine`; the `./reading` entry loads the kit alone, neither the schema model nor zod, so the
+  findings, which need both, are the root entry's. It takes nothing of the CML package, and neither
+  the renderer nor an app imports it (S8). Its Vitest project `operations` runs in plain Node with
+  the kit from source, and the kit's checks run on the engine in `test/engine.conformance.test.ts`.
 - The renderer stands on `@miragon/modeler-diagram-js` (the lock, the toolbar and its tooltip, the
   free area, the property command, the key scope, the contract adapter's parts). Its folders stand
   in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs): theme and model ← draw
@@ -300,7 +309,7 @@ with no exception: keep it that way. What it looks like:
 
 ## Commands
 
-- `npm run context-maps build`: packages (schema-model, cml, then renderer) ·
+- `npm run context-maps build`: packages (schema-model, cml, operations, then renderer) ·
   `npm run context-maps build:webapp` (then `npm run check:build -w modelers/context-maps/apps/webapp`:
   mode markup and licence comment in the bundle) · `npm run context-maps build:vscode`
 - `npm run context-maps build:orca`: the Orca plugin into `apps/orca/plugin/` (the editor
@@ -316,7 +325,8 @@ with no exception: keep it that way. What it looks like:
   port 8080 and auto-starts, with no `sudo`/`service install` (needs Node ≥ 24.15; see
   [`CONTRIBUTING.md`](CONTRIBUTING.md)). `npm run context-maps dev:webapp:plain` for plain Vite on
   `:5181`. · `npm run context-maps dev:vscode`
-- `npm run context-maps test`: Vitest (unit; includes the VS Code host against a `vscode` mock) ·
+- `npm run context-maps test`: Vitest (unit; includes the VS Code host against a `vscode` mock, and
+  the operations package in Node) ·
   `npm run context-maps test:browser`: renderer and the contract kit in Chromium ·
   `npm run context-maps test:e2e`: Playwright, the web app (`chromium`, `webkit`, port `E2E_PORT`,
   default 5180) and the VS Code webview (`vscode-webview`, port `E2E_WEBVIEW_PORT`, default 5190) ·
