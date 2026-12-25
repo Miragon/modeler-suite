@@ -1,7 +1,7 @@
 # Many models on a board
 
-A part of the board's guide. [`CLAUDE.md`](../CLAUDE.md) keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents). What is found out about a
+A part of the board's guide. [`AGENTS.md`](../AGENTS.md) keeps what every change needs and names
+[every part's document](../AGENTS.md#the-parts-and-their-documents). What is found out about a
 board with many model nodes is written here: how its numbers are taken, the numbers, and where
 the time and the memory go.
 

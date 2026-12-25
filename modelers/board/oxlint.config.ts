@@ -13,7 +13,7 @@ export default modelerOxlintConfig(import.meta.dirname, {
         "react/set-state-in-effect": "off",
       },
     },
-    // Moved as measured (CLAUDE.md): a parameter object would change a moved signature.
+    // Moved as measured (AGENTS.md): a parameter object would change a moved signature.
     grandfatheredCeilings("packages/renderer/src/arming/arming-motion.ts", { params: 6 }),
     grandfatheredCeilings("packages/renderer/src/arming/arming-transitions.ts", { params: 5 }),
     grandfatheredCeilings("packages/renderer/src/arming/viewport-watch.ts", { params: 6 }),

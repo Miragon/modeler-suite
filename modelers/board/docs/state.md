@@ -1,14 +1,14 @@
 # State of the port: the record
 
-The record behind [State of the port](../CLAUDE.md#state-of-the-port), moved here from
-[`CLAUDE.md`](../CLAUDE.md) as it was written. That file keeps what is in the tree, the counts and
+The record behind [State of the port](../AGENTS.md#state-of-the-port), moved here from
+[`AGENTS.md`](../AGENTS.md) as it was written. That file keeps what is in the tree, the counts and
 what is still to come; what is run on the tree, what a review finds and what changes about CI and
 a release is written here.
 
 ## The review after the move
 
 **After the move, a review.** Seven reviewers looked for what is wrong with the moved board. What
-they found is fixed and under a test, or stands under [Deferred](../CLAUDE.md#deferred) as it was measured.
+they found is fixed and under a test, or stands under [Deferred](../AGENTS.md#deferred) as it was measured.
 The fixes changed seams the move had kept still; a further change to one of them is recorded
 here. The public API: `BoardImages.taken`, a `BoardImages.store` that may return a promise, a
 `BoardModels.open` that may resolve to `undefined`, `BoardStore.amend` with the origin
@@ -163,7 +163,7 @@ tree as the third increment left it:
   `modeler-check (board)` also pass on Node 22.23.5, in CI's order and from a tree without the
   board's build output.
 - The whole browser project passes through the local sandbox config, five runs in a row (24 files,
-  850 tests each; see [Commands](../CLAUDE.md#commands)), and once more on Node 22.
+  850 tests each; see [Commands](../AGENTS.md#commands)), and once more on Node 22.
 - Both e2e projects pass through the local Playwright sandbox config, three runs each on the dev
   servers they start: `webapp` (8 tests) and `vscode-webview` (17 tests, two of them on the
   production bundle, which the spec builds itself). Each also passes with CI's settings (`CI=1`:
@@ -225,7 +225,7 @@ its own file written and never the board's. What the review found:
 
 - **Fixed, each under a test.** `packages-no-other-modeler` caught an import by a package's name
   only, and nothing kept diagram-js and React out of the host package's sources
-  ([Packages](../CLAUDE.md#packages)). The files server stored a file for a create whose bytes were `null` or a
+  ([Packages](../AGENTS.md#packages)). The files server stored a file for a create whose bytes were `null` or a
   number, served a request whose id was `NaN`, took a path with a line break in it, and took a new
   file that was a dot file, ended in a dot or carried a device name of Windows, at any size
   ([The files port](files.md#the-files-port-packagesfiles)). The web app kept the bytes of every picture

@@ -2,7 +2,7 @@
  * An id pattern of a catalog takes linear time on any input. CodeQL (js/polynomial-redos) flagged
  * its split at `<[^>]+>`, which backtracks quadratically on a run of `<` without a `>`. It changed
  * after the copy from designIQ 88f47b9: a fix beyond "moved as measured"
- * (modelers/board/CLAUDE.md, reason 5), and this is its test.
+ * (modelers/board/AGENTS.md, reason 5), and this is its test.
  */
 import { expect, test } from "vitest";
 

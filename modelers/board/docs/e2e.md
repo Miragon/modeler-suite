@@ -1,8 +1,8 @@
 # The board's e2e projects
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed about both projects of `e2e/` is written here.
 
 `e2e/` holds the Playwright config with the projects `webapp` and `vscode-webview`, their specs
@@ -16,7 +16,7 @@ is described with the app it drives, and a change to one is written there:
 
 ## Tests of this part
 
-The other projects and the rules of a test are under [Tests](../CLAUDE.md#tests).
+The other projects and the rules of a test are under [Tests](../AGENTS.md#tests).
 
 - `npm run board test:e2e` (Playwright) runs 37 tests in two projects, the board's own specs in
   the place of the shell's conformance kit
@@ -52,7 +52,7 @@ no other browser.
 
 ## The local config of Playwright Test
 
-The commands in short are under [Commands](../CLAUDE.md#commands), with the rule for a machine
+The commands in short are under [Commands](../AGENTS.md#commands), with the rule for a machine
 where Chromium must not run without its sandbox and the local config of the browser project. The
 local config of Playwright Test, for such a machine:
 

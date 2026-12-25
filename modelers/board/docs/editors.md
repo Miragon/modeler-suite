@@ -1,14 +1,14 @@
 # The suite's editors on a board
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed in `apps/editors`, the notices of a build among it, is written here.
 
 ## The suite's editors (`apps/editors`)
 
 `board-suite-editors` is the one workspace of the board that imports another modeler, and
-`packages-no-other-modeler` keeps it so (the open decision is under [Packages](../CLAUDE.md#packages)).
+`packages-no-other-modeler` keeps it so (the open decision is under [Packages](../AGENTS.md#packages)).
 It is also the one that takes an editor from npm: Miragon's BPMN modeler,
 `@miragon/bpmn-modeler`, the modeler of its VS Code extension, under an adapter of its own to the
 contract (`src/bpmn`).
@@ -174,7 +174,7 @@ contract (`src/bpmn`).
   reason reaches the other modelers: a renderer that adds such a comment for a new copied work
   fails the board's builds until `COPIED_WORKS` has an entry for it (a mark, a sentence, and its
   licence text: an installed package of the same work, or a file under `build/licences/`). With the
-  path rule of CI that shows in the pull request that adds it ([Commands](../CLAUDE.md#commands)).
+  path rule of CI that shows in the pull request that adds it ([Commands](../AGENTS.md#commands)).
 - **The check (`build/notices-check.mjs`).**
   `checkBuildNotices(directory, { fileName, bundled, works })` reads a build and fails for three
   reasons: a script or sheet names a licence file the build does not hold beside it; a package
@@ -222,7 +222,7 @@ contract (`src/bpmn`).
 
 ## Tests of this part
 
-The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
+The two projects and their rules are under [Tests](../AGENTS.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
   - `apps/editors/test` (13 files, 158 tests): `suffixes.sync` (the table against the manifests,

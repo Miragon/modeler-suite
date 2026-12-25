@@ -2,7 +2,7 @@
  * Placement of the elements a pinned view has no stored box for (SPEC 4.3). A free place keeps its
  * distance from every box and stays out of foreign frames; a place in the clear also keeps its
  * lines and labels off other boxes, and a roomy one keeps its frames off strangers. The order of
- * preference is in the modeler's CLAUDE.md ("Pinning").
+ * preference is in the modeler's AGENTS.md ("Pinning").
  */
 import type { Box, ElementId, Point, Size } from "@miragon/c4-schema-model";
 import type { ClusterKey, ClusterTree } from "./clusters.js";

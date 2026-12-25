@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CD_TOKENS, MIRAGON } from "../src/theme/index.js";
 
 /**
- * Drift guard for the design system (the `miragon-brand:modeler-tool-design` skill; CLAUDE.md
+ * Drift guard for the design system (the `miragon-brand:modeler-tool-design` skill; AGENTS.md
  * § "Design system"): the three files in `src/theme/` are unchanged copies of one release, the TS
  * mirror `MIRAGON` holds their values, and `assets/context-maps.css` takes every colour from the
  * roles. Re-copying the files with brand-assets.mjs fails here until the mirror and the CSS
