@@ -31,8 +31,9 @@ The renderer is egon-core's own; `packages/renderer` only wraps it for the contr
 Where egon-core falls short of the contract or the shell, the wrapper works around it: it
 fires diagram-js's import events, runs a host's zoom and fit through egon-core's
 `keepOpenThrough`, and keeps egon-core's activity popup shut under the read-only lock. Each
-belongs in egon-core, and no egon-core issue asks for it yet: file one before the modeler is
-public, link it here, and drop the workaround once a release fixes it, keeping the test that
+belongs in egon-core and has an issue there ([egon-core#462](https://github.com/Miragon/egon-core/issues/462), [egon-core#463](https://github.com/Miragon/egon-core/issues/463), [egon-core#464](https://github.com/Miragon/egon-core/issues/464); the modeler's
+[CLAUDE.md](CLAUDE.md#renderer-architecture-packagesrenderer) lists the others): drop the
+workaround once a release fixes it, keeping the test that
 shows the fix (the import after a copy, egon-core#394, stays in `client.browser.test.ts`). The
 wrapper also replaces egon-core's version banner by a no-op. That is no workaround but a lasting
 choice: the chrome is the shell's, which shows no banner of a notation.
