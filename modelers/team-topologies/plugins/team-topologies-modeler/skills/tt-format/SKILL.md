@@ -80,7 +80,7 @@ has an `id`, a `position` `{ "x", "y" }` and a `size` `{ "width", "height" }`.
 `id`, optional `label` (default text `Flow of change`), `position`, `size`. A dashed arrow that
 **always points right**; default 520 × 64, minimum 160 × 36. No colour fields. It anchors the
 left-to-right reading of the diagram; use one per stack of lanes (several business areas:
-`reference/layout.md`).
+`references/layout.md`).
 
 ### `annotations`: text notes
 
@@ -117,7 +117,7 @@ is why the platform goes underneath the stack of stream-aligned lanes. One trian
 lane is enough: by convention a platform directly under a stack of stream-aligned lanes serves
 **every** lane of that stack, and the checker reads it that way. A gap over 60 px, a lane that does
 not overlap the platform horizontally at all, or another team between two lanes breaks the stack
-(`reference/layout.md`). A triangle between two side-by-side teams has no readable direction.
+(`references/layout.md`). A triangle between two side-by-side teams has no readable direction.
 
 ## Stacking order
 
@@ -172,7 +172,7 @@ and diffs anchor on it, use stable, descriptive ids rather than random ones:
 
 1. **Decide the content first:** teams, types, the interaction for each pair and why (the
    `team-topologies` skill). Write it down as a short list before touching coordinates.
-2. **Lay out with the grid** in `reference/layout.md`: flow of change on top, stream-aligned teams
+2. **Lay out with the grid** in `references/layout.md`: flow of change on top, stream-aligned teams
    stacked as parallel lanes below it, enabling teams at the left side spanning exactly the lanes
    they facilitate, complicated-subsystem teams to the right of the lane they collaborate with
    (or, once they provide X-as-a-Service, under an extension of that lane), and the platform below
@@ -287,7 +287,7 @@ file. Writing canonical files keeps diffs minimal when the user later saves from
 
 ## Reference files (read on demand)
 
-- `reference/layout.md`: the stacked-lane grid with exact numbers, lane order, annotation slots,
+- `references/layout.md`: the stacked-lane grid with exact numbers, lane order, annotation slots,
   what serves and what breaks the platform stack, a subsystem as a service (and on the platform),
   several business areas with a shared or separate platforms, groupings, a complete worked diagram
   with its checker output, and wrong/right pairs.

@@ -50,7 +50,7 @@ collaboration has a purpose and an end; enabling teams almost never provide X-as
    (bounded contexts). Each gets a stream-aligned team, named after the stream. If the user describes
    a codebase, its domains and deployables are candidates; its technical layers are not.
 2. **Check cognitive load.** Can one team of 5–9 people own the stream end to end? If not, split
-   it along a fracture plane (see `reference/concepts.md`). If two streams are tiny, merge them.
+   it along a fracture plane (see `references/concepts.md`). If two streams are tiny, merge them.
    A team the user states as smaller than 5 (a few specialists) stays as stated; flag it with a
    `Risk:` annotation (fragile, a single point of failure) instead of merging it away.
 3. **Pull out what every stream needs but should not build** (runtime, CI/CD, observability, data
@@ -138,6 +138,6 @@ in free space next to their element (the `tt-format` layout rules), and re-run t
 
 ## Reference files (read on demand)
 
-- `reference/concepts.md`: cognitive load, Conway's law and the inverse Conway manoeuvre, the eight
+- `references/concepts.md`: cognitive load, Conway's law and the inverse Conway manoeuvre, the eight
   fracture planes, team API, thinnest viable platform, interaction evolution and a catalogue of
   anti-patterns with what to suggest instead.

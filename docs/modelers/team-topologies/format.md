@@ -252,6 +252,6 @@ The file is strict JSON. One invalid value, such as an unknown team type or a re
 
 ## Where the rules come from
 
-- The [`tt-format` skill](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/SKILL.md) of the Claude Code plugin, with the layout grid in [`layout.md`](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/reference/layout.md) and a [checker](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/scripts/check.mjs) that validates a file and writes its canonical form.
+- The [`tt-format` skill](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/SKILL.md) of the Claude Code plugin, with the layout grid in [`layout.md`](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/references/layout.md) and a [checker](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/scripts/check.mjs) that validates a file and writes its canonical form.
 - The schema in [`schema.ts`](../../../modelers/team-topologies/packages/schema-model/src/schema.ts) of the npm package [`@miragon/team-topologies-schema-model`](https://www.npmjs.com/package/@miragon/team-topologies-schema-model).
 - The [examples](/examples#team-topologies-an-online-shop): the online shop topology, as a file you can open.

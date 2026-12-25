@@ -162,7 +162,7 @@ products:
     orca:
       plugin: modelers/wardley-maps/apps/orca/plugin
       examples:
-        - file: modelers/wardley-maps/plugins/wardley-maps-modeler/skills/wardley-mapping/examples/online-grocery/online-grocery.wmap
+        - file: modelers/wardley-maps/plugins/wardley-maps-modeler/skills/wardley-mapping/assets/examples/online-grocery/online-grocery.wmap
       features:
         - name: settings
           act:
@@ -237,7 +237,7 @@ products:
     orca:
       plugin: modelers/team-topologies/apps/orca/plugin
       examples:
-        - file: modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/examples/ride-hailing.tt
+        - file: modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/assets/examples/ride-hailing.tt
       features:
         - name: inspector
           act:

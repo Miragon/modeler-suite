@@ -34,7 +34,7 @@ one whenever you touch a file.
    aggregates that accept commands and emit events, policies reacting to events, read models,
    external systems, hotspots, and the arrows connecting them. If given an image, ask for the
    `.storm` file.
-2. **Check the notation** (see `reference/concepts.md`): events past tense? Commands imperative?
+2. **Check the notation** (see `references/concepts.md`): events past tense? Commands imperative?
    Policies phrased as reactions? Are stickies of the right kind (a "sticky" like `Send email` is
    a command or policy outcome, not an event)?
 3. **Check the structure:** does every command have an actor or policy that issues it? Does every
@@ -83,9 +83,9 @@ them decide.
 
 ## Reference files (read on demand)
 
-- `reference/concepts.md`: the sticky-note types and grammar, the three workshop levels,
+- `references/concepts.md`: the sticky-note types and grammar, the three workshop levels,
   pivotal events, swimlanes, hotspots, bounded-context discovery.
-- `reference/facilitation.md`: running a workshop (preparation, phases, facilitator moves,
+- `references/facilitation.md`: running a workshop (preparation, phases, facilitator moves,
   anti-patterns).
 - The **`storm-dsl` skill** (shipped alongside this one in the same plugin) is the authoritative reference for the
   `.storm` text format itself: grammar, suffixes, coordinates and layout, escaping, diagnostics.
