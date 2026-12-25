@@ -127,6 +127,6 @@ Saving that file again changes nothing.
 
 ## Where the rules come from
 
-- The [`storm-dsl` skill](../../../modelers/event-storming/plugins/event-storming-modeler/skills/storm-dsl/SKILL.md) of the Claude Code plugin, with the full grammar and every warning in [`grammar.md`](../../../modelers/event-storming/plugins/event-storming-modeler/skills/storm-dsl/reference/grammar.md).
+- The [`storm-dsl` skill](../../../modelers/event-storming/plugins/event-storming-modeler/skills/storm-dsl/SKILL.md) of the Claude Code plugin, with the full grammar and every warning in [`grammar.md`](../../../modelers/event-storming/plugins/event-storming-modeler/skills/storm-dsl/references/grammar.md).
 - The npm package [`@miragon/event-storming-dsl`](https://www.npmjs.com/package/@miragon/event-storming-dsl), which parses and writes the format.
 - The [examples](/examples#event-storming-an-order-checkout): the order checkout board, as a file you can open.

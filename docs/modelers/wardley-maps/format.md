@@ -161,6 +161,6 @@ The parser never rejects a file: a line it cannot use, such as a link to a missi
 
 ## Where the rules come from
 
-- The [`owm-dsl` skill](../../../modelers/wardley-maps/plugins/wardley-maps-modeler/skills/owm-dsl/SKILL.md) of the Claude Code plugin, with the full grammar and every warning in [`grammar.md`](../../../modelers/wardley-maps/plugins/wardley-maps-modeler/skills/owm-dsl/reference/grammar.md).
+- The [`owm-dsl` skill](../../../modelers/wardley-maps/plugins/wardley-maps-modeler/skills/owm-dsl/SKILL.md) of the Claude Code plugin, with the full grammar and every warning in [`grammar.md`](../../../modelers/wardley-maps/plugins/wardley-maps-modeler/skills/owm-dsl/references/grammar.md).
 - The npm package [`@miragon/wardley-dsl`](https://www.npmjs.com/package/@miragon/wardley-dsl), which parses and writes the format.
 - The [examples](/examples#wardley-maps-a-tea-shop): the tea shop map, as a file you can open.

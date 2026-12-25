@@ -17,7 +17,7 @@ none, transcribe it into a `.wmap` and confirm the positions before judging them
 
 ## 1. Parse and take inventory
 
-If Node is available, run `check-map.mjs` from the `owm-dsl` skill (`reference/api.md`) on the
+If Node is available, run `check-map.mjs` from the `owm-dsl` skill (`references/api.md`) on the
 file and collect both of these as findings:
 
 - **Every diagnostic.** The parser reports nearly every line it drops, ignores or rewrites: a
@@ -75,7 +75,7 @@ Other diagnostics and what causes them:
 - `Name "A->B" renamed to "A→B"`: a link operator (`->`, `+>`) or a leading `{` in a name; a link
   _from_ that name breaks at its `->`.
 
-The `owm-dsl` skill's `reference/grammar.md` has the full catalogue.
+The `owm-dsl` skill's `references/grammar.md` has the full catalogue.
 
 ## 3. Evolution checks
 
