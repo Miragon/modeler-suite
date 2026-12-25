@@ -1,11 +1,11 @@
 # The board's renderer
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed about the layout of `packages/renderer/src`, about what the renderer
 leaves with its host and about its sheets is written here. The rule of the port, the DOM contract
-and the renderer's tests stay in `CLAUDE.md`.
+and the renderer's tests stay in `AGENTS.md`.
 
 ## Layout of `packages/renderer/src`
 

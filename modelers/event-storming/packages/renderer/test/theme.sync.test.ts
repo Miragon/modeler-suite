@@ -17,7 +17,7 @@ import { StickyFill } from "../src/draw/contrast.js";
  * mirrors the design-system tokens vendored in `theme/`. This test fails the moment the CSS
  * declares a colour of its own, the TS source of truth drifts or a partial re-copy of the vendored
  * files diverges, so the "keep these in sync" contract is enforced instead of hoped for. See the
- * Miragon design system (the `miragon-brand:modeler-tool-design` skill; CLAUDE.md
+ * Miragon design system (the `miragon-brand:modeler-tool-design` skill; AGENTS.md
  * § "Design system").
  */
 function readSource(relativePath: string): string {

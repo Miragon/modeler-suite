@@ -159,7 +159,7 @@ known version), and the new repository's Dependabot moves them on.
   ([design system](references/design-system.md#brand-lint)).
 - A VSIX packages (`npx vsce package --no-dependencies`) and `npm publish --dry-run` packs every
   library with `dist` only.
-- `CLAUDE.md` describes the notation's packages, its DSL and anything the template did not have.
+- `AGENTS.md` describes the notation's packages, its DSL and anything the template did not have.
 
 The contract and the shell document their API in their own READMEs ([api], [shell],
 [shell API][shell-api], [implementation notes][notes]); this skill tells you what to build and

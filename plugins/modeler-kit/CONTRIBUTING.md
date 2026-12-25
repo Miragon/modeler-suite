@@ -34,7 +34,7 @@ warns about the missing version; that is intended.
   `CODEOWNERS` miss a template folder, or the template's CI gate (`ci-ok`, the reusable VS Code
   smoke, smoke before publish) is incomplete.
 - `test/new-modeler-node-range.test.ts` fails when the template's `engines.node`, setup action,
-  README or CLAUDE.md drift from the suite's Node range, or a third-party pin rejects a floor of it.
+  README or AGENTS.md drift from the suite's Node range, or a third-party pin rejects a floor of it.
   `ovsx` and `portless` are listed exceptions.
 
 ## The template in CI

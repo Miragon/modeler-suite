@@ -1,8 +1,8 @@
 # The board's files port
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed in `packages/files` is written here.
 
 ## The files port (`packages/files`)
@@ -341,7 +341,7 @@ bounded (`PROTOCOL` 3, below).
 
 ## Tests of this part
 
-The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
+The two projects and their rules are under [Tests](../AGENTS.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
   - `packages/files/test` (6 files, 423 tests): the path rules (`paths`), each side of the protocol
