@@ -2,15 +2,23 @@
 
 The Miragon modeler suite: the collaborative-modeler contract `@miragon/modeler-api`, the shared
 chrome `@miragon/modeler-shell`, the diagram-js kit `@miragon/modeler-diagram-js`, the kit of every
-operations package `@miragon/modeler-operations`, and the modelers built on them: seven notations
+operations package `@miragon/modeler-operations`, and the modelers built on them: eight notations
 (Wardley Maps, Event Storming, Team Topologies, Context Maps, Value Chain, C4 model, Business Model
-Canvas) and the board. Each of the seven is one notation on
+Canvas, Domain Storytelling) and the board. Each of the first seven is one notation on
 [diagram-js](https://github.com/bpmn-io/diagram-js) (MIT): DOM-free model packages, a renderer, a
-web app and a VS Code extension. The board is a canvas of a repository's own files on
+web app and a VS Code extension. Domain Storytelling draws with Miragon's
+[egon-core](https://github.com/Miragon/egon-core), the core of egon.io (GPL-3.0-or-later, itself
+on diagram-js), which its renderer package wraps for the shell; it is **in progress and held
+back** from publishing. The board is a canvas of a repository's own files on
 [React Flow](https://github.com/xyflow/xyflow) (MIT) that shows the models of the seven in place,
 and BPMN files through Miragon's `@miragon/bpmn-modeler` from npm;
 it is **a preview, in progress**. One npm workspace, one lockfile, one pre-commit hook; every
 package keeps its own version, npm name and extension id.
+
+**Licence.** The suite is MIT, except `modelers/domain-storytelling`, which is GPL-3.0-or-later
+because it bundles egon-core: its own `LICENSE`, and `"license": "GPL-3.0-or-later"` in each of its
+`package.json` files. No code outside that folder imports it, and the board (MIT) does not carry
+it (`NOT_ON_THE_BOARD` in `modelers/board/apps/editors/build/aliases.mjs`).
 
 The rules below hold everywhere. **Before working in a modeler, read its `CLAUDE.md`** for what is
 special to its notation (packages, DSL or file format, renderer architecture, tests).
@@ -30,6 +38,7 @@ special to its notation (packages, DSL or file format, renderer architecture, te
 | `modelers/value-chain`            | Value Chain, `.vc` / `.vc.json`                                                                                                                                                  | [CLAUDE.md](modelers/value-chain/CLAUDE.md)                                                                                     |
 | `modelers/c4`                     | C4 model, `.c4` / `.dsl` (Structurizr DSL, read and written losslessly)                                                                                                          | [CLAUDE.md](modelers/c4/CLAUDE.md)                                                                                              |
 | `modelers/business-model-canvas`  | Business Model Canvas, `.bmc` (YAML: the nine blocks and their stickies)                                                                                                         | [CLAUDE.md](modelers/business-model-canvas/CLAUDE.md)                                                                           |
+| `modelers/domain-storytelling`    | Domain Storytelling, `.egn` (egon.io's JSON), drawn by egon-core. **GPL-3.0-or-later; in progress, held back**                                                                   | [CLAUDE.md](modelers/domain-storytelling/CLAUDE.md)                                                                             |
 | `modelers/board`                  | The board, `.board` (one JSON line per element), on React Flow: a canvas of a repository's own files. **A preview, in progress**                                                 | [CLAUDE.md](modelers/board/CLAUDE.md)                                                                                           |
 | `extensions/modeler-collection`   | the VS Code extension pack of every published Miragon modeler, `miragon-modeler-collection`                                                                                      | `test/modeler-collection.test.ts`                                                                                               |
 | `plugins/modeler-kit`             | Claude plugin: the `new-modeler` skill and its template                                                                                                                          | [README](plugins/modeler-kit/README.md)                                                                                         |
@@ -44,7 +53,7 @@ Each modeler folder holds `packages/` (its npm libraries), `apps/webapp`, `apps/
 (Playwright), `example/`, `docs/`, its `README.md`, `CLAUDE.md`, `CONTRIBUTING.md` and
 `.claude/rules/`. Its `package.json` is the private workspace `@miragon/<modeler>-modeler-workspace`
 whose scripts run that modeler's checks. The board's `docs/` holds the parts of its guide, and no
-demo or screenshots yet.
+demo or screenshots yet. Domain Storytelling has no `docs/` yet, while it is held back.
 
 ## Commands
 
@@ -56,11 +65,11 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   `@miragon/modeler-operations` too, whose `test:dist` (part of `npm test`) runs on its `dist`.
   Wardley Maps, Event Storming, Value Chain and C4 also resolve their own packages from `dist` in
   their unit tests: `npm run <modeler> build` first. Team Topologies, Context Maps, Business Model
-  Canvas and the board consume their packages from source.
+  Canvas, Domain Storytelling and the board consume their packages from source.
 - One modeler: `npm run <modeler> <script>` with the aliases `wardley-maps`, `event-storming`,
-  `team-topologies`, `context-maps`, `value-chain`, `c4`, `business-model-canvas`, `board` (e.g.
-  `npm run wardley-maps test`). All eight: `npm run modelers <script>`. One workspace:
-  `npm run <script> -w <name or path>`. A flag
+  `team-topologies`, `context-maps`, `value-chain`, `c4`, `business-model-canvas`, `board`,
+  `domain-storytelling` (e.g. `npm run wardley-maps test`). All nine: `npm run modelers <script>`.
+  One workspace: `npm run <script> -w <name or path>`. A flag
   after an alias never reaches the script, since npm takes it for an option of its own: npm 10
   and 11 (Node 22, 24 and 26) drop it and run the whole script, npm 11 after a warning; npm 12
   stops with `EUNKNOWNCONFIG`; `-g` means `--global`. Give flags to the workspace instead:
@@ -74,7 +83,8 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   conformance kit), `test:e2e` (Playwright: the web app and the VS Code webview, the shell's kit;
   in the board its own specs instead), `test:vscode` and `test:vscode:docker` (the packed extension
   in a real VS Code), `depcruise`, `format`, `format:check`, `dev:webapp`, `dev:webapp:plain` (not
-  in value-chain, business-model-canvas and board, whose `dev:webapp` is plain Vite), `dev:vscode`.
+  in value-chain, business-model-canvas, board and domain-storytelling, whose `dev:webapp` is plain
+  Vite), `dev:vscode`.
 - Root: `npm run build` (shared, modelers, apps), `npm test` (shared packages, the kit also on its
   build, plugin drift test, every modeler's unit tests), `npm run lint` (`lint:shared`: Oxlint and
   the type check of the shared packages and knip over the whole suite, then every modeler's
@@ -112,16 +122,17 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **DOM boundary (P1), per modeler.** These packages must never import `diagram-js` or DOM libraries
   (`tiny-svg`, `min-dom`) and never use `window` / `document`:
 
-  | Modeler               | DOM-free packages               |
-  | --------------------- | ------------------------------- |
-  | Wardley Maps          | `schema-model`, `dsl`           |
-  | Event Storming        | `schema-model`, `dsl`           |
-  | Team Topologies       | `schema-model`                  |
-  | Context Maps          | `schema-model`, `cml`           |
-  | Value Chain           | `schema-model`                  |
-  | C4 model              | `schema-model`, `dsl`, `layout` |
-  | Business Model Canvas | `schema-model`, `dsl`           |
-  | Modeler Board         | `schema-model`, `files`         |
+  | Modeler               | DOM-free packages                   |
+  | --------------------- | ----------------------------------- |
+  | Wardley Maps          | `schema-model`, `dsl`               |
+  | Event Storming        | `schema-model`, `dsl`               |
+  | Team Topologies       | `schema-model`                      |
+  | Context Maps          | `schema-model`, `cml`               |
+  | Value Chain           | `schema-model`                      |
+  | C4 model              | `schema-model`, `dsl`, `layout`     |
+  | Business Model Canvas | `schema-model`, `dsl`               |
+  | Modeler Board         | `schema-model`, `files`             |
+  | Domain Storytelling   | `schema-model` (and no `egon-core`) |
 
   Oxlint (`no-restricted-imports` / `no-restricted-globals`) and dependency-cruiser enforce it, so a
   violation fails `npm run <modeler> lint` and `npm run <modeler> depcruise`. Both configs come from
@@ -138,8 +149,12 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   the kit with seven pinned skips ([its guide](modelers/board/CLAUDE.md#tests)). The DOM-free
   packages may import the contract's **types only**, but for a format package's notation entry
   (`src/notation/`, the `NotationDescriptor` its `./notation` export gives the hosts), which builds
-  on the contract's merge functions and `ModelOutline`. The contract has no runtime dependencies; its
-  laws, versioning and the rule for a new kit case are in
+  on the contract's merge functions and `ModelOutline`. Domain Storytelling's notation entry
+  deviates, with an end: it holds the descriptor but for `merge` and `outline`, since egon-core
+  holds the merge and the schema model may not import it, so its notation kit is not bound until
+  egon-core offers a merge without diagram-js
+  ([egon-core#461](https://github.com/Miragon/egon-core/issues/461)) ([its guide](modelers/domain-storytelling/CLAUDE.md#the-egn-file-packagesschema-model)). The
+  contract has no runtime dependencies; its laws, versioning and the rule for a new kit case are in
   [packages/api/README.md](packages/api/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Shell and kit.** Only the apps (`apps/webapp`, `apps/vscode`) and the `e2e/` suites import
   `@miragon/modeler-shell`; **no package under `modelers/*/packages/` does** (Oxlint and
@@ -159,7 +174,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **Shared code changes reach every modeler at once.** The modelers pin the workspace's current
   `@miragon/modeler-api`, `@miragon/modeler-shell` and `@miragon/modeler-diagram-js` and npm links
   them, so a change in
-  `packages/` is live in all eight: rebuild (`npm run build:shared`) and run the affected modelers'
+  `packages/` is live in all nine: rebuild (`npm run build:shared`) and run the affected modelers'
   `test:browser` (contract) or `test:e2e` (shell) before pushing, and `npm run test:browser:shared`
   (the shell's `./export` and palette skin in Chromium and WebKit) after a change to the shell.
 - **Operations kit.** `@miragon/modeler-operations` (`packages/operations`) knows no notation and
@@ -202,7 +217,17 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   Business Model Canvas has no ranged peers: every one of its workspaces is `private` and publishes
   nothing to npm, so no host dedupes its packages, and its apps bundle them from source with exact
   `dependencies` only. Of the board, the schema model and the renderer are public; its files and
-  host packages and its apps stay `private`.
+  host packages and its apps stay `private`. Domain Storytelling is `private` throughout too, with
+  no ranged peers, and takes `egon-core` as the exact URL of a GitHub release archive
+  (`https://github.com/Miragon/egon-core/releases/download/v<version>/egon-core-<version>.tgz`),
+  which pin-check accepts and Dependabot never updates: a new egon-core release is a manual bump
+  (`min-release-age` does not reach a URL, so the cooldown does not apply: egon-core is Miragon's
+  own release, taken on purpose and reviewed in the bump's pull request). egon-core itself follows
+  the suite's supply-chain rules in Yarn's terms (its ADR ENG-1, [egon-core#471](https://github.com/Miragon/egon-core/pull/471)): no npm version younger than 7
+  days, no install script of a dependency unless listed, a 7-day Dependabot cooldown; only
+  `@miragon/modeler-api` skips its age gate. egon-core pins `@miragon/modeler-api` and
+  `diagram-js` itself, so it has to follow each contract bump or npm installs a second copy of
+  either.
 - The toolchain (TypeScript, Vitest, tsup, Vite, Oxlint, Prettier, Playwright, …) is pinned once in
   the root `package.json`; a workspace declares only what it alone needs. Keep `@playwright/test` in the `e2e` workspaces and `playwright-core` in
   `apps/vscode` on the root `playwright` version.
@@ -234,7 +259,8 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **Conventional Commits**, checked on the PR title: `feat`, `fix`, `chore`, `docs`, `refactor`,
   `ci`, `build`, `test`, `revert`. The scope names the area: a modeler (`wardley-maps`,
   `event-storming`, `team-topologies`, `context-maps`, `value-chain`, `c4`,
-  `business-model-canvas`, `board`), `api`, `shell`, `diagram-js`, `operations` or `plugin`, e.g.
+  `business-model-canvas`, `board`, `domain-storytelling`), `api`, `shell`, `diagram-js`,
+  `operations` or `plugin`, e.g.
   `feat(wardley-maps): add an inertia decorator`.
 - **Every commit is GPG-signed** (`git commit -S`); after rewriting history, sign again
   (`git rebase -S`).
@@ -248,7 +274,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   `build`, `test` and `refactor` release nothing. Never bump a version or edit a `CHANGELOG.md` by
   hand. Workflows, publishing (npm, VS Code Marketplace, Open VSX, the web apps) and how to add a
   package are in [docs/ci-and-releases.md](docs/ci-and-releases.md).
-- **A modeler can be held back from publishing; none is today.** `HELD_BACK` in
+- **A modeler can be held back from publishing; Domain Storytelling is today.** `HELD_BACK` in
   `.github/scripts/release-plan.mjs` names a modeler that is on `main` before it is public: a
   release then tags its components and publishes nothing of it, no npm package, no extension on a
   marketplace, no Orca plugin. The board stood there until the owner made it public. Putting a
@@ -270,9 +296,9 @@ Install once: `/plugin marketplace add Miragon/corporate-identity` then
 
 - Each renderer vendors the skill's `cd-tokens.generated.css`, `cd-tokens.generated.json` and
   `cd-canvas.css` unchanged into `modelers/<modeler>/packages/renderer/src/theme/`, the shell into
-  `packages/shell/fixtures/tokens/`. The board's renderer vendors the two token files only, without
-  `cd-canvas.css`. Never edit, reformat (they are Prettier-ignored) or fork a hex value: re-copy
-  them with the `miragon-brand` plugin's `scripts/brand-assets.mjs`, which reads
+  `packages/shell/fixtures/tokens/`. The renderers of the board and of Domain Storytelling vendor
+  the two token files only, without `cd-canvas.css`. Never edit, reformat (they are
+  Prettier-ignored) or fork a hex value: re-copy them with the `miragon-brand` plugin's `scripts/brand-assets.mjs`, which reads
   `.miragon/brand-assets.yaml`, and run the drift tests (`theme.sync`, `tokens.sync`).
 - The chrome of both apps is the shell's (the board keeps a toolbar of its own beside it, see
   [Boundaries](#boundaries)); a renderer's own CSS reads only the `--cd-ui-*` roles and the

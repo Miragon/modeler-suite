@@ -229,15 +229,33 @@ function baseConfig(plugins) {
   };
 }
 
+/** A modeler's own restrictions of its DOM-free packages, after the suite's. */
+function withOwnRestrictions(restrictions, own) {
+  return {
+    paths: [...restrictions.paths, ...(own.paths ?? [])],
+    patterns: [...restrictions.patterns, ...(own.patterns ?? [])],
+  };
+}
+
 /**
  * The Oxlint config of a modeler: the suite's rules, P1 for the DOM-free packages its package.json
  * names (`modelerSuite.domFreePackages`), the shell boundary and the encapsulation rules. Its own
- * `plugins` (such as `react`) and `overrides` (such as ceilings) come in through `options`.
+ * `plugins` (such as `react`) and `overrides` (such as ceilings) come in through `options`, and so
+ * do the imports its DOM-free packages refuse beyond P1 (`domFreeRestrictedImports`, `paths` and
+ * `patterns` as `no-restricted-imports` takes them): Oxlint replaces that rule's list per override,
+ * so an override of the modeler's own would lose it to the preset's DOM-free overrides.
  */
-export function modelerOxlintConfig(modelerRoot, { plugins = [], overrides = [] } = {}) {
+export function modelerOxlintConfig(
+  modelerRoot,
+  { plugins = [], overrides = [], domFreeRestrictedImports = {} } = {},
+) {
   const { domFreePackages } = readModelerBoundaries(modelerRoot);
   const ofDomFreePackages = (pattern) =>
     domFreePackages.map((packageName) => `packages/${packageName}/${pattern}`);
+  const restricted = (restrictions) => [
+    "error",
+    withOwnRestrictions(restrictions, domFreeRestrictedImports),
+  ];
   return {
     ...baseConfig(plugins),
     overrides: [
@@ -263,7 +281,7 @@ export function modelerOxlintConfig(modelerRoot, { plugins = [], overrides = [] 
         files: ofDomFreePackages("**/*.{ts,tsx}"),
         env: { browser: false, node: true },
         rules: {
-          "no-restricted-imports": ["error", DOM_RESTRICTED_IMPORTS],
+          "no-restricted-imports": restricted(DOM_RESTRICTED_IMPORTS),
           "no-restricted-globals": [
             "error",
             { name: "window", message: "DOM-free package: no window (P1)." },
@@ -273,12 +291,12 @@ export function modelerOxlintConfig(modelerRoot, { plugins = [], overrides = [] 
       },
       {
         files: ofDomFreePackages("src/notation/**/*.ts"),
-        rules: { "no-restricted-imports": ["error", NOTATION_ENTRY_RESTRICTED_IMPORTS] },
+        rules: { "no-restricted-imports": restricted(NOTATION_ENTRY_RESTRICTED_IMPORTS) },
       },
       {
         // Tests ship nothing: they run the contract's kits on the package, but stay DOM-free.
         files: ofDomFreePackages("test/**/*.ts"),
-        rules: { "no-restricted-imports": ["error", DOM_FREE_TEST_RESTRICTED_IMPORTS] },
+        rules: { "no-restricted-imports": restricted(DOM_FREE_TEST_RESTRICTED_IMPORTS) },
       },
     ],
   };

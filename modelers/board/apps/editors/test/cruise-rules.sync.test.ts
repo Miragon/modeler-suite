@@ -120,6 +120,38 @@ describe("packages-no-other-modeler", () => {
   });
 });
 
+describe("no-gpl-modeler", () => {
+  const rule = ruleNamed("no-gpl-modeler");
+
+  it("starts at every package and every app, apps/editors included", () => {
+    const workspaces = [
+      ...folders("packages").map((folder) => `packages/${folder}`),
+      ...folders("apps").map((folder) => `apps/${folder}`),
+    ];
+    expect(workspaces).toContain("apps/editors");
+    expect(workspaces.filter((workspace) => !starts(rule, `${workspace}/src/index.ts`))).toEqual(
+      [],
+    );
+  });
+
+  it("forbids every package of Domain Storytelling and egon-core, by name and by path", () => {
+    const targets = [
+      ...packageNames("domain-storytelling").flatMap(spellings),
+      ...sources("domain-storytelling"),
+      "../../node_modules/egon-core/dist/collaborative.js",
+    ];
+    expect(targets.length).toBeGreaterThanOrEqual(5);
+    expect(targets.filter((target) => !forbids(rule, target))).toEqual([]);
+  });
+
+  it("allows the other modelers apps/editors bundles", () => {
+    const allowed = otherModelers
+      .filter((modeler) => modeler !== "domain-storytelling")
+      .flatMap((modeler) => [...packageNames(modeler).flatMap(spellings), ...sources(modeler)]);
+    expect(allowed.filter((target) => forbids(rule, target))).toEqual([]);
+  });
+});
+
 describe("packages-no-apps", () => {
   const rule = ruleNamed("packages-no-apps");
 

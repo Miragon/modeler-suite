@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { sourceAliases } from "../build/aliases.mjs";
+import { NOT_ON_THE_BOARD, sourceAliases } from "../build/aliases.mjs";
 import { prebundle } from "../build/prebundle.mjs";
 import {
   caughtByBase,
@@ -20,6 +20,7 @@ import {
  */
 
 const packageFolders = readdirSync(MODELERS)
+  .filter((modeler) => !NOT_ON_THE_BOARD.includes(modeler))
   .map((modeler) => join(MODELERS, modeler, "packages"))
   .filter((packages) => existsSync(packages))
   .flatMap((packages) => readdirSync(packages).map((name) => join(packages, name)))
@@ -29,6 +30,14 @@ const nameOf = (folder: string): string =>
   (JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { name: string }).name;
 
 describe("sourceAliases", () => {
+  it("names no package of a modeler the board does not carry", () => {
+    expect(NOT_ON_THE_BOARD.length).toBeGreaterThan(0);
+    const strangers = sourceAliases.filter(({ replacement }) =>
+      NOT_ON_THE_BOARD.some((modeler) => replacement.startsWith(join(MODELERS, modeler, "/"))),
+    );
+    expect(strangers).toEqual([]);
+  });
+
   it("names every package of every modeler, as its src/index.ts", () => {
     expect(packageFolders.length).toBeGreaterThanOrEqual(25);
     for (const folder of packageFolders) {

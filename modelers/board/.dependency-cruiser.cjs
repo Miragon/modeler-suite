@@ -57,6 +57,22 @@ const config = modelerDependencyCruiserConfig(__dirname, {
       to: { path: ["@miragon/(?!board-|modeler-api|modeler-shell)", "^\\.\\./[^./]"] },
     },
     {
+      name: "no-gpl-modeler",
+      comment:
+        "The board is MIT and carries no GPL code: apps/editors bundles every other modeler but " +
+        "Domain Storytelling, which draws with egon-core (GPL-3.0-or-later). No workspace of the " +
+        "board imports its packages or egon-core.",
+      severity: "error",
+      from: { path: "^(packages|apps)/" },
+      to: {
+        path: [
+          "@miragon/domain-storytelling-",
+          "^\\.\\./domain-storytelling/",
+          "node_modules/egon-core/",
+        ],
+      },
+    },
+    {
       name: "packages-no-apps",
       comment:
         "A package is what every host of a board shares: none imports an app workspace, or " +

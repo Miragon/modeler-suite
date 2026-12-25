@@ -36,7 +36,7 @@
     "knip": "knip",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "modelers": "npm run -w @miragon/wardley-maps-modeler-workspace -w @miragon/event-storming-modeler-workspace -w @miragon/team-topologies-modeler-workspace -w @miragon/context-maps-modeler-workspace -w @miragon/value-chain-modeler-workspace -w @miragon/c4-modeler-workspace -w @miragon/business-model-canvas-modeler-workspace -w @miragon/board-modeler-workspace",
+    "modelers": "npm run -w @miragon/wardley-maps-modeler-workspace -w @miragon/event-storming-modeler-workspace -w @miragon/team-topologies-modeler-workspace -w @miragon/context-maps-modeler-workspace -w @miragon/value-chain-modeler-workspace -w @miragon/c4-modeler-workspace -w @miragon/business-model-canvas-modeler-workspace -w @miragon/board-modeler-workspace -w @miragon/domain-storytelling-modeler-workspace",
     "wardley-maps": "npm run -w @miragon/wardley-maps-modeler-workspace",
     "event-storming": "npm run -w @miragon/event-storming-modeler-workspace",
     "team-topologies": "npm run -w @miragon/team-topologies-modeler-workspace",
@@ -45,6 +45,7 @@
     "c4": "npm run -w @miragon/c4-modeler-workspace",
     "business-model-canvas": "npm run -w @miragon/business-model-canvas-modeler-workspace",
     "board": "npm run -w @miragon/board-modeler-workspace",
+    "domain-storytelling": "npm run -w @miragon/domain-storytelling-modeler-workspace",
     "prepare": "husky"
   },
   "lint-staged": {

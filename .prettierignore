@@ -20,8 +20,9 @@ modelers/*/apps/orca/plugin/
 modelers/*/apps/orca/orca-plugin.json
 modelers/*/apps/orca/.orca/
 
-# generated from the bundled packages' licences (npm run notices -w apps/vscode)
+# generated from the bundled packages' licences (npm run notices -w apps/vscode, apps/webapp)
 modelers/*/apps/vscode/THIRD_PARTY_NOTICES.md
+modelers/domain-storytelling/apps/webapp/THIRD_PARTY_NOTICES.md
 
 # vendored unchanged from Miragon/corporate-identity (re-copy to update, never reformat)
 packages/shell/fixtures/tokens/

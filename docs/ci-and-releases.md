@@ -161,7 +161,7 @@ lockstep: one component whose `extra-files` move every one of its packages, the 
 marketplace entry to the same version, with its changelog in `modelers/team-topologies/CHANGELOG.md`.
 Every other changelog stays in its package.
 
-A web app is deployed only where the modeler has a `netlify.toml`: Value Chain and the board have none, so their `-webapp` components publish nothing.
+A web app is deployed only where the modeler has a `netlify.toml`: Value Chain, the board and Domain Storytelling have none, so their `-webapp` components publish nothing.
 
 Business Model Canvas (`modelers/business-model-canvas`) **publishes nothing to npm**: every one of
 its workspaces is `private`, so `release-plan.mjs` publishes none of its packages, which its web app,
@@ -185,6 +185,15 @@ source. Its eight components get a version, a changelog and a tag on every relea
 `-vscode` (Marketplace and Open VSX) and `-webapp` (nothing: the board has no Netlify site). It has
 no Orca plugin. Each starts with `initial-version` 0.1.0; remove that key once the components have
 been released.
+
+Domain Storytelling (`modelers/domain-storytelling`, GPL-3.0-or-later) is
+[held back](#a-modeler-that-is-held-back), and **publishes nothing to npm** even once the hold
+ends: every one of its workspaces is `private`, because a package that depends on a GitHub archive
+(egon-core) must not be published, and its web app and VS Code extension bundle its packages from
+source. Its five components get a version, a changelog and a tag on every release:
+`domain-storytelling-schema-model`, `-renderer`, `-ide-editor`, `-vscode` (Marketplace and Open VSX,
+once the hold ends) and `-webapp` (nothing: it has no Netlify site). It has no Orca plugin. Each
+starts with `initial-version` 0.1.0; remove that key once the components have been released.
 
 `@miragon/modeler-operations` (`packages/operations`), the kit every operations package builds on,
 publishes to npm, ESM only. Its component `modeler-operations` starts with `initial-version` 0.1.0,
@@ -319,7 +328,7 @@ every build job for every package, extension, plugin and web app and publishes n
 
 A modeler can be on `main` before it is public. `HELD_BACK` in
 [`release-plan.mjs`](../.github/scripts/release-plan.mjs) names such a modeler by its folder. Today
-it names none; the board was the first, from its merge until the pull request that made it public. A release still gives a held modeler's components their versions, changelogs,
+it names `domain-storytelling`; the board was the first, from its merge until the pull request that made it public. A release still gives a held modeler's components their versions, changelogs,
 tags and GitHub releases, and the plan lists nothing of it: no package for npm, no extension for
 the VS Code Marketplace and Open VSX, no plugin for the Orca catalog, no web app for Netlify. Its VSIX is not even built,
 so no artifact of that run carries it. Only the dry run lists a held modeler, to build and

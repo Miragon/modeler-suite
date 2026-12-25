@@ -1,0 +1,51 @@
+{
+  "name": "@miragon/domain-storytelling-modeler-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "modelerSuite": {
+    "domFreePackages": [
+      "schema-model"
+    ],
+    "listing": {
+      "name": "Domain Storytelling Modeler",
+      "claim": "Tell your domain as a story, then draw it.",
+      "description": "Draw domain stories in your browser: actors, work objects and numbered activities, saved as .egn files like egon.io. An open-source modeler by Miragon.",
+      "keywords": [
+        "domain storytelling",
+        "domain story",
+        "egon",
+        "domain-driven design",
+        "ddd",
+        "collaborative modeling"
+      ],
+      "docsUrl": "https://github.com/Miragon/modeler-suite/tree/main/modelers/domain-storytelling#readme",
+      "license": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+    }
+  },
+  "scripts": {
+    "build": "npm run typecheck",
+    "build:webapp": "npm run build -w apps/webapp",
+    "build:vscode": "npm run build -w apps/vscode",
+    "package:vscode": "npm run package -w apps/vscode",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/webapp/tsconfig.config.json && npm run typecheck -w apps/ide-editor && npm run typecheck -w apps/vscode && npm run typecheck -w e2e",
+    "lint": "oxlint --type-aware --deny-warnings && npm run typecheck",
+    "format": "prettier --write . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
+    "test": "vitest run --project=unit",
+    "test:browser": "vitest run --project=browser",
+    "test:vscode": "vitest run --config apps/vscode/test-smoke/vitest.config.ts",
+    "test:vscode:docker": "modeler-shell-vscode-docker --results modelers/domain-storytelling/test-results/vscode-smoke",
+    "test:e2e": "npm run test:e2e -w e2e --",
+    "dev:webapp": "npm run dev -w apps/webapp",
+    "dev:vscode": "npm run watch -w apps/vscode",
+    "depcruise": "depcruise packages apps e2e --config .dependency-cruiser.cjs"
+  },
+  "devDependencies": {
+    "@miragon/modeler-shell": "0.19.0"
+  }
+}

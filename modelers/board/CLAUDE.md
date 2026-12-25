@@ -184,7 +184,7 @@ imports one.
   (`modelerSuite.domFreePackages`). `files` has no dependency, and its own `tsconfig.json` has no
   DOM lib: `npx tsc -p packages/files/tsconfig.json` is the check that it uses nothing of a browser
   (`Blob`, `btoa`, `atob` and `MessageChannel` come from the Node types and exist in a page as
-  well). Eight rules of the board's own in `.dependency-cruiser.cjs` add what the presets do not
+  well). Nine rules of the board's own in `.dependency-cruiser.cjs` add what the presets do not
   stop. Two are the renderer's: `schema-model-no-canvas-libraries` (no React, React Flow or Yjs in
   the schema model) and `document-half-no-canvas` (`store/`, `host/`, `arming/arm-rules.ts` and
   `arming/types.ts` import neither React nor React Flow, nor anything under `runtime/`, `flow/`,
@@ -214,13 +214,16 @@ imports one.
   the host half reads `@miragon/board-schema-model` at runtime (the board's reader, for the
   Problems view and for the example) and the files of `example/` as texts; the rule is unchanged.
   A host file that needs something the rule forbids changes the rule and its test, with the
-  reason.
+  reason. One came with Domain Storytelling. `no-gpl-modeler`: no package and no app of the
+  board, `apps/editors` included, imports a package of Domain Storytelling or `egon-core`, by
+  name or by path, since both are GPL-3.0-or-later and the board is MIT; `NOT_ON_THE_BOARD` in
+  `apps/editors/build/aliases.mjs` keeps its packages out of the aliases as well.
   `npm run board depcruise` cruises `packages` and `apps` and leaves out the build output of the
   apps and of the two published packages (`^(apps|packages)/[^/]+/dist/`): the web app's build is
   code-split and its chunks import each other in circles, 14 `no-circular` errors without the
   exclusion, and the packages' `dist` is no source either. No wider pattern: `(^|/)dist/` would
   also hide the contract's `dist` from `dom-free-contract-types-only`.
-  `apps/editors/test/cruise-rules.sync.test.ts` holds the reach of the six rules for packages and apps
+  `apps/editors/test/cruise-rules.sync.test.ts` holds the reach of the seven rules for packages and apps
   and of the exclusion against the workspaces the suite has today; for the shell it reads the
   export map, so an entry the shell adds fails there until it is decided as a page's or a host's.
   The exclusion also leaves out the extension's bundles. `@miragon/board-host` imports
