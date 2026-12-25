@@ -71,7 +71,7 @@ canvas:
   the names, `.egn`, the themes `["light"]`, the example, `newModelText`, `withExampleInserted`,
   the findings). egon-core holds the merge (`mergeDomainStoryText` of `egon-core/collaborative`),
   which the schema model may not import, so the notation kit is not bound until egon-core offers
-  a merge without diagram-js (an egon-core issue still to be filed, with the workarounds below); the hosts read
+  a merge without diagram-js ([egon-core#461](https://github.com/Miragon/egon-core/issues/461)); the hosts read
   their themes, example and findings here, never from the renderer.
 - `documentProblems(text)` for VS Code's Problems view, the web app's open check and the IDE
   editor's Insert example: what egon-core 0.6.1's import checks, in every shape egon.io wrote (EGN 4.0.0, legacy `{ domain, dst }`
@@ -111,9 +111,12 @@ The suite writes no notation code: `src/collaborative/client.ts` wraps egon-core
 - `importText` maps a blank text to `EMPTY_DOCUMENT` and fires diagram-js's
   `import.render.start` and `import.done` on the live session (egon-core fires none, and
   `connectDiagramJs` syncs the empty hint and the viewport on them). Since egon-core 0.6.0 an
-  import after a copy shows only the new story (egon-core#394) and starts with an empty
-  clipboard, which egon-core scopes to one story; the wrapper's former workaround is gone, its
-  test stays.
+  import after a copy shows only the new story (egon-core#394), but starts with an empty
+  clipboard, which egon-core 0.6 scopes to one story: copy, undo in VS Code (an import), paste
+  pastes nothing. egon-core fixes that on its side ([egon-core#469](https://github.com/Miragon/egon-core/issues/469), [egon-core#470](https://github.com/Miragon/egon-core/pull/470): one clipboard per client,
+  and a paste that would lose artwork is refused); the bump to the release that carries it
+  replaces the test "starts the imported story with an empty clipboard". The wrapper's former
+  workaround for #394 is gone, its test stays.
 - egon-core's version banner (`domainStoryVersionBanner`) is replaced by a no-op: the chrome is the
   shell's.
 - Read-only lock: `diagram.get<StoryReadOnly>("domainStoryReadOnly").setReadOnly(boolean)`
@@ -138,9 +141,13 @@ The suite writes no notation code: `src/collaborative/client.ts` wraps egon-core
   mapping of diagram-js's colours onto the `--cd-ui-*` roles. The apps alias that subpath before
   the package itself (esbuild would otherwise append it to the index alias).
 
-The workarounds above (import events, host view changes, the lock on the activity popup) belong
-in egon-core, and no egon-core issue asks for any of them yet: file one each before the modeler is
-public, link it here, and drop the workaround once a release fixes it. The no-op version banner
+The wrapper's additions above belong in egon-core, each with an issue there: import events
+([egon-core#462](https://github.com/Miragon/egon-core/issues/462)), host view changes that keep an open interaction open ([egon-core#463](https://github.com/Miragon/egon-core/issues/463)), the activity popup
+under the lock ([egon-core#464](https://github.com/Miragon/egon-core/issues/464)), a read-only lock and the viewer ([egon-core#460](https://github.com/Miragon/egon-core/issues/460)), keyboard creation
+([egon-core#467](https://github.com/Miragon/egon-core/issues/467)), the live editor session for extension modules ([egon-core#468](https://github.com/Miragon/egon-core/issues/468)), and, for the schema model,
+the merge ([egon-core#461](https://github.com/Miragon/egon-core/issues/461)), the new story's text ([egon-core#465](https://github.com/Miragon/egon-core/issues/465)) and the import's checks as data ([egon-core#466](https://github.com/Miragon/egon-core/issues/466))
+from an entry without diagram-js. Drop each workaround once a release brings it, keeping the test
+that shows it. The no-op version banner
 stays: the chrome is the shell's. No module of the
 wrapper stops an event egon-core relies on: egon-core 0.6 ignores such a stop and reports it
 through `reportError` (its ADR ARC-10), which the browser tests' `mounts` record and most suites
@@ -175,7 +182,9 @@ looks like:
 egon-core is pinned by the URL of its release archive (0.6.1) in `packages/renderer`, the one
 workspace that imports it; see [the rule](.claude/rules/package-json-fixed-versions.md). It brings
 `diagram-js` 15.30.1, `didi` 12.0.0 and `@miragon/modeler-api` 2.1.0 as plain dependencies, which
-npm dedupes with the suite's; a contract bump needs an egon-core release that follows it.
+npm dedupes with the suite's; a contract bump needs an egon-core release that follows it. The
+suite's `min-release-age` does not reach the URL; egon-core holds itself to the same 7-day age
+gate, allowed install scripts and Dependabot cooldown instead (its ADR ENG-1, [egon-core#471](https://github.com/Miragon/egon-core/pull/471)).
 
 ## Design system
 

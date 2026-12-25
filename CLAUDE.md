@@ -152,8 +152,8 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   on the contract's merge functions and `ModelOutline`. Domain Storytelling's notation entry
   deviates, with an end: it holds the descriptor but for `merge` and `outline`, since egon-core
   holds the merge and the schema model may not import it, so its notation kit is not bound until
-  egon-core offers a merge without diagram-js (no egon-core issue asks for one yet; file it before
-  the modeler is public) ([its guide](modelers/domain-storytelling/CLAUDE.md#the-egn-file-packagesschema-model)). The
+  egon-core offers a merge without diagram-js
+  ([egon-core#461](https://github.com/Miragon/egon-core/issues/461)) ([its guide](modelers/domain-storytelling/CLAUDE.md#the-egn-file-packagesschema-model)). The
   contract has no runtime dependencies; its laws, versioning and the rule for a new kit case are in
   [packages/api/README.md](packages/api/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Shell and kit.** Only the apps (`apps/webapp`, `apps/vscode`) and the `e2e/` suites import
@@ -222,8 +222,12 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   (`https://github.com/Miragon/egon-core/releases/download/v<version>/egon-core-<version>.tgz`),
   which pin-check accepts and Dependabot never updates: a new egon-core release is a manual bump
   (`min-release-age` does not reach a URL, so the cooldown does not apply: egon-core is Miragon's
-  own release, taken on purpose and reviewed in the bump's pull request), and egon-core pins `@miragon/modeler-api` and `diagram-js` itself, so it has to follow each
-  contract bump or npm installs a second copy of either.
+  own release, taken on purpose and reviewed in the bump's pull request). egon-core itself follows
+  the suite's supply-chain rules in Yarn's terms (its ADR ENG-1, [egon-core#471](https://github.com/Miragon/egon-core/pull/471)): no npm version younger than 7
+  days, no install script of a dependency unless listed, a 7-day Dependabot cooldown; only
+  `@miragon/modeler-api` skips its age gate. egon-core pins `@miragon/modeler-api` and
+  `diagram-js` itself, so it has to follow each contract bump or npm installs a second copy of
+  either.
 - The toolchain (TypeScript, Vitest, tsup, Vite, Oxlint, Prettier, Playwright, …) is pinned once in
   the root `package.json`; a workspace declares only what it alone needs. Keep `@playwright/test` in the `e2e` workspaces and `playwright-core` in
   `apps/vscode` on the root `playwright` version.

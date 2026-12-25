@@ -26,6 +26,11 @@ Dependabot never moves it: a new egon-core release is a manual bump of the URL, 
 from the root. The root `.npmrc`'s `min-release-age` (7 days) does not reach a URL either, so the
 cooldown does not hold a bump back: egon-core is Miragon's own release, taken on purpose for its
 fixes after reading its release notes, and the bump is reviewed in its pull request like code.
+In return egon-core follows the suite's supply-chain rules in Yarn's terms (its ADR ENG-1, its
+`.yarnrc.yml`, [egon-core#471](https://github.com/Miragon/egon-core/pull/471)): it resolves no npm version younger than 7 days, runs no install script of a
+dependency that its `dependenciesMeta` does not list, and gives Dependabot a 7-day cooldown, so
+what its release archive is built with passed the same age gate as the suite's own dependencies.
+Its one exception is `@miragon/modeler-api`, which it follows at once for the reason above.
 egon-core pins `@miragon/modeler-api`, `diagram-js` and `didi` as plain dependencies; while they
 match the suite's, npm dedupes them to one copy (`npm ls diagram-js didi @miragon/modeler-api`
 shows each `deduped`). A contract bump of the suite therefore needs an egon-core release that
