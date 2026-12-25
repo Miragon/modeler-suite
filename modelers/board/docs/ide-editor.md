@@ -1,8 +1,8 @@
 # The board inside the shell
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed in `apps/ide-editor`, and about the three deviations under the shell,
 is written here.
 
@@ -119,7 +119,7 @@ source of the workspace imports `apps/editors` or another modeler.
     second before a reload is not kept.
   - **Not held by a test:** that the keeper is stopped before the board is destroyed and not
     after. The board answers its last view right after `destroy()`
-    ([Deferred](../CLAUDE.md#deferred)), so the edit that moves the stop behind it passes.
+    ([Deferred](../AGENTS.md#deferred)), so the edit that moves the stop behind it passes.
 - **A picture's file that moves.** A model node follows its file through its own editor (the
   host package's `openEditor`). An image node has no editor, so the app calls the host package's
   `followMoves(modeler, files)` where it makes the board, and calls what that returns before it
@@ -163,7 +163,7 @@ source of the workspace imports `apps/editors` or another modeler.
   `--cd-shell-luecke`): React Flow's attribution stays in sight, above the zoom panel whose corner
   it would share. The rules read the shell's size tokens and win by weight, wherever a bundle puts
   the sheet; load it after the shell's sheet and the board's. The toolbar's top edge stays at React
-  Flow's 15 px, 3 px below the shell's trigger at 12 px. The [DOM contract](../CLAUDE.md#dom-contract) has what
+  Flow's 15 px, 3 px below the shell's trigger at 12 px. The [DOM contract](../AGENTS.md#dom-contract) has what
   a host may put on the toolbar. The two rules for the web column: under
   `[data-cd-shell-host="web"][data-zoom-row="raised"]` React Flow's attribution stands above the
   zoom panel that a narrow page raised over the legal line (the shell's margin, the legal line's
@@ -246,7 +246,7 @@ The suite's rule (the root guide, Boundaries, and the root `CONTRIBUTING.md`): t
 apps is the shell's, both e2e projects run the shell's conformance kit, and the smoke in a real VS
 Code runs every step of the shell's driver. The board deviates in three places.
 Each is a deviation with an end and not a new rule, as the contract kit's pinned skips are
-([Tests](../CLAUDE.md#tests)): none may grow, and none is a pattern for another modeler. No job of CI holds any
+([Tests](../AGENTS.md#tests)): none may grow, and none is a pattern for another modeler. No job of CI holds any
 of the three rules, so nothing fails for them; the lead of the third increment decided them (M1
 under [The third increment of the apps against its plan](increments.md#the-third-increment-of-the-apps-against-its-plan)),
 and the owner may turn the decision round.
@@ -255,7 +255,7 @@ and the owner may turn the decision round.
   notices) beside the shell's menu, zoom panel, status box and, in the web app, legal line and
   start screen. The toolbar is part of the moved canvas, inside React Flow's panel, and the
   renderer has no surface through which a host's chrome could drive its actions, and no way to
-  switch the toolbar off ([Deferred](../CLAUDE.md#deferred)). The five rules of `@miragon/board-host/assets/under-shell.css` make
+  switch the toolbar off ([Deferred](../AGENTS.md#deferred)). The five rules of `@miragon/board-host/assets/under-shell.css` make
   one picture of the two, and the board's own zoom buttons are hidden for the shell's.
 - **The e2e projects `webapp` and `vscode-webview` run the board's own specs** and not the shell's
   conformance kit (`registerShellConformance`). The kit's cases and facts address a diagram-js
@@ -278,7 +278,7 @@ with the three steps on, and this section and the rules of `under-shell.css` go.
 
 ## Tests of this part
 
-The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
+The two projects and their rules are under [Tests](../AGENTS.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
   - `apps/ide-editor/test` (6 files, 74 tests): `zoom-target` (the shell's raster with 100 % to

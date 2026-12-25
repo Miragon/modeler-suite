@@ -9,7 +9,7 @@ import { ATTITUDE_COLORS, COLORS, FONT, NOTE_COLORS } from "../src/draw/styles.j
  * Drift guard: `assets/wardley.css` reads the design-system roles only, and `MIRAGON` mirrors the
  * design-system tokens vendored in `theme/`. This test fails the moment the CSS declares a colour
  * of its own, the TS source of truth drifts or a partial re-copy of the vendored files diverges.
- * See the Miragon design system (the `miragon-brand:modeler-tool-design` skill; CLAUDE.md
+ * See the Miragon design system (the `miragon-brand:modeler-tool-design` skill; AGENTS.md
  * § "Design system").
  */
 const css = readFileSync(

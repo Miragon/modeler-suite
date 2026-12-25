@@ -1,8 +1,8 @@
 # The board's VS Code extension
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed in `apps/vscode`, its smoke and what a real VS Code showed among it,
 is written here. The README of the extension itself, `apps/vscode/README.md`, is for a person who
 installs it and goes into the VSIX.
@@ -1465,7 +1465,7 @@ and the words of a dropped edit.
 
 ## Found in a real VS Code
 
-The board's standing list is under [Deferred](../CLAUDE.md#deferred). This is the part of it that
+The board's standing list is under [Deferred](../AGENTS.md#deferred). This is the part of it that
 a real VS Code showed, moved here from there.
 
 **Found in a real VS Code, and not changed.** Each was seen in the walk
@@ -1556,7 +1556,7 @@ setting across a reloaded window; and everything on macOS and Windows.
 
 ## Tests of this part
 
-The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
+The two projects and their rules are under [Tests](../AGENTS.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
   - `apps/vscode/test` (23 files, 460 tests). The host half: the fake VS Code held to what it
@@ -1607,7 +1607,7 @@ and the packed extension in a real VS Code is the smoke
 
 ## A real VS Code in the Docker runner
 
-The commands in short are under [Commands](../CLAUDE.md#commands), with the rule for a machine
+The commands in short are under [Commands](../AGENTS.md#commands), with the rule for a machine
 where Chromium must not run without its sandbox. How a real VS Code runs on such a machine:
 
 **A real VS Code where Chromium must keep its sandbox.** On the agent VM a real VS Code runs only

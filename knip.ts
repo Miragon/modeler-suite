@@ -46,7 +46,7 @@ const config = {
     },
     "modelers/c4/packages/renderer": {
       // a ranged peer the renderer's README asks a host to share with diagram-js, and every ranged
-      // peer keeps its exact devDependency (root CLAUDE.md, Dependencies)
+      // peer keeps its exact devDependency (root AGENTS.md, Dependencies)
       ignoreDependencies: ["tiny-svg"],
     },
     "modelers/*/apps/*": {

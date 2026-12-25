@@ -9,7 +9,7 @@ special to it ([Wardley Maps](modelers/wardley-maps/CONTRIBUTING.md),
 [Business Model Canvas](modelers/business-model-canvas/CONTRIBUTING.md),
 [the board](modelers/board/CONTRIBUTING.md), which is a preview, in progress).
 CI, releases and publishing are in [docs/ci-and-releases.md](docs/ci-and-releases.md), the rules
-for agents in [CLAUDE.md](CLAUDE.md).
+for agents in [AGENTS.md](AGENTS.md).
 
 ## External contributions
 
@@ -135,7 +135,7 @@ watch-builds the extension; debug it with the launch configuration in the modele
 - **Browser:** `npm run <modeler> test:browser` runs the renderer's integration tests and the
   contract's conformance kit in Chromium; a skipped case or an advisory fails the run. The board
   binds the kit with seven pinned skips, a deviation with an end that
-  [its guide](modelers/board/CLAUDE.md#tests) records.
+  [its guide](modelers/board/AGENTS.md#tests) records.
   `npm run test:browser:shared` runs the shell's browser tests in Chromium and WebKit.
 - **e2e:** `npm run <modeler> test:e2e` runs Playwright against the web app and the VS Code
   webview, both held to the shell's conformance kit; some modelers add WebKit projects. The board
@@ -296,7 +296,7 @@ helpers' tests are in `packages/api/test/merge.test.ts`.
 `@miragon/modeler-operations` (`packages/operations`) came from designIQ, where its engine checks
 were measured against designIQ's engines. Until each notation's swap, the files it copied change
 only for one of the eight reasons of
-[moved as measured](modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured), a fix only
+[moved as measured](modelers/board/AGENTS.md#the-rule-of-this-port-moved-as-measured), a fix only
 with the owner's decision and a test that fails without it
 ([the package README](packages/operations/README.md#moved-as-measured)).
 

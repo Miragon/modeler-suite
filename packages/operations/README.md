@@ -92,7 +92,7 @@ cite
 designIQ's paths and notes. The kit's checks were measured in designIQ against its engines, so
 until each notation's operations package has replaced designIQ's engine, a line of a moved file
 changes only for one of the reasons of
-[the rule of the board's port](../../modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured):
+[the rule of the board's port](../../modelers/board/AGENTS.md#the-rule-of-this-port-moved-as-measured):
 here the new layout with its `.js` specifiers, an import of another folder naming that folder's
 `index.ts` (reason 1), and the suite's tooling, which formats
 with Prettier and runs the tests in Vitest (reason 7). Any other change is a fix the owner decides

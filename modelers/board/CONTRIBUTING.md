@@ -4,15 +4,15 @@ The modeler lives in `modelers/board` of the Miragon modeler suite. Setup, scrip
 hook, tests in general, commits and pull requests are in the suite's
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md), CI and releases in
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). This file adds what is special to this
-modeler. AI agents: start with [`CLAUDE.md`](CLAUDE.md).
+modeler. AI agents: start with [`AGENTS.md`](AGENTS.md).
 
 **Work in progress, a preview.** Four packages, the board inside the suite's shell, the web app
 (a start screen, a board of your own, and an example repository, `example/`), a VS Code extension
 that packs into a VSIX, and two `e2e` projects are here, and the extension's smoke runs in a real
 VS Code; the Orca plugin and a demo and screenshots under `docs/` are still to come.
-[`CLAUDE.md`](CLAUDE.md) says what is in the tree and names the document of each part under
+[`AGENTS.md`](AGENTS.md) says what is in the tree and names the document of each part under
 [`docs/`](docs/). [`docs/state.md`](docs/state.md) says what was run on the tree, and where the
-board deviates from the suite's rules is under Tests in `CLAUDE.md` (the kit's pinned skips) and in
+board deviates from the suite's rules is under Tests in `AGENTS.md` (the kit's pinned skips) and in
 [`docs/ide-editor.md`](docs/ide-editor.md#three-deviations-under-the-shell-each-with-an-end).
 
 ## Packages
@@ -66,7 +66,7 @@ canonical: the same board gives the same bytes, and a change of one element chan
 
 The canvas was built and measured in designIQ, with editors this repository does not have. A
 change of its behaviour here is a change nobody measures, so a file of `packages/renderer/src`
-changes only under the rule [`CLAUDE.md`](CLAUDE.md) gives for the port: a change of behaviour
+changes only under the rule [`AGENTS.md`](AGENTS.md) gives for the port: a change of behaviour
 comes with a browser test of its own, and a function over the lint limit is split by extraction,
 never marked with a directive.
 
@@ -85,7 +85,7 @@ rules is recorded anew on purpose.
 [`packages/renderer/test/README.md`](packages/renderer/test/README.md) says how, what each test
 file holds and what a browser test of the board has to know. On a machine where Chromium must not
 start without its sandbox, run the browser tests through the local config
-[`CLAUDE.md`](CLAUDE.md) describes under its commands.
+[`AGENTS.md`](AGENTS.md) describes under its commands.
 
 ## The extension's tests
 
@@ -171,9 +171,9 @@ publishes and what holds the board back.
 
 ## Documents
 
-[`CLAUDE.md`](CLAUDE.md) keeps what every change needs: the state, the packages, the format, the
+[`AGENTS.md`](AGENTS.md) keeps what every change needs: the state, the packages, the format, the
 rules, the tests and the commands in short. Each part has a document of its own under
-[`docs/`](docs/), and `CLAUDE.md` lists them. Write a part's facts into its document; `CLAUDE.md`
+[`docs/`](docs/), and `AGENTS.md` lists them. Write a part's facts into its document; `AGENTS.md`
 gets the state, the counts and a pointer. Markdown under `docs/` runs no job of CI and goes into no
 build. `apps/vscode/README.md` is the extension's README for a person who installs it, and the VSIX
 carries it: nothing for a developer goes there.

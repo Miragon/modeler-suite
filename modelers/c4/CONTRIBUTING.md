@@ -3,7 +3,7 @@
 Setup, scripts, hooks, conventions and issues are in the suite's
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md), CI and releases in
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). This file adds what is special to C4. AI
-agents: start with [`CLAUDE.md`](CLAUDE.md).
+agents: start with [`AGENTS.md`](AGENTS.md).
 
 ## Architecture and packages
 
@@ -12,7 +12,7 @@ The canvas holds no model of its own: every gesture becomes an edit of the DSL t
 command runs, or refuses with a reason. The renderer implements
 [`@miragon/modeler-api`](../../packages/api/README.md) and runs its conformance kit; both apps use
 the [`@miragon/modeler-shell`](../../packages/shell/README.md) chrome. Design rules are in
-[`CLAUDE.md`](CLAUDE.md).
+[`AGENTS.md`](AGENTS.md).
 
 | Package                                             | Purpose                                                                         | DOM |
 | --------------------------------------------------- | ------------------------------------------------------------------------------- | --- |
