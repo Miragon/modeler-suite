@@ -126,7 +126,7 @@ just makes the board off-level.
 - **`design`**: insert an `aggregate` between every command and the event it produces. Aggregate
   labels are singular nouns (`Order`, `Payment`), never `…Service` or `…Manager`.
 
-`reference/levels.md` has the statement patterns, the per-level rules and a complete worked board
+`references/levels.md` has the statement patterns, the per-level rules and a complete worked board
 for each level.
 
 ## Laying out a generated board
@@ -151,7 +151,7 @@ x pitch ≈ 180 px per step, 200 px next to a 180-wide sticky, 220 px between tw
 - Notes placed as commentary sit ~120–150 px from the sticky they comment on, so they do not overlap
   it.
 
-`reference/layout.md` has the exact geometry, a full worked board and the review-note colours.
+`references/layout.md` has the exact geometry, a full worked board and the review-note colours.
 
 ## One sticky = one point in time
 
@@ -174,7 +174,7 @@ Two DSL consequences:
   arrows (event → read model, command → external) stay near-vertical inside one x column. An
   arrow running right-to-left means a sticky was reused where it should have been repeated.
 
-`reference/layout.md` has the full wrong/right pair.
+`references/layout.md` has the full wrong/right pair.
 
 ## Writing a board
 
@@ -248,15 +248,15 @@ An orphaned reference does not fail loudly; it just disappears into `rawPassthro
   `#id`.
 - The keywords used match the board's `level`.
 - If you can run it: `parseDSLWithDiagnostics(text).diagnostics` must be empty. That is the real
-  check. See `reference/api.md`.
+  check. See `references/api.md`.
 
 ## Reference files (read on demand)
 
-- `reference/grammar.md`: the exhaustive spec (every statement and suffix, parser precedence,
+- `references/grammar.md`: the exhaustive spec (every statement and suffix, parser precedence,
   escaping, comment handling, id allocation, the full diagnostics catalogue, round-trip rules).
-- `reference/levels.md`: the three Event Storming levels (allowed keywords, statement patterns and
+- `references/levels.md`: the three Event Storming levels (allowed keywords, statement patterns and
   authoring rules per level), plus a complete worked board for each.
-- `reference/layout.md`: box geometry, the coordinate grid, swimlanes, pinning offsets, a full
+- `references/layout.md`: box geometry, the coordinate grid, swimlanes, pinning offsets, a full
   worked board and the review-note colour convention.
-- `reference/api.md`: the programmatic API (`parseDSL`, `parseDSLWithDiagnostics`, `serializeDSL`,
+- `references/api.md`: the programmatic API (`parseDSL`, `parseDSLWithDiagnostics`, `serializeDSL`,
   the JSON bridge) and how to validate generated text.

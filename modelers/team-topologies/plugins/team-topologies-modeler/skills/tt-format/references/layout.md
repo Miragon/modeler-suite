@@ -218,7 +218,7 @@ grouping's left and right edges, 40 px apart: two teams of 240 at `x = 260` and 
 
 ## The worked example
 
-`../examples/ride-hailing.tt` is a complete, checker-clean diagram built with exactly this grid:
+`../assets/examples/ride-hailing.tt` is a complete, checker-clean diagram built with exactly this grid:
 
 | Element                   | Kind / mode                        | x   | y   | w × h     |
 | ------------------------- | ---------------------------------- | --- | --- | --------- |
@@ -239,7 +239,7 @@ grouping's left and right edges, 40 px apart: two teams of 240 at `x = 260` and 
 Checker output:
 
 ```
-examples/ride-hailing.tt: "Ride-hailing team topology"
+assets/examples/ride-hailing.tt: "Ride-hailing team topology"
   6 teams, 4 interactions, 1 flow, 2 annotations
 
   collaboration   "Booking & Dispatch" ↔ "Pricing Engine"  (surge pricing)
@@ -254,12 +254,12 @@ examples/ride-hailing.tt: "Ride-hailing team topology"
   OK: no errors, no warnings
 ```
 
-`../examples/ride-hailing-platform-grouping.tt` is the same diagram with the platform drawn as a
+`../assets/examples/ride-hailing-platform-grouping.tt` is the same diagram with the platform drawn as a
 grouping (`grp_platform`, 600 × 260 at `y = 552`) of two platform teams, `team_runtime` and
 `team_maps` (each 240 × 90 at `y = 702`):
 
 ```
-examples/ride-hailing-platform-grouping.tt: "Ride-hailing with platform grouping"
+assets/examples/ride-hailing-platform-grouping.tt: "Ride-hailing with platform grouping"
   8 teams, 4 interactions, 1 flow, 2 annotations
 
   grouping        "Maps & Geodata" sits inside "Mobility Platform"

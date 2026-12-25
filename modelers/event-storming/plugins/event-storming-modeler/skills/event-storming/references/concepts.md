@@ -80,7 +80,7 @@ drawings) are always available on top:
 
 The level filters creation surfaces only; existing elements of any kind stay valid and editable
 on every level. The per-level statement patterns and authoring rules for the DSL live in the
-`storm-dsl` skill (`reference/levels.md`), with a complete worked board for each level.
+`storm-dsl` skill (`references/levels.md`), with a complete worked board for each level.
 
 ## Timeline, pivotal events, swimlanes
 

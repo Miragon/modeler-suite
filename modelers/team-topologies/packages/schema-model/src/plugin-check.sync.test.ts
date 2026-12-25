@@ -49,7 +49,7 @@ const skillDirectory = join(
   "../../../plugins/team-topologies-modeler/skills/tt-format",
 );
 const checkerPath = join(skillDirectory, "scripts/check.mjs");
-const examplesDirectory = join(skillDirectory, "examples");
+const examplesDirectory = join(skillDirectory, "assets/examples");
 const checker = (await import(pathToFileURL(checkerPath).href)) as CheckerModule;
 
 const notationEntry = ({ label, defaultSize, minSize }: NotationEntry): NotationEntry => ({

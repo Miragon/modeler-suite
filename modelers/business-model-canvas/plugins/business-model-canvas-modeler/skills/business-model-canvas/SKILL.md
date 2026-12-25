@@ -50,7 +50,7 @@ Design render the file you write.
 | Key Partners           | Who supplies or does part of the work, and why that beats doing it alone   |
 | Cost Structure         | The largest costs, and which activities and resources cause them           |
 
-More on each block, with the questions to ask a team, is in `reference/blocks.md`.
+More on each block, with the questions to ask a team, is in `references/blocks.md`.
 
 ## Conventions the modeler supports
 
@@ -71,7 +71,7 @@ More on each block, with the questions to ask a team, is in `reference/blocks.md
 
 | The user says…                         | Do this                                                                                |
 | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| "What goes into Key Resources?"        | Explain from the table above and `reference/blocks.md`, with an example in chat.       |
+| "What goes into Key Resources?"        | Explain from the table above and `references/blocks.md`, with an example in chat.      |
 | "Create a business model canvas for X" | Follow **Creating a canvas** below, write the `.bmc`, then a short commentary in chat. |
 | "Review / critique this canvas"        | Follow **Reviewing a canvas** below: notes into the file, assessment in chat.          |
 | "Add / move / rename X"                | Edit the file in place (`bmc-dsl` rules); keep every other entry as it was.            |
@@ -96,14 +96,14 @@ note that names it as an assumption and say so.
 5. Costs. The largest costs, each traceable to an activity or a resource.
 6. Mark the risk. Everything not backed by evidence gets a note that names the assumption
    (`text: "Assumption: …"`); those notes are the team's test plan.
-7. Check your own canvas with the checks in `reference/review-playbook.md` before presenting it.
+7. Check your own canvas with the checks in `references/review-playbook.md` before presenting it.
    Keep it lean: three to six stickies per block, a few words each.
 
 ## Reviewing a canvas
 
 1. Read the file and build a picture: the segments, which stickies serve each (by colour, if the
    canvas uses one per segment, else by their text), which serve none.
-2. Run the checks of `reference/review-playbook.md`, which also words the notes: every segment is
+2. Run the checks of `references/review-playbook.md`, which also words the notes: every segment is
    served, no orphans, costs trace back, risk is marked, stickies are short, left fits right,
    revenue against cost, the model as a whole.
 3. Write the feedback into the file as notes, next to what they are about: a sticky, a block or,
@@ -153,6 +153,6 @@ cost-structure:
 
 ## Reference files (read on demand)
 
-- `reference/blocks.md`: each block in depth, the questions to ask a team, common mistakes.
-- `reference/review-playbook.md`: the checklist with example notes, the written assessment.
+- `references/blocks.md`: each block in depth, the questions to ask a team, common mistakes.
+- `references/review-playbook.md`: the checklist with example notes, the written assessment.
 - The **`bmc-dsl` skill**: the `.bmc` format itself. Load it whenever you read or write a file.

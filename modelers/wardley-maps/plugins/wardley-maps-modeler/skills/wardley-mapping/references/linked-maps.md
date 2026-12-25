@@ -93,7 +93,7 @@ the set in VS Code to click through.
    component.
 4. Cross-check the set with the review checks below, and fix what you find.
 5. Validate every file on its own (`owm-dsl` skill, `check-map.mjs`), then the links of the whole
-   set (`owm-dsl` skill, `reference/api.md`, "Checking the links of a map set").
+   set (`owm-dsl` skill, `references/api.md`, "Checking the links of a map set").
 6. Write one commentary for the set: the overview's commentary, a short section per detail map, and
    which elements link where and how to follow them.
 
@@ -130,12 +130,12 @@ holds it; a contradiction amber, in the detail map next to its anchor or the par
 the other map ("Overview says buy"). The written assessment covers the set once, with a section
 **Across the maps** for these findings.
 
-## Worked example: `examples/online-grocery/`
+## Worked example: `assets/examples/online-grocery/`
 
 An online grocer's overview with two detail maps, all three clean, canonical and linked:
 
 ```text
-examples/online-grocery/
+assets/examples/online-grocery/
   online-grocery.wmap
   details/
     fulfilment.wmap

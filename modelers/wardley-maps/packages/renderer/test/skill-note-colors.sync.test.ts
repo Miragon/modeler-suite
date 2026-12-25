@@ -16,7 +16,7 @@ const pluginRoot = fileURLToPath(
 
 const COLOR_LEGEND_FILES = [
   "skills/wardley-mapping/SKILL.md",
-  "skills/owm-dsl/reference/layout.md",
+  "skills/owm-dsl/references/layout.md",
 ];
 const MEANING_COLOR_IDS = ["green", "amber", "red", "blue", "purple"] as const;
 const MINIMUM_LEGEND_COLORS = 4;
