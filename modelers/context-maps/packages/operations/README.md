@@ -85,7 +85,7 @@ The package is published as ES modules only, as the kit is. A CommonJS caller lo
 
 ## Moved as measured
 
-The files under `src/engine` and `src/reading`, and the tests with their fixtures, are copied from designIQ (Miragon/design-iq) at commit `830fdec6`, without its history: `src/engine` from `packages/model-engines/src/context-map`, `src/reading` from `packages/notations/reading/context-map`, and the tests from the `test` folders of the two packages. Their comments still cite designIQ's paths and notes. Written here are the entries `src/index.ts` and `src/reading.ts`, `test/engine.conformance.test.ts` and the `test/*.sync.test.ts`.
+The files under `src/engine` and `src/reading`, and the tests with their fixtures, are copied from designIQ (Miragon/design-iq) at commit `bca62150`, without its history: `src/engine` from `packages/model-engines/src/context-map`, `src/reading` from `packages/notations/reading/context-map`, and the tests from the `test` folders of the two packages. Their comments still cite designIQ's paths and notes. Written here are the entries `src/index.ts` and `src/reading.ts`, `test/engine.conformance.test.ts` and the `test/*.sync.test.ts`.
 
 Until designIQ has replaced its own engine with this one, a line of a moved file changes only for one of the reasons of [the rule of the board's port](https://github.com/Miragon/modeler-suite/blob/main/modelers/board/CLAUDE.md#the-rule-of-this-port-moved-as-measured): here the new layout with its `.js` specifiers and a test's name, which is that of the file it tests (reason 1), and the suite's tooling, which formats with Prettier and runs the tests in Vitest (reason 7). Any other change is a fix the owner decides on, with a test that fails without it (reason 5).
 
