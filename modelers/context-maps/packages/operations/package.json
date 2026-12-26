@@ -1,6 +1,6 @@
 {
   "name": "@miragon/context-maps-operations",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Edit a Context Map with operations and read what it holds: an engine that applies a list of operations or a layout mode to the text of a .cm.json file, and a reading with the map's graph, summary, outline and findings.",
   "keywords": [
     "context map",
