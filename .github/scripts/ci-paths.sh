@@ -119,9 +119,11 @@ reaches_template() {
 # from source, and its tests read their example files and the suffixes their VS Code extensions
 # open. A change to one of those runs the board's jobs too, or it could break them on main unseen.
 # The modeler's folder is cut off first: a `*` in a case pattern crosses a slash, so
-# `modelers/*/example/*` would take a modeler's docs/example/ as well.
+# `modelers/*/example/*` would take a modeler's docs/example/ as well. A modeler's operations package
+# is in no app, the board's included (apps/editors/build/aliases.mjs).
 reaches_board() {
   case "${1#modelers/*/}" in
+    packages/operations/*) return 1 ;;
     packages/* | example/* | apps/vscode/package.json) ;;
     *) return 1 ;;
   esac
@@ -129,7 +131,8 @@ reaches_board() {
 
 # The Confluence app (extensions/confluence) bundles every notation's apps/confluence, which mounts
 # that modeler's IDE editor on its packages: a change to one of those runs its job. The modeler's
-# folder is cut off as in reaches_board; a modeler without apps/confluence is in no notation list.
+# folder is cut off as in reaches_board, and its operations package is left out as there; a modeler
+# without apps/confluence is in no notation list.
 reaches_confluence() {
   local rest modeler
   case "$1" in
@@ -141,22 +144,28 @@ reaches_confluence() {
   modeler=${rest%%/*}
   case "${rest#*/}" in
     apps/confluence/*) ;;
+    packages/operations/*) return 1 ;;
     packages/* | apps/ide-editor/*) [[ -f "modelers/$modeler/apps/confluence/package.json" ]] || return 1 ;;
     *) return 1 ;;
   esac
 }
 
 # The operations packages' tests run on Windows too (job operations-windows): the kit in
-# packages/operations, and each modeler's packages/operations as it lands. The modeler's folder is
-# cut off as in reaches_board.
+# packages/operations, and each modeler's packages/operations as it lands. A modeler's run on its
+# schema model's sources, in a project of its Vitest config, so those start the job as well. The
+# modeler's folder is cut off as in reaches_board.
 reaches_operations() {
+  local modeler
   case "$1" in
     packages/operations/*) return 0 ;;
     modelers/*/*) ;;
     *) return 1 ;;
   esac
+  modeler=${1#modelers/}
+  modeler=${modeler%%/*}
   case "${1#modelers/*/}" in
     packages/operations/*) ;;
+    packages/schema-model/* | vitest.config.ts) [[ -f "modelers/$modeler/packages/operations/package.json" ]] || return 1 ;;
     *) return 1 ;;
   esac
 }
@@ -170,12 +179,13 @@ with_deployed_webapp() {
 }
 
 # The modelers whose web app a changed path is part of, for the previews of a pull request: a
-# modeler's own folder but its prose, or a shared package every web app bundles. CI, the root's
-# files and the docs run checks and preview nothing.
+# modeler's own folder but its prose and its operations package, or a shared package every web app
+# bundles. CI, the root's files and the docs run checks and preview nothing.
 webapps_changed_by() {
   case "$1" in
     packages/api/* | packages/shell/* | packages/diagram-js/*) all_modelers ;;
     modelers/*/*)
+      case "${1#modelers/*/}" in packages/operations/*) return 0 ;; esac
       case "$2" in "modeler "*) echo "${2#modeler }" ;; esac
       ;;
   esac

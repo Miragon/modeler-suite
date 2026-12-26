@@ -87,7 +87,10 @@ class ConfluenceApp {
     );
   }
 
+  // An operations package, the kit (packages/operations) or a modeler's, is for a host without a
+  // canvas: no app bundles it.
   #bundles(component, release) {
+    if (component.endsWith("packages/operations")) return false;
     if (component === "extensions/confluence" || component.startsWith("packages/")) return true;
     const [, modeler, ...rest] = component.split("/");
     if (!component.startsWith("modelers/") || !this.#modelers.has(modeler)) return false;

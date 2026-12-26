@@ -281,6 +281,8 @@ describe("the release plan", () => {
     ["Team Topologies in lockstep", "modelers/team-topologies", true],
     ["a notation's VS Code extension", "modelers/event-storming/apps/vscode", false],
     ["a modeler the app does not carry", "modelers/c4/packages/renderer", false],
+    ["the operations kit", "packages/operations", false],
+    ["a notation's operations package", "modelers/event-storming/packages/operations", false],
   ])("deploys the Confluence app for a release of %s: %s", (_, component, deploys) => {
     expect(deploysConfluence(JSON.stringify([component]))).toBe(deploys);
   });

@@ -19,17 +19,22 @@ import {
  * is held in the test named after it (`aliases`, `prebundle`, `css-base`).
  */
 
+/** every package of every modeler but an operations package, which no app bundles */
 const packageFolders = readdirSync(MODELERS)
   .map((modeler) => join(MODELERS, modeler, "packages"))
   .filter((packages) => existsSync(packages))
-  .flatMap((packages) => readdirSync(packages).map((name) => join(packages, name)))
+  .flatMap((packages) =>
+    readdirSync(packages)
+      .filter((name) => name !== "operations")
+      .map((name) => join(packages, name)),
+  )
   .filter((folder) => existsSync(join(folder, "package.json")));
 
 const nameOf = (folder: string): string =>
   (JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { name: string }).name;
 
 describe("sourceAliases", () => {
-  it("names every package of every modeler, as its src/index.ts", () => {
+  it("names every package of every modeler an app can bundle, as its src/index.ts", () => {
     expect(packageFolders.length).toBeGreaterThanOrEqual(25);
     for (const folder of packageFolders) {
       const entry = sourceAliases.find(({ find }) => find === nameOf(folder));
