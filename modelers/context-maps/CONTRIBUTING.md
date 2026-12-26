@@ -7,11 +7,12 @@ This file adds what is special to this modeler.
 
 ## Architecture
 
-| Package                                           | Purpose                                                                          | DOM |
-| ------------------------------------------------- | -------------------------------------------------------------------------------- | --- |
-| [`schema-model`](packages/schema-model/README.md) | Types, the notation spec, Zod validation, migrations, deterministic JSON         | no  |
-| [`cml`](packages/cml)                             | Context Mapper CML ↔ document                                                    | no  |
-| [`renderer`](packages/renderer/README.md)         | diagram-js viewer/modeler, custom rendering, palette, context pad, import/export | yes |
+| Package                                           | Purpose                                                                              | DOM |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ | --- |
+| [`schema-model`](packages/schema-model/README.md) | Types, the notation spec, Zod validation, migrations, deterministic JSON             | no  |
+| [`cml`](packages/cml)                             | Context Mapper CML ↔ document                                                        | no  |
+| [`operations`](packages/operations/README.md)     | Edits a map with operations and reads it, for a host without a canvas; from designIQ | no  |
+| [`renderer`](packages/renderer/README.md)         | diagram-js viewer/modeler, custom rendering, palette, context pad, import/export     | yes |
 
 The renderer implements the collaborative-modeler contract of
 [`@miragon/modeler-api`](../../packages/api/README.md) and runs its conformance kit; both apps
@@ -36,7 +37,7 @@ an unknown path answers 404.
 ## Inner loop
 
 ```bash
-npm run build:shared              # once, and after changing packages/api or packages/shell
+npm run build:shared              # once, and after changing packages/api, shell or operations
 npm run context-maps test         # unit tests; the packages come from source
 npm run context-maps lint         # oxlint + type-check (what the pre-commit hook runs)
 npm run context-maps depcruise    # module-graph check
@@ -100,6 +101,6 @@ Update `cd-tokens.generated.css`, `cd-tokens.generated.json` and `cd-canvas.css`
 
 ## Pull requests
 
-Run `lint`, `test`, `depcruise` and `build` first. The DOM-free packages are `schema-model` and
-`cml`. Commit scope `context-maps`, e.g. `feat(context-maps): add an OHS/PL integration-role
+Run `lint`, `test`, `depcruise` and `build` first. The DOM-free packages are `schema-model`,
+`cml` and `operations`. Commit scope `context-maps`, e.g. `feat(context-maps): add an OHS/PL integration-role
 decorator`.

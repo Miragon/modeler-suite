@@ -98,7 +98,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 ## Boundaries
 
 - **Architecture rules.** [docs/architecture/rules.md](docs/architecture/rules.md) holds the suite's
-  rules for packages (S1 to S6), folders (F1 to F4), classes and modules (C1 to C11) and tests
+  rules for packages (S1 to S8), folders (F1 to F4), classes and modules (C1 to C11) and tests
   (T1): the modeler preset of `tooling/dependency-cruiser.cjs`, the Oxlint plugin
   `tooling/oxlint-plugin-encapsulation.mjs` and the scans of `test/encapsulation.test.ts` and
   `test/test-mapping.test.ts`, each probed by a guard test, and knip (`knip.ts`) for C9: no file,
@@ -112,16 +112,16 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **DOM boundary (P1), per modeler.** These packages must never import `diagram-js` or DOM libraries
   (`tiny-svg`, `min-dom`) and never use `window` / `document`:
 
-  | Modeler               | DOM-free packages               |
-  | --------------------- | ------------------------------- |
-  | Wardley Maps          | `schema-model`, `dsl`           |
-  | Event Storming        | `schema-model`, `dsl`           |
-  | Team Topologies       | `schema-model`                  |
-  | Context Maps          | `schema-model`, `cml`           |
-  | Value Chain           | `schema-model`                  |
-  | C4 model              | `schema-model`, `dsl`, `layout` |
-  | Business Model Canvas | `schema-model`, `dsl`           |
-  | Modeler Board         | `schema-model`, `files`         |
+  | Modeler               | DOM-free packages                   |
+  | --------------------- | ----------------------------------- |
+  | Wardley Maps          | `schema-model`, `dsl`               |
+  | Event Storming        | `schema-model`, `dsl`               |
+  | Team Topologies       | `schema-model`                      |
+  | Context Maps          | `schema-model`, `cml`, `operations` |
+  | Value Chain           | `schema-model`                      |
+  | C4 model              | `schema-model`, `dsl`, `layout`     |
+  | Business Model Canvas | `schema-model`, `dsl`               |
+  | Modeler Board         | `schema-model`, `files`             |
 
   Oxlint (`no-restricted-imports` / `no-restricted-globals`) and dependency-cruiser enforce it, so a
   violation fails `npm run <modeler> lint` and `npm run <modeler> depcruise`. Both configs come from
@@ -174,6 +174,13 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   owner's decision and a test that fails without it
   ([its README](packages/operations/README.md#moved-as-measured)).
   The operations packages' tests also run on Windows (CI job `operations-windows`).
+- **Operations packages.** A modeler's `packages/operations` is its notation's engine and reading
+  for a host without a canvas, on the kit and the modeler's schema model; Context Maps has the first,
+  `@miragon/context-maps-operations`. It is DOM-free, ESM only and copied from designIQ as the kit
+  was, under the same rule. Its `src` imports no Node builtin and never the kit's `./conformance`,
+  nothing in it imports designIQ, and no other workspace of the modeler imports it (S8, in the
+  modeler preset, probed by `test/operations-boundaries.test.ts`). Its tests run the kit's checks on
+  its engine. A new one joins the CI job `operations-windows`.
 - **A change to a modeler reaches the board.** `modelers/board/apps/editors` is the one workspace
   that imports other modelers: it bundles the seven renderers from source, and the board's tests
   read the other modelers' example files and the suffixes their VS Code extensions open. A change

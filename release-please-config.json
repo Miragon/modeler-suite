@@ -1423,6 +1423,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/packages/operations'].dependencies['@miragon/context-maps-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/packages/renderer'].dependencies['@miragon/context-maps-schema-model']"
         },
         {
@@ -1479,6 +1484,17 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/apps/ide-editor'].dependencies['@miragon/context-maps-cml']"
+        }
+      ]
+    },
+    "modelers/context-maps/packages/operations": {
+      "component": "context-maps-operations",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/packages/operations'].version"
         }
       ]
     },
@@ -2416,6 +2432,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['packages/operations'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/context-maps/packages/operations'].dependencies['@miragon/modeler-operations']"
         }
       ]
     },

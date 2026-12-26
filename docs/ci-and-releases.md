@@ -88,11 +88,12 @@ that cannot be fetched run everything; so does any path no rule names.
   `npx playwright install chromium` once). The drift test of `test:plugin` only type-checks the
   template against the sources.
 - **Operations on Windows** (`operations-windows`, on `windows-latest`): the unit tests of
-  `@miragon/modeler-operations`, on the sources with nothing built, at the floor of the root's
+  `@miragon/modeler-operations` and of each modeler's operations package
+  (`@miragon/context-maps-operations`), on the sources with nothing built, at the floor of the root's
   `engines.node`, after a checkout that keeps the line endings as committed (the runner's Git
   writes CRLF otherwise). designIQ local runs the engines on Windows too, and the kit's tests spawn
-  Node on its sources, read its fixture by URL and time its walks with Windows' own bound. Each
-  modeler's operations package joins the job's step as it lands; a change under
+  Node on its sources, read its fixture by URL and time its walks with Windows' own bound. The
+  next modeler's operations package joins the job's step as it lands; a change under
   `packages/operations/` or `modelers/<m>/packages/operations/` starts it (decision 10 of
   [#755](https://github.com/Miragon/modeler-suite/issues/755)).
 - **Confluence** (`confluence`): `@miragon/modeler-confluence` (Oxlint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
@@ -190,6 +191,10 @@ been released.
 publishes to npm, ESM only. Its component `modeler-operations` starts with `initial-version` 0.1.0,
 and its first publish takes the [manual step](#the-first-release-of-a-new-npm-package) of every new
 npm package; remove that key once 0.1.0 has been released.
+
+`@miragon/context-maps-operations` (`modelers/context-maps/packages/operations`), Context Maps' engine
+and reading, publishes to npm, ESM only like the kit. Its component `context-maps-operations` starts
+the same way, with `initial-version` 0.1.0 and the manual step for its first publish.
 
 A component that was never released stands at 0.0.0 in `.release-please-manifest.json` and needs an
 `initial-version`: without one release-please proposes 1.0.0 for its first release.

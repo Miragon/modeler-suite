@@ -1,8 +1,9 @@
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   expectEveryRuleProbed,
   expectProbes,
@@ -10,11 +11,13 @@ import {
 } from "./support/dependency-cruiser-probes";
 
 /**
- * Guards the dependency-cruiser rules of @miragon/modeler-operations: each rule gets a probe file
- * with an import it forbids, cruised with the package's real config.
+ * Guards the dependency-cruiser rules of @miragon/modeler-operations and of the operations package
+ * a modeler builds on it: each rule gets a probe file with an import it forbids, cruised with the
+ * real config of the package or the modeler.
  */
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const require = createRequire(import.meta.url);
 const OPERATIONS = "packages/operations";
 
 const probes: readonly Probe[] = [
@@ -154,5 +157,119 @@ describe("@miragon/modeler-operations' boundaries", () => {
 
   it("probes every rule of its config", () => {
     expectEveryRuleProbed(OPERATIONS, [...probes, ...GEOMETRY_PROBES]);
+  });
+});
+
+/** What the preset (tooling/dependency-cruiser.cjs, operationsRules) holds every modeler's package to. */
+const packageProbes: readonly Probe[] = [
+  {
+    file: "packages/operations/src/probe-designiq.ts",
+    code: 'import "@designiq/notations";',
+    rule: "operations-no-designiq",
+  },
+  {
+    file: "packages/operations/test/probe-designiq.ts",
+    code: 'import "@miragon/design-iq-validator";',
+    rule: "operations-no-designiq",
+  },
+  {
+    file: "packages/operations/src/probe-node.ts",
+    code: 'import { readFileSync } from "node:fs";\nexport const read = readFileSync;',
+    rule: "operations-runs-anywhere",
+  },
+  {
+    file: "packages/operations/src/probe-node-type.ts",
+    code: 'import type { Buffer } from "node:buffer";\nexport type Bytes = Buffer;',
+  },
+  {
+    file: "packages/operations/src/probe-conformance.ts",
+    code: 'import "@miragon/modeler-operations/conformance";',
+    rule: "operations-src-without-conformance",
+  },
+  {
+    file: "packages/operations/src/probe-kit.ts",
+    code: 'import "@miragon/modeler-operations";',
+  },
+  {
+    file: "packages/operations/test/probe-allowed.ts",
+    code: 'import "node:fs";\nimport "@miragon/modeler-operations/conformance";',
+  },
+  {
+    file: "packages/renderer/src/probe-kit.ts",
+    code: 'import "@miragon/modeler-operations";',
+    rule: "operations-for-hosts-only",
+  },
+];
+
+/** The rules of a modeler's own config beside them, and its package's name where nobody may use it. */
+const MODELER_PROBES: Readonly<Record<string, readonly Probe[]>> = {
+  "context-maps": [
+    {
+      file: "packages/schema-model/src/probe-operations.ts",
+      code: 'import "@miragon/context-maps-operations";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "apps/webapp/src/probe-operations.ts",
+      code: 'import "@miragon/context-maps-operations/reading";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/operations/src/engine/probe-cml.ts",
+      code: 'import "@miragon/context-maps-cml";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-schema-model.ts",
+      code: 'import "@miragon/context-maps-schema-model";\nimport "zod";',
+    },
+    {
+      file: "packages/operations/src/reading/probe-schema-model.ts",
+      code: 'import "@miragon/context-maps-schema-model";',
+      rule: "operations-reading-entry-on-the-kit-alone",
+    },
+    {
+      file: "packages/operations/src/reading/probe-zod.ts",
+      code: 'import { z } from "zod";\nexport const text = z.string();',
+      rule: "operations-reading-entry-on-the-kit-alone",
+    },
+    {
+      file: "packages/operations/src/reading/probe-findings.ts",
+      code: 'import "./findings.js";',
+      rule: "operations-reading-entry-on-the-kit-alone",
+    },
+    {
+      file: "packages/operations/src/reading/probe-type.ts",
+      code: 'import type { CmDocument } from "@miragon/context-maps-schema-model";\nexport type Map = CmDocument;',
+    },
+    {
+      file: "packages/operations/src/reading/probe-engine.ts",
+      code: 'import "../engine/engine.js";',
+      rule: "layers-of-packages-operations",
+    },
+  ],
+};
+
+const modelersWithOperations = readdirSync(join(ROOT, "modelers")).filter((modeler) =>
+  existsSync(join(ROOT, "modelers", modeler, "packages/operations/package.json")),
+);
+
+describe.each(modelersWithOperations)("the operations package of %s", (modeler) => {
+  const folder = `modelers/${modeler}`;
+  const probes = [...packageProbes, ...(MODELER_PROBES[modeler] ?? [])];
+
+  it("rejects each import its rules forbid, and lets its tests use Node and ./conformance", () => {
+    expectProbes(folder, probes);
+  });
+
+  it("has a probe for every rule on it", () => {
+    const { forbidden } = require(join(ROOT, folder, ".dependency-cruiser.cjs")) as {
+      forbidden: { name: string }[];
+    };
+    const probed = new Set(probes.map((probe) => probe.rule));
+    const onOperations = forbidden
+      .map((rule) => rule.name)
+      .filter((name) => name.startsWith("operations-") || name === "layers-of-packages-operations");
+    expect(onOperations.filter((name) => !probed.has(name))).toEqual([]);
   });
 });

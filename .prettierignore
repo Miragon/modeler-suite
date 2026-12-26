@@ -45,3 +45,7 @@ extensions/confluence/static/
 # the kit's toy fixture, a byte copy of designIQ's: without a final newline it is the toy's
 # non-canonical text (packages/operations/test/kit-conformance.test.ts)
 packages/operations/test/fixtures/
+
+# the operations packages' fixtures, byte copies of designIQ's: inputs that are not in canonical form
+# on purpose, and the outputs its engines and readings are held to byte for byte
+modelers/*/packages/operations/test/fixtures/

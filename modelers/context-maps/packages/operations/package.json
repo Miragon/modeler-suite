@@ -1,0 +1,69 @@
+{
+  "name": "@miragon/context-maps-operations",
+  "version": "0.0.0",
+  "description": "Edit a Context Map with operations and read what it holds: an engine that applies a list of operations or a layout mode to the text of a .cm.json file, and a reading with the map's graph, summary, outline and findings.",
+  "keywords": [
+    "context map",
+    "context mapping",
+    "domain-driven design",
+    "ddd",
+    "bounded context",
+    "diagram",
+    "operations",
+    "engine",
+    "mcp",
+    "miragon"
+  ],
+  "license": "MIT",
+  "funding": "https://github.com/sponsors/Miragon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Miragon/modeler-suite.git",
+    "directory": "modelers/context-maps/packages/operations"
+  },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
+  "homepage": "https://miragon.github.io/modeler-suite/modelers/context-maps",
+  "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./reading": {
+      "types": "./dist/reading.d.ts",
+      "default": "./dist/reading.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsup && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project=operations"
+  },
+  "dependencies": {
+    "@miragon/context-maps-schema-model": "0.7.0",
+    "@miragon/modeler-operations": "0.2.0"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "zod": "4.6.7"
+  }
+}
