@@ -1,6 +1,6 @@
 {
   "name": "@miragon/board-operations",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Edit a board with operations and read what it holds: an engine that applies a list of operations or a layout mode to the text of a .board file, and a reading with the board's graph, summary, outline and findings.",
   "keywords": [
     "board",
