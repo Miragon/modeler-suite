@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -203,6 +203,58 @@ const packageProbes: readonly Probe[] = [
 
 /** The rules of a modeler's own config beside them, and its package's name where nobody may use it. */
 const MODELER_PROBES: Readonly<Record<string, readonly Probe[]>> = {
+  board: [
+    {
+      file: "packages/schema-model/src/probe-operations.ts",
+      code: 'import "@miragon/board-operations";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/host/src/probe-operations.ts",
+      code: 'import "@miragon/board-operations/reading";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "apps/webapp/src/probe-operations.ts",
+      code: 'import "@miragon/board-operations/findings";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/operations/src/engine/probe-files.ts",
+      code: 'import "@miragon/board-files";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-renderer.ts",
+      code: 'import "../../../renderer/src/index.js";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-schema-model.ts",
+      code: 'import "@miragon/board-schema-model";\nimport "zod";',
+    },
+    {
+      file: "packages/operations/src/reading/probe-zod.ts",
+      code: 'import { z } from "zod";\nexport const text = z.string();',
+      rule: "operations-reading-entries-without-the-engine",
+    },
+    // the engine through another file of src, which may take it
+    {
+      file: "packages/operations/src/reading/probe-indirect.ts",
+      code: 'import "../probe-engine.js";',
+      rule: "operations-reading-entries-without-the-engine",
+    },
+    { file: "packages/operations/src/probe-engine.ts", code: 'import "./engine/engine.js";' },
+    {
+      file: "packages/operations/src/reading/probe-schema-model.ts",
+      code: 'import "@miragon/board-schema-model";',
+    },
+    {
+      file: "packages/operations/src/reading/probe-engine.ts",
+      code: 'import "../engine/engine.js";',
+      rule: "layers-of-packages-operations",
+    },
+  ],
   "context-maps": [
     {
       file: "packages/schema-model/src/probe-operations.ts",
@@ -250,6 +302,12 @@ const MODELER_PROBES: Readonly<Record<string, readonly Probe[]>> = {
   ],
 };
 
+/** The rule of each modeler that keeps the engine and zod out of the entries beside the root one. */
+const ENTRY_RULES: Readonly<Record<string, string>> = {
+  board: "operations-reading-entries-without-the-engine",
+  "context-maps": "operations-reading-entry-on-the-kit-alone",
+};
+
 const modelersWithOperations = readdirSync(join(ROOT, "modelers")).filter((modeler) =>
   existsSync(join(ROOT, "modelers", modeler, "packages/operations/package.json")),
 );
@@ -261,6 +319,38 @@ describe.each(modelersWithOperations)("the operations package of %s", (modeler) 
   it("rejects each import its rules forbid, and lets its tests use Node and ./conformance", () => {
     expectProbes(folder, probes);
   });
+
+  // Whoever loads an entry beside the root one (./reading, ./findings) gets neither the engine nor
+  // zod. Such a file cannot be a probe beside the real one, so the probe tree is a folder of its
+  // own, cruised with the modeler's real config.
+  it.each(["./engine/engine.js", "./index.js", "zod"])(
+    "lets no entry but the root one import %s",
+    (target) => {
+      const { exports } = require(join(ROOT, folder, "packages/operations/package.json")) as {
+        exports: Record<string, unknown>;
+      };
+      const rule = ENTRY_RULES[modeler];
+      expect(rule, "ENTRY_RULES names the modeler's rule").toBeDefined();
+      const entries = Object.keys(exports).filter((key) => ![".", "./package.json"].includes(key));
+      expect(entries).toContain("./reading");
+      const tree = mkdtempSync(join(tmpdir(), "operations-entries-"));
+      try {
+        writeFileSync(join(tree, "tsconfig.json"), JSON.stringify({ include: ["packages"] }));
+        const files = ["index", "engine/engine"].map((name) => ({
+          file: `packages/operations/src/${name}.ts`,
+          code: "export {};",
+        }));
+        const probes = entries.map((entry) => ({
+          file: `packages/operations/src/${entry.slice(2)}.ts`,
+          code: `import "${target}";`,
+        }));
+        const config = join(ROOT, folder, ".dependency-cruiser.cjs");
+        expectProbes(tree, [...files, ...probes.map((probe) => ({ ...probe, rule }))], config);
+      } finally {
+        rmSync(tree, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("has a probe for every rule on it", () => {
     const { forbidden } = require(join(ROOT, folder, ".dependency-cruiser.cjs")) as {

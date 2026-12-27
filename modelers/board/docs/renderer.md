@@ -384,8 +384,9 @@ pointer and pan parts also at a device pixel ratio of 1.25 and 2.
 
 ## The published build
 
-`@miragon/board-renderer` is one of the board's two public packages (the other is the schema
-model, built by tsup into an ES module and a CommonJS module, and by tsc into their types). Its `exports` point to
+`@miragon/board-renderer` is one of the board's three public packages (the others are the schema
+model, built by tsup into an ES module and a CommonJS module, and by tsc into their types, and the
+operations package). Its `exports` point to
 `dist`, which `npm run board build` writes with `vite build` (`packages/renderer/vite.config.ts`)
 after the schema model's; the board's own apps and checks never read it.
 

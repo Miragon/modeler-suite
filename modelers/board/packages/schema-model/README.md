@@ -13,9 +13,6 @@ Node (a VS Code extension host reads boards with it) and in a CLI. The renderer
 
 ## Install
 
-A release of the suite publishes this package to npm under this name. Its first publish is still
-to come; until then it is used from this repository.
-
 ```bash
 npm install @miragon/board-schema-model
 ```

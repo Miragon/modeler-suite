@@ -12,9 +12,9 @@ there, at commit `ce12684`), and its canvas was moved here as it was measured. T
 was reviewed. Of the apps around the board four increments are in the tree: a web app on an example
 repository, a VS Code extension whose smoke passes in a real VS Code inside the suite's Docker
 runner, what the suite's CI asks of a modeler, and daily use in VS Code, which was walked through in
-a real VS Code in that runner and not yet by a person. Two of its packages are public,
-`@miragon/board-schema-model` and `@miragon/board-renderer`: a release of the suite publishes them
-to npm beside the extension, and neither is on npm yet. [State of the port](#state-of-the-port)
+a real VS Code in that runner and not yet by a person. Three of its packages are public,
+`@miragon/board-schema-model`, `@miragon/board-operations` and `@miragon/board-renderer`: a release
+of the suite publishes them to npm beside the extension. [State of the port](#state-of-the-port)
 says what is in the tree and what is still to come; [`docs/state.md`](docs/state.md) says what was
 run on it, what a merge publishes and what holds the board back.
 
@@ -23,7 +23,7 @@ This modeler is `modelers/board` in the Miragon modeler suite. The suite's
 signing, exact pins, releases, the design system, the contract and shell boundaries); this file
 adds what is special to the board and names where the board deviates from them. Run its scripts
 from the repository root as `npm run board <script>`, or as `npm run <script>` inside
-`modelers/board`, after `npm run build:shared`: the board reads the contract's `dist`.
+`modelers/board`, after `npm run build:shared`: the board reads the `dist` of the shared packages.
 
 ## The parts and their documents
 
@@ -32,19 +32,20 @@ every change needs: the state, the packages and their boundaries, the format, th
 rule of the port, the DOM contract, the tests and the commands in short, what is deferred and the
 conventions. What belongs to one part is in that part's document, moved there as it was written:
 
-| Part                                                                                                                                                                                                                                         | Document                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| The renderer beyond what every change needs (`packages/renderer`): the layout of its sources, what is left with the host, real editors as measured, the stylesheet and theme files, the published build                                      | [`docs/renderer.md`](docs/renderer.md)       |
-| The files port (`packages/files`)                                                                                                                                                                                                            | [`docs/files.md`](docs/files.md)             |
-| The host package (`packages/host`)                                                                                                                                                                                                           | [`docs/host.md`](docs/host.md)               |
-| The suite's editors and the third-party notices of a build (`apps/editors`)                                                                                                                                                                  | [`docs/editors.md`](docs/editors.md)         |
-| The web app and the example (`apps/webapp`, `example/`)                                                                                                                                                                                      | [`docs/webapp.md`](docs/webapp.md)           |
-| The board inside the shell (`apps/ide-editor`), with the three deviations under the shell                                                                                                                                                    | [`docs/ide-editor.md`](docs/ide-editor.md)   |
-| The VS Code extension (`apps/vscode`): its two halves, the webview test page, the smoke, what was taken for granted about VS Code and how it came out, for daily use as well, saving as measured, and how a walk is run in the Docker runner | [`docs/vscode.md`](docs/vscode.md)           |
-| The e2e projects (`e2e`)                                                                                                                                                                                                                     | [`docs/e2e.md`](docs/e2e.md)                 |
-| Boards with many models: the bench's numbers at 7, 60 and 200 models, where the time goes, and what they ask for (nothing of it built)                                                                                                       | [`docs/many-models.md`](docs/many-models.md) |
-| The four increments of the apps against their plans, their leads' decisions, and what each found and did not change                                                                                                                          | [`docs/increments.md`](docs/increments.md)   |
-| The record of the state: what was run, the reviews, CI, what a merge publishes and what holds the board back                                                                                                                                 | [`docs/state.md`](docs/state.md)             |
+| Part                                                                                                                                                                                                                                         | Document                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| The renderer beyond what every change needs (`packages/renderer`): the layout of its sources, what is left with the host, real editors as measured, the stylesheet and theme files, the published build                                      | [`docs/renderer.md`](docs/renderer.md)                           |
+| The files port (`packages/files`)                                                                                                                                                                                                            | [`docs/files.md`](docs/files.md)                                 |
+| The operations package (`packages/operations`): the engine and the reading, from designIQ                                                                                                                                                    | [`packages/operations/README.md`](packages/operations/README.md) |
+| The host package (`packages/host`)                                                                                                                                                                                                           | [`docs/host.md`](docs/host.md)                                   |
+| The suite's editors and the third-party notices of a build (`apps/editors`)                                                                                                                                                                  | [`docs/editors.md`](docs/editors.md)                             |
+| The web app and the example (`apps/webapp`, `example/`)                                                                                                                                                                                      | [`docs/webapp.md`](docs/webapp.md)                               |
+| The board inside the shell (`apps/ide-editor`), with the three deviations under the shell                                                                                                                                                    | [`docs/ide-editor.md`](docs/ide-editor.md)                       |
+| The VS Code extension (`apps/vscode`): its two halves, the webview test page, the smoke, what was taken for granted about VS Code and how it came out, for daily use as well, saving as measured, and how a walk is run in the Docker runner | [`docs/vscode.md`](docs/vscode.md)                               |
+| The e2e projects (`e2e`)                                                                                                                                                                                                                     | [`docs/e2e.md`](docs/e2e.md)                                     |
+| Boards with many models: the bench's numbers at 7, 60 and 200 models, where the time goes, and what they ask for (nothing of it built)                                                                                                       | [`docs/many-models.md`](docs/many-models.md)                     |
+| The four increments of the apps against their plans, their leads' decisions, and what each found and did not change                                                                                                                          | [`docs/increments.md`](docs/increments.md)                       |
+| The record of the state: what was run, the reviews, CI, what a merge publishes and what holds the board back                                                                                                                                 | [`docs/state.md`](docs/state.md)                                 |
 
 Write a part's facts into its document. This file gets the state, the counts and a pointer, and a
 new part gets a document and a row here. The documents are under `docs/` because Markdown there
@@ -92,7 +93,9 @@ came in as an eighth editor of model nodes: `@miragon/bpmn-modeler` from npm, th
 Miragon's BPMN extension for VS Code, under an adapter to the contract in `apps/editors/src/bpmn`
 that the contract's kit holds, its sheet held to its editors by `@scope` at build time
 ([`docs/editors.md`](docs/editors.md#the-suites-editors-appseditors)); the example shows no BPMN
-file yet. 88 unit files with 1687 tests, 29 browser files with 1004 tests, 37
+file yet. Beside the increments, `packages/operations` came from designIQ: the engine that edits a
+board's text with operations, and its reading, for a host without a canvas. 88 unit files with 1688
+tests, 29 browser files with 1004 tests, 37
 Playwright tests, and the smoke of the extension in a real VS Code, with steps for daily use. **The
 fourth increment was walked through in a real VS Code, in the suite's Docker runner on 1.146.0 and
 1.96.0 on Linux, and by no person yet**: of the sixteen things it takes for granted about VS Code
@@ -149,14 +152,16 @@ port, the host package, the suite's editors and the web app name as without a te
 
 ## Packages
 
-Two packages are public and go to npm with a release: `@miragon/board-schema-model` (tsup: ES
-module and CommonJS; tsc: the types) and `@miragon/board-renderer` (a Vite build in lib mode: one ES entry
+Three packages are public and go to npm with a release: `@miragon/board-schema-model` (tsup: ES
+module and CommonJS; tsc: the types), `@miragon/board-operations` (tsup: ES modules only; tsc: the
+types) and `@miragon/board-renderer` (a Vite build in lib mode: one ES entry
 with the lazy parts as chunks of their own, one sheet `board.css` with every `@import` inlined,
 declarations by `vite-plugin-dts`, and `THIRD_PARTY_NOTICES.md` for what the sheet carries). Their
 exports point to `dist`, and each has a README. `@miragon/board-files`, `@miragon/board-host` and
 every app stay `private` and export their TypeScript source. `npm run board build` builds the
-schema model, then the renderer, then runs the type check. Every check of the board reads the two
-public packages from their sources all the same, so nothing is built before lint, the tests or the
+schema model, then the operations package and the renderer, then runs the type check. Every check
+of the board reads the schema model and the renderer from their sources all the same, so nothing is
+built before lint, the tests or the
 apps: the `paths` of `tsconfig.base.json` for TypeScript, dependency-cruiser, the extension host's
 esbuild (which reads them) and the smoke's Vitest (`resolve.tsconfigPaths`), and
 `apps/editors/build/aliases.mjs`, which maps a `dist` export back to `src`, for Vitest, the web
@@ -167,6 +172,7 @@ that does not type-check fails the build.
 | Package                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | DOM |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | `@miragon/board-schema-model` | The file format and its strict reader (`format.ts`), the elements of a board (`types.ts`), their paint order as fractional indices (`order.ts`), what a canvas draws of a snapshot (`view.ts`), where the canvas puts what it adds (`placement.ts`: a new node's size, a new group's room, the sides of an arrow nobody drew), which the renderer imports                                                                                                                                                                                                                                                                                                                                                                                 | no  |
+| `@miragon/board-operations`   | The board edited with operations and read, for a host without a canvas: the engine (`boardEngine`), and the reading with the board's graph, overview, outline and findings, from designIQ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | no  |
 | `@miragon/board-renderer`     | The board as a live document on Yjs, its store and actions, the arm rules, the React Flow canvas, the contract factory `createCollaborativeModeler`, the stylesheet (`@miragon/board-renderer/assets/board.css`), and for the tests of a host `@miragon/board-renderer/testing` (`boardRuntimeOf`)                                                                                                                                                                                                                                                                                                                                                                                                                                        | yes |
 | `@miragon/board-files`        | The files of a repository as a board's page reads and writes them: the port `BoardFiles`, the protocol between a page and the host that keeps the files, its client (`createFilesClient`) and its server (`serveFiles`, which keeps every path a page sends inside the repository's root, out of its dot folders and on the files the host's rule lets a board reach), a memory backend, and `connectBackend` for a host whose files are in the page. The protocol is `PROTOCOL` 3: a page may ask the host to show a file it cannot read, is told why an edit was dropped, and is bounded in what it asks                                                                                                                                | no  |
 | `@miragon/board-host`         | What every host of a board shares: a modeler of `@miragon/modeler-api` as the editor of a model node (`EmbeddedModeler`), its binding to a text session (`bindTextSession`), the facade a host's `open()` returns at once (`openEditor`), a board host from the files of a repository and a registry of editors (`createFilesHost`, `modelsFrom`, `imagesFrom`), the registry's types, a card for a file no editor covers (`FileCard`), `followMoves` for the image nodes of a board whose files move, the sheet `@miragon/board-host/assets/embed.css`, and the sheet `@miragon/board-host/assets/under-shell.css` that makes one picture of the shell's chrome and the board's toolbar in every host that mounts the board in the shell | yes |
@@ -182,12 +188,25 @@ imports one.
 | `@miragon/board-webapp` (`apps/webapp`) | The board inside the shell's web column: a start screen, a board that is made new or opened from a file, the example repository `example/` held in memory, and the board as a download; a Vite app on port 5184 (strict)                                                                                                                                                                                                                                                                                                                                                |
 | `@miragon/board-e2e` (`e2e`)            | Playwright, with the projects `webapp` and `vscode-webview`, and the webview test page (`e2e/webview`, a Vite page on port 5194, strict)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-- **Boundaries.** `schema-model` and `files` are the DOM-free packages
+- **The operations package** ([README](packages/operations/README.md)) edits a board with
+  operations and reads it, for a host without a canvas such as an MCP server, on the kit
+  `@miragon/modeler-operations` and the schema model. Its engine, reading and copied tests came
+  from designIQ, so a line of them changes only for a reason of [the rule of this
+  port](#the-rule-of-this-port-moved-as-measured). `src/reading` stands below `src/engine`; the
+  entries `./reading` and `./findings` load neither the engine nor zod
+  (`operations-reading-entries-without-the-engine`). It takes the schema model alone of the board
+  (`operations-on-the-schema-model`), and no other workspace of the board imports it (S8). Which
+  path is a model, and which a board can show, it asks its host (`ModelFiles`), so it names no
+  other notation. Its type check is its own (`packages/operations/tsconfig.json`), and its Vitest
+  project `operations` runs in Node with the kit and the schema model from source; the kit's
+  checks run on the engine in `test/engine.conformance.test.ts`.
+- **Boundaries.** `schema-model`, `files` and `operations` are the DOM-free packages
   (`modelerSuite.domFreePackages`). `files` has no dependency, and its own `tsconfig.json` has no
   DOM lib: `npx tsc -p packages/files/tsconfig.json` is the check that it uses nothing of a browser
   (`Blob`, `btoa`, `atob` and `MessageChannel` come from the Node types and exist in a page as
-  well). Eight rules of the board's own in `.dependency-cruiser.cjs` add what the presets do not
-  stop. Two are the renderer's: `schema-model-no-canvas-libraries` (no React, React Flow or Yjs in
+  well). Ten rules of the board's own in `.dependency-cruiser.cjs` add what the presets do not
+  stop. Two are the operations package's, above. Two are the renderer's:
+  `schema-model-no-canvas-libraries` (no React, React Flow or Yjs in
   the schema model) and `document-half-no-canvas` (`store/`, `host/`, `arming/arm-rules.ts` and
   `arming/types.ts` import neither React nor React Flow, nor anything under `runtime/`, `flow/`,
   `gestures/`, `parts/`, `screen/`, `canvas/`, `nodes/`, `edges/`, `surface/`, `theme/` and
@@ -196,7 +215,8 @@ imports one.
   fails until it is. Four came with the first increment of the apps. `packages-no-other-modeler`:
   no file under `packages/` and no app but `apps/editors` imports another modeler, tests included,
   neither a package of one by its name nor a file of one by a relative path, which the cruiser
-  names `../<modeler>/...` from here; the contract and the shell are no modelers. The rule first
+  names `../<modeler>/...` from here; the contract, the shell and the operations kit are no
+  modelers. The rule first
   caught the name alone, and a relative import from `packages/host/src` into
   `../wardley-maps/packages/renderer/src` passed the cruise and the linter. `packages-no-apps`: no
   package imports an app workspace, by its path or by its name, or `apps/editors` would bring the
@@ -218,7 +238,7 @@ imports one.
   A host file that needs something the rule forbids changes the rule and its test, with the
   reason.
   `npm run board depcruise` cruises `packages` and `apps` and leaves out the build output of the
-  apps and of the two published packages (`^(apps|packages)/[^/]+/dist/`): the web app's build is
+  apps and of the published packages (`^(apps|packages)/[^/]+/dist/`): the web app's build is
   code-split and its chunks import each other in circles, 14 `no-circular` errors without the
   exclusion, and the packages' `dist` is no source either. No wider pattern: `(^|/)dist/` would
   also hide the contract's `dist` from `dom-free-contract-types-only`.
@@ -250,8 +270,9 @@ imports one.
   `scripts/check-build.mjs`; `apps/vscode` takes the
   suffix table in its host half, `SUITE_EDITORS`, the base and `zod-jitless` in its webview, and
   `webviewBundle` in its build; the test page `e2e/webview` takes the build helpers.
-- **Dependencies.** Exact pins, and ranged peers on the published renderer alone
-  (`.claude/rules/package-json-fixed-versions.md`): `yjs` `^13.6.0`, `react` and `react-dom`
+- **Dependencies.** Exact pins, and ranged peers on two published packages alone
+  (`.claude/rules/package-json-fixed-versions.md`): `zod` `^4.6.0` on the operations package, as on
+  the kit, and on the renderer `yjs` `^13.6.0`, `react` and `react-dom`
   `^19.0.0`, and `@xyflow/react` `~12.12.1`, narrow because the canvas reads React Flow's internal
   store as 12.12.1 has it, each mirrored by an exact `devDependency`. The renderer's dependencies
   are `@miragon/board-schema-model`, `@miragon/modeler-api`, `lucide-react`, `markdown-it` and
@@ -285,27 +306,31 @@ imports one.
   board's workspaces inside the peer ranges, as the Wardley Maps renderer's test does. The board's
   own apps bundle the renderer from source, where no range is read: `test/single-copy.sync.test.ts`
   reads the lockfile for one copy each.
-- **Release components.** Eight, in the Business Model Canvas pattern, one per workspace the
+- **Release components.** Nine: `board-operations`, which no app bundles, and in the Business Model
+  Canvas pattern eight, one per workspace the
   extension or the web app bundles: `board-schema-model`, `board-renderer`, `board-files`,
   `board-host`, `board-editors` (`apps/editors`), `board-ide-editor`, `board-vscode` and
-  `board-webapp`, each with `initial-version` 0.1.0 and at 0.0.0 in
+  `board-webapp`, each with `initial-version` 0.1.0. `board-operations`, not released yet, is at
+  0.0.0 in
   `.release-please-manifest.json` and in its `package.json`. `e2e` and the workspace root are no
-  components. The eight carry 28 `extra-files` entries: a component's version in the lockfile and
+  components. The nine carry 30 `extra-files` entries: a component's version in the lockfile and
   the lockfile's copy of every pin on it; the pins in the manifests are moved by release-please's
-  `node-workspace` plugin, since both ends are components. Under other components 23 entries name
-  a workspace of the board: the lockfile's copy of the three pins on the contract (the renderer's,
+  `node-workspace` plugin, since both ends are components. Under other components 26 entries name a
+  workspace of the board: the lockfile's copy of the operations package's pin on the kit; the
+  lockfile's copy of the three pins on the contract (the renderer's,
   the host package's and `apps/editors`') and of the three pins of `apps/ide-editor`, `apps/vscode` and
-  `apps/webapp` on the shell; both entries, manifest and lockfile, for the shell pin of `e2e`,
-  which is no component; and for the thirteen pins of `apps/editors` on the other modelers the
+  `apps/webapp` on the shell; both entries, manifest and lockfile, for the shell pins of `e2e` and
+  of the workspace root, which are no components; and for the thirteen pins of `apps/editors` on
+  the other modelers the
   lockfile's copy of each, with the manifest's as well for the two on Team Topologies, whose
   packages are no components of their own. `test/release-config.test.ts` names every missing or
   stale one: a further pin on a workspace package is a manifest line, an `npm install` and the
-  entry that test then asks for. No workspace but the extension has a `CHANGELOG.md`:
+  entry that test then asks for. Every component but `board-operations` has a `CHANGELOG.md`:
   release-please writes each with the component's first release. Remove `initial-version` once
   the components have been released. The board was in `HELD_BACK` of
   `.github/scripts/release-plan.mjs` through its first release: 0.1.0 tagged the eight and
-  published nothing of them. Since it left that list a release publishes the extension, and the
-  two public packages to npm with the next release of their components: the first publish of a
+  published nothing of them. Since it left that list a release publishes the extension, and each
+  public package to npm with a release of its component: the first publish of a
   new npm name is bootstrapped by hand
   ([the suite's guide](../../docs/ci-and-releases.md#the-first-release-of-a-new-npm-package)).
   `test/release-config.test.ts` fails for a component at 0.0.0 that names no `initial-version`.
@@ -539,15 +564,19 @@ a person leaves an armed model.
 [`packages/renderer/test/README.md`](packages/renderer/test/README.md) says what each test file
 holds, how the arming traces are recorded anew, how the conformance harness is built, and what a
 browser test of the board has to know (synthetic input, the lazy parts, the module-level state,
-the window). Read it before you write a test. Here are the two projects and the rules.
+the window). Read it before you write a test. Here are the projects and the rules.
 
-- `npm run board test` (project `unit`, Node) runs `packages/*/test/**/*.test.ts` and
-  `apps/*/test/**/*.test.ts` without the `test/browser` folders: 88 files, 1687 tests. The module
+- `npm run board test` runs two projects in Node. `operations` is the operations package's five
+  files, 49 tests: the engine's and the reading's from designIQ, the kit's checks on the engine
+  with one on the fields it does not know, and two on the fixtures and the zod range. It has a
+  config of its own (`packages/operations/vitest.config.ts`), which loads nothing of the apps.
+  `unit` runs `packages/*/test/**/*.test.ts` and `apps/*/test/**/*.test.ts` without the operations
+  package and the `test/browser` folders: 88 files, 1688 tests. The module
   `vscode`, which exists only inside the editor, resolves there to
   `apps/vscode/test/__mocks__/vscode.ts`: the module a test imports by its path for the control
   surface `vscodeMock`, so a registration of the host and a test's question share one state. The
   sources stay typed against `@types/vscode`.
-  - The schema model and the renderer (23 files, 330 tests): the format, the order keys, the view
+  - The schema model and the renderer (23 files, 331 tests): the format, the order keys, the view
     and the placement (`packages/schema-model/test/`); the store, the actions and the placement
     they take from the schema model (`placement`: a new group's room),
     the arm rules, the board file at rest, under a Git merge and under two peers on one live
@@ -573,7 +602,7 @@ the window). Read it before you write a test. Here are the two projects and the 
     `board`, `toolbar`, `model-node`, `image-node`, `text-node`, `group-node`, `arrow-edge`, `images`, `overlay-surface`, `defaults`).
   - The files of `packages/host`, `apps/editors`, `apps/ide-editor` and `apps/webapp` are listed
     in the documents of those parts, each under "Tests of this part".
-- Both projects take the other modelers from their sources through
+- `unit` and `browser` take the other modelers from their sources through
   `apps/editors/build/aliases.mjs`, so no other modeler is built first, and the browser project
   pre-bundles what `apps/editors/build/prebundle.mjs` reads from those sources.
   `vitest.config.ts` exports the browser project as `browserProject`.
@@ -711,11 +740,13 @@ What it looks like:
 
 ## Commands
 
-- `npm run board lint` (Oxlint and the type check) · `typecheck` · `build` (the schema model's
-  and the renderer's `dist`, then the same type check) · `test` · `depcruise` · `format` ·
-  `format:check`. `npm pack --dry-run -w modelers/board/packages/<schema-model|renderer>` after a
+- `npm run board lint` (Oxlint and the type check) · `typecheck` · `build` (the `dist` of the
+  schema model, the operations package and the renderer, then the same type check) · `test` ·
+  `depcruise` · `format` · `format:check`.
+  `npm pack --dry-run -w modelers/board/packages/<schema-model|operations|renderer>` after a
   build shows what a release publishes. The type check is a chain: the board's strict
   project (`tsconfig.json`: the packages, the web app's sources and tests, the test support),
+  `packages/operations` on the flags its files were measured with,
   `apps/webapp/tsconfig.config.json` (the Vite config), `apps/editors` under its own weaker flags,
   `apps/ide-editor`, `apps/vscode` (with the types of `vscode` 1.96.0) and `e2e` (its specs, the
   webview test page and that page's Vite config).

@@ -9,6 +9,11 @@ import { describe, expect, it } from "vitest";
  * skips `peerDependencies`. So install, build and tests stay green when a peer range rejects the
  * version the suite pins, and only a host that pins that version, as the board's apps do, hits
  * ERESOLVE on the published package (the Wardley Maps renderer's test, after #151).
+ *
+ * The board's operations package takes `zod` as a peer, as every modeler's does, so that a host's
+ * schemas and the engine's are one zod's. The list below knows it before it is in the tree: this
+ * file lies in the renderer's release component, and a `feat` that touches it would release the
+ * renderer.
  */
 
 interface Manifest {
@@ -78,10 +83,14 @@ const hostsOfPeers = workspaces.filter((manifest) =>
 );
 
 describe("peer dependency ranges", () => {
-  it("are the renderer's four shared libraries, and nobody else's", () => {
-    expect(
+  it("are the renderer's four shared libraries and the operations package's zod, and nobody else's", () => {
+    const peers = Object.fromEntries(
       packagesWithPeers.map((manifest) => [manifest.name, Object.keys(manifest.peerDependencies!)]),
-    ).toEqual([["@miragon/board-renderer", ["@xyflow/react", "react", "react-dom", "yjs"]]]);
+    );
+    expect({ "@miragon/board-operations": ["zod"], ...peers }).toEqual({
+      "@miragon/board-operations": ["zod"],
+      "@miragon/board-renderer": ["@xyflow/react", "react", "react-dom", "yjs"],
+    });
   });
 
   it("reach every workspace that depends on the renderer", () => {

@@ -53,8 +53,9 @@ export const browserProject = defineProject({
   },
 });
 
-// Two projects so the default `npm test` stays fast and node-only, while the canvas runs in real
-// Chromium via `npm run test:browser`: React Flow measures its nodes, which jsdom cannot.
+// `npm test` runs two projects in Node: `unit`, and `operations`, the operations package without
+// the aliases of the apps. The canvas runs in real Chromium via `npm run test:browser`: React Flow
+// measures its nodes, which jsdom cannot.
 export default defineConfig({
   test: {
     projects: [
@@ -64,9 +65,15 @@ export default defineConfig({
           name: "unit",
           environment: "node",
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
-          exclude: ["packages/*/test/browser/**", "apps/*/test/browser/**", "**/node_modules/**"],
+          exclude: [
+            "packages/*/test/browser/**",
+            "packages/operations/**",
+            "apps/*/test/browser/**",
+            "**/node_modules/**",
+          ],
         },
       },
+      "packages/operations/vitest.config.ts",
       browserProject,
     ],
   },

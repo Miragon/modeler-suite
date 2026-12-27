@@ -112,16 +112,16 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **DOM boundary (P1), per modeler.** These packages must never import `diagram-js` or DOM libraries
   (`tiny-svg`, `min-dom`) and never use `window` / `document`:
 
-  | Modeler               | DOM-free packages                   |
-  | --------------------- | ----------------------------------- |
-  | Wardley Maps          | `schema-model`, `dsl`               |
-  | Event Storming        | `schema-model`, `dsl`               |
-  | Team Topologies       | `schema-model`                      |
-  | Context Maps          | `schema-model`, `cml`, `operations` |
-  | Value Chain           | `schema-model`                      |
-  | C4 model              | `schema-model`, `dsl`, `layout`     |
-  | Business Model Canvas | `schema-model`, `dsl`               |
-  | Modeler Board         | `schema-model`, `files`             |
+  | Modeler               | DOM-free packages                     |
+  | --------------------- | ------------------------------------- |
+  | Wardley Maps          | `schema-model`, `dsl`                 |
+  | Event Storming        | `schema-model`, `dsl`                 |
+  | Team Topologies       | `schema-model`                        |
+  | Context Maps          | `schema-model`, `cml`, `operations`   |
+  | Value Chain           | `schema-model`                        |
+  | C4 model              | `schema-model`, `dsl`, `layout`       |
+  | Business Model Canvas | `schema-model`, `dsl`                 |
+  | Modeler Board         | `schema-model`, `files`, `operations` |
 
   Oxlint (`no-restricted-imports` / `no-restricted-globals`) and dependency-cruiser enforce it, so a
   violation fails `npm run <modeler> lint` and `npm run <modeler> depcruise`. Both configs come from
@@ -175,8 +175,9 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   ([its README](packages/operations/README.md#moved-as-measured)).
   The operations packages' tests also run on Windows (CI job `operations-windows`).
 - **Operations packages.** A modeler's `packages/operations` is its notation's engine and reading
-  for a host without a canvas, on the kit and the modeler's schema model; Context Maps has the first,
-  `@miragon/context-maps-operations`. It is DOM-free, ESM only and copied from designIQ as the kit
+  for a host without a canvas, on the kit and the modeler's schema model: Context Maps'
+  `@miragon/context-maps-operations` and the board's `@miragon/board-operations`. It is DOM-free,
+  ESM only and copied from designIQ as the kit
   was, under the same rule. Its `src` imports no Node builtin and never the kit's `./conformance`,
   nothing in it imports designIQ, and no other workspace of the modeler imports it (S8, in the
   modeler preset, probed by `test/operations-boundaries.test.ts`). Its tests run the kit's checks on
@@ -208,7 +209,8 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   board renderers do. Details per modeler in its `.claude/rules/package-json-fixed-versions.md`.
   Business Model Canvas has no ranged peers: every one of its workspaces is `private` and publishes
   nothing to npm, so no host dedupes its packages, and its apps bundle them from source with exact
-  `dependencies` only. Of the board, the schema model and the renderer are public; its files and
+  `dependencies` only. Of the board, the schema model, the operations package and the renderer are
+  public; its files and
   host packages and its apps stay `private`.
 - The toolchain (TypeScript, Vitest, tsup, Vite, Oxlint, Prettier, Playwright, …) is pinned once in
   the root `package.json`; a workspace declares only what it alone needs. Keep `@playwright/test` in the `e2e` workspaces and `playwright-core` in
