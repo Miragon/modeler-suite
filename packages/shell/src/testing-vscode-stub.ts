@@ -20,6 +20,7 @@ export type {
   StubTextEdit,
   StubWebviewPanel,
   VsCodeHostStub,
+  VsCodeHostStubOptions,
 } from "./testing/vscode-host-stub.js";
 export {
   VsCodeWebviewTestPage,
@@ -28,3 +29,9 @@ export {
 export type { PublishedEditor, TestDocuments } from "./testing/test-page.js";
 export type { ColorThemeKind } from "./testing/vscode-theme-kind.js";
 export { VsCodeThemeKind } from "./testing/vscode-theme-kind.js";
+export { createDesignIqStub } from "./testing/design-iq-stub.js";
+export type {
+  DesignIqStub,
+  DesignIqStubHandle,
+  DesignIqStubOptions,
+} from "./testing/design-iq-stub.js";

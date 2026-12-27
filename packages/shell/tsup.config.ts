@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from "node:fs/promises";
 import { defineConfig } from "tsup";
 
 export default defineConfig([
@@ -33,6 +34,14 @@ export default defineConfig([
       "!testing-vscode-stub-script.global.js*",
       "!testing-orca-stub-script.global.js*",
     ],
+    // tsc emits no declaration for a .d.ts of the sources, which the extension's declarations name
+    onSuccess: async () => {
+      await mkdir("dist/vscode/design-iq", { recursive: true });
+      await copyFile(
+        "src/vscode/design-iq/design-iq-api.d.ts",
+        "dist/vscode/design-iq/design-iq-api.d.ts",
+      );
+    },
   },
   {
     entry: { shell: "src/shell.css" },

@@ -193,6 +193,18 @@ means: `resourceOf(argument)` is the URI an editor title button or the explorer 
 has not resolved yet. In the webview, `new ExportedBlob(png).base64()` turns a picture into the
 Base64 of the `export` message, for a webview that posts it without `vsCodeEditorHost`.
 
+Live presence (after 0.19.0): with `presence: {}` in its options (the board passes
+`{ cursors: true }`), an editor on a document designIQ holds a live room of shows the other
+clients' selections, with their names and colours, an agent dashed, and shares its own selection
+there. The extension looks up designIQ's API (`miragon-gmbh.design-iq`) by the recipe of its
+vendored `design-iq-api.d.ts`: it activates designIQ only for a `designiq:` document and treats
+every miss as no presence. The editor shares while its panel is visible and withdraws when it is
+hidden or closed, never on a loss of focus. In the page `vsCodeEditorHost()` hands the room to
+`mountIdeEditor`, which publishes the contract's `elements.selection()` and draws the peers on an
+HTML layer beside the canvas's SVG, so no export takes them along. Nothing of it touches the
+document or its history. The modeler adds no setting: sharing is designIQ's
+(`designiq.presence.shareSelection`). The details are in [API.md][api].
+
 Bundle the fonts as files next to the webview bundle, not as data URLs: with esbuild
 `loader: { ".woff2": "file", ".woff": "file" }` and `assetNames: "fonts/[name]-[hash]"` the browser
 fetches only the subsets a page's `unicode-range` needs (Geist Mono alone brings six; inlined they

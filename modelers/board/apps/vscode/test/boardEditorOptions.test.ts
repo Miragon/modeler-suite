@@ -52,6 +52,10 @@ describe("the board editor's options", () => {
     expect(BOARD_VIEW_TYPE).toBe("board.boardEditor");
   });
 
+  test("ask designIQ for the board room's peers with their pointers, as the board draws both", () => {
+    expect(boardEditorOptions(() => undefined).presence).toEqual({ cursors: true });
+  });
+
   test("take the models from the suite's suffix table, and a board's pictures", () => {
     expect(MODEL_SUFFIXES).toEqual([
       ".wmap",
@@ -226,5 +230,43 @@ describe("the board editor's options", () => {
     receive({ type: "board.text.settle", requestId: 2 });
     await settled();
     expect(backend.textOf("models/tea.owm")).toBe("title Mine\n");
+  });
+});
+
+describe("the board room on designIQ's file system", () => {
+  const BOARD_URI = "designiq:///boards/team.board";
+  const ADA = {
+    clientId: 3,
+    user: { name: "Ada", color: "#29408b", colorSlot: 2, kind: "human" as const },
+    canvas: { cursor: { x: 120, y: 90 }, selection: ["n_note"] },
+  };
+
+  test("takes one handle with the peers' pointers, posts them to the page and publishes the page's canvas", async () => {
+    const { stub } = await opened(() => undefined);
+    const document = stub.openTextDocument("/boards/team.board", "", { scheme: "designiq" });
+    const panel = await stub.openCustomEditor(BOARD_VIEW_TYPE, document);
+    await expect.poll(() => stub.designIq?.handles.length).toBe(1);
+    const [handle] = stub.designIq?.handles ?? [];
+    expect(handle?.uri).toBe(BOARD_URI);
+    expect(handle?.subscriptions).toEqual([{ cursors: true }]);
+
+    stub.designIq?.setPeers(BOARD_URI, [ADA]);
+    expect(panel.posted).toContainEqual({ type: "presence.peers", peers: [ADA] });
+    await panel.receive({
+      type: "presence.publish",
+      canvas: { cursor: { x: 1, y: 2 }, selection: ["n_note"] },
+    });
+    expect(handle?.published.at(-1)).toEqual({ cursor: { x: 1, y: 2 }, selection: ["n_note"] });
+
+    panel.dispose();
+    expect(handle?.disposed).toBe(true);
+  });
+
+  test("does not wake designIQ for a board of the repository", async () => {
+    const { stub, open } = await opened(() => undefined);
+    const { panel } = await open("/repo/boards/a.board");
+    await settled();
+    expect(stub.designIq?.activations).toBe(0);
+    expect(panel.posted).not.toContainEqual(expect.objectContaining({ type: "presence.peers" }));
   });
 });

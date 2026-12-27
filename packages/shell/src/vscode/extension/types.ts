@@ -108,6 +108,13 @@ export interface CustomEditorRegistrationOptions {
   readonly supportsMultipleEditorsPerDocument?: boolean | undefined;
 }
 
+/** `vscode.Extension` as far as the presence bridge reads another extension. */
+export interface ExtensionLike {
+  readonly isActive: boolean;
+  readonly exports: unknown;
+  activate(): PromiseLike<unknown>;
+}
+
 /**
  * The parts of the `vscode` namespace `registerModelerEditor` uses: `VsCodeLike` for the theme
  * bridge plus the custom editor, the document's edits and change events, the notifications, the
@@ -140,6 +147,9 @@ export interface VsCodeEditorLike extends VsCodeLike {
     endCharacter: number,
   ) => RangeLike;
   readonly WorkspaceEdit: new () => WorkspaceEditLike;
+  /** designIQ's presence API is looked up here; without it an editor shows no peers. */
+  readonly extensions?:
+    { getExtension(extensionId: string): ExtensionLike | undefined } | undefined;
 }
 
 // ---- The file commands (0.9) ----

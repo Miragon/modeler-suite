@@ -31,5 +31,6 @@ export const MAP_EDITOR_OPTIONS = Object.freeze({
   viewType: MAP_VIEW_TYPE,
   title: WEBVIEW_TITLE,
   themes: contextMapsNotation.themes,
+  presence: {},
   insertExample: exampleInsertedInto,
 }) satisfies ModelerEditorOptions;

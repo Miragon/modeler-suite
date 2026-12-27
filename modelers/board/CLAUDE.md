@@ -86,14 +86,16 @@ publishing anything of the board. No increment changed a file of `packages/rende
 `packages/schema-model/src` until the npm packages, which added the end signal `board.unmounted`;
 the canvas's placement (the size of a new node, the room of a new group, the sides of an arrow
 nobody drew) moved later from the renderer into `packages/schema-model/src/placement.ts`, for a host
-that places without a canvas, its values and behaviour as they were. After the four increments BPMN
+that places without a canvas, its values and behaviour as they were. designIQ's presence in VS
+Code (#761) added one fix the owner decided on to the presence layer: a peer without a pointer
+is named at its first outlined node. After the four increments BPMN
 came in as an eighth editor of model nodes: `@miragon/bpmn-modeler` from npm, the modeler of
 Miragon's BPMN extension for VS Code, under an adapter to the contract in `apps/editors/src/bpmn`
 that the contract's kit holds, its sheet held to its editors by `@scope` at build time
 ([`docs/editors.md`](docs/editors.md#the-suites-editors-appseditors)); the example shows no BPMN
 file yet. Beside the increments, `packages/operations` came from designIQ: the engine that edits a
-board's text with operations, and its reading, for a host without a canvas. 83 unit files with 1676
-tests, 28 browser files with 1002 tests, 37
+board's text with operations, and its reading, for a host without a canvas. 88 unit files with 1688
+tests, 29 browser files with 1004 tests, 37
 Playwright tests, and the smoke of the extension in a real VS Code, with steps for daily use. **The
 fourth increment was walked through in a real VS Code, in the suite's Docker runner on 1.146.0 and
 1.96.0 on Linux, and by no person yet**: of the sixteen things it takes for granted about VS Code
@@ -103,9 +105,9 @@ A review walked it again, and a closing round changed what it found, around an e
 a rename, what the setting saves, the kept view and what waits for a host
 ([`docs/vscode.md`](docs/vscode.md#the-review-of-the-fourth-increment-in-a-real-vs-code)).
 
-Read the browser count by what it stands on. 668 tests are the renderer's: 297 run the arm rules on
+Read the browser count by what it stands on. 669 tests are the renderer's: 297 run the arm rules on
 a bench of fakes (73 scripts, each run once and read by four tests, plus five), 82 hold static
-markup under the sheet, 7 a bare React Flow, 73 are the contract's kit, 208 are in the eleven files
+markup under the sheet, 7 a bare React Flow, 73 are the contract's kit, 209 are in the eleven files
 that mount a board, and one holds a filter of the test support. Every editor in them is the
 recording stand-in of `createTestHost` and every input is synthetic, which ignores `inert`: none of
 them can fail when a preview takes real input or when the pointer math of an armed editor is off.
@@ -115,7 +117,7 @@ draws boxes, alone and on the real board), 107 of `apps/editors` (67 with the se
 and BPMN on a board, among them a renamed folder that moves all eight and Wardley Maps renamed
 while it is armed, 36 of the contract's kit on the BPMN adapter, 2 for the order of their sheets,
 2 for the watch the battery ends every test on), 40 of
-`apps/webapp` and 47 of `apps/ide-editor` (the board under the shell's real `mountShell`, in the
+`apps/webapp` and 48 of `apps/ide-editor` (the board under the shell's real `mountShell`, in the
 IDE column and in the web column).
 
 **The record is in [`docs/state.md`](docs/state.md):** what the review after the move changed,
@@ -476,7 +478,8 @@ A line of a moved file may change only for one of eight reasons:
    Oxlint.
 4. The host interface: what designIQ's hub gave, the board now asks of `host`.
 5. A fix the owner decided on, with a test that fails without it. The fixes of the review are
-   these.
+   these, and the label of a peer without a pointer at its first outlined node (#761,
+   `chrome.browser.test.tsx`).
 6. Placement policy that moves, verbatim, into `@miragon/board-schema-model`, so a host that adds
    nodes or arrows without a canvas places them as the canvas does: the moved file imports it from
    there, and nothing else of the file changes. The owner decided on it for `NEW_NODE`,
@@ -529,7 +532,8 @@ TSX, the stylesheet and the tests are written against these names; they are desi
   `.board-notice[data-kind]`, `.board-drop-hint`.
 - `.board-text[data-color][data-editing]`, `textarea.board-text__editor`,
   `.board-image[data-missing]`, `.board-group[data-receiving]`, `.board-derived-label[data-rel]`,
-  `.board-presence__cursor`, `.board-presence__outline`.
+  `.board-presence__cursor`, `.board-presence__outline`, and since #761 `.board-presence__label`
+  (the name chip of a peer without a pointer, at its first outlined node).
 - `.board-slot` (a part that loads), `.board-slot--error` (a part that failed).
 - `--board-zoom` on the two edge layers; `.nokey` on whatever keeps its keys from the board.
 - Gone with the move: `data-mount`, `data-notation`, `.board-node__strategy`, and the rules of
@@ -567,7 +571,7 @@ the window). Read it before you write a test. Here are the projects and the rule
   with one on the fields it does not know, and two on the fixtures and the zod range. It has a
   config of its own (`packages/operations/vitest.config.ts`), which loads nothing of the apps.
   `unit` runs `packages/*/test/**/*.test.ts` and `apps/*/test/**/*.test.ts` without the operations
-  package and the `test/browser` folders: 88 files, 1685 tests. The module
+  package and the `test/browser` folders: 88 files, 1688 tests. The module
   `vscode`, which exists only inside the editor, resolves there to
   `apps/vscode/test/__mocks__/vscode.ts`: the module a test imports by its path for the control
   surface `vscodeMock`, so a registration of the host and a test's question share one state. The
@@ -589,10 +593,10 @@ the window). Read it before you write a test. Here are the projects and the rule
     "Tests of this part" ([The parts and their documents](#the-parts-and-their-documents)).
 - `npm run board test:browser` (project `browser`, Chromium, a window of 1280 x 800) runs
   `packages/renderer/test/browser`, `packages/host/test/browser` and `apps/*/test/browser`, each
-  `**/*.test.{ts,tsx}`, and the test of `commands.realInput` beside it in `test-support`: 29 files, 1002 tests. React Flow measures its nodes, so nothing of the
+  `**/*.test.{ts,tsx}`, and the test of `commands.realInput` beside it in `test-support`: 29 files, 1004 tests. React Flow measures its nodes, so nothing of the
   canvas runs in jsdom or Node, and no diagram-js renderer mounts there either (Business Model
   Canvas's import throws `activeLayer.getBBox is not a function` under jsdom).
-  - The renderer's sixteen files (668 tests): the arm rules on a bench of fakes (`board-arming`), the
+  - The renderer's sixteen files (669 tests): the arm rules on a bench of fakes (`board-arming`), the
     sheet on static markup (`index`), React Flow's store (`react-flow-internals.sync`), the
     contract's kit (`conformance`), and boards mounted through the entry (`collaborative`, `canvas-keys`,
     `board`, `toolbar`, `model-node`, `image-node`, `text-node`, `group-node`, `arrow-edge`, `images`, `overlay-surface`, `defaults`).
@@ -1009,7 +1013,7 @@ wants its own decision and its own test.
   that calls every path in use stops the page. An image whose bytes are on their way shows the
   missing-file figure until `onChange`.
 - **Presence.** `PresenceFormat`'s `label()` cuts a name at 24 UTF-16 units and can split a surrogate
-  pair. A peer's cursor and outline disappear under a node this person selected: React Flow
+  pair. A peer's cursor, outline and label disappear under a node this person selected: React Flow
   raises the selected wrapper to `z-index: 1000`, and `.board-presence` stays at 5.
 - **The ground of a failed editor.** `.board-engine--failed` sets the destructive tint, but
   `.board-engine.board-engine` sets the canvas ground at a higher weight, so a failed editor

@@ -4,7 +4,10 @@ import * as extension from "./extension/index.js";
 import { ShellAppearance, type Appearance } from "../core/index.js";
 import {
   APPEARANCE_MESSAGE_TYPE,
+  PRESENCE_PEERS_MESSAGE_TYPE,
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
   isAppearanceMessage,
+  isTypedMessage,
   type AppearanceMessage,
 } from "./protocol.js";
 import * as webview from "./webview/index.js";
@@ -67,5 +70,30 @@ describe("shared protocol", () => {
   it("is the same in the extension and the webview entry", () => {
     expect(extension.APPEARANCE_MESSAGE_TYPE).toBe(webview.APPEARANCE_MESSAGE_TYPE);
     expect(extension.isAppearanceMessage).toBe(webview.isAppearanceMessage);
+    expect(extension.PRESENCE_PEERS_MESSAGE_TYPE).toBe(webview.PRESENCE_PEERS_MESSAGE_TYPE);
+    expect(extension.PRESENCE_PUBLISH_MESSAGE_TYPE).toBe(webview.PRESENCE_PUBLISH_MESSAGE_TYPE);
+  });
+});
+
+describe("presence messages", () => {
+  it("have names of their own, apart from the document's messages", () => {
+    expect(PRESENCE_PEERS_MESSAGE_TYPE).toBe("presence.peers");
+    expect(PRESENCE_PUBLISH_MESSAGE_TYPE).toBe("presence.publish");
+    const documentTypes = ["ready", "init", "update", "edit", "problems", "command"];
+    expect(documentTypes).not.toContain(PRESENCE_PEERS_MESSAGE_TYPE);
+    expect(documentTypes).not.toContain(PRESENCE_PUBLISH_MESSAGE_TYPE);
+  });
+
+  it("survive JSON as typed messages, a withdrawal included", () => {
+    const messages = [
+      { type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [] },
+      { type: PRESENCE_PUBLISH_MESSAGE_TYPE, canvas: { selection: ["a"], cursor: { x: 1, y: 2 } } },
+      { type: PRESENCE_PUBLISH_MESSAGE_TYPE, canvas: null },
+    ];
+    for (const message of messages) {
+      const sent: unknown = JSON.parse(JSON.stringify(message));
+      expect(sent).toEqual(message);
+      expect(isTypedMessage(sent)).toBe(true);
+    }
   });
 });

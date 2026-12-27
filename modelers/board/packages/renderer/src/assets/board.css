@@ -1175,6 +1175,17 @@
   font: 600 10px/16px var(--board-font-sans);
   white-space: nowrap;
 }
+/* a peer without a pointer is named at its first outlined node, the chip 4 px above the outline */
+.board-presence__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.board-presence__label > .board-presence__name {
+  top: -20px;
+  left: 0;
+}
 
 /* Motion is a courtesy (CI §7): under the OS setting nothing of the board's own moves, whatever a
    rule above says. Scoped as the base is (board-base.css): what a host mounts below .board-engine

@@ -64,7 +64,8 @@ The text editor's document plumbing is the shell's too:
 `registerModelerEditor` of `@miragon/modeler-shell/vscode/extension` (sync, echo suppression,
 minimal line edits, undo through the document, "Insert example", the problems pill), handing it
 `withExampleInserted`, the Problems view's diagnostics (the shell's `NotationDiagnostics` on the
-descriptor's findings, errors and warnings with their codes), the export
+descriptor's findings, errors and warnings with their codes), the export,
+`presence: {}` (designIQ's live presence, the shell's API.md)
 and the save participant that has the webview commit a field still being typed in (`flush`, then
 the edits it queued) before VS Code saves. The webview's half is `connectDocumentSync`, which the
 `.tt.png` editor ([`TtPngEditorProvider.ts`](apps/vscode/src/TtPngEditorProvider.ts), a binary

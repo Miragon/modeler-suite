@@ -335,8 +335,8 @@ example", the problems pill, Show in Problems view), handing it the descriptor's
 `withExampleInserted`, the `BoardDiagnostics` of [`diagnostics.ts`](apps/vscode/src/diagnostics.ts)
 (the shell's `NotationDiagnostics` on `eventStormingNotation`: the parser's findings as warnings
 with their codes, so the pill counts no errors; a board's entry lives only while its board editor
-is open)
-and the export; the webview's half is `connectDocumentSync` inside `vsCodeEditorHost`, whose
+is open), the export
+and `presence: {}` (designIQ's live presence, the shell's API.md); the webview's half is `connectDocumentSync` inside `vsCodeEditorHost`, whose
 `exportText` is the contract's `exportText()`. An edit VS Code refuses (a read-only file) brings the document's text back to the
 canvas. The options that need no `vscode` live in
 [`boardEditorOptions.ts`](apps/vscode/src/boardEditorOptions.ts), which the e2e page also

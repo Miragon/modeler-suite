@@ -481,6 +481,63 @@ describe("the presence layer", () => {
     expect(board.element.querySelectorAll(".board-presence__outline")).toHaveLength(0);
   });
 
+  it("names a peer without a cursor just above its first outlined node, at the same size on screen", async () => {
+    const LINUS: BoardPeer = {
+      clientId: 11,
+      user: { name: "Linus", color: "#7a33e5" },
+      // the arrow has no box, so the first outlined node is the note in the group
+      canvas: { cursor: null, selection: ["e_note_to_note", "n_note_a", "n_note_b"] },
+    };
+    const AGENT: BoardPeer = {
+      clientId: 12,
+      user: { name: "Reviewer", color: "#e5338a", kind: "agent" },
+      canvas: { cursor: null, selection: ["n_note_b"] },
+    };
+    const ONLY_AN_ARROW: BoardPeer = {
+      clientId: 13,
+      user: { name: "Barbara", color: "#33a3e5" },
+      canvas: { cursor: null, selection: ["e_note_to_note", "n_gone"] },
+    };
+    const labels = (board: MountedBoard): Array<Record<string, string | null | undefined>> =>
+      [...board.element.querySelectorAll<HTMLElement>(".board-presence__label")].map((label) => {
+        const name = label.querySelector<HTMLElement>(".board-presence__name");
+        return {
+          peer: label.closest<HTMLElement>("[data-peer]")?.dataset.peer,
+          name: name?.textContent,
+          chip: name?.style.backgroundColor,
+        };
+      });
+    const host = createTestHost();
+    const board = await mount(BOARD_A, { host });
+    host.setPeers([ADA, LINUS, AGENT, ONLY_AN_ARROW, AWAY]);
+
+    await expect
+      .poll(() => labels(board), LOADED)
+      .toEqual([
+        { peer: "11", name: "Linus", chip: asInlineColour("#7a33e5") },
+        { peer: "12", name: "Reviewer", chip: asInlineColour("#e5338a") },
+      ]);
+    // the fit is no 100 %, so a chip of 16 px on screen means it was scaled back
+    expect((board.modeler.getViewState() as { zoom: number }).zoom).not.toBe(1);
+    const outline = within<HTMLElement>(
+      board,
+      '[data-peer="11"] .board-presence__outline',
+    ).getBoundingClientRect();
+    const chip = within<HTMLElement>(
+      board,
+      '[data-peer="11"] .board-presence__label .board-presence__name',
+    ).getBoundingClientRect();
+    expect(chip.height).toBeCloseTo(16, 0);
+    // flush with the outline's outer edge (offset 3 px and 1.5 px wide off the box), 4 px above it
+    expect(chip.left).toBeCloseTo(outline.left - 4.5, 0);
+    expect(chip.bottom).toBeCloseTo(outline.top - 4.5 - 4, 0);
+
+    // a pointer names the peer at the cursor instead
+    host.setPeers([{ ...LINUS, canvas: { cursor: { x: 10, y: 20 }, selection: ["n_note_a"] } }]);
+    await expect.poll(() => labels(board)).toEqual([]);
+    expect(cursors(board).map(({ peer, name }) => [peer, name])).toEqual([["11", "Linus"]]);
+  });
+
   it("draws nothing where the host has no presence", async () => {
     // once with presence, so that the lazily loaded layer is there and its absence means something
     const withPresence = await mount(BOARD_A, { host: createTestHost() });

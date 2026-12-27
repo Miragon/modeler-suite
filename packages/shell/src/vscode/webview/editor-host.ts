@@ -1,9 +1,10 @@
 import type { IdeEditorHost, IdeExportFile } from "../../ide/index.js";
 import type { DocumentWebviewMessage, TypedMessage } from "../protocol.js";
 import { ExportedBlob } from "./exported-blob.js";
+import { connectVsCodePresence } from "./vscode-presence.js";
+import { ShellStateStore, type WebviewStateApi } from "./state.js";
 import { connectDocumentSync, type DocumentSyncApi } from "./vscode-document-sync.js";
 import { mountVsCodeShell } from "./vscode-mount.js";
-import { ShellStateStore, type WebviewStateApi } from "./state.js";
 
 /** `acquireVsCodeApi()` as far as the editor host uses it. */
 export type VsCodeEditorApi = DocumentSyncApi & WebviewStateApi;
@@ -18,8 +19,9 @@ declare const acquireVsCodeApi: (() => VsCodeEditorApi) | undefined;
 /**
  * The VS Code webview as an `IdeEditorHost`: `mountVsCodeShell` with the problems pill,
  * `connectDocumentSync` with the Command Palette commands, the view and the legend in the webview
- * state, and the extension's save dialog for exports (`{ type: "export", format, data }`, a
- * picture in Base64). Acquires the VS Code API, so call it once.
+ * state, the extension's save dialog for exports (`{ type: "export", format, data }`, a
+ * picture in Base64), and the room's peers of `registerModelerEditor`'s `presence` as `presence`.
+ * Acquires the VS Code API, so call it once.
  */
 export function vsCodeEditorHost(
   options: VsCodeEditorHostOptions = {},
@@ -28,6 +30,7 @@ export function vsCodeEditorHost(
   const store = ShellStateStore.of(api);
   const stored = store.read();
   const post = (message: DocumentWebviewMessage | TypedMessage): void => api.postMessage(message);
+  const presence = connectVsCodePresence(api);
   const stateRecord = (): Record<string, unknown> => {
     const state = api.getState();
     return state !== null && typeof state === "object" && !Array.isArray(state)
@@ -37,6 +40,7 @@ export function vsCodeEditorHost(
   return {
     kind: "vscode",
     api,
+    presence,
     canvasOwnsHistory: false,
     state: {
       view: stored.view,
@@ -52,6 +56,8 @@ export function vsCodeEditorHost(
         problems: { onActivate: () => post({ type: "showProblems" }) },
       }),
     async connectDocument(shell, documentOptions) {
+      // before the sync posts `ready`, after which the extension posts the peers
+      presence.listen();
       const sync = connectDocumentSync({
         api,
         importText: documentOptions.importText,
@@ -67,7 +73,10 @@ export function vsCodeEditorHost(
         imported: sync.imported,
         readOnly: false,
         insertExample: sync.insertExample,
-        disconnect: sync.disconnect,
+        disconnect() {
+          sync.disconnect();
+          presence.disconnect();
+        },
       };
     },
     async saveExport(file: IdeExportFile) {
