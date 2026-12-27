@@ -17,6 +17,7 @@ const config = modelerDependencyCruiserConfig(__dirname, {
       { entryOnly: ["collaborative"] },
     ),
     layered("packages/host", ["binding", "embed", "facade", "host"]),
+    layered("packages/operations", ["reading", "engine"]),
   ],
   forbidden: [
     {
@@ -48,13 +49,14 @@ const config = modelerDependencyCruiserConfig(__dirname, {
       comment:
         "The board knows no editor. One workspace depends on the other modelers of the suite, " +
         "apps/editors: no package of the board and no other app imports one of their packages, " +
-        "by its name or by a relative path into its folder.",
+        "by its name or by a relative path into its folder. The kit of the operations packages " +
+        "is no modeler's: who may import it is operations-for-hosts-only's.",
       severity: "error",
       from: { path: "^(packages|apps)/", pathNot: "^apps/editors/" },
       // The second pattern is a sibling of modelers/board as the cruiser names it from here
       // (../wardley-maps/packages/...). What lies further up starts with ../../ and is not meant:
       // the root's node_modules and the shared packages.
-      to: { path: ["@miragon/(?!board-|modeler-api|modeler-shell)", "^\\.\\./[^./]"] },
+      to: { path: ["@miragon/(?!board-|modeler-(api|operations|shell))", "^\\.\\./[^./]"] },
     },
     {
       name: "packages-no-apps",
@@ -95,6 +97,35 @@ const config = modelerDependencyCruiserConfig(__dirname, {
           "@miragon/board-(renderer|host)",
           "^packages/(renderer|host)/",
         ],
+      },
+    },
+    {
+      name: "operations-on-the-schema-model",
+      comment:
+        "@miragon/board-operations takes the schema model alone of the board: it edits the text " +
+        "of a .board file, so the canvas, the files port and the host package are not its " +
+        "business.",
+      severity: "error",
+      from: { path: "^packages/operations/" },
+      to: {
+        path: [
+          "^packages/(?!(operations|schema-model)/)",
+          "(^|/node_modules/)@miragon/board-(?!schema-model(/|$))",
+        ],
+      },
+    },
+    {
+      name: "operations-reading-entries-without-the-engine",
+      comment:
+        "The entries ./reading and ./findings (src/reading.ts, src/findings.ts and src/reading/) " +
+        "load the kit and the schema model alone: a page that lists boards and a validator that " +
+        "checks them get neither the engine nor zod, through no other file of src either. " +
+        "Type-only imports are erased and pass.",
+      severity: "error",
+      from: { path: "^packages/operations/src/(findings\\.ts$|reading(\\.ts$|/))" },
+      to: {
+        path: ["(^|/node_modules/)zod(/|$)", "^packages/operations/src/(?!reading/)"],
+        dependencyTypesNot: ["type-only"],
       },
     },
     {
@@ -139,7 +170,7 @@ const config = modelerDependencyCruiserConfig(__dirname, {
 
 // The web app's build is code-split, one chunk per notation, and its chunks import each other in
 // circles: built output is no source, and neither are the extension's two bundles or the dist of
-// the two packages the board publishes. Only the board's own dist folders: a wider pattern would
+// the packages the board publishes. Only the board's own dist folders: a wider pattern would
 // also hide the contract's dist, which dom-free-contract-types-only resolves to.
 config.options.exclude = { path: "^(apps|packages)/[^/]+/dist/" };
 

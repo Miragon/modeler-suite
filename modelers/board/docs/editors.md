@@ -108,9 +108,10 @@ contract (`src/bpmn`).
 - **The build helpers (`build/`)**, for Vite, Vitest and esbuild. `aliases.mjs` reads the folders
   under `modelers/*/packages` and maps each package name to its `src/index.ts`, every exported
   subpath of a package before the package (39 entries over 27 packages), so that no other modeler is
-  built first. A `dist` export is mapped back to its source, the board's two public packages
+  built first. A `dist` export is mapped back to its source, the board's schema model and renderer
   (`@miragon/board-schema-model`, `@miragon/board-renderer` with its `board.css`) among them, so the
-  board's own `dist` is never read either. `prebundle.mjs` names every third-party module those
+  board's own `dist` is never read either. An operations package is left out: no app bundles one.
+  `prebundle.mjs` names every third-party module those
   sources and this workspace's own `src` load (84, the BPMN modeler among them), for
   `optimizeDeps.include`: a dependency Vite meets only when a notation loads
   would reload the page in the middle of a run or of an edit. `css-base.mjs` is under

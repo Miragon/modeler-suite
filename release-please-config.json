@@ -2213,7 +2213,23 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/board/packages/operations'].dependencies['@miragon/board-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/board/packages/renderer'].dependencies['@miragon/board-schema-model']"
+        }
+      ]
+    },
+    "modelers/board/packages/operations": {
+      "component": "board-operations",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/board/packages/operations'].version"
         }
       ]
     },
@@ -2432,6 +2448,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['packages/operations'].version"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/board/packages/operations'].dependencies['@miragon/modeler-operations']"
         },
         {
           "type": "json",
