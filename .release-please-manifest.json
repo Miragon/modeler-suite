@@ -45,7 +45,7 @@
   "modelers/business-model-canvas/apps/webapp": "0.3.0",
   "modelers/business-model-canvas/apps/orca": "0.2.0",
   "modelers/board/packages/schema-model": "0.4.0",
-  "modelers/board/packages/operations": "0.0.0",
+  "modelers/board/packages/operations": "0.1.0",
   "modelers/board/packages/renderer": "0.4.0",
   "modelers/board/packages/files": "0.2.0",
   "modelers/board/packages/host": "0.4.0",
