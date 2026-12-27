@@ -9,6 +9,7 @@ what is in it. A `.board` file is plain text, one JSON line per element.
 | Workspace                                               | What                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`@miragon/board-schema-model`](packages/schema-model/) | the file format and its strict reader, the elements of a board, their order and what a canvas draws of them, DOM-free                                                                                                                                                                                      |
+| [`@miragon/board-operations`](packages/operations/)     | the board edited with operations and read, for a host without a canvas such as an MCP server: an engine, its layout modes, the board's graph, outline and findings, DOM-free                                                                                                                               |
 | [`@miragon/board-renderer`](packages/renderer/)         | the board as a live document (element by element, on Yjs), the store a canvas reads and writes, what the board's features write into the document, the rules for editing a model on a board, and the canvas itself: React Flow under the contract of `@miragon/modeler-api` (`createCollaborativeModeler`) |
 | [`@miragon/board-files`](packages/files/)               | the files of a repository as a board's page reads and writes them: a port, the messages between a page and the host that keeps the files, a client, a server that keeps every path a page sends inside the repository's root and on the files a board shows, a backend in memory, DOM-free                 |
 | [`@miragon/board-host`](packages/host/)                 | what every host of a board shares: any modeler of `@miragon/modeler-api` as the editor of a model node, bound to its file, and a board host built from the files of a repository and a registry of editors                                                                                                 |
@@ -147,11 +148,12 @@ Still to come before this is a modeler like the others:
 
 The suite's root tests pass with this folder in the tree: until the extension is on a marketplace,
 `test/modeler-collection.test.ts` lists the board as pending its first publish, so the extension
-pack leaves it out. A release of the suite publishes the extension and two of the board's
-packages, [`@miragon/board-schema-model`](packages/schema-model/) and
+pack leaves it out. A release of the suite publishes the extension and three of the board's
+packages, [`@miragon/board-schema-model`](packages/schema-model/),
+[`@miragon/board-operations`](packages/operations/) and
 [`@miragon/board-renderer`](packages/renderer/), to npm; the other workspaces stay private, and
-the web app and the extension bundle the packages from source
-([CI and releases](../../docs/ci-and-releases.md)). Neither package is on npm yet.
+the web app and the extension bundle the packages from source, but for the operations package,
+which no app bundles ([CI and releases](../../docs/ci-and-releases.md)).
 
 [`CLAUDE.md`](CLAUDE.md) says what is in the tree and what must not change in passing, and names
 the document of each part under [`docs/`](docs/);

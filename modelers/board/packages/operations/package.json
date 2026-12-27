@@ -1,0 +1,71 @@
+{
+  "name": "@miragon/board-operations",
+  "version": "0.0.0",
+  "description": "Edit a board with operations and read what it holds: an engine that applies a list of operations or a layout mode to the text of a .board file, and a reading with the board's graph, summary, outline and findings.",
+  "keywords": [
+    "board",
+    "canvas",
+    "whiteboard",
+    "modeling",
+    "operations",
+    "engine",
+    "mcp",
+    "miragon"
+  ],
+  "license": "MIT",
+  "funding": "https://github.com/sponsors/Miragon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Miragon/modeler-suite.git",
+    "directory": "modelers/board/packages/operations"
+  },
+  "author": {
+    "name": "Miragon GmbH",
+    "url": "https://miragon.io/"
+  },
+  "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/board/packages/operations#readme",
+  "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./findings": {
+      "types": "./dist/findings.d.ts",
+      "default": "./dist/findings.js"
+    },
+    "./reading": {
+      "types": "./dist/reading.d.ts",
+      "default": "./dist/reading.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsup && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@miragon/board-schema-model": "0.4.0",
+    "@miragon/modeler-operations": "0.2.0"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "zod": "4.6.7"
+  }
+}

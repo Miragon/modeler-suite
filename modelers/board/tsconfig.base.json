@@ -1,5 +1,5 @@
 {
-  "//": "paths: the two packages the board publishes export their dist; every check of the board reads their sources, as apps/editors/build/aliases.mjs does for the bundlers. The renderer's declarations are built without them (packages/renderer/vite.config.ts).",
+  "//": "paths: the schema model and the renderer export their dist; every check of the board reads their sources, as apps/editors/build/aliases.mjs does for the bundlers. The operations package needs no path: no workspace imports it. The renderer's declarations are built without them (packages/renderer/vite.config.ts).",
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
     "target": "ES2022",

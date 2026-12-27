@@ -89,7 +89,8 @@ that cannot be fetched run everything; so does any path no rule names.
   template against the sources.
 - **Operations on Windows** (`operations-windows`, on `windows-latest`): the unit tests of
   `@miragon/modeler-operations` and of each modeler's operations package
-  (`@miragon/context-maps-operations`), on the sources with nothing built, at the floor of the root's
+  (`@miragon/context-maps-operations`, `@miragon/board-operations`), on the sources with nothing
+  built, at the floor of the root's
   `engines.node`, after a checkout that keeps the line endings as committed (the runner's Git
   writes CRLF otherwise). designIQ local runs the engines on Windows too, and the kit's tests spawn
   Node on its sources, read its fixture by URL and time its walks with Windows' own bound. The
@@ -172,17 +173,20 @@ changelog and a tag on every release: `business-model-canvas-schema-model`, `-ds
 for Orca, its `extra-files` move `orca-plugin.json`). Each starts with `initial-version` 0.1.0;
 remove that key once the components have been released.
 
-The board (`modelers/board`), a preview, **publishes its VS Code extension and two npm
-packages**, `@miragon/board-schema-model` and `@miragon/board-renderer`. It was
+The board (`modelers/board`), a preview, **publishes its VS Code extension and three npm
+packages**, `@miragon/board-schema-model`, `@miragon/board-renderer` and
+`@miragon/board-operations`. It was
 [held back](#a-modeler-that-is-held-back) through its first release, 0.1.0, which was tagged and
-never published, and neither package is on npm yet: the first publish of each name takes the
-[manual step](#the-first-release-of-a-new-npm-package) of every new npm package. The two are built
-by `npm run board build` (the schema model with tsup, the renderer with Vite in lib mode, with the
+never published. The schema model and the renderer are on npm; the operations package starts at
+0.1.0 and takes the [manual step](#the-first-release-of-a-new-npm-package) of every new npm package
+for its first publish. The three are built by `npm run board build` (the schema model and the
+operations package with tsup, the renderer with Vite in lib mode, with the
 four libraries it shares with a host, `yjs`, `react`, `react-dom` and `@xyflow/react`, as ranged
 peers). Every other workspace of the board is `private`, and its web app and VS Code extension
-bundle its packages, the two public ones included, and the other modelers' renderers, from
-source. Its eight components get a version, a changelog and a tag on every release:
-`board-schema-model` (npm), `-renderer` (npm), `-files`, `-host`, `-editors`, `-ide-editor`,
+bundle its packages, the public schema model and renderer included, and the other modelers'
+renderers, from source; no app bundles the operations package. Its nine components get a version, a
+changelog and a tag on every release: `board-schema-model` (npm), `-operations` (npm), `-renderer`
+(npm), `-files`, `-host`, `-editors`, `-ide-editor`,
 `-vscode` (Marketplace and Open VSX) and `-webapp` (nothing: the board has no Netlify site). It has
 no Orca plugin. Each starts with `initial-version` 0.1.0; remove that key once the components have
 been released.
