@@ -182,7 +182,9 @@ looks like:
 egon-core is pinned by the URL of its release archive (0.6.1) in `packages/renderer`, the one
 workspace that imports it; see [the rule](.claude/rules/package-json-fixed-versions.md). It brings
 `diagram-js` 15.30.1, `didi` 12.0.0 and `@miragon/modeler-api` 2.1.0 as plain dependencies, which
-npm dedupes with the suite's; a contract bump needs an egon-core release that follows it. The
+npm dedupes with the suite's while they match. A diagram-js or didi bump needs an egon-core
+release that follows it; a contract bump does not, as egon-core's copy of the contract may sit
+beside the suite's until it follows (see [the rule](.claude/rules/package-json-fixed-versions.md)). The
 suite's `min-release-age` does not reach the URL; egon-core holds itself to the same 7-day age
 gate, allowed install scripts and Dependabot cooldown instead (its ADR ENG-1, [egon-core#471](https://github.com/Miragon/egon-core/pull/471)).
 
