@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@miragon/modeler-api": "2.1.0",
+    "egon-core": "https://github.com/Miragon/egon-core/releases/download/v0.7.0/egon-core-0.7.0.tgz",
     "jsonc-parser": "3.3.1"
   },
   "devDependencies": {

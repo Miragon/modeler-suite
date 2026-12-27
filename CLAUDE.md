@@ -122,17 +122,17 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
 - **DOM boundary (P1), per modeler.** These packages must never import `diagram-js` or DOM libraries
   (`tiny-svg`, `min-dom`) and never use `window` / `document`:
 
-  | Modeler               | DOM-free packages                     |
-  | --------------------- | ------------------------------------- |
-  | Wardley Maps          | `schema-model`, `dsl`                 |
-  | Event Storming        | `schema-model`, `dsl`                 |
-  | Team Topologies       | `schema-model`                        |
-  | Context Maps          | `schema-model`, `cml`, `operations`   |
-  | Value Chain           | `schema-model`                        |
-  | C4 model              | `schema-model`, `dsl`, `layout`       |
-  | Business Model Canvas | `schema-model`, `dsl`                 |
-  | Modeler Board         | `schema-model`, `files`, `operations` |
-  | Domain Storytelling   | `schema-model` (and no `egon-core`)   |
+  | Modeler               | DOM-free packages                                            |
+  | --------------------- | ------------------------------------------------------------ |
+  | Wardley Maps          | `schema-model`, `dsl`                                        |
+  | Event Storming        | `schema-model`, `dsl`                                        |
+  | Team Topologies       | `schema-model`                                               |
+  | Context Maps          | `schema-model`, `cml`, `operations`                          |
+  | Value Chain           | `schema-model`                                               |
+  | C4 model              | `schema-model`, `dsl`, `layout`                              |
+  | Business Model Canvas | `schema-model`, `dsl`                                        |
+  | Modeler Board         | `schema-model`, `files`, `operations`                        |
+  | Domain Storytelling   | `schema-model` (egon-core only through `egon-core/document`) |
 
   Oxlint (`no-restricted-imports` / `no-restricted-globals`) and dependency-cruiser enforce it, so a
   violation fails `npm run <modeler> lint` and `npm run <modeler> depcruise`. Both configs come from
@@ -149,11 +149,8 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   the kit with seven pinned skips ([its guide](modelers/board/CLAUDE.md#tests)). The DOM-free
   packages may import the contract's **types only**, but for a format package's notation entry
   (`src/notation/`, the `NotationDescriptor` its `./notation` export gives the hosts), which builds
-  on the contract's merge functions and `ModelOutline`. Domain Storytelling's notation entry
-  deviates, with an end: it holds the descriptor but for `merge` and `outline`, since egon-core
-  holds the merge and the schema model may not import it, so its notation kit is not bound until
-  egon-core offers a merge without diagram-js
-  ([egon-core#461](https://github.com/Miragon/egon-core/issues/461)) ([its guide](modelers/domain-storytelling/CLAUDE.md#the-egn-file-packagesschema-model)). The
+  on the contract's merge functions and `ModelOutline`; Domain Storytelling's takes egon-core's
+  merge from `egon-core/document`, which needs no diagram-js and no DOM. The
   contract has no runtime dependencies; its laws, versioning and the rule for a new kit case are in
   [packages/api/README.md](packages/api/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Shell and kit.** Only the apps (`apps/webapp`, `apps/vscode`) and the `e2e/` suites import

@@ -18,11 +18,11 @@ modeler.onContentChanged(() => save(modeler.exportText()));
 
 - `createCollaborativeModeler` and `createCollaborativeViewer` wrap egon-core's own; `diagram.get`
   reaches the live editor session, and the host's zoom and fit keep an open label editor open.
-- `StoryReadOnly` (`domainStoryReadOnly`) is the kit's edit lock over egon-core's sessions, plus
-  its activity popup, the palette's creating entries and the editing keys.
+- `setReadOnly` and `isReadOnly` are egon-core's read-only lock; the palette adds the Hand entry
+  and the titles and keys the shell's palette shows.
 - `diagramMenu` and `diagramShortcuts` give the apps the Export and Help groups and the shortcut
   rows; `mergeDomainStoryText` is egon-core's text merge.
-- `./style.css` brings the vendored tokens, egon-core's sheet and the mapping onto the
-  `--cd-ui-*` roles; the canvas draws light, exports stay light.
+- `./style.css` brings the vendored tokens, egon-core's sheet, the Hand entry's glyph and the
+  mapping onto the `--cd-ui-*` roles; the canvas draws light, exports stay light.
 
 Architecture and tests: [`CLAUDE.md`](../../CLAUDE.md).

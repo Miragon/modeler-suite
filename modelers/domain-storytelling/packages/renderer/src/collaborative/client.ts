@@ -1,23 +1,20 @@
 import {
-  createCollaborativeModeler as createEgonClient,
+  createCollaborativeModeler as createEgonModeler,
+  createCollaborativeViewer as createEgonViewer,
+  type CollaborativeClientOptions,
   type CollaborativeClientWithExtensions,
 } from "egon-core/collaborative";
 import type {
   AppearanceSurface,
   CollaborativeModelerOptions,
   ImportResult,
-  ModelerMeta,
 } from "@miragon/modeler-api";
 import { appearanceSurface } from "@miragon/modeler-diagram-js";
 import { EMPTY_DOCUMENT } from "@miragon/domain-storytelling-schema-model";
 import { domainStorytellingNotation } from "@miragon/domain-storytelling-schema-model/notation";
-import type EventBus from "diagram-js/lib/core/EventBus";
-import type { Injector, ModuleDeclaration } from "didi";
+import type { ModuleDeclaration } from "didi";
 import { storyPaletteModule } from "../palette/index.js";
-import { storyReadOnlyModule } from "../read-only/index.js";
-import { HostServices, ImportEvents } from "./host-view.js";
 import { LiveSessions } from "./live-session.js";
-import { STORY_CLIENT_STATE, type StoryClientState } from "../model/index.js";
 
 /** The contract's options plus extra diagram-js modules for every editor session. */
 export interface DomainStoryModelerOptions extends CollaborativeModelerOptions {
@@ -45,9 +42,8 @@ export interface CollaborativeDomainStoryModeler extends CollaborativeClientWith
   importText(text: string): Promise<ImportResult>;
 }
 
-/** The class on `diagram.container`, and the one a viewer adds, which hides the editing chrome. */
+/** The class on `diagram.container`. */
 export const CONTAINER_CLASS = "domain-storytelling";
-export const VIEWER_CLASS = "domain-storytelling--viewer";
 
 /**
  * egon-core shows an imported file's EGN version in a box of its own in the canvas's bottom right
@@ -55,29 +51,24 @@ export const VIEWER_CLASS = "domain-storytelling--viewer";
  */
 const NO_VERSION_BANNER = Object.freeze({ show: () => undefined, hide: () => undefined });
 
+const STORY_MODULE: ModuleDeclaration = {
+  __depends__: [storyPaletteModule],
+  domainStoryVersionBanner: ["value", NO_VERSION_BANNER],
+};
+
+type CreateEgonClient = (options: CollaborativeClientOptions) => CollaborativeClientWithExtensions;
+
 /** One client of egon-core in its container, as the suite's hosts mount it. */
 class StoryMount {
   readonly #container: HTMLElement;
-  readonly #sessions: LiveSessions;
+  readonly #sessions = new LiveSessions();
   readonly #client: CollaborativeClientWithExtensions;
-  readonly #hostServices = new HostServices();
   #attached = false;
   #destroyed = false;
 
-  constructor(
-    private readonly options: DomainStoryModelerOptions,
-    private readonly editable: boolean,
-  ) {
-    this.#container = StoryMount.#createContainer(editable);
-    const state: StoryClientState = {
-      readOnly: !editable,
-      lockedForGood: !editable,
-      freeArea: options.freeArea,
-    };
-    this.#sessions = new LiveSessions(this.#container);
-    this.#client = createEgonClient(
-      this.#egonOptions([this.#sessions.module, this.#storyModule(state)]),
-    );
+  constructor(options: DomainStoryModelerOptions, createClient: CreateEgonClient) {
+    this.#container = StoryMount.#createContainer();
+    this.#client = createClient(StoryMount.#egonOptions(options, this.#sessions.module));
     // Attached at once, so a host reaches the diagram before it places the container (the shell
     // asks for services right after creating the modeler).
     this.#client.attachTo(this.#container);
@@ -85,11 +76,8 @@ class StoryMount {
 
   modeler(): CollaborativeDomainStoryModeler {
     const client = this.#client;
-    const meta: ModelerMeta = this.editable
-      ? client.meta
-      : Object.freeze({ ...client.meta, editable: false });
     return {
-      meta,
+      meta: client.meta,
       elements: client.elements,
       interaction: client.interaction,
       extensions: client.extensions,
@@ -101,7 +89,9 @@ class StoryMount {
       diagram: {
         container: this.#container,
         get: ((name: string, strict?: boolean) =>
-          this.#hostService(name, strict !== false)) as DomainStoryDiagram["get"],
+          strict === false
+            ? this.#sessions.live().get(name, false)
+            : this.#sessions.live().get(name)) as DomainStoryDiagram["get"],
       },
       attachTo: (host) => this.#attachTo(host),
       importText: (text) => this.#importText(text),
@@ -110,6 +100,8 @@ class StoryMount {
       getViewState: () => client.getViewState(),
       setViewState: (viewState) => client.setViewState(viewState),
       contentBounds: () => client.contentBounds(),
+      isReadOnly: () => client.isReadOnly(),
+      setReadOnly: (readOnly) => client.setReadOnly(readOnly),
       destroy: () => this.#destroy(),
     };
   }
@@ -123,11 +115,11 @@ class StoryMount {
     this.#attached = true;
   }
 
+  // egon-core refuses a blank text, since a file is blank for a moment while a program rewrites it;
+  // the suite's hosts open a blank file as the new, empty story.
   #importText(text: string): Promise<ImportResult> {
     const blank = typeof text === "string" && text.trim() === "";
-    return new ImportEvents(() => this.#liveService<EventBus>("eventBus")).around(() =>
-      this.#client.importText(blank ? EMPTY_DOCUMENT : text),
-    );
+    return this.#client.importText(blank ? EMPTY_DOCUMENT : text);
   }
 
   #destroy(): void {
@@ -137,43 +129,21 @@ class StoryMount {
     this.#container.remove();
   }
 
-  #liveService<T>(name: string): T | undefined {
-    if (this.#destroyed) return undefined;
-    try {
-      return this.#sessions.live().get<T>(name, false);
-    } catch {
-      return undefined;
-    }
-  }
-
-  #hostService(name: string, strict: boolean): unknown {
-    const injector: Injector = this.#sessions.live();
-    const service: unknown = strict ? injector.get(name) : injector.get(name, false);
-    return this.#hostServices.get(injector, name, service);
-  }
-
-  #storyModule(state: StoryClientState): ModuleDeclaration {
-    return {
-      __depends__: [storyReadOnlyModule, storyPaletteModule],
-      [STORY_CLIENT_STATE]: ["value", state],
-      domainStoryVersionBanner: ["value", NO_VERSION_BANNER],
-    };
-  }
-
-  #egonOptions(modules: ModuleDeclaration[]) {
-    const { options } = this;
+  static #egonOptions(
+    options: DomainStoryModelerOptions,
+    liveSessionModule: ModuleDeclaration,
+  ): CollaborativeClientOptions {
     return {
       ...(options.fitOnImport === undefined ? {} : { fitOnImport: options.fitOnImport }),
       ...(options.freeArea === undefined ? {} : { freeArea: options.freeArea }),
       ...(options.undoRedoKeys === undefined ? {} : { undoRedoKeys: options.undoRedoKeys }),
-      additionalModules: [...modules, ...(options.additionalModules ?? [])],
+      additionalModules: [liveSessionModule, STORY_MODULE, ...(options.additionalModules ?? [])],
     };
   }
 
-  static #createContainer(editable: boolean): HTMLElement {
+  static #createContainer(): HTMLElement {
     const container = document.createElement("div");
     container.classList.add(CONTAINER_CLASS);
-    if (!editable) container.classList.add(VIEWER_CLASS);
     Object.assign(container.style, { position: "relative", width: "100%", height: "100%" });
     return container;
   }
@@ -181,22 +151,21 @@ class StoryMount {
 
 /**
  * egon-core's collaborative modeler for the suite: the contract with `elements`, `interaction`,
- * `contentBounds` and egon-core's `extensions`, plus the live `diagram` injector, `appearance`,
- * the edit lock (`diagram.get<StoryReadOnly>("domainStoryReadOnly")`), creation from the keyboard
- * and a blank text read as the empty story.
+ * `contentBounds`, egon-core's `extensions` and its read-only lock (`setReadOnly`, `isReadOnly`),
+ * plus the live `diagram` injector, `appearance` and a blank text read as the empty story.
  */
 export function createCollaborativeModeler(
   options: DomainStoryModelerOptions = {},
 ): CollaborativeDomainStoryModeler {
-  return new StoryMount(options, true).modeler();
+  return new StoryMount(options, createEgonModeler).modeler();
 }
 
 /**
- * The same canvas as a viewer (`meta.editable === false`): locked for good, without the palette
- * and the context pad (the stylesheet hides them), so it never changes the story it shows.
+ * egon-core's viewer (`meta.editable === false`), read-only for good and without the palette and
+ * the context pad, with the same additions as the modeler.
  */
 export function createCollaborativeViewer(
   options: DomainStoryModelerOptions = {},
 ): CollaborativeDomainStoryModeler {
-  return new StoryMount(options, false).modeler();
+  return new StoryMount(options, createEgonViewer).modeler();
 }

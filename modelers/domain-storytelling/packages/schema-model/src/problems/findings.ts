@@ -1,5 +1,3 @@
-import { findNodeAtLocation, type Node } from "jsonc-parser";
-
 /**
  * The codes of the findings, `<subject>-<problem>` in the suite's vocabulary
  * (CONTRIBUTING.md#finding-codes). A host switches on the code; the message may change.
@@ -19,16 +17,23 @@ export const DOCUMENT_PROBLEM_CODES = [
   "icon-set-unreadable",
   "element-unreadable",
   "id-missing",
+  "id-empty",
+  "id-unreadable",
   "id-duplicate",
   "id-reserved",
   "type-missing",
+  "type-empty",
   "type-unknown",
   "property-unreadable",
   "position-unreadable",
   "position-outside-limits",
   "size-unreadable",
   "source-missing",
+  "source-empty",
+  "source-unreadable",
   "target-missing",
+  "target-empty",
+  "target-unreadable",
   "waypoints-unreadable",
   "group-nesting-outside-limits",
 ] as const;
@@ -52,8 +57,6 @@ export interface DocumentProblem {
   readonly start: DocumentPosition;
   readonly end: DocumentPosition;
 }
-
-export type Path = readonly (string | number)[];
 
 export interface Located {
   readonly offset: number;
@@ -121,105 +124,5 @@ export class FindingText {
       index = this.text.indexOf("\n", lineStart);
     }
     return { line, character: offset - lineStart };
-  }
-}
-
-/**
- * A value of the document, and where its parts are written. A level the file holds as JSON text
- * (egon.io 1.x wrote `dst` and `domain` that way) has no places of its own: every finding in it
- * points at that text.
- */
-export class Place {
-  private constructor(
-    private readonly findings: DocumentProblem[],
-    private readonly text: FindingText,
-    private readonly locate: (path: Path) => Located,
-  ) {}
-
-  static root(findings: DocumentProblem[], text: string, root: Node): Place {
-    return new Place(findings, new FindingText(text), (path) => Place.#locatedInTree(root, path));
-  }
-
-  /**
-   * The document without a tree: a text that `JSON.parse` reads but a tree parser cannot descend
-   * (a later duplicate key shadows a value nested thousands deep). Every finding points at the
-   * first line, so only its spot is lost, never the finding.
-   */
-  static untraced(findings: DocumentProblem[], text: string): Place {
-    const findingText = new FindingText(text);
-    const firstLine = findingText.firstLine();
-    return new Place(findings, findingText, () => firstLine);
-  }
-
-  child(...path: Path): Place {
-    return new Place(this.findings, this.text, (rest) => this.locate([...path, ...rest]));
-  }
-
-  /** The value at `path` is JSON text; findings in what it holds point at the text. */
-  embedded(...path: Path): Place {
-    const located = this.locate(path);
-    return new Place(this.findings, this.text, () => located);
-  }
-
-  error(code: DocumentProblemCode, message: string, path: Path = []): void {
-    this.findings.push(this.text.problem(code, "error", message, this.locate(path)));
-  }
-
-  warning(code: DocumentProblemCode, message: string, path: Path = []): void {
-    this.findings.push(this.text.problem(code, "warning", message, this.locate(path)));
-  }
-
-  /** A finding about the whole document, on its first line. */
-  documentError(code: DocumentProblemCode, message: string): void {
-    this.findings.push(this.text.problem(code, "error", message, this.text.firstLine()));
-  }
-
-  /**
-   * The node at `path`, or at the deepest part of it the text has: a finding about a field that is
-   * not there points at the object that lacks it. An object or array is marked by its key, so a
-   * finding does not cover all of its lines.
-   */
-  static #locatedInTree(root: Node, path: Path): Located {
-    let node: Node | undefined;
-    for (let depth = path.length; node === undefined && depth > 0; depth -= 1) {
-      node = findNodeAtLocation(root, path.slice(0, depth) as (string | number)[]);
-    }
-    const found = node ?? root;
-    const key = found.parent?.type === "property" ? found.parent.children?.[0] : undefined;
-    const marked = key && (found.type === "object" || found.type === "array") ? key : found;
-    return { offset: marked.offset, length: marked.length };
-  }
-}
-
-/** How a check reads the values of a document, as egon-core's import reads them. */
-export abstract class JsonChecks {
-  protected isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-  }
-
-  /** Only `null` and `undefined` are absent, as egon-core reads a file: "", 0 and [] are there. */
-  protected isPresent(value: unknown): boolean {
-    return value !== undefined && value !== null;
-  }
-
-  protected hasOwn(value: unknown, key: string): boolean {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      Object.prototype.hasOwnProperty.call(value, key)
-    );
-  }
-
-  protected isFiniteNumber(value: unknown): value is number {
-    return typeof value === "number" && Number.isFinite(value);
-  }
-
-  /** JSON text a level of an old file holds, read; `undefined` when it is no JSON. */
-  protected decodedJson(text: string): { value: unknown } | undefined {
-    try {
-      return { value: JSON.parse(text) as unknown };
-    } catch {
-      return undefined;
-    }
   }
 }

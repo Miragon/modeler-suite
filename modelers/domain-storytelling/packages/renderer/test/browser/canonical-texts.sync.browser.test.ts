@@ -10,8 +10,9 @@ import { CANONICAL_TEXTS, LEGACY_TEXTS } from "./support/stories.js";
 import { mounts } from "./support/mount.js";
 
 /**
- * The schema model writes its texts without egon-core; these tests pin them to the bytes egon-core's
- * `exportText()` writes, so a new story is not changed by the first save.
+ * The schema model writes its texts with egon-core's `newStoryDocumentText` and keeps its example
+ * as text; these tests pin them to the bytes egon-core's `exportText()` writes, so a new story is
+ * not changed by the first save.
  */
 describe("the schema model's texts against egon-core", () => {
   afterEach(() => {

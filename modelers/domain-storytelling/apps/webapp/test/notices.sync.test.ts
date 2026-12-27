@@ -14,7 +14,7 @@ describe("THIRD_PARTY_NOTICES.md of the web app", () => {
     await expect(promisify(execFile)(process.execPath, [script, "--check"])).resolves.toBeDefined();
   }, 30_000);
 
-  it("lists egon-core's runtime dependencies, its bundled code and its icon font", async () => {
+  it("lists egon-core's runtime dependencies and its bundled code", async () => {
     const notices = await readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
     expect(notices).toMatch(/^## egon-core \d+\.\d+\.\d+ \(GPL-3\.0-or-later\)$/m);
     for (const dependency of [
@@ -27,6 +27,5 @@ describe("THIRD_PARTY_NOTICES.md of the web app", () => {
       expect(notices).toMatch(new RegExp(`^## ${dependency} \\d+\\.\\d+\\.\\d+ `, "m"));
     }
     expect(notices).toContain("## Bundled in egon-core");
-    expect(notices).toContain("## bpmn-font 0.13.0 (SIL Open Font License 1.1)");
   });
 });

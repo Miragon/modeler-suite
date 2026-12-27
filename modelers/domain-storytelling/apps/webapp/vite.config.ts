@@ -103,7 +103,7 @@ const listingFiles = (): Plugin => ({
  * The page bundles egon-core (GPL-3.0-or-later), so the licence text and the notices of every work
  * the page carries ship beside it, as the bundle's legal comment says: THIRD_PARTY_NOTICES.md,
  * which `npm run notices -w apps/webapp` writes from the page's module graph (egon-core's runtime
- * dependencies, egon-core's own notices and the bpmn icon font its stylesheet inlines).
+ * dependencies and egon-core's own notices).
  */
 const THIRD_PARTY_NOTICES = r("THIRD_PARTY_NOTICES.md");
 const licenceFiles = (): Plugin => ({

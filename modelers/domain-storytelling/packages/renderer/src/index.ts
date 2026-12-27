@@ -1,6 +1,5 @@
 export {
   CONTAINER_CLASS,
-  VIEWER_CLASS,
   createCollaborativeModeler,
   createCollaborativeViewer,
   type CollaborativeDomainStoryModeler,
@@ -9,11 +8,6 @@ export {
 } from "./collaborative/index.js";
 export { DOMAIN_STORY_NOTATION, mergeDomainStoryText } from "egon-core/collaborative";
 export type { CollaborativeExtensions } from "egon-core/collaborative";
-export {
-  READ_ONLY_CHANGED_EVENT,
-  StoryReadOnly,
-  type StoryReadOnlyOptions,
-} from "./read-only/index.js";
 export {
   EGN_EXPORT_LABEL,
   diagramMenu,

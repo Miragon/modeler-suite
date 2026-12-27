@@ -2,8 +2,8 @@
 // written into index.html by the Vite plugin (guide §13.3), the renderer's stylesheet with the
 // vendored tokens, the Lucide/Feather licence comment of the shell (its THIRD_PARTY_NOTICES), and
 // egon-core's GPL: the legal comment that names it, the licence text and the notices beside the page
-// (every package the page bundles, egon-core's runtime dependencies among them, egon-core's own
-// notices and the bpmn icon font its stylesheet inlines), and the licence in the listing's JSON-LD.
+// (every package the page bundles, egon-core's runtime dependencies among them, and egon-core's own
+// notices), and the licence in the listing's JSON-LD.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { webListingBuildProblems } from "@miragon/modeler-shell/core";

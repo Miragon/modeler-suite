@@ -1,9 +1,9 @@
 // Writes THIRD_PARTY_NOTICES.md for the web app, which its build ships beside the page as
 // THIRD_PARTY_NOTICES.txt: the license of every npm package the page bundles (egon-core's runtime
-// dependencies among them), the Lucide icons the shell inlines, and what egon-core's build put into
-// its own files: its bundled dependencies (its THIRD_PARTY_NOTICES.txt) and the bpmn icon font its
-// stylesheet inlines. With `--check` it fails when the committed file is stale, which the unit test
-// runs. esbuild reads the page's module graph as Vite bundles it, through the same aliases.
+// dependencies among them), the Lucide icons the shell inlines, and what egon-core's build bundled
+// into its own files, as its THIRD_PARTY_NOTICES.txt lists it. With `--check` it fails when the
+// committed file is stale, which the unit test runs. esbuild reads the page's module graph as Vite
+// bundles it, through the same aliases.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -16,7 +16,8 @@ const modeler = resolve(app, "../..");
 // Inlined as geometry (no npm dependency), so not visible in the metafile.
 const LUCIDE = `## Lucide (lucide-static 1.59.0)
 
-The chrome icons (\`@miragon/modeler-shell\`) are Lucide icons, copied into the sources.
+The palette's hand tool icon (\`@miragon/domain-storytelling-renderer\`) and the chrome icons
+(\`@miragon/modeler-shell\`) are Lucide icons, copied into the sources.
 
 ISC License
 
@@ -61,23 +62,6 @@ SOFTWARE.
 `;
 
 const resolveFromApp = createRequire(import.meta.url).resolve;
-
-// egon-core's stylesheet inlines the bpmn icon font (a build-time dependency of egon-core, so no
-// package of it is installed here): its license as bpmn-font 0.13.0 ships it, kept in the renderer,
-// whose stylesheet brings egon-core's in, for the web app's notices too.
-const bpmnFontLicence = readFileSync(
-  resolveFromApp("@miragon/domain-storytelling-renderer/licences/bpmn-font.txt"),
-  "utf8",
-).trimEnd();
-const BPMN_FONT = `## bpmn-font 0.13.0 (SIL Open Font License 1.1)
-
-The palette and context pad icons of egon-core's stylesheet (\`egon-core/style.css\`) are glyphs of
-the bpmn icon font, inlined into the stylesheet.
-
-\`\`\`text
-${bpmnFontLicence}
-\`\`\`
-`;
 
 const egonCore = dirname(
   createRequire(resolveFromApp("@miragon/domain-storytelling-renderer/package.json")).resolve(
@@ -124,8 +108,6 @@ const notices = new ThirdPartyNotices({
   kind: "web app",
   workspace: "apps/webapp",
   builds: [page],
-  copiedWorks: [LUCIDE, BPMN_FONT, EGON_CORE_BUNDLED],
-  // egon-core's dist carries align-to-origin's code, which its own notices leave out.
-  inlinedPackages: { "egon-core": ["@bpmn-io/align-to-origin"] },
+  copiedWorks: [LUCIDE, EGON_CORE_BUNDLED],
 });
 await notices.writeOrCheck(process.argv.slice(2));

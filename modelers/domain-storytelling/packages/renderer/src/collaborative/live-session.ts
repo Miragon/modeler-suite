@@ -1,15 +1,24 @@
-import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector, ModuleDeclaration } from "didi";
 
+/** egon-core's service `editorSessionPurpose`, whose `current` an import can turn into "live". */
+interface EditorSessionPurpose {
+  readonly current: "live" | "rehearsal" | "visualExport";
+}
+
+interface Session {
+  readonly injector: Injector;
+  readonly purpose: EditorSessionPurpose;
+}
+
 /**
- * Follows the injector of every editor session of one client and finds the live one: the newest
- * whose canvas lies in the client's own container. egon-core draws an import rehearsal and a
- * visual export in sessions of their own, off screen, and an import it cannot apply in place
- * replaces the live session by one it moves into the container (ADR ARC-8 of egon-core).
+ * Follows the editor sessions of one client and finds the live one: the newest whose purpose is
+ * "live". egon-core draws an import rehearsal and a visual export in sessions of their own, and an
+ * import it cannot apply in place promotes another session to live and destroys the one before
+ * right after, so the purpose is read at each call (egon-core's ADR ARC-6).
  */
 export class LiveSessions {
-  private readonly injectors: Injector[] = [];
+  private readonly sessions: Session[] = [];
 
   readonly module: ModuleDeclaration = {
     __init__: ["domainStoryLiveSession"],
@@ -18,11 +27,13 @@ export class LiveSessions {
       [
         "injector",
         "eventBus",
-        (injector: Injector, eventBus: EventBus) => {
-          this.injectors.push(injector);
+        "editorSessionPurpose",
+        (injector: Injector, eventBus: EventBus, purpose: EditorSessionPurpose) => {
+          const session = { injector, purpose };
+          this.sessions.push(session);
           eventBus.on("diagram.destroy", () => {
-            const index = this.injectors.indexOf(injector);
-            if (index !== -1) this.injectors.splice(index, 1);
+            const index = this.sessions.indexOf(session);
+            if (index !== -1) this.sessions.splice(index, 1);
           });
           return {};
         },
@@ -30,12 +41,10 @@ export class LiveSessions {
     ],
   };
 
-  constructor(private readonly container: HTMLElement) {}
-
   live(): Injector {
-    for (let index = this.injectors.length - 1; index >= 0; index--) {
-      const injector = this.injectors[index]!;
-      if (this.container.contains(injector.get<Canvas>("canvas").getContainer())) return injector;
+    for (let index = this.sessions.length - 1; index >= 0; index--) {
+      const session = this.sessions[index]!;
+      if (session.purpose.current === "live") return session.injector;
     }
     throw new Error("The domain story modeler has no editor session (destroyed?)");
   }

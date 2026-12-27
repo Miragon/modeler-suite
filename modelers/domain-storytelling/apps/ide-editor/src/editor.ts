@@ -5,7 +5,6 @@ import {
   diagramMenu,
   diagramShortcuts,
   type CollaborativeDomainStoryModeler,
-  type StoryReadOnly,
 } from "@miragon/domain-storytelling-renderer";
 import { EMPTY_DOCUMENT } from "@miragon/domain-storytelling-schema-model";
 import type { IdeEditorDefinition } from "@miragon/modeler-shell/ide";
@@ -60,8 +59,8 @@ export const storyEditor: IdeEditorDefinition<CollaborativeDomainStoryModeler> =
       freeArea: { center: freeRectCenter },
       fitOnImport: false,
     }),
-  setCanvasReadOnly: (modeler, readOnly, options) =>
-    modeler.diagram.get<StoryReadOnly>("domainStoryReadOnly").setReadOnly(readOnly, options ?? {}),
+  // The shell shows the marks of the lock, after its delay; egon-core's canvas shows none.
+  setCanvasReadOnly: (modeler, readOnly) => modeler.setReadOnly(readOnly),
   isEmpty: (modeler) => modeler.contentBounds() === undefined,
   menu: (context) =>
     diagramMenu({

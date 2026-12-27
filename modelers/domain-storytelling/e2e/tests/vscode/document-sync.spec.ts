@@ -67,6 +67,22 @@ async function rename(page: Page, id: string, name: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
+/** A point of the canvas, in its lower right part, that no element and no chrome covers. */
+async function emptySpot(page: Page): Promise<{ x: number; y: number }> {
+  return page.evaluate(() => {
+    const slot = document.querySelector(".cd-shell-canvas")!.getBoundingClientRect();
+    for (let y = slot.top + slot.height * 0.6; y < slot.bottom - 40; y += 24) {
+      for (let x = slot.left + slot.width * 0.6; x < slot.right - 40; x += 24) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit?.closest('svg[role="application"]') && !hit.closest(".djs-element")) {
+          return { x, y };
+        }
+      }
+    }
+    throw new Error("the canvas has no empty spot");
+  });
+}
+
 const undo = (page: Page) =>
   page.evaluate(() => window.vscodeHost!.host.undo(window.vscodeHost!.document));
 const redo = (page: Page) =>
@@ -144,6 +160,30 @@ test.describe("VS Code webview: the document both ways", () => {
     expect(await redo(page)).toBe(true);
     await expect.poll(() => nameOnCanvas(page, MOVIEGOER)).toBe("Film fan");
     expect(await appliedEdits(page)).toHaveLength(2);
+  });
+
+  test("what the user copied survives an undo in VS Code, and pastes into the story", async ({
+    page,
+  }) => {
+    await new VsCodeWebviewPage(page).open({ host: true });
+    await page.locator(`.djs-shape[data-element-id="${MOVIEGOER}"]`).click();
+    await page.keyboard.press("ControlOrMeta+c");
+    await rename(page, CASHIER, "Clerk");
+    await expect.poll(() => documentText(page)).toContain('"name": "Clerk"');
+    expect(await undo(page)).toBe(true);
+    await expect.poll(() => nameOnCanvas(page, CASHIER)).toBe("Cashier");
+    const shapesBefore = await shapeCount(page);
+
+    const spot = await emptySpot(page);
+    await page.mouse.click(spot.x, spot.y);
+    await page.keyboard.press("ControlOrMeta+v");
+    await page.mouse.move(spot.x + 8, spot.y + 8, { steps: 4 });
+    await page.mouse.click(spot.x + 8, spot.y + 8);
+
+    await expect.poll(() => shapeCount(page)).toBe(shapesBefore + 1);
+    await expect
+      .poll(async () => (await documentText(page)).split('"name": "Moviegoer"').length - 1)
+      .toBe(2);
   });
 
   test("Insert example is one edit the canvas imports and fits, and one undo step", async ({

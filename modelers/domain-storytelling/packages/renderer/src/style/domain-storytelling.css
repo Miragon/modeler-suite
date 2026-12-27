@@ -1,8 +1,8 @@
 /*
  * The stylesheet a host loads for the domain story canvas: the design tokens, egon-core's sheet
- * (diagram-js, the bpmn icon font, egon's own rules), then the chrome's colours on the roles of the
- * design system. egon-core draws the story itself in fixed light colours, as the canvas draws
- * light (guide §13.5); its exports never read these rules.
+ * (diagram-js and egon's own rules), then the chrome's colours on the roles of the design system.
+ * egon-core draws the story itself in fixed light colours, as the canvas draws light (guide
+ * §13.5); its exports never read these rules.
  */
 @import "../theme/cd-tokens.generated.css";
 @import "egon-core/style.css";
@@ -80,8 +80,12 @@
   background-color: currentColor;
 }
 
-/* A viewer shows the story, not the tools that change it. */
-.domain-storytelling--viewer .djs-palette,
-.domain-storytelling--viewer .djs-context-pad {
-  display: none !important;
+/*! The hand tool's glyph: Lucide "hand" (lucide-static 1.59.0) @license ISC
+ * Copyright (c) 2026 Lucide Icons and Contributors */
+/*
+ * egon-core draws its tool glyphs as Lucide masks under `icon-domain-story-<glyph>` and offers no
+ * hand entry; under that name the hand takes the size and colour of its lasso and space glyphs.
+ */
+.icon-domain-story-hand-tool::before {
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2'/><path d='M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2'/><path d='M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8'/><path d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/></svg>");
 }

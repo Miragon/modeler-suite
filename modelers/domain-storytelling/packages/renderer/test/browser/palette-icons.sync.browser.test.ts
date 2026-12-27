@@ -6,7 +6,7 @@ import { mounts } from "./support/mount.js";
 
 const ENTRY_COLOUR = "rgb(1, 2, 3)";
 
-/** egon-core 0.6 names an icon of the icon set `egon-icon-<name>`, a built-in glyph `icon-domain-story-<glyph>`. */
+/** egon-core names an icon of the icon set `egon-icon-<name>`, a built-in glyph `icon-domain-story-<glyph>`. */
 describe("the palette's icons against egon-core's class names", () => {
   afterEach(() => {
     mounts.unmountAll();

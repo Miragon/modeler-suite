@@ -1,6 +1,5 @@
 export {
   CONTAINER_CLASS,
-  VIEWER_CLASS,
   createCollaborativeModeler,
   createCollaborativeViewer,
   type CollaborativeDomainStoryModeler,

@@ -13,14 +13,13 @@ describe("THIRD_PARTY_NOTICES.md", () => {
     await expect(promisify(execFile)(process.execPath, [script, "--check"])).resolves.toBeDefined();
   }, 30_000);
 
-  it("credits the shell's Lucide icons, egon-core's bundled code and its icon font", async () => {
+  it("credits the shell's Lucide icons and egon-core's bundled code", async () => {
     const notices = await readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
     const lucide = notices.slice(notices.indexOf("## Lucide"), notices.indexOf("ISC License"));
     expect(lucide).toContain("`@miragon/modeler-shell`");
     expect(notices).toMatch(/^## egon-core \d+\.\d+\.\d+ \(GPL-3\.0-or-later\)$/m);
     expect(notices).toContain("## Bundled in egon-core");
     expect(notices).toContain("react-colorful");
-    expect(notices).toContain("## bpmn-font 0.13.0 (SIL Open Font License 1.1)");
   });
 
   // Estonian sorts z between s and t, so a locale's order would put zod before tiny-svg.

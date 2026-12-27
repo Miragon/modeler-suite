@@ -15,11 +15,12 @@ and release-please bumps them on release (see the suite's
 [docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)).
 
 **egon-core is a URL pin.** The renderer draws with
-[egon-core](https://github.com/Miragon/egon-core), which is not on npm. `packages/renderer`, the
-one workspace that imports it, names the archive of one GitHub release; the apps bundle it through
-the renderer and read its licence files from there:
+[egon-core](https://github.com/Miragon/egon-core), which is not on npm. `packages/renderer` and
+`packages/schema-model`, the two workspaces that import it, name the archive of the same GitHub
+release (bump both together); the apps bundle it through them and read its licence files from
+the renderer's:
 
-    "egon-core": "https://github.com/Miragon/egon-core/releases/download/v0.6.1/egon-core-0.6.1.tgz"
+    "egon-core": "https://github.com/Miragon/egon-core/releases/download/v0.7.0/egon-core-0.7.0.tgz"
 
 The lockfile records its integrity, `Miragon/actions/pin-npm-dependencies` accepts the URL, and
 Dependabot never moves it: a new egon-core release is a manual bump of the URL, then `npm install`

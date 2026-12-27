@@ -96,8 +96,9 @@ function shadowingTooDeepForATree(element: unknown): string {
 }
 
 /**
- * Texts egon-core 0.6.1's import refuses for each reason its validator has, one reason a text:
- * `documentProblems` must find an error in every one.
+ * Texts egon-core's import refuses, every reason of `StoryDocumentRefusal` among them and the
+ * places each reason can name: `documentProblems` must report the refusal, with a code its reason
+ * maps to.
  */
 export const REFUSED_TEXTS = Object.freeze([
   '{"domainStory":"garbage"}',
@@ -125,6 +126,20 @@ export const REFUSED_TEXTS = Object.freeze([
   storyOf([{ ...ACTOR, name: 5 }]),
   storyOf([{ ...ACTOR, pickedColor: null }]),
   storyOf([{ ...ACTOR, children: [1] }]),
+  storyOf([{ ...ACTOR, width: 0 }]),
+  storyOf([{ id: "shape_1", type: "domainStory:actorPerson" }]),
+  storyOf([42]),
+  '{"domainStory":{"title":"x"}}',
+  "{}",
+  "null",
+  JSON.stringify("{}"),
+  JSON.stringify("42"),
+  JSON.stringify({ dst: JSON.stringify({ title: "x" }) }),
+  JSON.stringify(storyOf([{ ...ACTOR, id: 42 }])),
+  storyOf([{ ...ACTOR, id: null }]),
+  storyOf([{ ...ACTOR, type: 7 }]),
+  storyOf([ACTOR, OTHER_ACTOR, { ...ACTIVITY, source: 7 }]),
+  storyOf([ACTOR, OTHER_ACTOR, { ...ACTIVITY, target: "" }]),
   storyOf([{ ...ACTOR, number: "1" }]),
   storyOf([{ ...ACTOR, multipleNumberAllowed: "yes" }]),
   storyOf([{ ...ACTOR, width: null }]),
@@ -159,6 +174,7 @@ export const REFUSED_TEXTS = Object.freeze([
   JSON.stringify({ dst: [ACTOR, { ...ACTOR, x: 9 }] }),
   JSON.stringify({ dst: [ACTOR, { info: 5 }] }),
   JSON.stringify({ dst: JSON.stringify([ACTOR, { ...ACTOR, x: 9 }]) }),
+  // egon-core#459, fixed in 0.7.0 (#476): its own check refuses a place past a 32-bit float.
   storyOf([{ ...ACTOR, x: 3.5e38 }]),
   storyOf([{ ...ACTOR, y: -1e39 }]),
   storyOf([{ id: "shape_g", type: "domainStory:group", x: 1e308, y: 0 }]),
@@ -168,6 +184,11 @@ export const REFUSED_TEXTS = Object.freeze([
   `${"[".repeat(20_000)}${"]".repeat(20_000)}`,
   shadowingTooDeepForATree({ ...ACTOR, name: 5 }),
   JSON.stringify({ dst: JSON.stringify([{ ...ACTOR, extra: listsDeep(998) }]) }),
+  // egon-core#457, fixed in 0.7.0 (#475): a legacy story at the old bound, whose EGN 4.0.0 export
+  // puts the value deeper than the next import reads.
+  JSON.stringify({ dst: [{ ...ACTOR, extra: listsDeep(997) }] }),
+  JSON.stringify({ dst: JSON.stringify([{ ...ACTOR, extra: listsDeep(997) }]) }),
+  JSON.stringify([{ ...ACTOR, extra: listsDeep(997) }]),
   JSON.stringify({ domain: JSON.stringify({ ...ICON_SET, extra: listsDeep(999) }), dst: [] }),
   storyOf(groupChain(1001)),
   storyOf(groupChain(1001).reverse()),
@@ -177,12 +198,14 @@ export const REFUSED_TEXTS = Object.freeze([
 ]);
 
 /**
- * Texts at the edges of what egon-core 0.6.1's import takes: `documentProblems` finds no error.
- * A legacy story with a value at the depth bound stays out: 0.6.1 takes it, but its EGN 4.0.0
- * export puts the value a level or two deeper, which the next import refuses and reports.
+ * Texts at the edges of what egon-core's import takes: `documentProblems` finds no error. A legacy
+ * story with a value at the depth bound is among them since 0.7.0 counts it as deep as its EGN
+ * 4.0.0 export puts it (egon-core#457, #475), which the next import takes as well.
  */
 export const TAKEN_EDGE_TEXTS = Object.freeze([
   storyOf([ACTOR, OTHER_ACTOR, ACTIVITY]),
+  JSON.stringify(storyOf([ACTOR, OTHER_ACTOR, ACTIVITY])),
+  JSON.stringify(JSON.stringify([ACTOR])),
   storyOf([ACTOR, { ...ACTIVITY, target: "shape_gone", waypoints: undefined }]),
   storyOf([{ id: "shape_n", type: "domainStory:textAnnotation", x: 0, y: 0, number: 40 }]),
   storyOf([], { scope: { granularity: "sea-level", pointInTime: "to-be", domainPurity: "pure" } }),
@@ -209,6 +232,10 @@ export const TAKEN_EDGE_TEXTS = Object.freeze([
   storyOf([{ ...ACTOR, x: 3e38, y: -3e38 }]),
   storyOf([{ ...ACTOR, x: 3.4028234663852886e38, y: -3.4028234663852886e38 }]),
   storyOf([actorReaching(1000)]),
+  JSON.stringify({ dst: [{ ...ACTOR, extra: listsDeep(996) }] }),
+  JSON.stringify({ dst: JSON.stringify([{ ...ACTOR, extra: listsDeep(996) }]) }),
+  JSON.stringify([{ ...ACTOR, extra: listsDeep(996) }]),
+  storyOf([], { version: "four" }),
   JSON.stringify({ domain: JSON.stringify({ ...ICON_SET, extra: listsDeep(998) }), dst: [] }),
   DUPLICATE_KEY_DEEP,
   shadowingTooDeepForATree(ACTOR),

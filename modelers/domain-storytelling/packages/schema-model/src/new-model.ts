@@ -1,33 +1,20 @@
-import { EGN_VERSION, STARTER_ICON_SET } from "./egn.js";
+import { newStoryDocumentText } from "egon-core/document";
 
 /**
- * A new, empty domain story with a title and the starter icons: exactly what egon-core's
- * `exportText()` writes for it, so the first save of a story created from it changes nothing.
+ * A new, empty domain story with a title and the starter icons: egon-core's text of a new story
+ * (`newStoryDocumentText`), exactly what its `exportText()` writes for it, so the first save of a
+ * story created from it changes nothing.
  */
 export class NewDomainStory {
   readonly #title: string;
 
-  /** The title becomes one line. */
+  /** The title becomes one line: egon-core writes a title as it is given. */
   constructor(title: string) {
     this.#title = NewDomainStory.#oneLine(title);
   }
 
-  /**
-   * Written the way egon-core's canonical writer writes this shape: two spaces of indent, the
-   * known fields in its order, one final line break. `JSON.stringify` matches it here because no
-   * key of this document reads as an integer.
-   */
   text(): string {
-    const document = {
-      iconSet: STARTER_ICON_SET,
-      domainStory: {
-        businessObjects: [],
-        title: this.#title,
-        description: "",
-        version: EGN_VERSION,
-      },
-    };
-    return `${JSON.stringify(document, null, 2)}\n`;
+    return newStoryDocumentText(this.#title);
   }
 
   /**
