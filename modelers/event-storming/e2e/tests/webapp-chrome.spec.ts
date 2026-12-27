@@ -1,22 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { EXAMPLE_BOARD } from "../../apps/webapp/src/example.js";
-import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
 import {
   ANNOTATED_BOARD,
   delayGeist,
   expectFittedToContentBounds,
   geistDrawsAnnotations,
 } from "./support/shell-kit.js";
-import {
-  closeDialog,
-  exportBoard,
-  exportDSL,
-  openExample,
-  openMenu,
-  startScreen,
-  waitForViewer,
-} from "./support/viewer.js";
-import { codeEditors, pressIn } from "./support/code-editors.js";
+import { CodeEditor } from "@miragon/modeler-shell/testing";
+import { exportBoard, exportDSL, openExample, webApp } from "./support/viewer.js";
 import {
   PNG_GROUND,
   decodePng,
@@ -24,6 +15,12 @@ import {
   readDownload,
   recordImageSources,
 } from "./support/png.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+/** The web app's share link: the board compressed in the address's hash. */
+const shareLink = new DeflateLinkCodec();
+
+const EXAMPLE_BOARD = eventStormingNotation.exampleText;
 
 /**
  * The web app's side of the shell's web chrome: what it hands the shell (menu groups, primary
@@ -47,12 +44,12 @@ const HUGE_BOARD =
   '],"edges":[]}';
 
 async function linkTo(dsl: string): Promise<string> {
-  return `/#mz=${await encodeMapCompressed(dsl)}`;
+  return `/${await shareLink.hashOf(dsl)}`;
 }
 
 async function openLink(page: Page, dsl: string): Promise<void> {
   await page.goto(await linkTo(dsl));
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
 }
 
 function toast(page: Page, text: string | RegExp) {
@@ -69,7 +66,7 @@ function fileInput(page: Page) {
 }
 
 async function menuLayout(page: Page): Promise<Array<string | null>> {
-  const dropdown = await openMenu(page);
+  const dropdown = await webApp(page).openMenu();
   return dropdown.evaluate((menu) =>
     [...menu.children].map((child) =>
       child.getAttribute("role") === "separator" ? "|" : child.getAttribute("data-menu-id"),
@@ -96,21 +93,23 @@ async function dropFile(page: Page, name: string, text: string): Promise<void> {
 test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("the start screen hides the work chrome until a board starts", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
 
-    await expect(startScreen(page)).toBeVisible();
-    await expect(startScreen(page).getByRole("heading", { level: 1 })).toHaveText(
+    await expect(webApp(page).startScreen()).toBeVisible();
+    await expect(webApp(page).startScreen().getByRole("heading", { level: 1 })).toHaveText(
       "Event Storming Modeler",
     );
-    await expect(startScreen(page)).toContainText("Or drop a .storm, .json, or .txt file here");
+    await expect(webApp(page).startScreen()).toContainText(
+      "Or drop a .storm, .json, or .txt file here",
+    );
     await expect(page).toHaveTitle("Event Storming Modeler");
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeHidden();
     }
     await expect(page.locator('[data-chrome="legal"]')).toBeVisible();
 
-    await startScreen(page).getByRole("button", { name: "New diagram" }).click();
-    await expect(startScreen(page)).toBeHidden();
+    await webApp(page).startScreen().getByRole("button", { name: "New diagram" }).click();
+    await expect(webApp(page).startScreen()).toBeHidden();
     for (const island of ["menu", "primary", "palette", "zoom"]) {
       await expect(page.locator(`[data-chrome="${island}"]`)).toBeVisible();
     }
@@ -121,7 +120,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("a shared link opens its board at once, without the start screen", async ({ page }) => {
     await openLink(page, EXAMPLE_BOARD);
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     expect((await exportBoard(page)).config.title).toBe("Order Checkout");
     await expect(page.locator('[data-chrome="primary"]')).toBeVisible();
   });
@@ -161,9 +160,9 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/#mz=!!!not-a-board");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
 
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
     await expect(toast(page, "Check that you copied the whole link.")).toHaveAttribute(
       "data-status",
       "danger",
@@ -172,7 +171,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("the menu holds File, Model, Export and Help; no Appearance, no Undo", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
     expect(await menuLayout(page)).toEqual([
@@ -207,7 +206,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
     await page.locator('[data-chrome="primary"]').click();
@@ -221,13 +220,13 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
     const shared = await context.newPage();
     await shared.goto(copied);
-    await waitForViewer(shared);
+    await webApp(shared).waitUntilReady();
     expect(await exportDSL(shared)).toBe(await exportDSL(page));
   });
 
   test("a refused copy points at the address bar", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     await page.evaluate(() => {
       const refuse = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -244,11 +243,11 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("replacing a board offers Undo instead of asking first", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const example = await exportDSL(page);
 
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     await dropdown.locator('[data-menu-id="new-diagram"]').click();
     await expect.poll(async () => (await exportBoard(page)).elements.length).toBe(0);
 
@@ -261,9 +260,9 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("an edit after a replacement withdraws the undo offer", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect(toast(page, "Board replaced")).toBeVisible();
 
     await page.locator('.djs-palette [data-action="create.event"]').focus();
@@ -276,7 +275,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("Open… reads a .storm file; its warnings go to the pill and its list", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
     await fileInput(page).setInputFiles({
@@ -315,7 +314,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("a file that is no board shows a danger toast and keeps the board", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const before = await exportDSL(page);
 
@@ -335,7 +334,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const stickies = async () => (await exportBoard(page)).elements.length;
     const example = await stickies();
@@ -369,7 +368,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const before = await exportDSL(page);
     const view = () =>
@@ -410,18 +409,18 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("a .storm file dropped on the start screen opens", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
 
     await dropFile(page, "checkout.storm", EXAMPLE_BOARD);
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await expect.poll(async () => (await exportBoard(page)).config.title).toBe("Order Checkout");
     await expect(page.locator('[data-chrome="palette"]')).toBeVisible();
   });
 
   test("the exports download under the board’s name and confirm with a toast", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
     const expected: ReadonlyArray<[string, string]> = [
@@ -432,7 +431,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
       ["export-storm", "order-checkout.storm"],
     ];
     for (const [id, fileName] of expected) {
-      const dropdown = await openMenu(page);
+      const dropdown = await webApp(page).openMenu();
       const download = page.waitForEvent("download");
       await dropdown.locator(`[data-menu-id="${id}"]`).click();
       expect((await download).suggestedFilename()).toBe(fileName);
@@ -442,10 +441,10 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("the .storm and JSON exports hold the board", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const readDownload = async (id: string): Promise<string> => {
-      const dropdown = await openMenu(page);
+      const dropdown = await webApp(page).openMenu();
       const download = page.waitForEvent("download");
       await dropdown.locator(`[data-menu-id="${id}"]`).click();
       const stream = await (await download).createReadStream();
@@ -466,7 +465,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     const overlapping = "title Overlap\nevent Zeta [300, 300]\nevent Alpha [330, 320]";
     await openLink(page, overlapping);
     const before = await exportDSL(page);
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     const download = page.waitForEvent("download");
     await dropdown.locator('[data-menu-id="export-json"]').click();
     const stream = await (await download).createReadStream();
@@ -493,7 +492,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
     const chooser = page.waitForEvent("filechooser");
@@ -509,7 +508,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     const downloads: string[] = [];
     page.on("download", (download) => downloads.push(download.suggestedFilename()));
     const prevented = page.evaluate(
@@ -527,13 +526,13 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await page.waitForTimeout(300);
     expect(downloads).toEqual([]);
     await expect(page.locator('[data-chrome="toasts"] .cd-shell-toast')).toHaveCount(0);
-    await expect(startScreen(page)).toBeVisible();
+    await expect(webApp(page).startScreen()).toBeVisible();
   });
 
   test("the start screen opens a file from its hint, without the hidden menu", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
-    const open = startScreen(page).getByRole("button", { name: "Open a file…" });
+    await webApp(page).waitUntilReady();
+    const open = webApp(page).startScreen().getByRole("button", { name: "Open a file…" });
     await expect(open).toHaveAttribute("aria-keyshortcuts", /^(Meta|Control)\+O$/);
 
     const chooser = page.waitForEvent("filechooser");
@@ -546,7 +545,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
       buffer: Buffer.from(EXAMPLE_BOARD),
     });
 
-    await expect(startScreen(page)).toBeHidden();
+    await expect(webApp(page).startScreen()).toBeHidden();
     await expect.poll(async () => (await exportBoard(page)).config.title).toBe("Order Checkout");
   });
 
@@ -555,7 +554,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await openLink(page, EXAMPLE_BOARD);
     const example = await exportDSL(page);
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect.poll(async () => (await exportBoard(page)).elements.length).toBe(0);
     await expect(toast(page, "Board replaced")).toBeVisible();
 
@@ -570,12 +569,12 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await openLink(page, EXAMPLE_BOARD);
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect.poll(async () => (await exportBoard(page)).elements.length).toBe(0);
     await expect(toast(page, "Board replaced")).toBeVisible();
 
-    for (const editor of await codeEditors(page)) {
-      expect(await pressIn(editor, "ControlOrMeta+Z")).toBe("free");
+    for (const editor of await CodeEditor.addTo(page)) {
+      expect(await editor.press("ControlOrMeta+Z")).toBe("free");
     }
 
     await expect(toast(page, "Board replaced")).toBeVisible();
@@ -584,13 +583,13 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("the tab names the board, and the app alone on the start screen", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await expect(page).toHaveTitle("Event Storming Modeler");
 
     await openExample(page);
     await expect(page).toHaveTitle("Order Checkout · Event Storming Modeler");
 
-    await (await openMenu(page)).locator('[data-menu-id="new-diagram"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="new-diagram"]').click();
     await expect(page).toHaveTitle("Event Storming Modeler");
   });
 
@@ -598,10 +597,10 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
-    await (await openMenu(page)).locator('[data-menu-id="keyboard-shortcuts"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="keyboard-shortcuts"]').click();
     const dialog = shortcutsDialog(page);
     await expect(dialog).toBeVisible();
     await expect(dialog.locator(".cd-shell-shortcuts-title")).toHaveText([
@@ -618,7 +617,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await expect(dialog.locator("[data-chrome-key]")).toHaveCount(4);
     await expect(dialog.getByRole("row", { name: /^Fit/ })).toHaveCount(1);
 
-    await closeDialog(dialog, () => page.keyboard.press("Escape"));
+    await webApp(page).closeDialog(dialog, () => page.keyboard.press("Escape"));
     await expect(dialog).toBeHidden();
     await expect(page.locator('[data-chrome="menu"]')).toBeFocused();
   });
@@ -627,7 +626,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const trigger = page.locator('[data-chrome="menu"]');
 
@@ -640,7 +639,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
     await expect(page.locator('.cd-shell-menu[role="menu"]')).toBeHidden();
 
-    await closeDialog(dialog, () => page.keyboard.press("Escape"));
+    await webApp(page).closeDialog(dialog, () => page.keyboard.press("Escape"));
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
   });
@@ -648,10 +647,10 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   test("the PNG export draws on the paper of guide §10.7 with Geist inside", async ({ page }) => {
     await recordImageSources(page);
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     const download = page.waitForEvent("download");
     await dropdown.locator('[data-menu-id="export-png"]').click();
     const png = await decodePng(page, await readDownload(await download));
@@ -665,11 +664,11 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("the 4× transparent PNG has no ground and twice the pixels of the PNG", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const exportAs = async (id: string) => {
       const download = page.waitForEvent("download");
-      await (await openMenu(page)).locator(`[data-menu-id="${id}"]`).click();
+      await (await webApp(page).openMenu()).locator(`[data-menu-id="${id}"]`).click();
       return decodePng(page, await readDownload(await download));
     };
 
@@ -686,11 +685,11 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   }) => {
     await page.route("**/*.woff2", (route) => route.abort());
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
 
     const download = page.waitForEvent("download");
-    await (await openMenu(page)).locator('[data-menu-id="export-png"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-png"]').click();
 
     expect((await download).suggestedFilename()).toBe("order-checkout.png");
     await expect(
@@ -701,13 +700,13 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
 
   test("a PNG the browser cannot draw is refused with the app's own words", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     await page.evaluate(() => {
       HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
     });
 
-    await (await openMenu(page)).locator('[data-menu-id="export-png"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="export-png"]').click();
 
     await expect(
       toast(page, "Couldn't export the board as PNG. Try again, or export it as SVG."),
@@ -721,7 +720,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const stickies = () =>
       page.evaluate(() => window.__eventStormingViewer.exportMap().elements.length);
@@ -757,7 +756,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   // still take Escape there.
   test("Escape on the Draw entry cancels the tool that Enter on it started", async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const drawMode = page.locator(".event-storming-container.event-storming-draw-mode");
     const drawEntry = page.locator('[data-chrome="palette"] [data-action="draw-tool"]');
@@ -776,7 +775,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   for (const key of ["Enter", "Space"] as const) {
     test(`${key} on the Draw entry saves the line the tool holds`, async ({ page }) => {
       await page.goto("/");
-      await waitForViewer(page);
+      await webApp(page).waitUntilReady();
       await openExample(page);
       const drawings = async () =>
         (await exportBoard(page)).elements.filter((element) => element.elementType === "drawing")
@@ -810,7 +809,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
   ] as const) {
     test(`Enter on ${entryName} commits the open line and ends the draw tool`, async ({ page }) => {
       await page.goto("/");
-      await waitForViewer(page);
+      await webApp(page).waitUntilReady();
       await openExample(page);
       const countOf = async (elementType: string) =>
         (await exportBoard(page)).elements.filter((element) => element.elementType === elementType)
@@ -850,7 +849,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     await openExample(page);
     const drawings = async () =>
       (await exportBoard(page)).elements.filter((element) => element.elementType === "drawing")
@@ -865,7 +864,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await page.mouse.click(canvas.x + canvas.width / 2 - 60, y);
     await page.mouse.click(canvas.x + canvas.width / 2 + 60, y - 40);
 
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     await page.keyboard.press("Escape");
     await expect(dropdown).toBeHidden();
     await expect(drawMode).toHaveCount(1);
@@ -877,10 +876,10 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     await expect(zoom).not.toHaveText(zoomBefore);
     await expect(drawMode).toHaveCount(1);
 
-    await (await openMenu(page)).locator('[data-menu-id="keyboard-shortcuts"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="keyboard-shortcuts"]').click();
     const dialog = page.locator(".cd-shell dialog.cd-shell-shortcuts");
     await expect(dialog).toBeVisible();
-    await closeDialog(dialog, () => page.keyboard.press("Escape"));
+    await webApp(page).closeDialog(dialog, () => page.keyboard.press("Escape"));
     await expect(dialog).toBeHidden();
     await expect(drawMode).toHaveCount(1);
     expect(await drawings()).toBe(before);
@@ -895,7 +894,7 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     page,
   }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
 
     const legal = page.locator('[data-chrome="legal"]');
     const year = new Date().getFullYear();
@@ -922,18 +921,17 @@ test.describe("webapp: the shell web chrome and the app behind it", () => {
     const captions = page.locator(".cd-shell-canvas .event-storming-kind-caption");
     await expect(captions.first()).toBeVisible();
 
-    await (await openMenu(page)).locator('[data-menu-id="type-captions"]').click();
+    await (await webApp(page).openMenu()).locator('[data-menu-id="type-captions"]').click();
     await expect(captions).toHaveCount(0);
     const link = page.url();
 
     await page.reload();
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
     expect(page.url()).toBe(link);
     await expect(captions).toHaveCount(0);
-    await expect((await openMenu(page)).locator('[data-menu-id="type-captions"]')).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
+    await expect(
+      (await webApp(page).openMenu()).locator('[data-menu-id="type-captions"]'),
+    ).toHaveAttribute("aria-checked", "false");
   });
 
   test("a link pasted into the open tab replaces the board, with Undo", async ({ page }) => {

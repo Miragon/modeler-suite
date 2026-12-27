@@ -45,28 +45,35 @@ export const PLACEHOLDER_LABELS = {
 const PLACEHOLDER_KINDS: ReadonlySet<string> = new Set(Object.keys(PLACEHOLDER_LABELS));
 const PLACEHOLDER_NAMES: readonly string[] = Object.values(PLACEHOLDER_LABELS);
 
-function isPlaceholderWithOptionalNumber(stored: string, placeholder: string): boolean {
-  if (stored === placeholder) return true;
-  return stored.startsWith(`${placeholder} `) && /^\d+$/.test(stored.slice(placeholder.length + 1));
+/** The placeholder name of a new sticky, alone or with a number ("Domain Event 2"). */
+class PlaceholderName {
+  readonly #placeholder: string;
+
+  constructor(placeholder: string) {
+    this.#placeholder = placeholder;
+  }
+
+  matches(stored: string): boolean {
+    if (stored === this.#placeholder) return true;
+    return (
+      stored.startsWith(`${this.#placeholder} `) &&
+      /^\d+$/.test(stored.slice(this.#placeholder.length + 1))
+    );
+  }
 }
 
 /**
  * Whether `label` is a placeholder on a sticky of `kind`: the name a new sticky of any kind gets
- * until it is renamed, alone or with a number ("Aggregate", "Domain Event 2"). A sticky keeps its
- * label when its kind changes, so an aggregate still called "Domain Event" names nothing either.
- * The label suggestions offer no such name and `groupByAggregate` counts no such aggregate, also
- * where a board means it as a name of its domain (an insurance aggregate called "Policy"); a more
- * specific name ("Insurance Policy") counts. The label is read as a `.storm` file stores it,
- * trimmed, and an empty one as the placeholder the file writes in its place, so a board answers
- * the same before and after it is saved and opened again. Notes and drawings have no placeholder.
+ * until it is renamed, alone or numbered ("Aggregate", "Domain Event 2"), also after its kind
+ * changed and also where a board means it as a domain name (an aggregate "Policy"). Read as a
+ * `.storm` file stores it, trimmed, with an empty label as the placeholder the file writes, so a
+ * board answers the same after a save. Notes and drawings have no placeholder.
  */
 export function isPlaceholderLabel(kind: ElementType, label: string): boolean {
   if (!PLACEHOLDER_KINDS.has(kind)) return false;
   const stored = label.trim();
   if (stored === "") return true;
-  return PLACEHOLDER_NAMES.some((placeholder) =>
-    isPlaceholderWithOptionalNumber(stored, placeholder),
-  );
+  return PLACEHOLDER_NAMES.some((placeholder) => new PlaceholderName(placeholder).matches(stored));
 }
 
 /** A sticky as the vocabulary reads it; every `BoardElement` fits. */
@@ -134,68 +141,90 @@ const GERMAN_PLURALS: ReadonlyArray<readonly [plural: string, singular: string]>
 
 const FOLDED_LETTERS: Readonly<Record<string, string>> = { ß: "ss", ä: "ae", ö: "oe", ü: "ue" };
 
-/** The label in lower-case words, split at spaces, punctuation and camel-case boundaries. */
-function labelWords(label: string): string[] {
-  return label
-    .normalize("NFKC")
-    .replace(CAMEL_CASE_BOUNDARY, "$1 $2")
-    .replace(APOSTROPHES, "")
-    .toLowerCase()
-    .replace(/[ßäöü]/gu, (letter) => FOLDED_LETTERS[letter] ?? letter)
-    .split(WORD_SEPARATORS)
-    .filter((word) => word.length > 0);
-}
+/** A label as the comparison reads it: its words, and the key of each word. */
+class LabelWords {
+  /** The label in lower-case words, split at spaces, punctuation and camel-case boundaries. */
+  readonly written: readonly string[];
 
-function singularOf(word: string): string {
-  for (const [plural, singular] of GERMAN_PLURALS) {
-    if (word.length > plural.length + 1 && word.endsWith(plural)) {
-      return word.slice(0, -plural.length) + singular;
-    }
+  constructor(label: string) {
+    this.written = label
+      .normalize("NFKC")
+      .replace(CAMEL_CASE_BOUNDARY, "$1 $2")
+      .replace(APOSTROPHES, "")
+      .toLowerCase()
+      .replace(/[ßäöü]/gu, (letter) => FOLDED_LETTERS[letter] ?? letter)
+      .split(WORD_SEPARATORS)
+      .filter((word) => word.length > 0);
   }
-  let stem = word;
-  if (stem.length >= 4 && stem.endsWith("s") && !KEEPS_FINAL_S.test(stem)) stem = stem.slice(0, -1);
-  if (stem.length >= 4 && PLURAL_E.test(stem)) stem = stem.slice(0, -1);
-  if (stem.length >= 3 && stem.endsWith("y")) stem = `${stem.slice(0, -1)}i`;
-  return stem;
-}
 
-/** One word as the comparison sees it: singular, British -ise, a British doubled l single. */
-function wordKey(word: string): string {
-  if (DIGITS_ONLY.test(word)) return word;
-  return singularOf(word.replace(AMERICAN_IZE, "is$1")).replace(BRITISH_DOUBLED_L, "$1l$2");
+  /** Each word as the comparison sees it. */
+  compared(): string[] {
+    return this.written.map((word) => LabelWords.#keyOf(word));
+  }
+
+  static #singularOf(word: string): string {
+    for (const [plural, singular] of GERMAN_PLURALS) {
+      if (word.length > plural.length + 1 && word.endsWith(plural)) {
+        return word.slice(0, -plural.length) + singular;
+      }
+    }
+    let stem = word;
+    if (stem.length >= 4 && stem.endsWith("s") && !KEEPS_FINAL_S.test(stem)) {
+      stem = stem.slice(0, -1);
+    }
+    if (stem.length >= 4 && PLURAL_E.test(stem)) stem = stem.slice(0, -1);
+    if (stem.length >= 3 && stem.endsWith("y")) stem = `${stem.slice(0, -1)}i`;
+    return stem;
+  }
+
+  /** One word as the comparison sees it: singular, British -ise, a British doubled l single. */
+  static #keyOf(word: string): string {
+    if (DIGITS_ONLY.test(word)) return word;
+    return LabelWords.#singularOf(word.replace(AMERICAN_IZE, "is$1")).replace(
+      BRITISH_DOUBLED_L,
+      "$1l$2",
+    );
+  }
 }
 
 /**
- * The form two labels are compared in: equal keys mean the labels differ only in spelling. It
- * ignores case (with `ß` as `ss` and `ä`, `ö`, `ü` as `ae`, `oe`, `ue`), whitespace, line breaks,
- * punctuation and camel case, and it reads simple plurals as their singular (English `-s`, `-es`,
- * `-ies`; German `-ungen`, `-heiten`, `-keiten`, `-schaften`, `-ionen`, `-täten`, `-innen`,
- * `-nisse`). It reads British and American spellings alike: `-ize` as `-ise`, and the doubled `l`
- * of `cancelled` or `modelling` as single. Digits stay as they are. Other letters count, so a word
- * with a final `e` or a doubled letter of its own stays a word of its own (`Plan` and `Plane`,
- * `Filled` and `Filed`). An empty key means the label names nothing.
+ * The form two labels are compared in: equal keys mean they differ only in spelling. It ignores
+ * case (`ß` as `ss`, `ä`, `ö`, `ü` as `ae`, `oe`, `ue`), whitespace, punctuation and camel case,
+ * reads simple English and German plurals as their singular, `-ize` as `-ise` and the British
+ * doubled `l` as single. Other letters count (`Plan` and `Plane`, `Filled` and `Filed` differ). An
+ * empty key means the label names nothing.
  */
 export function normalizeLabel(label: string): string {
-  return labelWords(label).map(wordKey).join("");
+  return new LabelWords(label).compared().join("");
 }
 
-interface TermDraft {
-  readonly kind: VocabularyStickyKind;
-  readonly key: string;
-  readonly spellings: Map<string, string[]>;
-}
+/** One term's stickies as they are met, and how each is spelled. */
+class TermDraft {
+  readonly #spellings = new Map<string, string[]>();
 
-function termOf(draft: TermDraft): VocabularyTerm {
-  const spellings = [...draft.spellings]
-    .map(([label, elementIds]) => ({ label, elementIds }))
-    .sort((first, second) => second.elementIds.length - first.elementIds.length);
-  return {
-    kind: draft.kind,
-    key: draft.key,
-    label: spellings[0]!.label,
-    spellings,
-    count: spellings.reduce((sum, spelling) => sum + spelling.elementIds.length, 0),
-  };
+  constructor(
+    readonly kind: VocabularyStickyKind,
+    readonly key: string,
+  ) {}
+
+  add(sticky: LabelledSticky): void {
+    const elementIds = this.#spellings.get(sticky.label);
+    if (elementIds) elementIds.push(sticky.id);
+    else this.#spellings.set(sticky.label, [sticky.id]);
+  }
+
+  term(): VocabularyTerm {
+    const spellings = [...this.#spellings]
+      .map(([label, elementIds]) => ({ label, elementIds }))
+      .sort((first, second) => second.elementIds.length - first.elementIds.length);
+    return {
+      kind: this.kind,
+      key: this.key,
+      label: spellings[0]!.label,
+      spellings,
+      count: spellings.reduce((sum, spelling) => sum + spelling.elementIds.length, 0),
+    };
+  }
 }
 
 /**
@@ -213,14 +242,12 @@ export function collectVocabulary(stickies: Iterable<LabelledSticky>): Vocabular
     const id = `${kind} ${key}`;
     let draft = drafts.get(id);
     if (!draft) {
-      draft = { kind, key, spellings: new Map() };
+      draft = new TermDraft(kind, key);
       drafts.set(id, draft);
     }
-    const elementIds = draft.spellings.get(sticky.label);
-    if (elementIds) elementIds.push(sticky.id);
-    else draft.spellings.set(sticky.label, [sticky.id]);
+    draft.add(sticky);
   }
-  const terms = [...drafts.values()].map(termOf);
+  const terms = [...drafts.values()].map((termDraft) => termDraft.term());
   return VOCABULARY_STICKY_KINDS.flatMap((kind) => terms.filter((term) => term.kind === kind));
 }
 
@@ -229,21 +256,32 @@ export function spellingVariants(vocabulary: readonly VocabularyTerm[]): Vocabul
   return vocabulary.filter((term) => term.spellings.length > 1);
 }
 
-/**
- * Where `query` meets the term: 0 at its start, 1 at the start of a later word, else none. The
- * words count as compared and as written, so a half-typed `Cancell` still finds `Cancelled`.
- */
-function matchRank(term: VocabularyTerm, queries: readonly string[]): number | undefined {
-  if (queries.some((query) => term.key.startsWith(query))) return 0;
-  const written = labelWords(term.label);
-  const compared = written.map(wordKey);
-  for (let start = 0; start < written.length; start++) {
-    const rests = [compared, written].map((words) => words.slice(start).join(""));
-    if (rests.some((rest) => queries.some((query) => rest.startsWith(query)))) {
-      return start === 0 ? 0 : 1;
-    }
+/** How well a typed query meets a term, for the order of the suggestions. */
+class SuggestionRank {
+  readonly #queries: readonly string[];
+
+  constructor(queries: readonly string[]) {
+    this.#queries = queries;
   }
-  return undefined;
+
+  /**
+   * Where a query meets the term: 0 at its start, 1 at the start of a later word, else none. The
+   * words count as compared and as written, so a half-typed `Cancell` still finds `Cancelled`.
+   */
+  of(term: VocabularyTerm): number | undefined {
+    const queries = this.#queries;
+    if (queries.some((query) => term.key.startsWith(query))) return 0;
+    const words = new LabelWords(term.label);
+    const written = words.written;
+    const compared = words.compared();
+    for (let start = 0; start < written.length; start++) {
+      const rests = [compared, written].map((words) => words.slice(start).join(""));
+      if (rests.some((rest) => queries.some((query) => rest.startsWith(query)))) {
+        return start === 0 ? 0 : 1;
+      }
+    }
+    return undefined;
+  }
 }
 
 /**
@@ -258,16 +296,18 @@ export function suggestLabels(
   typed: string,
   limit: number = DEFAULT_SUGGESTION_LIMIT,
 ): VocabularyTerm[] {
-  const words = labelWords(typed);
-  const last = words.at(-1);
+  const words = new LabelWords(typed);
+  const last = words.written.at(-1);
   if (last === undefined) return [];
-  const leading = words.slice(0, -1).map(wordKey).join("");
-  const queries = [...new Set([`${leading}${wordKey(last)}`, `${leading}${last}`])];
+  const compared = words.compared();
+  const leading = compared.slice(0, -1).join("");
+  const queries = [...new Set([`${leading}${compared.at(-1)!}`, `${leading}${last}`])];
   const wanted = typed.trim();
+  const rankOf = new SuggestionRank(queries);
   return vocabulary
     .filter((term) => term.kind === kind && term.label !== wanted)
     .flatMap((term) => {
-      const rank = matchRank(term, queries);
+      const rank = rankOf.of(term);
       return rank === undefined ? [] : [{ term, rank }];
     })
     .sort((first, second) => first.rank - second.rank || second.term.count - first.term.count)

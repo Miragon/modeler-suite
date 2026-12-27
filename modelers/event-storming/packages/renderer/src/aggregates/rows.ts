@@ -1,10 +1,7 @@
 import type { AggregateGroup, NamedStickies } from "@miragon/event-storming-schema-model";
 
-/*
- * The rows of the "Aggregates…" dialog (issue #116) as data, so a host can show them in a dialog of
- * its own as well as through `renderAggregateTable`. One row per aggregate, in the board's reading
- * order: each line is a command, the aggregate it reaches, and the events that follow from there.
- */
+// The rows of the "Aggregates…" dialog (issue #116) as data, for a host's own dialog: one row per
+// aggregate in reading order, each line a command, its aggregate and the events that follow.
 
 export type AggregateEntryKind = "aggregate" | "command" | "event";
 
@@ -35,30 +32,45 @@ const UNNAMED: Readonly<Record<AggregateEntryKind, string>> = {
   event: "Unnamed event",
 };
 
-function entry(kind: AggregateEntryKind, named: NamedStickies): AggregateTableEntry {
-  const label = named.label.replace(/\s+/g, " ").trim();
-  return { kind, label: label === "" ? UNNAMED[kind] : label, elementIds: named.elementIds };
+/** A name of the table, read from the stickies that carry it. */
+class AggregateEntry {
+  readonly #kind: AggregateEntryKind;
+
+  constructor(kind: AggregateEntryKind) {
+    this.#kind = kind;
+  }
+
+  of(named: NamedStickies): AggregateTableEntry {
+    const kind = this.#kind;
+    const label = named.label.replace(/\s+/g, " ").trim();
+    return { kind, label: label === "" ? UNNAMED[kind] : label, elementIds: named.elementIds };
+  }
 }
 
 /**
- * One row per group of `groupByAggregate`, in its order. Each command has a line of its own with
- * the events its pairs lead to; the events no command leads to share one last line; an aggregate
- * with neither has one empty line.
+ * One row per group of `groupByAggregate`: a line per command with the events its pairs lead to,
+ * one last line for events no command leads to, and an empty line for an aggregate with neither.
  */
 export function aggregateTableRows(groups: readonly AggregateGroup[]): AggregateTableRow[] {
+  const aggregateEntry = new AggregateEntry("aggregate");
+  const commandEntry = new AggregateEntry("command");
+  const eventEntry = new AggregateEntry("event");
   return groups.map((group) => {
     const lines: AggregateTableLine[] = group.commands.map((command) => ({
-      command: entry("command", command),
+      command: commandEntry.of(command),
       events: group.pairs
         .filter((pair) => pair.command === command)
-        .map((pair) => entry("event", pair.event)),
+        .map((pair) => eventEntry.of(pair.event)),
     }));
     const unpaired = group.events.filter((event) =>
       group.pairs.every((pair) => pair.event !== event),
     );
     if (unpaired.length > 0 || lines.length === 0) {
-      lines.push({ command: undefined, events: unpaired.map((event) => entry("event", event)) });
+      lines.push({
+        command: undefined,
+        events: unpaired.map((event) => eventEntry.of(event)),
+      });
     }
-    return { aggregate: entry("aggregate", group.aggregate), lines };
+    return { aggregate: aggregateEntry.of(group.aggregate), lines };
   });
 }

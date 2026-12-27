@@ -1,8 +1,8 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementFactory from "diagram-js/lib/core/ElementFactory";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { NO_DOCUMENT } from "./documentOf.js";
-import { ROOT_ID } from "./types.js";
+import { NO_DOCUMENT } from "../model/index.js";
+import { ROOT_ID } from "../model/index.js";
 
 /**
  * The root and its empty document exist from the start, so an edit made before the first import

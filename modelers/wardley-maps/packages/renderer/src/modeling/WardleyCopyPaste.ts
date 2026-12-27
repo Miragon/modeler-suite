@@ -10,9 +10,9 @@ import {
   isWardleyShape,
   type WardleyConnection,
   type WardleyShape,
-} from "../model/di-types.js";
-import { connectionAnchorOf } from "../layout/index.js";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
+} from "../model/index.js";
+import { WardleyLayouter } from "../layout/index.js";
+import type { WardleyElementFactory } from "../elements/index.js";
 
 /** Offset (px) accumulated per paste operation. */
 const PASTE_OFFSET = 24;
@@ -54,18 +54,6 @@ const SHAPE_PROPS = [
 ] as const;
 const CONNECTION_PROPS = ["wardleyType", "bidirectional", "flowValue", "linkLabel"] as const;
 
-function snapshotProps(
-  el: Record<string, unknown>,
-  keys: readonly string[],
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of keys) {
-    const value = el[key];
-    if (value !== undefined) out[key] = structuredClone(value);
-  }
-  return out;
-}
-
 /**
  * Custom copy/paste for Wardley shapes: copies the selection including the connections BETWEEN
  * selected shapes and assigns unique labels (the DSL references by name!).
@@ -87,6 +75,7 @@ export default class WardleyCopyPaste {
   private clipboard: { shapes: ShapeSnapshot[]; connections: ConnectionSnapshot[] } | null = null;
   private pasteCount = 0;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly selection: Selection,
     private readonly modeling: Modeling,
@@ -116,7 +105,10 @@ export default class WardleyCopyPaste {
         connections.push({
           sourceIdx,
           targetIdx,
-          props: snapshotProps(conn as unknown as Record<string, unknown>, CONNECTION_PROPS),
+          props: WardleyCopyPaste.#snapshotProps(
+            conn as unknown as Record<string, unknown>,
+            CONNECTION_PROPS,
+          ),
         });
       }
     }
@@ -125,7 +117,10 @@ export default class WardleyCopyPaste {
       shapes: shapes.map((s) => ({
         id: s.id,
         ...(s.pipelineId ? { pipelineId: s.pipelineId } : {}),
-        props: snapshotProps(s as unknown as Record<string, unknown>, SHAPE_PROPS),
+        props: WardleyCopyPaste.#snapshotProps(
+          s as unknown as Record<string, unknown>,
+          SHAPE_PROPS,
+        ),
         x: s.x,
         y: s.y,
         width: s.width,
@@ -194,8 +189,8 @@ export default class WardleyCopyPaste {
         source: shapes[c.sourceIdx]!,
         target: shapes[c.targetIdx]!,
         waypoints: [
-          connectionAnchorOf(shapes[c.sourceIdx]!),
-          connectionAnchorOf(shapes[c.targetIdx]!),
+          WardleyLayouter.connectionAnchorOf(shapes[c.sourceIdx]!),
+          WardleyLayouter.connectionAnchorOf(shapes[c.targetIdx]!),
         ],
       }),
     );
@@ -241,7 +236,7 @@ export default class WardleyCopyPaste {
   private insertWithOffset(clones: { shapes: Shape[]; connections: Element[] }): boolean {
     this.pasteCount++;
     const offset = PASTE_OFFSET * this.pasteCount;
-    const bbox = groupBBox(clones.shapes);
+    const bbox = WardleyCopyPaste.#groupBBox(clones.shapes);
     const created = this.modeling.createElements(
       [...clones.shapes, ...clones.connections] as Element[],
       { x: bbox.cx + offset, y: bbox.cy + offset },
@@ -250,15 +245,27 @@ export default class WardleyCopyPaste {
     this.selection.select(created as Element[]);
     return true;
   }
-}
 
-function groupBBox(shapes: Array<{ x: number; y: number; width: number; height: number }>): {
-  cx: number;
-  cy: number;
-} {
-  const minX = Math.min(...shapes.map((s) => s.x));
-  const minY = Math.min(...shapes.map((s) => s.y));
-  const maxX = Math.max(...shapes.map((s) => s.x + s.width));
-  const maxY = Math.max(...shapes.map((s) => s.y + s.height));
-  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+  static #snapshotProps(
+    el: Record<string, unknown>,
+    keys: readonly string[],
+  ): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const key of keys) {
+      const value = el[key];
+      if (value !== undefined) out[key] = structuredClone(value);
+    }
+    return out;
+  }
+
+  static #groupBBox(shapes: Array<{ x: number; y: number; width: number; height: number }>): {
+    cx: number;
+    cy: number;
+  } {
+    const minX = Math.min(...shapes.map((s) => s.x));
+    const minY = Math.min(...shapes.map((s) => s.y));
+    const maxX = Math.max(...shapes.map((s) => s.x + s.width));
+    const maxY = Math.max(...shapes.map((s) => s.y + s.height));
+    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+  }
 }

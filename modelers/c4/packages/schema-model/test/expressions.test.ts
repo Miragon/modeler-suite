@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExpressionText, parseExpression } from "../src/views/expressions.js";
+import { ExpressionTerm, parseExpression } from "../src/views/expressions.js";
 import type { Expression } from "../src/types.js";
 
 const ref = (identifier: string): Expression => ({ kind: "reference", identifier });
@@ -158,24 +158,24 @@ describe("parseExpression: every supported term (SPEC 4.1, R-DSL §11.3)", () =>
   });
 });
 
-describe("isExpressionText (ExpressionParser.isExpression)", () => {
+describe("ExpressionTerm.isExpression (ExpressionParser.isExpression)", () => {
   it("tells expressions from identifiers", () => {
-    expect(isExpressionText("customer")).toBe(false);
-    expect(isExpressionText("shop.api")).toBe(false);
-    expect(isExpressionText("element.foo==x")).toBe(false);
-    expect(isExpressionText("a->b")).toBe(true);
-    expect(isExpressionText("Element==x")).toBe(true);
-    expect(isExpressionText("element.properties[a]==b")).toBe(true);
+    expect(new ExpressionTerm("customer").isExpression()).toBe(false);
+    expect(new ExpressionTerm("shop.api").isExpression()).toBe(false);
+    expect(new ExpressionTerm("element.foo==x").isExpression()).toBe(false);
+    expect(new ExpressionTerm("a->b").isExpression()).toBe(true);
+    expect(new ExpressionTerm("Element==x").isExpression()).toBe(true);
+    expect(new ExpressionTerm("element.properties[a]==b").isExpression()).toBe(true);
   });
 });
 
 describe("a property test term (CodeQL js/polynomial-redos)", () => {
   it("needs the bracket, the closing `]==` after it and a single line", () => {
-    expect(isExpressionText("element.properties[a]==")).toBe(true);
-    expect(isExpressionText("relationship.properties[a]]==b")).toBe(true);
-    expect(isExpressionText("element.properties[a]=b")).toBe(false);
-    expect(isExpressionText("element.properties]==b")).toBe(false);
-    expect(isExpressionText("element.properties[a]==b\nc")).toBe(false);
+    expect(new ExpressionTerm("element.properties[a]==").isExpression()).toBe(true);
+    expect(new ExpressionTerm("relationship.properties[a]]==b").isExpression()).toBe(true);
+    expect(new ExpressionTerm("element.properties[a]=b").isExpression()).toBe(false);
+    expect(new ExpressionTerm("element.properties]==b").isExpression()).toBe(false);
+    expect(new ExpressionTerm("element.properties[a]==b\nc").isExpression()).toBe(false);
     expect(parseExpression("element.properties]==b")).toEqual(ref("element.properties]==b"));
   });
 
@@ -183,7 +183,7 @@ describe("a property test term (CodeQL js/polynomial-redos)", () => {
     for (const subject of ["element", "relationship"]) {
       const crafted = `${subject}.properties[${"]==".repeat(200_000)}\n`;
       const started = performance.now();
-      expect(isExpressionText(crafted)).toBe(false);
+      expect(new ExpressionTerm(crafted).isExpression()).toBe(false);
       expect(parseExpression(crafted)).toEqual(ref(crafted));
       expect(performance.now() - started).toBeLessThan(1_000);
     }

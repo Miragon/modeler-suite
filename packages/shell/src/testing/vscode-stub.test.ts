@@ -1,3 +1,4 @@
+import { VsCodeThemeKind } from "./vscode-theme-kind.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registerModelerEditor } from "../vscode/extension/index.js";
@@ -6,7 +7,6 @@ import { vsCodeStubSearch } from "./harness.js";
 import { createVsCodeHostStub } from "./vscode-host-stub.js";
 import {
   STUB_SETTING_KEY,
-  colorThemeKindOf,
   installVsCodeWebviewStub,
   stubOptionsFromSearch,
   type StubWindow,
@@ -235,16 +235,17 @@ describe("installVsCodeWebviewStub", () => {
 
 describe("vsCodeStubSearch and stubOptionsFromSearch", () => {
   it("hand the requested appearance and the extras to the test page", () => {
-    const search = vsCodeStubSearch(
-      { theme: "dark", kontrast: "hoch" },
-      { colorTheme: "light", reduceMotion: true },
-    );
+    const search = vsCodeStubSearch({
+      requested: { theme: "dark", kontrast: "hoch" },
+      colorTheme: "light",
+      reduceMotion: true,
+    });
     expect(stubOptionsFromSearch(`?${search}`)).toEqual({
       requested: { theme: "dark", kontrast: "hoch" },
       colorTheme: "light",
       reduceMotion: true,
     });
-    expect(stubOptionsFromSearch(vsCodeStubSearch({ theme: "light" }))).toEqual({
+    expect(stubOptionsFromSearch(vsCodeStubSearch({ requested: { theme: "light" } }))).toEqual({
       requested: { theme: "light" },
       colorTheme: undefined,
       reduceMotion: false,
@@ -252,9 +253,9 @@ describe("vsCodeStubSearch and stubOptionsFromSearch", () => {
   });
 
   it("maps an appearance to the VS Code color theme that requests it", () => {
-    expect(colorThemeKindOf({ theme: "light" })).toBe(1);
-    expect(colorThemeKindOf({ theme: "dark" })).toBe(2);
-    expect(colorThemeKindOf({ theme: "dark", kontrast: "hoch" })).toBe(3);
-    expect(colorThemeKindOf({ theme: "light", kontrast: "hoch" })).toBe(4);
+    expect(VsCodeThemeKind.requesting({ theme: "light" }).kind).toBe(1);
+    expect(VsCodeThemeKind.requesting({ theme: "dark" }).kind).toBe(2);
+    expect(VsCodeThemeKind.requesting({ theme: "dark", kontrast: "hoch" }).kind).toBe(3);
+    expect(VsCodeThemeKind.requesting({ theme: "light", kontrast: "hoch" }).kind).toBe(4);
   });
 });

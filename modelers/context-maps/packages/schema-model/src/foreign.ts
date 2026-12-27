@@ -1,10 +1,3 @@
-/**
- * Keys a document, a context or a relationship may carry that this version of the model does not
- * know — a vendor extension, a field of a newer modeler. They are kept as they are and written back
- * after the known keys, so opening and saving a file never drops content (L6 of the
- * collaborative-modeler contract).
- */
-
 /** The keys of a document this version understands. */
 export const DOCUMENT_KEYS = ["version", "title", "contexts", "relationships"] as const;
 
@@ -35,9 +28,8 @@ export const RELATIONSHIP_KEYS = [
 ] as const;
 
 /**
- * The fields of `source` whose keys are not in `knownKeys`, in their own order; fields holding
- * `undefined` do not count. `Object.fromEntries` defines every key as an own property, so even a
- * key named `__proto__` stays a field instead of replacing the prototype.
+ * The fields of `source` whose keys are not in `knownKeys`, kept so a save drops no content (L6);
+ * `undefined` ones do not count. `Object.fromEntries` keeps even `__proto__` a field.
  */
 export function foreignFields(
   source: object,

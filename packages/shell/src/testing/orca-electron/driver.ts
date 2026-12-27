@@ -32,75 +32,34 @@ interface CliResult {
   error?: { code?: string; message?: string };
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
-
-function groupAlive(groupId: number): boolean {
-  try {
-    process.kill(-groupId, 0);
-    return true;
-  } catch {
-    return false;
-  }
+/** What the Orca CLI of one smoke run works with. */
+interface OrcaCliSetup {
+  /** The `orca-ide` executable. */
+  cli: string;
+  env: NodeJS.ProcessEnv;
+  /** The built plugin folder. */
+  plugin: string;
+  /** The document the editor opens. */
+  file: string;
+  /** Where the screenshots go. */
+  results: string;
+  size: { width: number; height: number };
+  log: (line: string) => void;
 }
 
 /**
- * Ends Orca with every process it started. AppRun is the AppImage's start script, so a signal to
- * it alone leaves Orca and its helpers running, still writing into the profile.
+ * The Orca CLI of one smoke run, on its profile.
  */
-async function stopOrca(child: ChildProcess): Promise<void> {
-  const groupId = child.pid;
-  if (groupId === undefined) return;
-  for (const [signal, waitMs] of [
-    ["SIGTERM", 10_000],
-    ["SIGKILL", 5_000],
-  ] as const) {
-    if (!groupAlive(groupId)) return;
-    process.kill(-groupId, signal);
-    for (const started = Date.now(); groupAlive(groupId) && Date.now() - started < waitMs;) {
-      await sleep(100);
-    }
+class OrcaCli {
+  readonly #setup: OrcaCliSetup;
+
+  constructor(setup: OrcaCliSetup) {
+    this.#setup = setup;
   }
-}
 
-/**
- * Runs a modeler's Orca plugin in a real Orca, on Linux under an X server (`xvfb-run -a`), with an
- * isolated profile: launch, `validate` and `check`, load with the approval Orca asks for, open the
- * document in the editor, both themes, and no blocked request or error in the plugin's logs. Never
- * brings a window up on macOS: run it in a container (`modeler-shell-orca-docker`).
- */
-export async function runOrcaSmoke(options: OrcaSmokeOptions): Promise<OrcaSmokeResult> {
-  const log = options.log ?? ((line: string) => console.log(`[orca-smoke] ${line}`));
-  const steps: string[] = [];
-  const step = (name: string, detail = ""): void => {
-    steps.push(name);
-    log(detail ? `${name}: ${detail}` : name);
-  };
-  const results = resolve(options.results ?? "test-results/orca-smoke");
-  mkdirSync(results, { recursive: true });
-  const size = options.size ?? { width: 1200, height: 800 };
-
-  const app = options.app ?? process.env.ORCA_APP;
-  if (!app) throw new Error("runOrcaSmoke needs the extracted Orca: pass app or set ORCA_APP");
-  const cli = join(app, "resources", "bin", "orca-ide");
-  if (!existsSync(cli)) throw new Error(`no Orca CLI at ${cli}`);
-  const version = spawnSync(cli, ["--version"], { encoding: "utf8" }).stdout.trim();
-  step("resolve", `Orca ${version} at ${app}`);
-
-  const profile = mkdtempSync(join(tmpdir(), "modeler-shell-orca-"));
-  const workspace = join(profile, "work");
-  mkdirSync(workspace, { recursive: true });
-  const file = join(workspace, options.document.name);
-  writeFileSync(file, options.document.text);
-  const env = {
-    ...process.env,
-    HOME: profile,
-    XDG_CONFIG_HOME: join(profile, "config"),
-    XDG_CACHE_HOME: join(profile, "cache"),
-    ORCA_BACKGROUND_LAUNCH: "1",
-    CI: "1",
-  };
-
-  const orca = (args: readonly string[], allowFailure = false): CliResult => {
+  /** Runs `orca <args> --json`; throws when it fails, unless `allowFailure`. */
+  run(args: readonly string[], allowFailure = false): CliResult {
+    const { cli, env } = this.#setup;
     const run = spawnSync(cli, [...args, "--json"], { encoding: "utf8", env, timeout: 120_000 });
     let parsed: CliResult;
     try {
@@ -112,12 +71,35 @@ export async function runOrcaSmoke(options: OrcaSmokeOptions): Promise<OrcaSmoke
       throw new Error(`orca ${args.join(" ")}: ${parsed.error?.message ?? JSON.stringify(parsed)}`);
     }
     return parsed;
-  };
-  const shotOnce = (name: string, extra: readonly string[]): CliResult =>
-    orca([
+  }
+
+  /** A screenshot of the editor with the document; what the editor reported. */
+  shot(name: string, extra: readonly string[] = []): Record<string, unknown> {
+    // Chromium's compositor refuses the capture while the frame was never drawn yet, which a fresh
+    // Orca under Xvfb sometimes does right after a load. A shot changes nothing, so it may simply
+    // run again.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return OrcaCli.#checkedShot(name, this.#shotOnce(name, extra));
+      } catch (error) {
+        if (attempt >= 3 || !String(error).includes(UNDRAWN_FRAME)) throw error;
+        this.#setup.log(`${name}: the frame was not drawn yet, once more`);
+        spawnSync("sleep", ["1"]);
+      }
+    }
+  }
+
+  pluginLogs(pluginKey: string): string {
+    const { cli, env } = this.#setup;
+    return spawnSync(cli, ["plugin", "logs", pluginKey], { encoding: "utf8", env }).stdout;
+  }
+
+  #shotOnce(name: string, extra: readonly string[]): CliResult {
+    const { plugin, file, size, results } = this.#setup;
+    return this.run([
       "plugin",
       "shot",
-      options.plugin,
+      plugin,
       "--editor",
       file,
       "--width",
@@ -128,49 +110,162 @@ export async function runOrcaSmoke(options: OrcaSmokeOptions): Promise<OrcaSmoke
       join(results, `${name}.png`),
       ...extra,
     ]);
-  const checkedShot = (name: string, run: CliResult): Record<string, unknown> => {
+  }
+
+  static #checkedShot(name: string, run: CliResult): Record<string, unknown> {
     const result = run.result!;
     const errors = result.errors as unknown[] | undefined;
     if (errors && errors.length > 0)
       throw new Error(`${name}: the editor reported ${JSON.stringify(errors)}`);
     return result;
-  };
-  const shot = (name: string, extra: readonly string[] = []): Record<string, unknown> => {
-    // Chromium's compositor refuses the capture while the frame was never drawn yet, which a fresh
-    // Orca under Xvfb sometimes does right after a load. A shot changes nothing, so it may simply
-    // run again.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return checkedShot(name, shotOnce(name, extra));
-      } catch (error) {
-        if (attempt >= 3 || !String(error).includes(UNDRAWN_FRAME)) throw error;
-        log(`${name}: the frame was not drawn yet, once more`);
-        spawnSync("sleep", ["1"]);
-      }
-    }
-  };
-  let child: ChildProcess | undefined;
-  let loadedKey = "";
-  try {
-    child = spawn(join(app, "AppRun"), ["--no-sandbox", "--password-store=basic"], {
+  }
+}
+
+/**
+ * Orca's process group: started, waited for and stopped.
+ */
+class OrcaProcess {
+  readonly #child: ChildProcess;
+  #stderr = "";
+
+  constructor(app: string, env: NodeJS.ProcessEnv) {
+    this.#child = spawn(join(app, "AppRun"), ["--no-sandbox", "--password-store=basic"], {
       env,
       stdio: ["ignore", "ignore", "pipe"],
       detached: true,
     });
-    let stderr = "";
-    child.stderr?.on("data", (chunk: Buffer) => (stderr = `${stderr}${chunk}`.slice(-4000)));
+    this.#child.stderr?.on(
+      "data",
+      (chunk: Buffer) => (this.#stderr = `${this.#stderr}${chunk}`.slice(-4000)),
+    );
+  }
+
+  /** Waits until Orca's runtime is ready, at most 90 s; how long it took. */
+  async awaitReady(orca: OrcaCli): Promise<number> {
     const started = Date.now();
     for (;;) {
-      const status = orca(["status"], true).result as
+      const status = orca.run(["status"], true).result as
         { runtime?: { state?: string; reachable?: boolean } } | undefined;
       if (status?.runtime?.reachable && status.runtime.state === "ready") break;
-      if (Date.now() - started > 90_000) throw new Error(`Orca did not start in 90 s: ${stderr}`);
-      await sleep(1000);
+      if (Date.now() - started > 90_000)
+        throw new Error(`Orca did not start in 90 s: ${this.#stderr}`);
+      await OrcaProcess.#sleep(1000);
     }
-    step("launch", `ready after ${Math.round((Date.now() - started) / 1000)} s`);
+    return Date.now() - started;
+  }
 
-    orca(["plugin", "validate", options.plugin]);
-    const check = orca(["plugin", "check", options.plugin]).result as {
+  /**
+   * Ends Orca with every process it started. AppRun is the AppImage's start script, so a signal to
+   * it alone leaves Orca and its helpers running, still writing into the profile.
+   */
+  async stop(): Promise<void> {
+    const groupId = this.#child.pid;
+    if (groupId === undefined) return;
+    for (const [signal, waitMs] of [
+      ["SIGTERM", 10_000],
+      ["SIGKILL", 5_000],
+    ] as const) {
+      if (!OrcaProcess.#groupAlive(groupId)) return;
+      process.kill(-groupId, signal);
+      for (
+        const started = Date.now();
+        OrcaProcess.#groupAlive(groupId) && Date.now() - started < waitMs;
+      ) {
+        await OrcaProcess.#sleep(100);
+      }
+    }
+  }
+
+  static #sleep(ms: number): Promise<void> {
+    return new Promise((done) => setTimeout(done, ms));
+  }
+
+  static #groupAlive(groupId: number): boolean {
+    try {
+      process.kill(-groupId, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * One run of the Orca smoke: its steps, in the order they passed.
+ */
+class OrcaSmoke {
+  readonly #options: OrcaSmokeOptions;
+  readonly #log: (line: string) => void;
+  readonly #steps: string[] = [];
+
+  constructor(options: OrcaSmokeOptions) {
+    this.#options = options;
+    this.#log = options.log ?? ((line: string) => console.log(`[orca-smoke] ${line}`));
+  }
+
+  async run(): Promise<OrcaSmokeResult> {
+    const options = this.#options;
+    const results = resolve(options.results ?? "test-results/orca-smoke");
+    mkdirSync(results, { recursive: true });
+    const app = options.app ?? process.env.ORCA_APP;
+    if (!app) throw new Error("runOrcaSmoke needs the extracted Orca: pass app or set ORCA_APP");
+    const cli = join(app, "resources", "bin", "orca-ide");
+    if (!existsSync(cli)) throw new Error(`no Orca CLI at ${cli}`);
+    const version = spawnSync(cli, ["--version"], { encoding: "utf8" }).stdout.trim();
+    this.#step("resolve", `Orca ${version} at ${app}`);
+
+    const profile = mkdtempSync(join(tmpdir(), "modeler-shell-orca-"));
+    const workspace = join(profile, "work");
+    mkdirSync(workspace, { recursive: true });
+    const file = join(workspace, options.document.name);
+    writeFileSync(file, options.document.text);
+    const env = {
+      ...process.env,
+      HOME: profile,
+      XDG_CONFIG_HOME: join(profile, "config"),
+      XDG_CACHE_HOME: join(profile, "cache"),
+      ORCA_BACKGROUND_LAUNCH: "1",
+      CI: "1",
+    };
+    const orca = new OrcaCli({
+      cli,
+      env,
+      plugin: options.plugin,
+      file,
+      results,
+      size: options.size ?? { width: 1200, height: 800 },
+      log: this.#log,
+    });
+    let orcaProcess: OrcaProcess | undefined;
+    let loadedKey = "";
+    try {
+      orcaProcess = new OrcaProcess(app, env);
+      const readyMs = await orcaProcess.awaitReady(orca);
+      this.#step("launch", `ready after ${Math.round(readyMs / 1000)} s`);
+      this.#validate(orca);
+      loadedKey = this.#load(orca);
+      this.#openWithThemes(orca);
+      this.#checkLogs(orca, loadedKey, results);
+      return { version, pluginKey: loadedKey, steps: this.#steps };
+    } catch (error) {
+      writeFileSync(join(results, "plugin.log"), orca.pluginLogs(String(loadedKey)));
+      throw error;
+    } finally {
+      if (orcaProcess) await orcaProcess.stop();
+      this.#step("close");
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  }
+
+  #step(name: string, detail = ""): void {
+    this.#steps.push(name);
+    this.#log(detail ? `${name}: ${detail}` : name);
+  }
+
+  #validate(orca: OrcaCli): void {
+    const { plugin } = this.#options;
+    orca.run(["plugin", "validate", plugin]);
+    const check = orca.run(["plugin", "check", plugin]).result as {
       editors?: Array<{ issues?: unknown[]; warnings?: unknown[] }>;
     };
     const findings = (check.editors ?? []).flatMap((editor) => [
@@ -178,43 +273,48 @@ export async function runOrcaSmoke(options: OrcaSmokeOptions): Promise<OrcaSmoke
       ...(editor.warnings ?? []),
     ]);
     if (findings.length > 0) throw new Error(`orca plugin check: ${JSON.stringify(findings)}`);
-    step("validate", "validate and check without findings");
+    this.#step("validate", "validate and check without findings");
+  }
 
-    orca(["plugin", "system", "on"]);
-    const asked = orca(["plugin", "dev", "load", options.plugin], true);
+  /** Loads the plugin with the approval Orca asks for; its key. */
+  #load(orca: OrcaCli): string {
+    const { plugin } = this.#options;
+    orca.run(["plugin", "system", "on"]);
+    const asked = orca.run(["plugin", "dev", "load", plugin], true);
     const fingerprint = JSON.stringify(asked).match(/"approvalFingerprint":"([^"]+)"/)?.[1];
     const loaded = fingerprint
-      ? orca(["plugin", "dev", "load", options.plugin, "--approve", fingerprint])
+      ? orca.run(["plugin", "dev", "load", plugin, "--approve", fingerprint])
       : asked;
     const pluginKey = String((loaded.result as { pluginKey?: unknown }).pluginKey);
-    loadedKey = pluginKey;
-    step("load", `${pluginKey}${fingerprint ? `, approved ${fingerprint}` : ""}`);
+    this.#step("load", `${pluginKey}${fingerprint ? `, approved ${fingerprint}` : ""}`);
+    return pluginKey;
+  }
 
-    const opened = shot("open");
+  #openWithThemes(orca: OrcaCli): void {
+    const opened = orca.shot("open");
     if (opened.subscribed !== true || opened.settled !== true) {
       throw new Error(`open: the editor did not take its document (${JSON.stringify(opened)})`);
     }
-    step("open", `${opened.width} × ${opened.height}`);
+    this.#step("open", `${opened.width} × ${opened.height}`);
+    for (const theme of ["dark", "light"]) orca.shot(`theme-${theme}`, ["--theme", theme]);
+    this.#step("themes", "dark and light without errors");
+  }
 
-    for (const theme of ["dark", "light"]) shot(`theme-${theme}`, ["--theme", theme]);
-    step("themes", "dark and light without errors");
-
-    const logs = pluginLogs(cli, env, pluginKey);
+  #checkLogs(orca: OrcaCli, pluginKey: string, results: string): void {
+    const logs = orca.pluginLogs(pluginKey);
     writeFileSync(join(results, "plugin.log"), logs);
     const unexpected = logs.split("\n").filter((line) => /blocked|error/i.test(line));
     if (unexpected.length > 0) throw new Error(`logs:\n${unexpected.join("\n")}`);
-    step("logs", "no blocked request and no error");
-    return { version, pluginKey, steps };
-  } catch (error) {
-    writeFileSync(join(results, "plugin.log"), pluginLogs(cli, env, String(loadedKey)));
-    throw error;
-  } finally {
-    if (child) await stopOrca(child);
-    step("close");
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    this.#step("logs", "no blocked request and no error");
   }
 }
 
-function pluginLogs(cli: string, env: NodeJS.ProcessEnv, pluginKey: string): string {
-  return spawnSync(cli, ["plugin", "logs", pluginKey], { encoding: "utf8", env }).stdout;
+/**
+ * Runs a modeler's Orca plugin in a real Orca, on Linux under an X server (`xvfb-run -a`), with an
+ * isolated profile: launch, `validate` and `check`, load with the approval Orca asks for, open the
+ * document in the editor, both themes, and no blocked request or error in the plugin's logs. Never
+ * brings a window up on macOS: run it in a container (`modeler-shell-orca-docker`).
+ */
+export async function runOrcaSmoke(options: OrcaSmokeOptions): Promise<OrcaSmokeResult> {
+  return new OrcaSmoke(options).run();
 }

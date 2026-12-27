@@ -108,7 +108,7 @@ surface. Contract 1.6 RECOMMENDS that a pan is no gesture and that an import wai
 user action, each with kit cases that advise, and every Miragon renderer and the template follow
 both (template:
 [`Gestures.ts`](../assets/template/packages/renderer/src/gestures/Gestures.ts), called from
-[`BaseViewer.ts`](../assets/template/packages/renderer/src/BaseViewer.ts) and
+[`BaseViewer.ts`](../assets/template/packages/renderer/src/viewer/BaseViewer.ts) and
 [`collaborative.ts`](../assets/template/packages/renderer/src/collaborative/collaborative.ts)):
 
 - **An accepted import ends a running gesture the way Escape does** (contract 1.5): a move,
@@ -166,7 +166,7 @@ both (template:
   of a selected element, and two imports that keep their call order; and the drag-start case, with
   an import from the selection listener at the start of a move and of a palette create. A click
   append, a keyboard create and a label commit stay with the renderer's own tests, as in the
-  template's `gestures.browser.test.ts`. The diagram's own import, which cannot wait,
+  template's `Gestures.browser.test.ts`. The diagram's own import, which cannot wait,
   leaves a drop to finish and never cancels it from inside diagram-js's end of it (tell the drop
   apart by its drag context). Called from a selection listener at a drag's start, it still ends the
   drag inside `Dragging.move`, which then throws on the cursor, so a host imports there through the
@@ -224,33 +224,50 @@ both (template:
   viewer has no editing gesture and reports false.
 
 The template's
-[`gestures.browser.test.ts`](../assets/template/packages/renderer/test/browser/gestures.browser.test.ts)
+[`Gestures.browser.test.ts`](../assets/template/packages/renderer/test/browser/Gestures.browser.test.ts)
 drives all of this with real pointer events, beyond what the kit's cases hold: the conformance
 harness fills the kit's gesture fields (`startGesture`, `armTool`, `startPan`) the same way.
 
 ## Appearance
 
-A renderer lists the themes it can draw in one constant, `THEMES`, light only (`['light']`) until
-the joint dark-mode release moves every Miragon modeler to `['light', 'dark']` at once (guide
-§13.5). The template keeps it in a module without the diagram
-([`themes.ts`](../assets/template/packages/renderer/src/themes.ts)), exported from the renderer's
-entry and as `@miragon/<notation>-renderer/themes`, so Node code reads it too. Everything reads
-that one constant: `appearance.themes` on both mounts, the shell's `themes` in both apps, the web
-app's head markup in its Vite config, the extension host's theme bridge, the VS Code smoke test and
-the e2e suites.
+A notation lists the themes its canvas can draw in one list, light only (`['light']`) until the
+joint dark-mode release moves every Miragon modeler to `['light', 'dark']` at once (guide §13.5):
+the `themes` of its `NotationDescriptor`. The template keeps it in a module without imports
+([`themes.ts`](../assets/template/packages/dsl/src/notation/themes.ts) of the DSL's notation entry),
+and the renderer exports it as `THEMES`. Everything reads that one list: `appearance.themes` on
+both mounts, the shell's `themes` in both apps, the web app's head markup in its Vite config, the
+extension host's theme bridge, the VS Code smoke test and the e2e suites.
 
 `appearance.set({ theme, contrast })` writes `data-cd-theme` (a theme `THEMES` does not list draws
 `THEMES[0]`) and, for `"high"`, `data-cd-kontrast="hoch"` on the renderer's root element, the one
 `attachTo` appends, so the vendored token CSS resolves the roles there and not from the host page
-(template: [`appearance.ts`](../assets/template/packages/renderer/src/collaborative/appearance.ts)).
+(`appearanceSurface` of `@miragon/modeler-diagram-js`, which the template's
+[`collaborative.ts`](../assets/template/packages/renderer/src/collaborative/collaborative.ts) calls).
 The root's text colour is a role too (`color: var(--cd-ui-text)`), or it inherits the page's. A
 request without `contrast` ends high contrast, an untyped request never throws, and `set` works
 before `attachTo`, holds across imports and changes nothing but the roles: no change event, the
 same text and SVG export, history, view state and selection, and an open label editor stays open.
 Until the first `set` the root carries neither attribute, so the apps, whose shell writes the mode
 on `<html>`, need not call it (template:
-[`appearance.browser.test.ts`](../assets/template/packages/renderer/test/browser/appearance.browser.test.ts),
+[`collaborative.browser.test.ts`](../assets/template/packages/renderer/test/browser/collaborative.browser.test.ts),
 which also puts the page into dark high contrast and compares the computed colours).
+
+## The notation descriptor
+
+What a host knows of the notation without a canvas is its `NotationDescriptor`, which the format package exports from a `./notation` entry (template: [`packages/dsl/src/notation/`](../assets/template/packages/dsl/src/notation/index.ts)): the id, the names, the file suffixes, the `themes`, the example (`exampleText`, `withExampleInserted`), `newModelText(title)`, the three-way `merge` an IDE host calls when an agent writes the file under the user's edits, the `findings` and the `outline`. The renderer reads its themes there, the web app hands it to `startWebModeler` as it is, the extension's diagnostics are the shell's `NotationDiagnostics` on it, Orca's host takes its `merge`, and the e2e test pages take its documents, so no app keeps a copy of the example. The notation entry is the one part of a DOM-free package that may use the contract's runtime (its merge functions and `ModelOutline`); both configs of the template allow exactly that folder.
+
+- A finding carries a `code` of the form `<subject>-<problem>` (`node-unreadable`, `statement-unknown`), its `severity` (a line the parser keeps is a warning, a document the canvas refuses an error) and its line, counted from 1. A host switches on the code; renaming a released code is a breaking change.
+- `newModelText(title)` writes exactly what the serializer writes for an empty document, the title on one line, so the first save changes nothing.
+- The format package's unit tests run `registerNotationConformance(descriptor, it)` and `registerMergeConformance(descriptor.merge, fixtures, test)` of `@miragon/modeler-api/conformance` (template: [`notation/index.test.ts`](../assets/template/packages/dsl/test/notation/index.test.ts)); the merge's fixtures are canonical texts, and its `invalidTexts` the ones the canvas refuses.
+
+## What the renderer takes from `@miragon/modeler-diagram-js`
+
+What is the same in every Miragon renderer on diagram-js comes from the kit `@miragon/modeler-diagram-js`, which the renderer pins exactly, like the contract, and keeps external in its build ([README](https://github.com/Miragon/modeler-suite/blob/main/packages/diagram-js/README.md)). The template's renderer takes:
+
+- `EditLock` for the read-only lock of an invalid file: a subclass names its change event, the rules it vetoes and what it ends when it comes (template: [`ReadOnly.ts`](../assets/template/packages/renderer/src/read-only/ReadOnly.ts));
+- `PropertyCommands`, the one undoable writer of an element's properties, private in the modeling class, which offers one method per intent (`updateLabel`, `setTitle`; template: [`DomainModeling.ts`](../assets/template/packages/renderer/src/modeling/DomainModeling.ts));
+- `hoverTooltipTeardownModule` in the palette module, `ShortcutKeys` for the key chips of the shortcuts dialog (also from `./shortcuts`, which loads without diagram-js), the key scope (`isImeCompositionKey`, `isKeyOnHiddenTarget`, `isRendered`) and `randomIdSuffix` for element ids;
+- for the contract adapter, `SelectionListeners`, `ViewboxState`, `appearanceSurface` and `destroyedError`.
 
 ## The conformance kit
 
@@ -310,7 +327,7 @@ fills it; the user-action case and the destroy case's leg inside `reveal()` read
 
 ## Versions and upgrades
 
-The renderer pins `@miragon/modeler-api` exactly. Hosts check `apiVersionsCompatible` (same major)
+The renderer pins `@miragon/modeler-api` and `@miragon/modeler-diagram-js` exactly, the format package `@miragon/modeler-api` too. Hosts check `apiVersionsCompatible` (same major)
 at bind time and feature-detect optional surfaces (`typeof modeler.elements?.bounds === "function"`),
 so a minor never breaks a host. Adopting a new minor: bump the pin, implement the new optional
 surface or option, fill the kit's new hooks (its new cases report skips until then), and release it

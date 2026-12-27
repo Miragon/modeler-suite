@@ -7,7 +7,17 @@ function readModelerBoundaries(modelerRoot) {
   if (!Array.isArray(manifest?.domFreePackages) || manifest.domFreePackages.length === 0) {
     throw new Error(`${packageJson.name}: package.json needs "modelerSuite.domFreePackages".`);
   }
-  const boundaries = { domFreePackages: manifest.domFreePackages };
+  const boundaries = {
+    domFreePackages: manifest.domFreePackages,
+    appLibraries: manifest.appLibraries ?? [],
+  };
+  for (const folder of boundaries.appLibraries) {
+    if (!/^apps\/[^/]+$/.test(folder) || !existsSync(join(modelerRoot, folder, "package.json"))) {
+      throw new Error(
+        `${packageJson.name}: "modelerSuite.appLibraries" names ${folder}, which is no app of it.`,
+      );
+    }
+  }
   for (const packageName of boundaries.domFreePackages) {
     if (!existsSync(join(modelerRoot, "packages", packageName))) {
       throw new Error(

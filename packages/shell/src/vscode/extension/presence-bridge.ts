@@ -17,19 +17,6 @@ export interface ModelerEditorPresenceOptions {
   cursors?: boolean | undefined;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isDocumentPresence(value: unknown): value is DesignIq.DocumentPresence {
-  return (
-    isRecord(value) &&
-    typeof value.publish === "function" &&
-    typeof value.onPeers === "function" &&
-    typeof value.dispose === "function"
-  );
-}
-
 /**
  * designIQ's handle on the room of `uri`, by the recipe of `design-iq-api.d.ts`: designIQ is
  * looked up, activated and asked only for a `designiq:` document, and every miss (another scheme,
@@ -40,6 +27,13 @@ export async function lookUpDesignIqPresence(
   uri: UriLike,
 ): Promise<DesignIq.DocumentPresence | undefined> {
   if (uri.scheme !== "designiq") return undefined;
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null;
+  const isDocumentPresence = (value: unknown): value is DesignIq.DocumentPresence =>
+    isRecord(value) &&
+    typeof value.publish === "function" &&
+    typeof value.onPeers === "function" &&
+    typeof value.dispose === "function";
   try {
     const extension = vscode.extensions?.getExtension(DESIGN_IQ_EXTENSION_ID);
     if (!extension) return undefined;

@@ -1,29 +1,29 @@
-/*
- * The autosave: the open diagram's canonical JSON in this browser, restored on a visit without a
- * link. A blocked storage (private mode, a policy) leaves the diagram in the page and its link.
+import type { WebDocumentStore } from "@miragon/modeler-shell/web";
+
+/**
+ * The autosave in this browser, restored on a visit without a link. A blocked storage throws
+ * on neither read nor write; a kept text that is no diagram is handed out for the shell to refuse.
  */
-const STORAGE_KEY = "value-chain-modeler.document";
+export class BrowserDocumentStore implements WebDocumentStore {
+  /** The key the start screen's script checks before the first paint, too (vite.config.ts). */
+  static readonly KEY = "value-chain-modeler.document";
 
-export function readStoredDocument(): string | undefined {
-  try {
-    return localStorage.getItem(STORAGE_KEY) ?? undefined;
-  } catch {
-    return undefined;
+  constructor(private readonly storage: Storage) {}
+
+  read(): string | undefined {
+    try {
+      return this.storage.getItem(BrowserDocumentStore.KEY) ?? undefined;
+    } catch {
+      return undefined;
+    }
   }
-}
 
-export function storeDocument(text: string): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, text);
-  } catch {
-    // The diagram still lives in the page and in its link.
-  }
-}
-
-export function forgetStoredDocument(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Nothing was stored.
+  write(text: string | undefined): void {
+    try {
+      if (text === undefined) this.storage.removeItem(BrowserDocumentStore.KEY);
+      else this.storage.setItem(BrowserDocumentStore.KEY, text);
+    } catch {
+      // The diagram still lives in the page and in its link.
+    }
   }
 }

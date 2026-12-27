@@ -193,4 +193,4 @@ clock or a heap for it. What the numbers are, how a run is read and what was mea
   and with a picture of the page under `failures/` in the bench's folder.
 - **Without a test:** the bench itself. Its generator is held by what the bench does with its
   boards (every node of a board has to become a drawn preview, or the run fails), and nothing
-  in the gate reads the bench's code but ESLint and the type check of this workspace.
+  in the gate reads the bench's code but Oxlint and the type check of this workspace.

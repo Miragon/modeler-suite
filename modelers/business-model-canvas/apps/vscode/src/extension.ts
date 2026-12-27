@@ -1,7 +1,13 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
-import { DIAGRAM_VIEW_TYPE, registerDiagramEditor } from "./diagramEditor.js";
-import { EMPTY_DOCUMENT, EXAMPLE_DOCUMENT } from "business-model-canvas-ide-editor/examples";
+import { DIAGRAM_VIEW_TYPE, DiagramEditor } from "./diagramEditor.js";
+import {
+  NEW_CANVAS_TITLE,
+  businessModelCanvasNotation,
+} from "@miragon/business-model-canvas-dsl/notation";
+
+const EXAMPLE_DOCUMENT = businessModelCanvasNotation.exampleText;
+const EMPTY_DOCUMENT = businessModelCanvasNotation.newModelText(NEW_CANVAS_TITLE);
 
 const NEW_CANVAS = {
   viewType: DIAGRAM_VIEW_TYPE,
@@ -15,7 +21,7 @@ const NEW_CANVAS = {
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
-    registerDiagramEditor(context),
+    new DiagramEditor(context).register(),
     registerNewDocumentCommand(vscode, "businessModelCanvas.newDiagram", {
       ...NEW_CANVAS,
       text: EMPTY_DOCUMENT,

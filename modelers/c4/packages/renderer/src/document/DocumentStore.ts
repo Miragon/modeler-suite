@@ -1,6 +1,6 @@
 import type { ParseResult } from "@miragon/c4-dsl";
 import type { ElementId, ViewKey } from "@miragon/c4-schema-model";
-import type { C4Engine } from "../engine/C4Engine.js";
+import type { C4Engine } from "../engine/index.js";
 import { hashText } from "./hash.js";
 
 /** The document while it is edited (SPEC 1.1): nothing on the canvas is authoritative. */

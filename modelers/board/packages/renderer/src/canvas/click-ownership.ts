@@ -6,9 +6,8 @@
 import type { useStoreApi } from "@xyflow/react";
 import { type MouseEvent as ReactMouseEvent, useCallback, useRef } from "react";
 
-import { inArmedEditor } from "../arming/armed-editor.js";
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import type { BoardContextValue } from "../runtime/board-context.js";
+import { ArmedEditor } from "../arming/index.js";
+import type { BoardFlowEdge, BoardFlowNode, BoardContextValue } from "../runtime/index.js";
 
 export type CanvasFlowStore = ReturnType<typeof useStoreApi<BoardFlowNode, BoardFlowEdge>>;
 
@@ -50,7 +49,7 @@ export function useClickOwnership(
         flowStore.setState({ multiSelectionActive: event.metaKey || event.ctrlKey });
       // the primary button only: no other press ends in a click
       if (event.button !== 0) return;
-      press.current = { target: event.target, inEditor: inArmedEditor(event.target) };
+      press.current = { target: event.target, inEditor: new ArmedEditor(event.target).holds() };
       lastPressInEditor.current = press.current.inEditor;
     },
     [flowStore, multiSelects],
@@ -64,7 +63,7 @@ export function useClickOwnership(
         flowStore.setState({ multiSelectionActive: event.metaKey || event.ctrlKey });
       const { target } = event;
       const onPane = target instanceof Element && target.classList.contains("react-flow__pane");
-      const editors = inArmedEditor(target) || pressed?.inEditor === true;
+      const editors = new ArmedEditor(target).holds() || pressed?.inEditor === true;
       const dragTail = onPane && pressed !== null && pressed.target !== target;
       notOurs.current = editors || dragTail ? event.nativeEvent : null;
       rectangleShown.current = flowStore.getState().nodesSelectionActive;

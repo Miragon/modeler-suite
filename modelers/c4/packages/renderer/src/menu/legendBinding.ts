@@ -1,7 +1,7 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { legendRows } from "../legend/legendContent.js";
-import { renderLegend } from "../legend/renderLegend.js";
-import type { C4SceneService } from "../services.js";
+import { legendRows } from "../legend/index.js";
+import { renderLegend } from "../legend/index.js";
+import type { C4SceneService } from "../model/index.js";
 
 /** The events after which the legend shows the view anew (SPEC 6.6). */
 const LEGEND_EVENTS = ["import.done", "commandStack.changed", "c4.view.changed"];

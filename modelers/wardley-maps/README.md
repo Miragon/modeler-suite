@@ -101,12 +101,11 @@ Business -> Kettle`);
 const { svg } = await viewer.saveSVG();
 ```
 
-| Package                                                  | What it is                                               |
-| -------------------------------------------------------- | -------------------------------------------------------- |
-| [`@miragon/wardley-renderer`](packages/renderer)         | diagram-js viewer and modeler, import and export         |
-| [`@miragon/wardley-dsl`](packages/dsl)                   | OWM text ↔ model, lossless round-trip (DOM-free)         |
-| [`@miragon/wardley-schema-model`](packages/schema-model) | Metamodel, Zod validation, deterministic JSON (DOM-free) |
-| [`@miragon/wardley-transforms`](packages/transforms)     | Pure `WardleyMap → WardleyMap` transforms (DOM-free)     |
+| Package                                                  | What it is                                           |
+| -------------------------------------------------------- | ---------------------------------------------------- |
+| [`@miragon/wardley-renderer`](packages/renderer)         | diagram-js viewer and modeler, import and export     |
+| [`@miragon/wardley-dsl`](packages/dsl)                   | OWM text ↔ model, lossless round-trip (DOM-free)     |
+| [`@miragon/wardley-schema-model`](packages/schema-model) | Metamodel, `MapModel`, deterministic JSON (DOM-free) |
 
 Building, running and testing the modeler is in [CONTRIBUTING.md](CONTRIBUTING.md). Issues go to
 [Miragon/modeler-suite](https://github.com/Miragon/modeler-suite/issues).

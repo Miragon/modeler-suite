@@ -1,8 +1,15 @@
 import type { EmbeddableModeler, TextRules } from "@miragon/board-host";
 
-/** Line endings and the whitespace around the XML are no change of the canvas. */
-function sameXml(a: string, b: string): boolean {
-  return a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
+/**
+ * The XML of a BPMN file as the canvas reads it.
+ */
+class BpmnText {
+  constructor(private readonly text: string) {}
+
+  /** Line endings and the whitespace around the XML are no change of the canvas. */
+  same(other: string): boolean {
+    return this.text.replace(/\r\n/g, "\n").trim() === other.replace(/\r\n/g, "\n").trim();
+  }
 }
 
 /**
@@ -14,5 +21,5 @@ function sameXml(a: string, b: string): boolean {
 export const bpmnTextRules = (embedded: EmbeddableModeler): TextRules => ({
   exported: () => embedded.exportText(),
   same: (candidate, reconciled) =>
-    sameXml(candidate, reconciled) || sameXml(candidate, embedded.exportText()),
+    new BpmnText(candidate).same(reconciled) || new BpmnText(candidate).same(embedded.exportText()),
 });

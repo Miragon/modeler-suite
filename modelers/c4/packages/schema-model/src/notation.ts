@@ -6,7 +6,7 @@ export const STRUCTURIZR_PX_PER_UNIT = 15 / 8;
 /*
  * The classic C4 palette tuned to the guide's contrast rule (text 4.5:1, lines 3:1; SPEC 6.4).
  * Foreign notation colours the user writes into the file with "Apply C4 colours", not brand
- * colours; the notation-contrast test measures them.
+ * colours; notation.test.ts measures them.
  */
 // brand-lint-disable
 export const C4_COLOUR_STYLES: readonly ColourStyle[] = Object.freeze([
@@ -21,10 +21,7 @@ export const C4_COLOUR_STYLES: readonly ColourStyle[] = Object.freeze([
 const BOX: Size = { width: 240, height: 160 };
 const PERSON: Size = { width: 216, height: 216 };
 
-/*
- * SPEC 6.2. Robot, Bucket, Terminal and Shell are drawn as Person, Cylinder and Window in v1 and
- * take their substitute's size.
- */
+// SPEC 6.2: Robot, Bucket, Terminal and Shell draw as Person, Cylinder and Window, in their size.
 const DEFAULT_SIZES: Readonly<Record<ShapeName, Size>> = {
   Box: BOX,
   RoundedBox: BOX,

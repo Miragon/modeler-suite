@@ -1,7 +1,7 @@
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import { DEFAULT_BOARD_SIZE } from "@miragon/event-storming-schema-model";
-import { ROOT_ID, isEventStormingConnection } from "../model/di-types.js";
-import { drawnShapeBox, linkLabelBox } from "../draw/index.js";
+import { ROOT_ID, isEventStormingConnection } from "../model/index.js";
+import { ArrowGeometry, DrawnShape } from "../draw/index.js";
 
 export interface Bounds {
   x: number;
@@ -18,19 +18,6 @@ interface ShapeLikeElement {
   height?: unknown;
   waypoints?: unknown;
   eventStormingType?: unknown;
-}
-
-function isPositionedShape(
-  el: ShapeLikeElement,
-): el is ShapeLikeElement & { x: number; y: number; width: number; height: number } {
-  return (
-    el.id !== ROOT_ID &&
-    !el.waypoints &&
-    typeof el.x === "number" &&
-    typeof el.y === "number" &&
-    typeof el.width === "number" &&
-    typeof el.height === "number"
-  );
 }
 
 /**
@@ -69,16 +56,31 @@ export default class BoardBounds {
   }
 
   private drawnBoxes(): Bounds[] {
-    const boxes: Bounds[] = this.positionedShapes().map(drawnShapeBox);
+    const boxes: Bounds[] = this.positionedShapes().map((shape) => new DrawnShape(shape).box());
     for (const element of this.elementRegistry.getAll()) {
       if (!isEventStormingConnection(element)) continue;
-      const label = linkLabelBox(element);
+      const label = ArrowGeometry.of(element).labelBox();
       if (label) boxes.push(label);
     }
     return boxes;
   }
 
   private positionedShapes() {
-    return (this.elementRegistry.getAll() as ShapeLikeElement[]).filter(isPositionedShape);
+    return (this.elementRegistry.getAll() as ShapeLikeElement[]).filter(
+      BoardBounds.isPositionedShape,
+    );
+  }
+
+  private static isPositionedShape(
+    el: ShapeLikeElement,
+  ): el is ShapeLikeElement & { x: number; y: number; width: number; height: number } {
+    return (
+      el.id !== ROOT_ID &&
+      !el.waypoints &&
+      typeof el.x === "number" &&
+      typeof el.y === "number" &&
+      typeof el.width === "number" &&
+      typeof el.height === "number"
+    );
   }
 }

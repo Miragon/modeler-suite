@@ -57,19 +57,21 @@ export const TEXT_EXPORT_LABEL = 'Export as .__EXT__';
 /** The key the web app opens the shortcuts dialog with (`createShortcutsDialog`, `diagramMenu`). */
 export const SHORTCUTS_KEY = '?';
 
-function exportEntry(id: string, label: string, action: DiagramExport, icon?: DiagramMenuIcon) {
-  return {
+export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
+  const { exports } = actions;
+  const exportEntry = (
+    id: string,
+    label: string,
+    action: DiagramExport,
+    icon?: DiagramMenuIcon,
+  ) => ({
     kind: 'action' as const,
     id,
     label,
     ...(icon ? { icon } : {}),
     ...(action.shortcut ? { shortcut: action.shortcut } : {}),
     onSelect: () => action.onSelect(),
-  };
-}
-
-export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
-  const { exports } = actions;
+  });
   return {
     export: [
       exportEntry('export-png', 'Export as PNG', exports.png, 'file-image'),

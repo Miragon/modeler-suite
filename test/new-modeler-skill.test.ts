@@ -14,14 +14,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ESLint } from "eslint";
 import { getFileInfo as getPrettierFileInfo } from "prettier";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { OxlintProbes } from "./support/oxlint-probes";
 import {
   ENGLISH_MODELER_RULES_OFF,
   ignoredByBrandLint,
@@ -73,13 +74,19 @@ interface WorkspacePackage {
   entries: Map<string, string>;
 }
 
-const workspacePackages: WorkspacePackage[] = ["packages/api", "packages/shell"].map((dir) => {
+const workspacePackages: WorkspacePackage[] = [
+  "packages/api",
+  "packages/shell",
+  "packages/diagram-js",
+].map((dir) => {
   const manifest = readJson<{ name: string; version: string; exports: Record<string, unknown> }>(
     join(ROOT, dir, "package.json"),
   );
   const entries = new Map<string, string>();
   for (const [subpath, target] of Object.entries(manifest.exports)) {
-    const built = (target as { import?: { default?: string } }).import?.default;
+    // The contract and the shell name their builds per condition, the kit without one.
+    const conditions = target as { import?: { default?: string }; default?: string };
+    const built = conditions.import?.default ?? conditions.default;
     const source = built && /^\.\/dist\/(.+)\.js$/.exec(built)?.[1];
     if (source)
       entries.set(posix.join(manifest.name, subpath), join(ROOT, dir, "src", `${source}.ts`));
@@ -119,30 +126,27 @@ const typeCheckedTemplateFiles = templateFiles.filter(
 );
 
 /**
- * The template packages' entry points at their sources, as the template's tsconfig paths map them:
- * every `exports` entry with an `import` condition (`./dist/themes.js` is `src/themes.ts`).
+ * The template workspaces' entry points at their sources, as the template's tsconfig paths and
+ * workspace links resolve them: every `exports` entry of a package and an app.
  */
 function templateEntryPaths(): Record<string, string[]> {
   const paths: Record<string, string[]> = {};
-  for (const name of ["schema-model", "dsl", "renderer"]) {
-    const directory = join(TEMPLATE, "packages", name);
-    const { exports } = readJson<{ exports: Record<string, string | { import?: string }> }>(
-      join(directory, "package.json"),
-    );
-    for (const [subpath, target] of Object.entries(exports)) {
-      if (typeof target !== "object" || target.import === undefined) continue;
-      const source = target.import.replace(/^\.\/dist\//, "src/").replace(/\.js$/, ".ts");
-      paths[`@miragon/__NOTATION__-${name}${subpath.slice(1)}`] = [join(directory, source)];
-    }
-  }
-  // The IDE editor is a private workspace whose `exports` name its sources themselves.
-  const ideEditor = join(TEMPLATE, "apps/ide-editor");
-  const { exports } = readJson<{ exports: Record<string, string> }>(
-    join(ideEditor, "package.json"),
+  const workspaces = ["packages", "apps"].flatMap((kind) =>
+    readdirSync(join(TEMPLATE, kind)).map((name) => join(TEMPLATE, kind, name)),
   );
-  for (const [subpath, source] of Object.entries(exports)) {
-    if (source.endsWith(".ts")) {
-      paths[`@miragon/__NOTATION__-ide-editor${subpath.slice(1)}`] = [join(ideEditor, source)];
+  for (const directory of workspaces) {
+    const { name, exports = {} } = readJson<{
+      name: string;
+      exports?: Record<string, string | { types?: string }>;
+    }>(join(directory, "package.json"));
+    for (const [subpath, target] of Object.entries(exports)) {
+      // A private app names its sources itself; a library its declarations, which lie where its
+      // sources do (`./dist/notation/index.d.ts` is `src/notation/index.ts`).
+      const source =
+        typeof target === "string"
+          ? target
+          : target.types?.replace(/^\.\/dist\//, "src/").replace(/\.d\.ts$/, ".ts");
+      if (source?.endsWith(".ts")) paths[`${name}${subpath.slice(1)}`] = [join(directory, source)];
     }
   }
   return paths;
@@ -365,13 +369,13 @@ function satisfies(version: string, range: string): boolean {
 }
 
 describe("the template pins the modeler platform's current releases", () => {
-  it("pins @miragon/modeler-api and @miragon/modeler-shell at this workspace's versions", () => {
+  it("pins @miragon/modeler-api, @miragon/modeler-shell and @miragon/modeler-diagram-js at this workspace's versions", () => {
     expect(platformPins.map((pin) => `${pin.file}: ${pin.name}@${pin.version}`)).toEqual(
       platformPins.map((pin) => `${pin.file}: ${pin.name}@${workspacePackage(pin.name)!.version}`),
     );
   });
 
-  it("pins the contract in the renderer and the shell in the apps and e2e", () => {
+  it("pins the contract in the DSL and the renderer, the kit in the renderer and the shell in the apps and e2e", () => {
     expect(
       platformPins
         .map((pin) => `${dirname(pin.file).split("/assets/template/")[1] ?? "."} ${pin.name}`)
@@ -382,7 +386,9 @@ describe("the template pins the modeler platform's current releases", () => {
       "apps/vscode @miragon/modeler-shell",
       "apps/webapp @miragon/modeler-shell",
       "e2e @miragon/modeler-shell",
+      "packages/dsl @miragon/modeler-api",
       "packages/renderer @miragon/modeler-api",
+      "packages/renderer @miragon/modeler-diagram-js",
     ]);
   });
 
@@ -658,6 +664,75 @@ const SAMPLE = {
   ext: "capmap",
   repo: "capability-map-modeler",
 };
+
+describe("the template's notation descriptor", () => {
+  const dsl = join(TEMPLATE, "packages/dsl");
+  const dslTests = filesUnder(join(dsl, "test")).map(readText).join("\n");
+
+  it("is the DSL's ./notation export, built from src/notation/", () => {
+    const { exports } = readJson<{ exports: Record<string, { import?: string }> }>(
+      join(dsl, "package.json"),
+    );
+    expect(exports["./notation"]?.import).toBe("./dist/notation/index.js");
+    expect(existsSync(join(dsl, "src/notation/index.ts"))).toBe(true);
+  });
+
+  it("passes the contract's notation and merge kits in the DSL's unit tests", () => {
+    expect(dslTests).toMatch(/registerNotationConformance\(/);
+    expect(dslTests).toMatch(/registerMergeConformance\(/);
+  });
+
+  it("is where the apps and e2e take the example, the merge and the themes from", () => {
+    const copies = templateFiles.filter(
+      (file) =>
+        /\.(ts|mjs)$/.test(file) &&
+        !fromTemplate(file).startsWith("packages/dsl/") &&
+        /^(export )?const (EXAMPLE|EMPTY|THEMES)\w* = [`'(O]/m.test(readText(file)),
+    );
+    expect(copies.map(fromTemplate)).toEqual([]);
+  });
+});
+
+describe("the template's dependency-cruiser config", () => {
+  interface ForbiddenRule {
+    name: string;
+    from: { path?: string };
+  }
+  const { forbidden } = createRequire(import.meta.url)(
+    join(TEMPLATE, ".dependency-cruiser.cjs"),
+  ) as { forbidden: ForbiddenRule[] };
+
+  it("carries the folder rules F1, F2 and F4", () => {
+    expect(forbidden.map((rule) => rule.name)).toEqual(
+      expect.arrayContaining(["folder-public-api", "no-folder-cycle", "test-code-only-in-tests"]),
+    );
+  });
+
+  it("names every folder of the renderer's src in a layer, the contract adapter reached from the entry alone (F3)", () => {
+    const layerPaths = forbidden
+      .filter((rule) => rule.name === "layers-of-packages-renderer")
+      .map((rule) => rule.from.path ?? "");
+    const src = join(TEMPLATE, "packages/renderer/src");
+    const folders = readdirSync(src).filter(
+      (name) =>
+        statSync(join(src, name)).isDirectory() &&
+        readdirSync(join(src, name)).some((file) => file.endsWith(".ts")),
+    );
+    const outermost = forbidden.find((rule) => rule.name === "entry-only-of-packages-renderer");
+    expect(outermost?.from.path).toBe("^packages\\/renderer/src/");
+    expect(
+      folders.filter(
+        (folder) =>
+          folder !== "collaborative" &&
+          !layerPaths.some((path) => new RegExp(path).test(`packages/renderer/src/${folder}/`)),
+      ),
+    ).toEqual([]);
+    expect(readdirSync(src).filter((name) => name.endsWith(".ts"))).toEqual([
+      "css.d.ts",
+      "index.ts",
+    ]);
+  });
+});
 
 describe("the template's placeholders", () => {
   const used = new Set(
@@ -967,7 +1042,6 @@ const NON_API_NAMES = new Map<string, string>([
   ["prerenderedStart", "a case of the shell's conformance kit, named in its test titles"],
   ["newFiles", "Orca's plugin manifest"],
   ["editorBundle", "the template ide-editor's shared esbuild options"],
-  ["mergeDiagramText", "the template renderer's ModelTextMerge"],
   ["retainContextWhenHidden", "VS Code"],
   ["config", "zod"],
   ["looseObject", "zod"],
@@ -992,7 +1066,7 @@ const NON_API_NAMES = new Map<string, string>([
   ["LICENSE", "npm and vsce"],
   ["E404", "npm"],
   ["EOTP", "npm"],
-  ["allowTypeImports", "ESLint"],
+  ["allowTypeImports", "Oxlint"],
   ["noUncheckedIndexedAccess", "tsconfig"],
   ["exactOptionalPropertyTypes", "tsconfig"],
   ["verbatimModuleSyntax", "tsconfig"],
@@ -1015,6 +1089,9 @@ const NON_API_NAMES = new Map<string, string>([
   ["updatePeerDependencies", "release-please"],
   ["END_COMMIT_OVERRIDE", "release-please"],
   ["node_k3x9q2mf", "an example element id"],
+  ["updateLabel", "the template renderer's DomainModeling"],
+  ["setTitle", "the template renderer's DomainModeling"],
+  ["fileKeys", "the template renderer's shortcut table"],
 ]);
 /** Variables the skill calls API on: `shell.fitInsets()`, `diagram.get('canvas')`. */
 const RECEIVERS = new Set(["shell", "modeler", "diagram", "connection", "harness", "options"]);
@@ -1478,7 +1555,7 @@ describe("the template's VS Code smoke workflows", () => {
 // ---------------------------------------------------------------------------------------------
 
 describe("the template's TypeScript", () => {
-  it("type-checks against the current @miragon/modeler-api and @miragon/modeler-shell sources", () => {
+  it("type-checks against the current @miragon/modeler-api, @miragon/modeler-shell and @miragon/modeler-diagram-js sources", () => {
     expect(
       [...NOT_TYPE_CHECKED_HERE.keys()].filter(
         (file) => !templateFiles.includes(join(TEMPLATE, file)),
@@ -1505,19 +1582,15 @@ describe("the template's TypeScript", () => {
     ).toEqual([]);
   });
 
-  it("parses under its own ESLint config in one run with the modelers' files, as the suite's pre-commit hook lints them", async () => {
+  it("parses under its own Oxlint config in one run with the modelers' files, as the suite's pre-commit hook lints them", () => {
     const modelerSources = readdirSync(join(ROOT, "modelers")).map((modeler) =>
-      join(ROOT, "modelers", modeler, "packages/schema-model/src/index.ts"),
+      join("modelers", modeler, "packages/schema-model/src/index.ts"),
     );
-    const templateSources = templateFiles.filter((file) => file.endsWith(".ts"));
-    const results = await new ESLint({ cwd: ROOT, warnIgnored: false }).lintFiles([
-      ...modelerSources,
-      ...templateSources,
-    ]);
-    expect(
-      results
-        .filter((result) => result.fatalErrorCount > 0)
-        .map((result) => `${fromRoot(result.filePath)}: ${result.messages[0]?.message}`),
-    ).toEqual([]);
+    const templateSources = templateFiles.filter((file) => file.endsWith(".ts")).map(fromRoot);
+    const reported = OxlintProbes.rulesReported(
+      ".",
+      [...modelerSources, ...templateSources].map((file) => ({ file })),
+    );
+    expect([...reported].filter(([, rules]) => rules.includes("parse"))).toEqual([]);
   });
 });

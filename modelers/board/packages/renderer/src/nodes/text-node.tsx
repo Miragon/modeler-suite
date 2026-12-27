@@ -12,12 +12,9 @@ import { type NodeProps, NodeResizer, NodeToolbar, Position } from "@xyflow/reac
 import { Pencil } from "lucide-react";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
-import type { BoardFlowNode } from "../flow/flow-types.js";
-import { takeEditRequest } from "../gestures/edit-request.js";
-import { useBoardContext } from "../runtime/board-context.js";
-import { NOTE_COLORS, type NoteColor, noteColor, writeNoteColor } from "../store/actions.js";
-import { writeGeometry } from "../store/board-store.js";
-import { loadNoteRenderer, noteRenderer } from "./note-markdown.js";
+import { type BoardFlowNode, useBoardContext } from "../runtime/index.js";
+import { NOTE_COLORS, type NoteColor, noteColor } from "../store/index.js";
+import { noteRendering } from "./note-markdown.js";
 
 const COLOR_NAMES: Readonly<Record<NoteColor, string>> = {
   plain: "White",
@@ -27,30 +24,31 @@ const COLOR_NAMES: Readonly<Record<NoteColor, string>> = {
   red: "Red",
 };
 
-/** keeps a click out of the node wrapper's select / unselect handler and out of onNodeDoubleClick */
-const stop = (event: MouseEvent): void => event.stopPropagation();
-
 export function TextNode({ id, data, selected, dragging }: NodeProps<BoardFlowNode>) {
   const board = useBoardContext();
   const { store, log } = board;
   const { attrs } = data.element;
   const text = attrs.text ?? "";
   const color = noteColor(attrs);
-  const [editing, setEditing] = useState(() => takeEditRequest(id));
+  const [editing, setEditing] = useState(() => board.gestures.takeEditRequest(id));
   const body = useRef<HTMLDivElement>(null);
+  /** keeps a click out of the node wrapper's select / unselect handler and out of onNodeDoubleClick */
+  const stopClick = (event: MouseEvent): void => {
+    event.stopPropagation();
+  };
 
   // the rendered note: plain text until the Markdown engine is there, then its sanitized fragment
   useEffect(() => {
     if (editing) return;
-    const show = (render = noteRenderer()): void => {
+    const show = (render = noteRendering.current()): void => {
       if (!body.current) return;
       if (render) body.current.replaceChildren(render(text));
       else body.current.textContent = text;
     };
     show();
-    if (noteRenderer()) return;
+    if (noteRendering.current()) return;
     let current = true;
-    loadNoteRenderer().then(
+    noteRendering.load().then(
       (render) => void (current && show(render)),
       (error: unknown) =>
         log(`text node ${id}: ${error instanceof Error ? error.message : String(error)}`),
@@ -71,7 +69,7 @@ export function TextNode({ id, data, selected, dragging }: NodeProps<BoardFlowNo
     // Against what the editor OPENED with, never against the text of now: an editor nobody typed
     // in would otherwise write its old text over a peer's change (measured: the peer's sentence
     // was gone after Escape)
-    if (next !== opened.current) store.gesture((tx) => tx.update(id, { text: next }));
+    if (next !== opened.current) store.writeText(id, next);
   };
 
   return (
@@ -80,7 +78,7 @@ export function TextNode({ id, data, selected, dragging }: NodeProps<BoardFlowNo
         isVisible={selected}
         minWidth={120}
         minHeight={60}
-        onResizeEnd={(_event, box) => writeGeometry(store, { [id]: box })}
+        onResizeEnd={(_event, box) => store.writeGeometry({ [id]: box })}
       />
       {/* mounted only for the selected note: a toolbar reads the viewport on every pan and zoom tick */}
       {selected && !editing && !dragging ? (
@@ -90,8 +88,8 @@ export function TextNode({ id, data, selected, dragging }: NodeProps<BoardFlowNo
           className="board-node-toolbar nodrag nopan"
           role="toolbar"
           aria-label="Note"
-          onClick={stop}
-          onDoubleClick={stop}
+          onClick={stopClick}
+          onDoubleClick={stopClick}
         >
           {NOTE_COLORS.map((one) => (
             <button
@@ -102,7 +100,7 @@ export function TextNode({ id, data, selected, dragging }: NodeProps<BoardFlowNo
               title={`${COLOR_NAMES[one]} note`}
               aria-label={`${COLOR_NAMES[one]} note`}
               aria-pressed={one === color}
-              onClick={() => writeNoteColor(store, id, one)}
+              onClick={() => store.writeNoteColor(id, one)}
             />
           ))}
           <span className="board-node-toolbar__rule" aria-hidden />
@@ -116,7 +114,7 @@ export function TextNode({ id, data, selected, dragging }: NodeProps<BoardFlowNo
         className={editing ? "board-text nodrag nopan nowheel nokey" : "board-text"}
         data-color={color}
         data-editing={editing}
-        onClick={editing ? stop : undefined}
+        onClick={editing ? stopClick : undefined}
         onDoubleClick={(event) => {
           event.stopPropagation();
           if (!editing) edit();

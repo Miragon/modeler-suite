@@ -519,7 +519,7 @@ describe("groupByAggregate", () => {
   });
 
   it.each(LOCALES)(
-    "orders stickies on the same spot by the code points of their ids, as sortByTimeline does, also on a machine whose default locale is %s",
+    "orders stickies on the same spot by the code points of their ids, as Board.timeline() does, also on a machine whose default locale is %s",
     (locale) => {
       const nameOf = (id: string): string => `Stock ${SHUFFLED_IDS.indexOf(id)}`;
       const apart = SHUFFLED_IDS.map((id) => sticky(id, "aggregate", nameOf(id), 200, 120));

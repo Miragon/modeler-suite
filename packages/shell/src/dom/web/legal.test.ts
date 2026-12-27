@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { defaultMessages, resolveMessages } from "../../core/index.js";
 import type { LegalLineOptions } from "../types.js";
-import { MIRAGON_DATENSCHUTZ, MIRAGON_HOME, MIRAGON_IMPRESSUM, createLegalLine } from "./legal.js";
+import { MIRAGON_DATENSCHUTZ, MIRAGON_HOME, MIRAGON_IMPRESSUM, WebLegalLine } from "./legal.js";
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
 function legalLine(options: LegalLineOptions = {}, messages = defaultMessages) {
-  const line = createLegalLine({
+  const line = new WebLegalLine({
     ownerDocument: document,
     messages,
     options,

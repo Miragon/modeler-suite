@@ -7,9 +7,9 @@ import "./demo.css";
 
 import {
   INVALID_STATUS_DELAY_MS,
-  appearanceAttributes,
   mountShell,
   resolveAppearance,
+  ShellAppearance,
   type Appearance,
   type MenuGroups,
   type ShellHandle,
@@ -23,10 +23,8 @@ import {
   type StubWindow,
 } from "../src/testing-vscode-stub.js";
 import {
+  ShellStateStore,
   mountVsCodeShell,
-  persistView,
-  readShellState,
-  writeShellState,
   type ShellWebviewState,
 } from "../src/vscode-webview.js";
 import type ContextPad from "diagram-js/lib/features/context-pad/ContextPad";
@@ -73,8 +71,29 @@ const stubOptions = stubOptionsFromSearch(search);
 const requested: Appearance = stubOptions.requested;
 
 const calls: string[] = [];
-let snap = true;
-let level = "big-picture";
+/** A choice of the Model menu that logs each change to `calls`. */
+class MenuChoice<T> {
+  #value: T;
+
+  constructor(
+    private readonly id: string,
+    initial: T,
+  ) {
+    this.#value = initial;
+  }
+
+  get value(): T {
+    return this.#value;
+  }
+
+  choose(value: T): void {
+    this.#value = value;
+    calls.push(`${this.id}:${String(value)}`);
+  }
+}
+
+const level = new MenuChoice("level", "big-picture");
+const snap = new MenuChoice("snap", true);
 
 const menu: MenuGroups = {
   model: [
@@ -87,21 +106,15 @@ const menu: MenuGroups = {
         { value: "process", label: "Process modelling" },
         { value: "design", label: "Software design" },
       ],
-      value: () => level,
-      onSelect: (value) => {
-        level = value;
-        calls.push(`level:${value}`);
-      },
+      value: () => level.value,
+      onSelect: (value) => level.choose(value),
     },
     {
       kind: "checkbox",
       id: "snap",
       label: "Snap to grid",
-      checked: () => snap,
-      onToggle: (checked) => {
-        snap = checked;
-        calls.push(`snap:${checked}`);
-      },
+      checked: () => snap.value,
+      onToggle: (checked) => snap.choose(checked),
     },
     // A Model action without a dialog: after a click the focus goes to the canvas (guide §5.4).
     {
@@ -166,7 +179,7 @@ function hostElement(): HTMLElement {
   // a foreign page: its own language, mode and layout, the modeler in a sized box
   document.documentElement.classList.remove("cd-shell-document");
   document.documentElement.lang = "de";
-  for (const [name, value] of Object.entries(appearanceAttributes(requested))) {
+  for (const [name, value] of Object.entries(ShellAppearance.of(requested).attributes())) {
     document.documentElement.setAttribute(name, value);
   }
   app.classList.add("demo-foreign-page");
@@ -183,10 +196,11 @@ const vscodeHost =
       installVsCodeWebviewStub({ ...stubOptions, themes }))
     : undefined;
 const vscode = host === "ide" ? (window as StubWindow).acquireVsCodeApi?.() : undefined;
-const stored: ShellWebviewState = vscode ? readShellState(vscode) : {};
+const shellState = vscode ? ShellStateStore.of(vscode) : undefined;
+const stored: ShellWebviewState = shellState?.read() ?? {};
 if (host === "web") {
   for (const [name, value] of Object.entries(
-    appearanceAttributes(resolveAppearance(requested, themes)),
+    ShellAppearance.of(resolveAppearance(requested, themes)).attributes(),
   )) {
     document.documentElement.setAttribute(name, value);
   }
@@ -238,7 +252,7 @@ const options = {
           },
           onToggle: (open: boolean) => {
             calls.push(`legend:${open}`);
-            if (vscode) writeShellState(vscode, { legendOpen: open });
+            shellState?.write({ legendOpen: open });
           },
           open: params.get("legend") === "open" ? true : stored.legendOpen,
         },
@@ -266,7 +280,7 @@ const connection: DiagramJsConnection = connectDiagramJs(shell, diagram, {
   // With a plot the bounds never tell an empty diagram; empty means no shape (guide §13.5).
   ...(plot ? { isEmpty: () => demoContentBounds(diagram) === undefined } : {}),
 });
-const stopPersisting = vscode ? persistView(vscode, connection.viewport) : undefined;
+const stopPersisting = shellState?.persistView(connection.viewport);
 
 function insertExample(): void {
   calls.push("insert-example");
@@ -309,7 +323,15 @@ if (status === "danger" || status === "warning") {
 }
 if (params.has("invalid")) setInvalid(true);
 
-let destroyed = false;
+/** The demo's `destroy`: the first call tears it down, every later one does nothing. */
+function once(teardown: () => void): () => void {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    teardown();
+  };
+}
 
 const demo = {
   ready: true,
@@ -325,14 +347,12 @@ const demo = {
   documentChanges,
   contentBounds: () => demoContentBounds(diagram),
   setInvalid,
-  destroy(): void {
-    if (destroyed) return;
-    destroyed = true;
+  destroy: once(() => {
     stopPersisting?.();
     connection.destroy();
     diagram.destroy();
     shell.destroy();
-  },
+  }),
 };
 
 declare global {

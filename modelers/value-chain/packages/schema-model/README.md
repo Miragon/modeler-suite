@@ -37,18 +37,58 @@ const json = serializeDocument(doc); // stable output for clean Git diffs
 const empty = createEmptyDocument("My value chain");
 ```
 
-| Export                                        | Purpose                                                                                                       |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `loadDocument(data)` / `parseDocumentJSON(s)` | Migrate older documents to `CURRENT_SCHEMA_VERSION`, then validate. Use these for any external input.         |
-| `validateDocument(data)`                      | Zod schema plus invariants: unique ids, reserved ids, resolvable endpoints, the relation/element-type matrix. |
-| `documentIssues(data)`                        | The same checks as a list of findings, each with its JSON path, for editors that point at the broken spot.    |
-| `connectionAllowed(type, source, target)`     | The relation matrix: `sequence`/`hierarchy` link steps, `assignment` links an org unit with a step.           |
-| `serializeDocument(doc)`                      | Deterministic JSON: elements and connections sorted by id, keys deep-sorted, numbers rounded to 3 decimals.   |
-| `createEmptyDocument(name?)`                  | A valid, empty document.                                                                                      |
-| `newModelText(title)`                         | The text of a new, empty document with that title as its name, as `serializeDocument` writes it; one line.    |
-| `documentExtensions(doc)` and its siblings    | The fields a document, its meta, an element or a connection carries beyond the schema (kept, see below).      |
-| `valueChainDocumentSchema` & element schemas  | The raw Zod schemas.                                                                                          |
-| `ValueChainDocument`, `DiagramElement`, …     | TypeScript types of the persisted format.                                                                     |
+| Export                                        | Purpose                                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `loadDocument(data)` / `parseDocumentJSON(s)` | Migrate older documents to `CURRENT_SCHEMA_VERSION`, then validate. Use these for any external input.               |
+| `validateDocument(data)`                      | Zod schema plus invariants: unique ids, reserved ids, resolvable endpoints, the relation/element-type matrix.       |
+| `documentIssues(data)`                        | The same checks as a list of findings, each with its code and JSON path, for editors that point at the broken spot. |
+| `connectionAllowed(type, source, target)`     | The relation matrix: `sequence`/`hierarchy` link steps, `assignment` links an org unit with a step.                 |
+| `serializeDocument(doc)`                      | Deterministic JSON: elements and connections sorted by id, keys deep-sorted, numbers rounded to 3 decimals.         |
+| `createEmptyDocument(name?)`                  | A valid, empty document.                                                                                            |
+| `documentFromText(text)`                      | The diagram a `.vc` text describes: a blank text is an empty one named `BLANK_DOCUMENT_NAME`, any other must parse. |
+| `documentExtensions(doc)` and its siblings    | The fields a document, its meta, an element or a connection carries beyond the schema (kept, see below).            |
+| `valueChainDocumentSchema` & element schemas  | The raw Zod schemas.                                                                                                |
+| `ValueChainDocument`, `DiagramElement`, …     | TypeScript types of the persisted format.                                                                           |
+
+## The notation entry
+
+`@miragon/value-chain-schema-model/notation` exports `valueChainNotation`, the `NotationDescriptor` of
+[`@miragon/modeler-api`](https://www.npmjs.com/package/@miragon/modeler-api): what a host without a
+canvas (Confluence, the extension side of VS Code, an agent) knows of value chains. Its names and
+suffixes (`.vc`, `.vc.json`), the themes the canvas draws in, the Porter example and
+`withExampleInserted`, `newModelText`, the three-way `merge` of two texts, the `findings` of a text
+(each an error with its code and its range in lines and columns) and the `outline` (the steps along
+the chain with their sub-steps, the organizational units with their steps).
+
+```ts
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+
+const findings = valueChainNotation.findings(text); // [{ code: "id-duplicate", line: 12, … }]
+```
+
+## Finding codes
+
+Each finding of `documentIssues` and of the notation carries a `code`, `<subject>-<problem>`; hosts
+switch on it, the message may be reworded. `DOCUMENT_ISSUE_CODES` lists all of them but
+`json-unreadable`, which only the notation's findings carry:
+
+| Code                          | The finding                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `json-unreadable`             | the text is no JSON (only in the notation's findings)                              |
+| `key-reserved`                | a `__proto__` key                                                                  |
+| `nesting-outside-limits`      | objects and arrays nested deeper than `MAX_NESTING_DEPTH`                          |
+| `schema-version-unknown`      | a `schemaVersion` newer than this package knows                                    |
+| `field-missing`               | a field the schema needs is absent                                                 |
+| `field-unknown`               | a key `bounds` or a waypoint does not know                                         |
+| `value-empty`                 | an empty id, link or colour                                                        |
+| `value-outside-limits`        | a number beyond its limits (`COORDINATE_LIMIT`, a size below 1), too few waypoints |
+| `value-unknown`               | an `elementType` or `connectionType` the schema does not know                      |
+| `value-unreadable`            | a value of the wrong type                                                          |
+| `id-reserved`                 | an id the editor keeps for itself                                                  |
+| `id-duplicate`                | an id used twice                                                                   |
+| `connection-end-not-found`    | a connection's source or target that is no element                                 |
+| `connection-loop-not-allowed` | a connection from an element to itself                                             |
+| `connection-type-not-allowed` | a relation its kinds of element may not have                                       |
 
 ## Document format
 

@@ -3,12 +3,7 @@ import CroppingConnectionDocking from "diagram-js/lib/layout/CroppingConnectionD
 import TtLabelFontRedraw from "./TtLabelFontRedraw.js";
 import TeamTopologiesRenderer from "./TeamTopologiesRenderer.js";
 
-/**
- * SVG rendering of all Team Topologies element types (BaseRenderer, priority
- * 1500), plus the docking that crops annotation connectors to the outlines of
- * the shapes they join, and the redraw that wraps the labels again once a font
- * has loaded.
- */
+/** The renderer, the docking of connectors and the redraw once a font has loaded. */
 export const ttDrawModule: ModuleDeclaration = {
   __init__: ["ttRenderer", "ttLabelFontRedraw"],
   ttRenderer: ["type", TeamTopologiesRenderer],
@@ -17,3 +12,21 @@ export const ttDrawModule: ModuleDeclaration = {
 };
 
 export { default as TeamTopologiesRenderer } from "./TeamTopologiesRenderer.js";
+export {
+  ICON_LINK,
+  ICON_MESSAGE_SQUARE_PLUS,
+  ICON_PENCIL,
+  ICON_SQUARE_DASHED_MOUSE_POINTER,
+  ICON_TRASH,
+  ICON_X,
+  IconMarkup,
+} from "./icons.js";
+export type { IconNode } from "./icons.js";
+export { LabelPlacement, LINE_HEIGHT } from "./label-layout.js";
+export { FONT } from "./styles.js";
+export {
+  annotationIconSvg,
+  flowIconSvg,
+  interactionIconSvg,
+  teamIconSvg,
+} from "./palette-icons.js";

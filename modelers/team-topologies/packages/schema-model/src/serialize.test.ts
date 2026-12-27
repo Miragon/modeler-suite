@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { foreignFields, TEAM_NODE_FIELDS } from "./foreign";
-import { canonicalize, serializeDocument } from "./serialize";
-import { SAMPLE_DOCUMENT } from "./sample";
-import { parseDocument } from "./schema";
-import { DOCUMENT_VERSION } from "./types";
-import type { TtDocument } from "./types";
+import { foreignFields, TEAM_NODE_FIELDS } from "./foreign.js";
+import { canonicalize } from "./serialize.js";
+import { SAMPLE_DOCUMENT } from "./sample.js";
+import { DocumentParser } from "./schema.js";
+import { DOCUMENT_VERSION } from "./types.js";
+import type { TtDocument } from "./types.js";
+import { Topology } from "./topology.js";
 
 describe("serialize", () => {
   it("rounds coordinates and sizes to 2 decimals", () => {
@@ -57,11 +58,11 @@ describe("serialize", () => {
   });
 
   it("produces byte-identical output across runs", () => {
-    expect(serializeDocument(SAMPLE_DOCUMENT)).toBe(serializeDocument(SAMPLE_DOCUMENT));
+    expect(Topology.of(SAMPLE_DOCUMENT).text()).toBe(Topology.of(SAMPLE_DOCUMENT).text());
   });
 
   it("omits undefined optional fields", () => {
-    const json = serializeDocument(SAMPLE_DOCUMENT);
+    const json = Topology.of(SAMPLE_DOCUMENT).text();
     const parsed = JSON.parse(json) as TtDocument;
     // sample's platform node has no fill override
     const platform = parsed.nodes.find((n) => n.id === "team_platform");
@@ -92,20 +93,20 @@ describe("serialize", () => {
         },
       ],
     };
-    const json = JSON.parse(serializeDocument(doc)) as TtDocument;
+    const json = JSON.parse(Topology.of(doc).text()) as TtDocument;
     expect(json.annotations.map((a) => a.id)).toEqual(["a", "b"]);
     expect(json.annotations[0].attachedTo).toBe("team_x");
     expect("attachedTo" in json.annotations[1]).toBe(false);
   });
 
   it("leaves out an empty annotations list", () => {
-    const json = serializeDocument({ ...SAMPLE_DOCUMENT, annotations: [] });
+    const json = Topology.of({ ...SAMPLE_DOCUMENT, annotations: [] }).text();
     expect(json).not.toContain('"annotations"');
   });
 
   it("ends the file form with a line break and the compact form without one", () => {
-    expect(serializeDocument(SAMPLE_DOCUMENT).endsWith("}\n")).toBe(true);
-    expect(serializeDocument(SAMPLE_DOCUMENT, false).endsWith("}")).toBe(true);
+    expect(Topology.of(SAMPLE_DOCUMENT).text().endsWith("}\n")).toBe(true);
+    expect(Topology.of(SAMPLE_DOCUMENT).text(false).endsWith("}")).toBe(true);
   });
 
   it("writes unknown fields after the known ones, sorted, nested keys too", () => {
@@ -116,7 +117,7 @@ describe("serialize", () => {
       "x-alpha": { b: 2, a: [{ d: 1, c: 2 }] },
       nodes: [{ ...SAMPLE_DOCUMENT.nodes[0]!, "x-owner": "a", description: undefined }],
     } as unknown as TtDocument;
-    const text = serializeDocument(doc);
+    const text = Topology.of(doc).text();
     const parsed = JSON.parse(text) as Record<string, unknown>;
     expect(Object.keys(parsed)).toEqual([
       "version",
@@ -134,17 +135,17 @@ describe("serialize", () => {
 
   it("is a fixpoint of its own output, unknown fields included", () => {
     const doc = { ...SAMPLE_DOCUMENT, "x-vendor": { keep: "me" } } as TtDocument;
-    const once = serializeDocument(doc);
-    const reparsed = parseDocument(JSON.parse(once));
+    const once = Topology.of(doc).text();
+    const reparsed = new DocumentParser(JSON.parse(once)).result();
     expect(reparsed.ok).toBe(true);
-    if (reparsed.ok) expect(serializeDocument(reparsed.document)).toBe(once);
+    if (reparsed.ok) expect(Topology.of(reparsed.document).text()).toBe(once);
   });
 
   it("keeps a field named __proto__ a field", () => {
     const doc = JSON.parse(
       `{"version":3,"title":"t","nodes":[],"interactions":[],"flows":[],"annotations":[],"__proto__":{"polluted":true}}`,
     ) as TtDocument;
-    const text = serializeDocument(doc, false);
+    const text = Topology.of(doc).text(false);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(text).toContain('"__proto__":{"polluted":true}');
   });
@@ -159,10 +160,11 @@ describe("serialize", () => {
       null,
       2,
     )}\n`;
-    const parsed = parseDocument(JSON.parse(v2));
+    const parsed = new DocumentParser(JSON.parse(v2)).result();
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    const changed = serializeDocument(parsed.document)
+    const changed = Topology.of(parsed.document)
+      .text()
       .split("\n")
       .filter((line, idx) => line !== v2.split("\n")[idx]);
     expect(changed).toEqual([`  "version": ${DOCUMENT_VERSION},`]);
@@ -172,7 +174,7 @@ describe("serialize", () => {
 describe("serialize a value a JavaScript caller puts in several places", () => {
   /** The document as `parseDocument` accepts it: it keeps the values of unknown fields as they are. */
   const parsed = (input: unknown): TtDocument => {
-    const result = parseDocument(input);
+    const result = new DocumentParser(input).result();
     if (!result.ok) throw new Error(result.error);
     return result.document;
   };
@@ -180,9 +182,9 @@ describe("serialize a value a JavaScript caller puts in several places", () => {
   const unshared = (document: unknown): unknown => JSON.parse(JSON.stringify(document));
 
   const expectWrittenAtEachPlace = (input: unknown): void => {
-    const text = serializeDocument(parsed(input));
-    expect(text).toBe(serializeDocument(parsed(unshared(input))));
-    expect(serializeDocument(parsed(JSON.parse(text)))).toBe(text);
+    const text = Topology.of(parsed(input)).text();
+    expect(text).toBe(Topology.of(parsed(unshared(input))).text());
+    expect(Topology.of(parsed(JSON.parse(text))).text()).toBe(text);
   };
 
   const [firstNode, ...otherNodes] = SAMPLE_DOCUMENT.nodes;
@@ -208,7 +210,7 @@ describe("serialize a value a JavaScript caller puts in several places", () => {
     for (let level = 0; level < 10; level++) {
       chain = { left: chain, right: [chain] };
     }
-    const text = serializeDocument(parsed({ ...SAMPLE_DOCUMENT, "x-chain": chain }));
+    const text = Topology.of(parsed({ ...SAMPLE_DOCUMENT, "x-chain": chain })).text();
     expect(text.match(/"leaf"/g)).toHaveLength(2 ** 10);
     expectWrittenAtEachPlace({ ...SAMPLE_DOCUMENT, "x-chain": chain });
   });
@@ -223,8 +225,8 @@ describe("serialize a value a JavaScript caller puts in several places", () => {
       chain = { left: chain, right: chain };
     }
     const sharing = parsed({ ...SAMPLE_DOCUMENT, "x-chain": chain });
-    expect(() => serializeDocument(sharing)).toThrow(repeatLimit);
-    expect(() => serializeDocument(sharing, false)).toThrow(repeatLimit);
+    expect(() => Topology.of(sharing).text()).toThrow(repeatLimit);
+    expect(() => Topology.of(sharing).text(false)).toThrow(repeatLimit);
     expect(() => canonicalize(sharing)).toThrow(repeatLimit);
   });
 
@@ -234,13 +236,13 @@ describe("serialize a value a JavaScript caller puts in several places", () => {
       chain = { left: chain, right: chain };
     }
     const sharing = parsed({ ...SAMPLE_DOCUMENT, "x-chain": chain });
-    expect(() => serializeDocument(sharing)).toThrow(repeatLimit);
+    expect(() => Topology.of(sharing).text()).toThrow(repeatLimit);
   });
 
   it("refuses one wide object held a thousand times before it exhausts the memory", () => {
     const wide = Object.fromEntries(numbers(2_000).map((index) => [`key-${index}`, index]));
     const sharing = parsed({ ...SAMPLE_DOCUMENT, "x-many": Array<unknown>(1_000).fill(wide) });
-    expect(() => serializeDocument(sharing)).toThrow(repeatLimit);
+    expect(() => Topology.of(sharing).text()).toThrow(repeatLimit);
   });
 
   it("counts the entries of a shared value at every place after its first, all over the document", () => {
@@ -252,14 +254,14 @@ describe("serialize a value a JavaScript caller puts in several places", () => {
         nodes: [{ ...firstNode, "x-value": wide }, ...otherNodes],
       });
     const atTheLimit = holdingAt(1_000);
-    expect(serializeDocument(atTheLimit)).toBe(serializeDocument(parsed(unshared(atTheLimit))));
-    expect(() => serializeDocument(holdingAt(1_001))).toThrow(repeatLimit);
+    expect(Topology.of(atTheLimit).text()).toBe(Topology.of(parsed(unshared(atTheLimit))).text());
+    expect(() => Topology.of(holdingAt(1_001)).text()).toThrow(repeatLimit);
   });
 
   it("writes a document that shares nothing, even with more than a million objects", () => {
     const log = numbers(1_000_000).map((index) => ({ entry: index }));
-    const text = serializeDocument(parsed({ ...SAMPLE_DOCUMENT, "x-log": log }));
-    expect(serializeDocument(parsed(JSON.parse(text)))).toBe(text);
+    const text = Topology.of(parsed({ ...SAMPLE_DOCUMENT, "x-log": log })).text();
+    expect(Topology.of(parsed(JSON.parse(text))).text()).toBe(text);
   }, 30_000);
 
   it("bounds the unknown fields of one element the same way", () => {
@@ -279,8 +281,8 @@ describe("serialize a value a JavaScript caller puts in several places", () => {
     cyclicArray.push([cyclicArray]);
     for (const cycle of [cyclicObject, cyclicArray]) {
       const cyclic = { ...SAMPLE_DOCUMENT, "x-cycle": cycle };
-      expect(parseDocument(cyclic).ok).toBe(false);
-      expect(() => serializeDocument(cyclic as TtDocument)).toThrow(
+      expect(new DocumentParser(cyclic).result().ok).toBe(false);
+      expect(() => Topology.of(cyclic as TtDocument).text()).toThrow(
         "Cannot serialize a cyclic document.",
       );
     }

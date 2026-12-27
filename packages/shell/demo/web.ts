@@ -51,8 +51,29 @@ import { openShortcutsDialog } from "./demo-dialog.js";
 const params = new URLSearchParams(location.search);
 const themes = (params.get("themes") ?? "light").split(",") as Theme[];
 const calls: string[] = [];
-let level = "big-picture";
-let captions = true;
+/** A choice of the Model menu that logs each change to `calls`. */
+class MenuChoice<T> {
+  #value: T;
+
+  constructor(
+    private readonly id: string,
+    initial: T,
+  ) {
+    this.#value = initial;
+  }
+
+  get value(): T {
+    return this.#value;
+  }
+
+  choose(value: T): void {
+    this.#value = value;
+    calls.push(`${this.id}:${String(value)}`);
+  }
+}
+
+const level = new MenuChoice("level", "big-picture");
+const captions = new MenuChoice("type-captions", true);
 
 const app = document.getElementById("app");
 if (!app) throw new Error("web demo: #app is missing");
@@ -135,21 +156,15 @@ const menu: MenuGroups = {
         { value: "process", label: "Process modelling" },
         { value: "design", label: "Software design" },
       ],
-      value: () => level,
-      onSelect: (value) => {
-        level = value;
-        calls.push(`level:${value}`);
-      },
+      value: () => level.value,
+      onSelect: (value) => level.choose(value),
     },
     {
       kind: "checkbox",
       id: "type-captions",
       label: "Type captions",
-      checked: () => captions,
-      onToggle: (checked) => {
-        captions = checked;
-        calls.push(`type-captions:${checked}`);
-      },
+      checked: () => captions.value,
+      onToggle: (checked) => captions.choose(checked),
       keepEnabledWhenReadOnly: true,
     },
   ],
@@ -298,7 +313,15 @@ if (params.has("empty")) {
 if (params.has("problems")) showProblems();
 if (params.has("invalid")) setInvalid(true);
 
-let destroyed = false;
+/** The demo's `destroy`: the first call tears it down, every later one does nothing. */
+function once(teardown: () => void): () => void {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    teardown();
+  };
+}
 
 const webDemo = {
   ready: true,
@@ -320,13 +343,11 @@ const webDemo = {
       ...(request.actionLabel ? { action: { label: request.actionLabel, onSelect() {} } } : {}),
     });
   },
-  destroy(): void {
-    if (destroyed) return;
-    destroyed = true;
+  destroy: once(() => {
     connection.destroy();
     diagram.destroy();
     shell.destroy();
-  },
+  }),
 };
 
 declare global {

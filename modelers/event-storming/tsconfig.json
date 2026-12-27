@@ -8,8 +8,11 @@
     "paths": {
       "@miragon/event-storming-schema-model": ["./packages/schema-model/src/index.ts"],
       "@miragon/event-storming-dsl": ["./packages/dsl/src/index.ts"],
-      "@miragon/event-storming-transforms": ["./packages/transforms/src/index.ts"],
-      "@miragon/event-storming-renderer": ["./packages/renderer/src/index.ts"]
+      "@miragon/event-storming-renderer/board-menu": [
+        "./packages/renderer/src/board-menu/index.ts"
+      ],
+      "@miragon/event-storming-renderer": ["./packages/renderer/src/index.ts"],
+      "@miragon/event-storming-dsl/notation": ["./packages/dsl/src/notation/index.ts"]
     }
   },
   "include": [

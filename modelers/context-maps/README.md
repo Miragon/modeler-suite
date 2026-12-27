@@ -91,8 +91,10 @@ A `.cm.json` file is small, readable JSON: a list of contexts and the relationsh
 
 Embed maps in your own app with the npm packages
 [`@miragon/context-maps-renderer`](packages/renderer/README.md) (viewer and modeler),
-[`@miragon/context-maps-schema-model`](packages/schema-model/README.md) (the file format) and
-[`@miragon/context-maps-cml`](packages/cml) (Context Mapper CML in and out):
+[`@miragon/context-maps-schema-model`](packages/schema-model/README.md) (the file format),
+[`@miragon/context-maps-cml`](packages/cml) (Context Mapper CML in and out) and
+[`@miragon/context-maps-operations`](packages/operations/README.md) (edit a map with operations and
+read it, without a canvas):
 
 ```bash
 npm install @miragon/context-maps-renderer

@@ -2,14 +2,20 @@ import type { IdeEditorState } from "@miragon/modeler-shell/ide";
 
 const TYPE_CAPTIONS_KEY = "typeCaptionsVisible";
 
-export function readTypeCaptionsVisible(state: Pick<IdeEditorState, "read">): boolean | undefined {
-  const value = state.read(TYPE_CAPTIONS_KEY);
-  return typeof value === "boolean" ? value : undefined;
-}
+/** Whether the board shows its type captions, kept in the editor's state. */
+export class TypeCaptionsState {
+  readonly #state: Pick<IdeEditorState, "read" | "write">;
 
-export function writeTypeCaptionsVisible(
-  state: Pick<IdeEditorState, "write">,
-  visible: boolean,
-): void {
-  state.write(TYPE_CAPTIONS_KEY, visible);
+  constructor(state: Pick<IdeEditorState, "read" | "write">) {
+    this.#state = state;
+  }
+
+  read(): boolean | undefined {
+    const value = this.#state.read(TYPE_CAPTIONS_KEY);
+    return typeof value === "boolean" ? value : undefined;
+  }
+
+  write(visible: boolean): void {
+    this.#state.write(TYPE_CAPTIONS_KEY, visible);
+  }
 }

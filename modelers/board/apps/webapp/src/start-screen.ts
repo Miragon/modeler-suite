@@ -1,4 +1,4 @@
-import { modelerSuite } from "../../../package.json";
+import { modelerSuite } from "@miragon/board-modeler-workspace/package.json";
 
 /**
  * The start screen's card, as the app hands it to mountShell and as the Vite config writes it into
@@ -8,7 +8,7 @@ import { modelerSuite } from "../../../package.json";
 export const START_SCREEN = {
   title: modelerSuite.listing.name,
   text: modelerSuite.listing.claim,
-};
+} as const;
 
 /**
  * Where the app keeps a document it restores over the start screen (storage.ts): a stored one

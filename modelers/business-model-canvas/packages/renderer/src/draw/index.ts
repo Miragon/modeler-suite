@@ -9,3 +9,17 @@ export const drawModule: ModuleDeclaration = {
 };
 
 export { COLORS, FONT } from "./styles.js";
+export {
+  BLOCK_INSET,
+  BLOCK_RADIUS,
+  SHEET_MARGIN,
+  SHEET_RADIUS,
+  STICKY_SHADOW,
+  STICKY_PADDING,
+} from "./styles.js";
+export { TextFitter } from "./text.js";
+export { LucideIcon } from "./lucide.js";
+export type { LucideIconName } from "./lucide.js";
+export { NOTES_CARD_CLASS, NotesCard } from "./notesCard.js";
+export { NOTE_DOT } from "./glyph.js";
+export { ICONS } from "./icons.js";

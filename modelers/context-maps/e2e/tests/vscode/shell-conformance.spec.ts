@@ -1,13 +1,13 @@
 import { test, type Page } from "@playwright/test";
 import {
+  VsCodeWebviewPage,
   registerShellConformance,
-  vsCodeStubSearch,
   type ShellSkip,
 } from "@miragon/modeler-shell/testing";
-import { WEBVIEW_THEMES } from "../../../apps/vscode/src/themes.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 import { contextNameEditor } from "../support/label-editor.js";
 import { contextMapShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { INVALID_MAP, openShippedWebview } from "./support/webview.js";
+import { INVALID_MAP, shippedWebview } from "./support/webview.js";
 
 /**
  * The shell's conformance kit against the real VS Code webview (main.ts inside the VS Code stub):
@@ -32,15 +32,9 @@ test.describe("VS Code webview: shell conformance", () => {
   registerShellConformance<Page>(
     {
       host: "ide",
-      themes: WEBVIEW_THEMES,
-      csp: { open: openShippedWebview },
-      async open(page, { size, requested, document: documentKey }) {
-        await page.setViewportSize(size);
-        const search = new URLSearchParams(vsCodeStubSearch(requested));
-        if (documentKey) search.set("map", documentKey);
-        await page.goto(`/webview-test.html?${search.toString()}`);
-        await page.waitForFunction(() => window.webviewReady === true);
-      },
+      themes: contextMapsNotation.themes,
+      csp: { open: (page, context) => shippedWebview.open(page, context) },
+      open: (page, context) => new VsCodeWebviewPage(page).openFor(context),
       documents: ["empty", "blank"],
       async destroy(page) {
         await page.evaluate(() => {

@@ -1,5 +1,5 @@
-import type { C4SceneService } from "../services.js";
-import type { Bounds } from "./types.js";
+import type { C4SceneService } from "../model/index.js";
+import type { Bounds } from "../model/index.js";
 
 /**
  * The extent of the content: one source for the import's fit, the SVG export and a host's fit.

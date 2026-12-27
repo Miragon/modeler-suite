@@ -51,7 +51,7 @@ build from source:
 - `webapp-webkit` runs `webapp-share.spec.ts` (Share calls `clipboard.write` during the click with a
   promise-valued ClipboardItem, as Safari needs) and `webapp-focus-hand-back.spec.ts` (keys act on
   the canvas after a click on zoom or Share; clicked buttons lose the focus as in Safari,
-  `e2e/tests/support/safari.ts`).
+  `BrowserEngine` of `@miragon/modeler-shell/testing`).
 
 Pass Playwright flags to the workspace:
 `npm run test:e2e -w modelers/event-storming/e2e -- --project=vscode-webview --grep "<title>"`.

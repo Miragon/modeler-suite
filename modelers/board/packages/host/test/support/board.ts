@@ -19,14 +19,14 @@ import {
   type BoardHost,
   type CollaborativeBoard,
 } from "@miragon/board-renderer";
+import { boardRuntimeOf, type BoardRuntime } from "@miragon/board-renderer/testing";
 import { attachedHost } from "@miragon/modeler-api/conformance";
+import { expect } from "vitest";
+import { commands } from "vitest/browser";
 
 import "../../src/assets/embed.css";
-// The runtime behind a board, by path: the renderer exports it to no host, and the path loads
-// the module the entry loaded.
-import { boardRuntimeOf } from "../../../renderer/src/collaborative/internals.js";
-import type { BoardRuntime } from "../../../renderer/src/runtime/board-context.js";
 import { createFilesHost, followMoves } from "../../src/index.js";
+import { SOON } from "./on-board.js";
 import {
   standInEditors,
   type StandInEditors,
@@ -61,6 +61,28 @@ export interface HostBoard {
   settle(): Promise<void>;
   /** destroys the board, waits until its editors are gone, then ends the host and the port */
   destroy(): Promise<void>;
+  /** the state a model node's engine says (`data-embed-state`) */
+  stateOf(id: string): string | undefined;
+  /** the state badge of a model node's engine; throws when there is none */
+  badgeOf(id: string): HTMLElement;
+  /** resolves once every node of `ids` says it is ready */
+  ready(...ids: string[]): Promise<void>;
+  /** the hit area of an item the editor of node `id` draws; throws when there is none */
+  itemOf(id: string, item: string): Element;
+  /** the palette of the editor of node `id`; throws when there is none */
+  paletteOf(id: string): HTMLElement;
+  /** the board's zoom */
+  zoom(): number;
+  /** the engine of node `id` stands in the overlay layer */
+  inLayer(id: string): boolean;
+  /** a real double-click below the model's content, as a person arms a model */
+  arm(id: string): Promise<void>;
+  /**
+   * Lets everything the backend said so far arrive at the page: the port's messages keep their
+   * order, so the answer to a question asked now comes after them. For a test that expects
+   * nothing to happen, which cannot poll for it.
+   */
+  delivered(): Promise<void>;
 }
 
 export interface HostBoardOptions extends StandInEditorsOptions {
@@ -102,7 +124,7 @@ function missingOnCanvas(modeler: CollaborativeBoard, element: HTMLElement): str
   return absent ? `the node ${absent.id}` : undefined;
 }
 
-export const MODEL_NODE = { width: 480, height: 360 };
+const MODEL_NODE = { width: 480, height: 360 } as const;
 
 /** a model node of a board file, in the canonical form */
 export const modelNode = (id: string, file: string, x: number, y: number): string =>
@@ -228,6 +250,41 @@ export async function mountHostBoard(
       await nextFrame();
       await nextFrame();
       await sleep(30);
+    },
+    stateOf: (id) => board.engine(id).dataset.embedState,
+    badgeOf(id) {
+      const badge = board.engine(id).querySelector<HTMLElement>(":scope > .board-host-state");
+      if (!badge) throw new Error(`the node ${id} has no state badge`);
+      return badge;
+    },
+    async ready(...ids) {
+      for (const id of ids) await expect.poll(() => board.stateOf(id), SOON).toBe("ready");
+    },
+    itemOf(id, item) {
+      const hit = board.engine(id).querySelector(`.djs-shape[data-element-id="${item}"] .djs-hit`);
+      if (!hit) throw new Error(`the editor of ${id} draws no item ${item}`);
+      return hit;
+    },
+    paletteOf(id) {
+      const palette = board.engine(id).querySelector<HTMLElement>(".djs-container > .djs-palette");
+      if (!palette) throw new Error(`the editor of ${id} has no palette`);
+      return palette;
+    },
+    zoom: () => (modeler.getViewState() as { zoom: number }).zoom,
+    inLayer: (id) =>
+      board.engine(id).parentElement?.classList.contains("board-overlay-layer") === true,
+    async arm(id) {
+      const body = board.engine(id).getBoundingClientRect();
+      await commands.realInput([
+        { type: "dblclick", x: body.left + body.width / 2, y: body.top + body.height * 0.92 },
+      ]);
+      await expect.poll(() => board.runtime.armedId(), SOON).toBe(id);
+      await expect.poll(() => board.inLayer(id), SOON).toBe(true);
+      await board.settle();
+    },
+    async delivered() {
+      await port.readBytes("assets/logo.png");
+      await board.settle();
     },
     async destroy() {
       stopMoves?.();

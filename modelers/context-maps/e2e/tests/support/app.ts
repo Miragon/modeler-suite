@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { ShellHandle } from "@miragon/modeler-shell";
 import type { DiagramJsConnection } from "@miragon/modeler-shell/diagram-js";
 import { serializeDocumentText, type CmDocument } from "@miragon/context-maps-schema-model";
-import { encodeDocumentToHash } from "../../../apps/webapp/src/io/url.js";
+import { MapLink } from "@miragon/context-maps-webapp/map-link";
 
 /**
  * Structural handle to the app's debug surface (published in apps/webapp/src/main.ts). The specs
@@ -19,7 +19,7 @@ export interface MapExport {
   }>;
 }
 
-export interface CmModeler {
+interface CmModeler {
   importDocument(doc: unknown): { warnings: ReadonlyArray<unknown> };
   exportDocument(): MapExport;
   exportText(): string;
@@ -28,7 +28,7 @@ export interface CmModeler {
 }
 
 /** The web app's parts, published once its first map is in place. */
-export interface ContextMapsApp {
+interface ContextMapsApp {
   readonly ready: boolean;
   readonly shell: ShellHandle;
   readonly connection: DiagramJsConnection;
@@ -44,7 +44,7 @@ declare global {
 
 /** The app's path for a link that carries `doc`, as Share writes it. */
 export function mapLink(doc: unknown): string {
-  return `/#d=${encodeDocumentToHash(doc as CmDocument)}`;
+  return `/#d=${MapLink.of(doc as CmDocument).hash()}`;
 }
 
 /** Waits until the app has started: its first map (the link's, the stored one or an empty one) is in place. */

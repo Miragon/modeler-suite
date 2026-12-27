@@ -6,7 +6,7 @@ import {
   mapPositionPoint,
   menuEntry,
   openExample,
-  waitForViewer,
+  webApp,
 } from "./support/viewer.js";
 
 /**
@@ -84,7 +84,7 @@ test.beforeEach(async ({ page, context, browserName }) => {
   await clickButtonsLikeSafari(page);
   await allowClipboardWrite(context, browserName);
   await page.goto("/");
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
   await openExample(page);
 });
 

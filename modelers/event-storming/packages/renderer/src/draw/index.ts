@@ -12,11 +12,16 @@ export const eventStormingDrawModule: ModuleDeclaration = {
 };
 
 export { default as EventStormingRenderer } from "./EventStormingRenderer.js";
+export { parseNoteMarkdown, serializeNoteMarkdown, plainNoteText } from "./note-markdown.js";
+export { ArrowGeometry, DrawnShape } from "./extent.js";
 export {
-  parseNoteMarkdown,
-  serializeNoteMarkdown,
-  plainNoteText,
-  type NoteLine,
-  type NoteRun,
-} from "./note-markdown.js";
-export { drawnShapeBox, linkLabelBox, type DrawnBox } from "./extent.js";
+  STICKY_STYLES,
+  COLORS,
+  DRAWING_INK,
+  NoteBox,
+  NOTE_STYLE,
+  NOTE_MIN_RESIZE,
+} from "./styles.js";
+export { ChromeIcon } from "./lucide.js";
+export type { LucideIconName } from "./lucide.js";
+export { PALETTE_ICONS, PaletteIcon } from "./palette-icons.js";

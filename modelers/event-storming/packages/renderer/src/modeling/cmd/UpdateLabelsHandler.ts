@@ -1,5 +1,5 @@
 import type CommandHandler from "diagram-js/lib/command/CommandHandler";
-import type { EventStormingShape } from "../../model/di-types.js";
+import type { EventStormingShape } from "../../model/index.js";
 
 export interface LabelChange {
   element: EventStormingShape;

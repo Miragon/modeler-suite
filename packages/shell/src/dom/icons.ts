@@ -249,59 +249,88 @@ const GEOMETRY_ATTRIBUTES: ReadonlySet<string> = new Set([
   "points",
 ]);
 
-interface SanitizedIcon {
-  root: [name: string, value: string][];
-  children: [tag: string, attributes: [name: string, value: string][]][];
-}
+type AttributeList = readonly (readonly [name: string, value: string])[];
 
-function positiveOr(value: number | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
-}
+/**
+ * An icon with only Lucide's elements and geometry attributes, written as SVG.
+ */
+class SanitizedIcon {
+  readonly #root: AttributeList;
+  readonly #children: readonly (readonly [tag: string, attributes: AttributeList])[];
 
-function iconNodeOf(icon: ShellIconName | IconNode): IconNode {
-  if (typeof icon !== "string") return icon;
-  return Object.prototype.hasOwnProperty.call(ICONS, icon) ? ICONS[icon] : [];
-}
-
-function sanitize(icon: ShellIconName | IconNode, options: IconOptions = {}): SanitizedIcon {
-  const size = String(positiveOr(options.size, DEFAULT_SIZE));
-  const root: SanitizedIcon["root"] = [];
-  if (options.className) root.push(["class", options.className]);
-  root.push(
-    ["width", size],
-    ["height", size],
-    ["viewBox", "0 0 24 24"],
-    ["fill", "none"],
-    ["stroke", "currentColor"],
-    ["stroke-width", String(positiveOr(options.strokeWidth, DEFAULT_STROKE_WIDTH))],
-    ["stroke-linecap", "round"],
-    ["stroke-linejoin", "round"],
-    ["aria-hidden", "true"],
-    ["focusable", "false"],
-  );
-  const children: SanitizedIcon["children"] = [];
-  for (const node of iconNodeOf(icon)) {
-    const [tag, attributes] = node;
-    if (!ICON_ELEMENTS.has(tag)) continue;
-    const kept = Object.entries(attributes)
-      .filter(([name]) => GEOMETRY_ATTRIBUTES.has(name))
-      .map(([name, value]): [string, string] => [name, String(value)]);
-    children.push([tag, kept]);
+  constructor(icon: ShellIconName | IconNode, options: IconOptions = {}) {
+    const size = String(SanitizedIcon.#positiveOr(options.size, DEFAULT_SIZE));
+    const root: [string, string][] = [];
+    if (options.className) root.push(["class", options.className]);
+    root.push(
+      ["width", size],
+      ["height", size],
+      ["viewBox", "0 0 24 24"],
+      ["fill", "none"],
+      ["stroke", "currentColor"],
+      [
+        "stroke-width",
+        String(SanitizedIcon.#positiveOr(options.strokeWidth, DEFAULT_STROKE_WIDTH)),
+      ],
+      ["stroke-linecap", "round"],
+      ["stroke-linejoin", "round"],
+      ["aria-hidden", "true"],
+      ["focusable", "false"],
+    );
+    const children: [string, AttributeList][] = [];
+    for (const node of SanitizedIcon.#iconNodeOf(icon)) {
+      const [tag, attributes] = node;
+      if (!ICON_ELEMENTS.has(tag)) continue;
+      const kept = Object.entries(attributes)
+        .filter(([name]) => GEOMETRY_ATTRIBUTES.has(name))
+        .map(([name, value]): [string, string] => [name, String(value)]);
+      children.push([tag, kept]);
+    }
+    this.#root = root;
+    this.#children = children;
   }
-  return { root, children };
-}
 
-function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
+  static #positiveOr(value: number | undefined, fallback: number): number {
+    return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+  }
 
-function attributeList(attributes: readonly [string, string][]): string {
-  return attributes.map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`).join("");
+  static #iconNodeOf(icon: ShellIconName | IconNode): IconNode {
+    if (typeof icon !== "string") return icon;
+    return Object.prototype.hasOwnProperty.call(ICONS, icon) ? ICONS[icon] : [];
+  }
+
+  markup(): string {
+    const content = this.#children
+      .map(([tag, attributes]) => `<${tag}${SanitizedIcon.#attributeList(attributes)}/>`)
+      .join("");
+    return `<svg xmlns="${SVG_NAMESPACE}"${SanitizedIcon.#attributeList(this.#root)}>${content}</svg>`;
+  }
+
+  element(): SVGSVGElement {
+    const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+    for (const [name, value] of this.#root) svg.setAttribute(name, value);
+    for (const [tag, attributes] of this.#children) {
+      const child = document.createElementNS(SVG_NAMESPACE, tag);
+      for (const [name, value] of attributes) child.setAttribute(name, value);
+      svg.append(child);
+    }
+    return svg;
+  }
+
+  static #escapeAttribute(value: string): string {
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  static #attributeList(attributes: AttributeList): string {
+    return attributes
+      .map(([name, value]) => ` ${name}="${SanitizedIcon.#escapeAttribute(value)}"`)
+      .join("");
+  }
 }
 
 /**
@@ -310,22 +339,10 @@ function attributeList(attributes: readonly [string, string][]): string {
  * pass, so the result is safe for `innerHTML` (palette entry `html`).
  */
 export function iconMarkup(icon: ShellIconName | IconNode, options?: IconOptions): string {
-  const { root, children } = sanitize(icon, options);
-  const content = children
-    .map(([tag, attributes]) => `<${tag}${attributeList(attributes)}/>`)
-    .join("");
-  return `<svg xmlns="${SVG_NAMESPACE}"${attributeList(root)}>${content}</svg>`;
+  return new SanitizedIcon(icon, options).markup();
 }
 
 /** The same icon as an `SVGSVGElement`. */
 export function iconElement(icon: ShellIconName | IconNode, options?: IconOptions): SVGSVGElement {
-  const { root, children } = sanitize(icon, options);
-  const svg = document.createElementNS(SVG_NAMESPACE, "svg");
-  for (const [name, value] of root) svg.setAttribute(name, value);
-  for (const [tag, attributes] of children) {
-    const child = document.createElementNS(SVG_NAMESPACE, tag);
-    for (const [name, value] of attributes) child.setAttribute(name, value);
-    svg.append(child);
-  }
-  return svg;
+  return new SanitizedIcon(icon, options).element();
 }

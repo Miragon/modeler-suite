@@ -7,45 +7,51 @@ export interface PhysicalLine {
 
 export const BYTE_ORDER_MARK = "\uFEFF";
 
-/**
- * Splits like the reference parser's string input (`dsl.split("\\r?\\n")`): a lone `\r` stays in
- * its line. A leading byte order mark belongs to no line. A final line break opens no line.
- */
-export function splitPhysicalLines(text: string): PhysicalLine[] {
-  const lines: PhysicalLine[] = [];
-  let start = text.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
-  while (start < text.length) {
-    const newline = text.indexOf("\n", start);
-    if (newline === -1) {
-      lines.push({ start, end: text.length, breakEnd: text.length });
-      break;
-    }
-    const end = newline > start && text.charCodeAt(newline - 1) === 0x0d ? newline - 1 : newline;
-    lines.push({ start, end, breakEnd: newline + 1 });
-    start = newline + 1;
-  }
-  return lines;
-}
+export class PhysicalLines {
+  constructor(private readonly text: string) {}
 
-/** The line break that starts at `offset`, or "" when none does. */
-export function lineBreakAt(text: string, offset: number): string {
-  if (text.startsWith("\r\n", offset)) {
-    return "\r\n";
-  }
-  return text.charCodeAt(offset) === 0x0a ? "\n" : "";
-}
-
-/** The spaces and tabs a line starts with: what an inserted sibling line copies. */
-export function indentationAt(text: string, offset: number): string {
-  let end = offset;
-  while (end < text.length) {
-    const code = text.charCodeAt(end);
-    if (code !== 0x20 && code !== 0x09) {
-      break;
+  /**
+   * Splits like the reference parser's string input (`dsl.split("\\r?\\n")`): a lone `\r` stays in
+   * its line. A leading byte order mark belongs to no line. A final line break opens no line.
+   */
+  split(): PhysicalLine[] {
+    const { text } = this;
+    const lines: PhysicalLine[] = [];
+    let start = text.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
+    while (start < text.length) {
+      const newline = text.indexOf("\n", start);
+      if (newline === -1) {
+        lines.push({ start, end: text.length, breakEnd: text.length });
+        break;
+      }
+      const end = newline > start && text.charCodeAt(newline - 1) === 0x0d ? newline - 1 : newline;
+      lines.push({ start, end, breakEnd: newline + 1 });
+      start = newline + 1;
     }
-    end += 1;
+    return lines;
   }
-  return text.slice(offset, end);
+
+  /** The line break that starts at `offset`, or "" when none does. */
+  lineBreakAt(offset: number): string {
+    if (this.text.startsWith("\r\n", offset)) {
+      return "\r\n";
+    }
+    return this.text.charCodeAt(offset) === 0x0a ? "\n" : "";
+  }
+
+  /** The spaces and tabs a line starts with: what an inserted sibling line copies. */
+  indentationAt(offset: number): string {
+    const { text } = this;
+    let end = offset;
+    while (end < text.length) {
+      const code = text.charCodeAt(end);
+      if (code !== 0x20 && code !== 0x09) {
+        break;
+      }
+      end += 1;
+    }
+    return text.slice(offset, end);
+  }
 }
 
 /**

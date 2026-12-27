@@ -23,10 +23,11 @@ npm install @miragon/c4-schema-model @miragon/c4-dsl
 
 ```ts
 import { parseWorkspace } from "@miragon/c4-dsl";
-import { viewCatalog, viewMembers } from "@miragon/c4-schema-model";
+import { C4Workspace } from "@miragon/c4-schema-model";
 
 const { workspace } = parseWorkspace(text);
-const catalog = viewCatalog(workspace);
+const model = C4Workspace.of(workspace);
+const catalog = model.catalog();
 
 for (const view of catalog.list()) {
   console.log(view.key, view.type, view.state, view.title);
@@ -34,7 +35,7 @@ for (const view of catalog.list()) {
 }
 
 const landscape = catalog.defaultView();
-const { elements, relationships, boundaries, groups } = viewMembers(workspace, landscape);
+const { elements, relationships, boundaries, groups } = model.members(landscape);
 
 catalog.childOf("bookshop"); // the view one level deeper: its container view, written or a draft
 catalog.parentOf("Containers-bookshop"); // the view one level up
@@ -43,7 +44,7 @@ catalog.parentOf("Containers-bookshop"); // the view one level up
 `list()` holds the written views in document order, then the implicit views (Structurizr's
 defaults, while the workspace has no view), then drafts of missing default views. Drafts and
 implicit views carry the key they will be written under (`draftKey`); keyless written views carry
-Structurizr's generated key (`generateViewKey`, `SystemLandscape-001` …). `viewMembers` runs a
+Structurizr's generated key (`generateViewKey`, `SystemLandscape-001` …). `members` runs a
 view's `include` and `exclude` statements in order, as Structurizr does, returning elements,
 relationships (implied included), boundaries and groups. A group is keyed by
 `groupKey(scopeId, path)` (`"<scopeId>/<path>"`, empty scope at model level). An unsupported
@@ -51,20 +52,20 @@ expression term is reported and skipped, and the view is marked read-only.
 
 ## What's inside
 
-| Export                                                                                      | What                                                                                               |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `Workspace`, `ModelElement`, `Relationship`, `ViewDefinition`, `Styles`, `Diagnostic`, …    | the semantic model as plain, read-only data                                                        |
-| `viewCatalog()`, `ViewCatalog`, `ViewEntry`, `draftKey()`, `generateViewKey()`              | every view: written, implicit and draft, the default view, drill-down and parent                   |
-| `viewMembers()`, `ViewMembers`, `groupKey()`, `parseExpression()`                           | what a static view shows, by its `include` and `exclude` statements; a group frame's identity      |
-| `impliedRelationships()`                                                                    | Structurizr's implied relationships, for the default, "unless same" and no strategy                |
-| `hiddenScopeRelationships()`, `endsWithChildren()`, `childElements()`                       | the relationships on a view's scope it can't draw, the ends that could move to a child             |
-| `resolveElementStyle()`, `resolveRelationshipStyle()`, `resolveBoundaryStyle()`             | the style cascade: tags in order, the last one wins, light blocks applied                          |
-| `deriveIdentifier()`, `isValidIdentifier()`, `isKeyword()`                                  | readable, unique identifiers from names (`"Payment API"` becomes `paymentApi`)                     |
-| `elementLayoutKey()`, `encodeElementLayout()`, `decodeElementLayout()`, `encodeVertices()`… | the `c4modeler.*` layout properties                                                                |
-| `defaultShape()`, `defaultSize()`, `STRUCTURIZR_PX_PER_UNIT`                                | Structurizr's shapes and default sizes in modeler units                                            |
-| `defaultTerminology()`, `typeLine()`                                                        | the type line of an element (`[Container: Kotlin]`)                                                |
-| `C4_COLOUR_STYLES`                                                                          | the classic C4 palette, tuned for contrast                                                         |
-| `semanticDigest()`, `sameDigest()`                                                          | a comparable digest of everything a workspace means, for "did anything but the formatting change?" |
+| Export                                                                                                  | What                                                                                               |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Workspace`, `ModelElement`, `Relationship`, `ViewDefinition`, `Styles`, `Diagnostic`, …                | the semantic model as plain, read-only data                                                        |
+| `C4Workspace.of(workspace)`: `catalog()`, `ViewCatalog`, `ViewEntry`, `draftKey()`, `generateViewKey()` | every view: written, implicit and draft, the default view, drill-down and parent                   |
+| `members(view)`, `ViewMembers`, `groupKey()`, `parseExpression()`                                       | what a static view shows, by its `include` and `exclude` statements; a group frame's identity      |
+| `impliedRelationships()`                                                                                | Structurizr's implied relationships, for the default, "unless same" and no strategy                |
+| `hiddenScopeRelationships(view)`, `endsWithChildren(relationship, view)`, `children(id)`                | the relationships on a view's scope it can't draw, the ends that could move to a child             |
+| `resolveElementStyle()`, `resolveRelationshipStyle()`, `resolveBoundaryStyle()`                         | the style cascade: tags in order, the last one wins, light blocks applied                          |
+| `deriveIdentifier()`, `isValidIdentifier()`, `isKeyword()`                                              | readable, unique identifiers from names (`"Payment API"` becomes `paymentApi`)                     |
+| `elementLayoutKey()`, `encodeElementLayout()`, `decodeElementLayout()`, `encodeVertices()`…             | the `c4modeler.*` layout properties                                                                |
+| `defaultShape()`, `defaultSize()`, `STRUCTURIZR_PX_PER_UNIT`                                            | Structurizr's shapes and default sizes in modeler units                                            |
+| `defaultTerminology()`, `typeLine()`                                                                    | the type line of an element (`[Container: Kotlin]`)                                                |
+| `C4_COLOUR_STYLES`                                                                                      | the classic C4 palette, tuned for contrast                                                         |
+| `digest()`, `sameDigest()`                                                                              | a comparable digest of everything a workspace means, for "did anything but the formatting change?" |
 
 ## The layout format
 

@@ -9,7 +9,7 @@ export type Rgb = readonly [number, number, number];
 export const TEXT_CONTRAST = 4.5;
 export const NON_TEXT_CONTRAST = 3;
 
-export function rgbOf(colour: string): Rgb {
+function rgbOf(colour: string): Rgb {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
   if (hex) {
     const digits =
@@ -38,7 +38,7 @@ function relativeLuminance([red, green, blue]: Rgb): number {
   return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 }
 
-export function contrast(first: string | Rgb, second: string | Rgb): number {
+function contrast(first: string | Rgb, second: string | Rgb): number {
   const toRgb = (colour: string | Rgb) => (typeof colour === "string" ? rgbOf(colour) : colour);
   const [lighter, darker] = [
     relativeLuminance(toRgb(first)),

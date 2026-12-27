@@ -33,17 +33,6 @@ export interface DocumentWriter {
   settled(): Promise<void>;
 }
 
-/** VS Code writes an inserted `\n` as the document's line break, so echoes compare without it. */
-function echoKey(text: string): string {
-  return text.replace(/\r\n/g, "\n");
-}
-
-function linesOf(document: TextDocumentLike): string[] {
-  const lines: string[] = [];
-  for (let line = 0; line < document.lineCount; line++) lines.push(document.lineAt(line).text);
-  return lines;
-}
-
 /**
  * Writes texts into one document, each as one minimal `WorkspaceEdit`: every canvas change is one
  * undo step of the document's history (guide §13.5), and a side-by-side text editor keeps its
@@ -54,23 +43,68 @@ export function createDocumentWriter(
   vscode: VsCodeDocumentEditLike,
   document: TextDocumentLike,
 ): DocumentWriter {
+  const writer = new QueuedDocumentWriter(vscode, document);
+  // A plain handle, as before the writer was a class: its functions work taken off the object.
+  return {
+    write: (nextText, options) => writer.write(nextText, options),
+    consumeEcho: () => writer.consumeEcho(),
+    get pending() {
+      return writer.pending;
+    },
+    settled: () => writer.settled(),
+  };
+}
+
+/**
+ * The writer of one document: a queue of writes and the echoes they will cause.
+ */
+class QueuedDocumentWriter implements DocumentWriter {
   // A set: for edits A and B in quick succession every echo is recognised, in whatever order the
   // change events arrive.
-  const pendingEchoes = new Set<string>();
-  let queue: Promise<unknown> = Promise.resolve();
-  let pending = 0;
+  readonly #pendingEchoes = new Set<string>();
+  #queue: Promise<unknown> = Promise.resolve();
+  #pending = 0;
 
-  async function apply(text: string | undefined, suppressEcho: boolean): Promise<boolean> {
+  constructor(
+    private readonly vscode: VsCodeDocumentEditLike,
+    private readonly document: TextDocumentLike,
+  ) {}
+
+  get pending(): number {
+    return this.#pending;
+  }
+
+  write(
+    nextText: (currentText: string) => string | undefined,
+    { suppressEcho }: DocumentWriteOptions,
+  ): Promise<boolean> {
+    this.#pending++;
+    const written = this.#queue
+      .then(() => this.#apply(nextText(this.document.getText()), suppressEcho))
+      .finally(() => this.#pending--);
+    this.#queue = written.catch(() => undefined);
+    return written;
+  }
+
+  consumeEcho(): boolean {
+    return this.#pendingEchoes.delete(QueuedDocumentWriter.#echoKey(this.document.getText()));
+  }
+
+  settled(): Promise<void> {
+    return this.#queue.then(() => undefined);
+  }
+
+  async #apply(text: string | undefined, suppressEcho: boolean): Promise<boolean> {
     if (text === undefined) return true;
-    const change = minimalLineEdit(linesOf(document), text);
+    const change = minimalLineEdit(this.#lines(), text);
     if (!change) return true;
     // Registered before applyEdit, so the change event the edit causes is recognised as its echo.
-    const key = echoKey(text);
-    if (suppressEcho) pendingEchoes.add(key);
-    const edit = new vscode.WorkspaceEdit();
+    const key = QueuedDocumentWriter.#echoKey(text);
+    if (suppressEcho) this.#pendingEchoes.add(key);
+    const edit = new this.vscode.WorkspaceEdit();
     edit.replace(
-      document.uri,
-      new vscode.Range(
+      this.document.uri,
+      new this.vscode.Range(
         change.start.line,
         change.start.character,
         change.end.line,
@@ -78,27 +112,24 @@ export function createDocumentWriter(
       ),
       change.text,
     );
-    const applied = await Promise.resolve(vscode.workspace.applyEdit(edit)).then(
+    const applied = await Promise.resolve(this.vscode.workspace.applyEdit(edit)).then(
       (accepted) => accepted,
       () => false,
     );
-    if (!applied && suppressEcho) pendingEchoes.delete(key);
+    if (!applied && suppressEcho) this.#pendingEchoes.delete(key);
     return applied;
   }
 
-  return {
-    write(nextText, { suppressEcho }) {
-      pending++;
-      const written = queue
-        .then(() => apply(nextText(document.getText()), suppressEcho))
-        .finally(() => pending--);
-      queue = written.catch(() => undefined);
-      return written;
-    },
-    consumeEcho: () => pendingEchoes.delete(echoKey(document.getText())),
-    get pending() {
-      return pending;
-    },
-    settled: () => queue.then(() => undefined),
-  };
+  #lines(): string[] {
+    const lines: string[] = [];
+    for (let line = 0; line < this.document.lineCount; line++) {
+      lines.push(this.document.lineAt(line).text);
+    }
+    return lines;
+  }
+
+  /** VS Code writes an inserted `\n` as the document's line break, so echoes compare without it. */
+  static #echoKey(text: string): string {
+    return text.replace(/\r\n/g, "\n");
+  }
 }

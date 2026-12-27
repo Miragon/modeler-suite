@@ -279,7 +279,7 @@ The extension owns file, document, history and mode; the webview shows canvas an
   `vscode.setState` under `modelerShell`, written 250 ms after the view rests; a stored view wins
   over the first fit. The smoke driver's hidden step checks a background tab in a real VS Code, its
   reload step Developer: Reload Window (see below).
-- **Presence (after 0.17.0, `registerModelerEditor`'s `presence`, `connectPresenceBridge`).**
+- **Presence (after 0.19.0, `registerModelerEditor`'s `presence`, `connectPresenceBridge`).**
   designIQ's VS Code extension owns the room, its connection, the sharing setting and the
   sanitizing; the shell only carries its versioned API (`design-iq-api.d.ts`, vendored with its
   declarations unchanged) between the extension host and the page.
@@ -310,10 +310,11 @@ The extension owns file, document, history and mode; the webview shows canvas an
   - _Quiet imports and exports._ An import clears and selects again, a picture export hides the
     selection; both run inside `quiet`, which publishes nothing on the way and the selection the
     task left once after it, so peers never see the selection blink.
-  - _Reselect by surface ids._ After an import the editor selects again by the canvas ids and by
-    the element surface's ids it had: an element created or renamed on the canvas keeps its canvas
-    id until the import gives it the document's (Wardley Maps), and its selection would otherwise
-    be lost, published as empty and drawn on no peer.
+  - _Reselect by surface ids._ After an import the editor selects again by the element surface's
+    ids: an element created or renamed on the canvas keeps its canvas id until the import gives it
+    the document's (Wardley Maps), and its selection would otherwise be lost, published as empty
+    and drawn on no peer. What the surface does not report (an arrow, a note) keeps its canvas id;
+    an element whose box is that of a surface id is the reported one under its old canvas id.
   - _Not done:_ no per-modeler setting to hide the peers (the owner decided against one; sharing is
     designIQ's `designiq.presence.shareSelection`); no pointers on the diagram-js canvases, only
     selections (the board alone shares and draws pointers, through its renderer's presence); no
@@ -356,7 +357,7 @@ the real one (usage in the [shell README](../../packages/shell/README.md#smoke-t
 - **Playwright, not `runTests`.** `runTests` cannot reach the webview's DOM. The driver downloads VS
   Code with `@vscode/test-electron` (3.1.0 or later for the renamed macOS executable) and drives it
   with `_electron.launch` through the two webview frames.
-- **Cache.** VS Code goes to the OS cache directory, outside every repository (ESLint would lint a
+- **Cache.** VS Code goes to the OS cache directory, outside every repository (a linter would walk a
   `.vscode-test` folder). Parallel runs download into private folders and move the result into the
   cache with one `rename`, so they never delete each other's install.
 - **Clean profile.** Temporary user data and extensions directories, no welcome page, no automatic

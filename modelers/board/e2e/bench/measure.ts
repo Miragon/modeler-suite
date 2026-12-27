@@ -23,11 +23,11 @@ import {
 import { LOAD_LIMIT_MS, OUT } from "./settings.js";
 
 /** A pan or a click counts as answered when the frame that shows it comes within this time. */
-export const ANSWERED_MS = 100;
+const ANSWERED_MS = 100;
 /** A task longer than this keeps the page from answering: the long-task threshold. */
 const BLOCKING_MS = 50;
 
-export interface LoadNumbers {
+interface LoadNumbers {
   /**
    * T1: the first pan after the board has drawn that is answered within `ANSWERED_MS`. Undefined
    * where none was, up to a second after the last preview: such a board never answers in time.
@@ -56,7 +56,7 @@ export interface LoadNumbers {
   readonly taskMs: number;
 }
 
-export interface MemoryNumbers {
+interface MemoryNumbers {
   /** the JS heap in use after a forced collection */
   readonly heapMB: number;
   /** DOM nodes the page's process holds, attached or not */
@@ -68,7 +68,7 @@ export interface MemoryNumbers {
   readonly rendererMB: number | undefined;
 }
 
-export interface MotionNumbers {
+interface MotionNumbers {
   /** frames the compositor drew during the script, and the script's length */
   readonly frames: number;
   readonly scriptMs: number;
@@ -83,7 +83,7 @@ export interface MotionNumbers {
   readonly wheels: number;
 }
 
-export interface ArmNumbers {
+interface ArmNumbers {
   /** from the double-click until the Done control names the node */
   readonly armedMs: number;
   /** until the board's move to the node ended */
@@ -93,7 +93,7 @@ export interface ArmNumbers {
 }
 
 /** What a load gives that nobody touched until its last preview was drawn. */
-export type QuietNumbers = Omit<
+type QuietNumbers = Omit<
   LoadNumbers,
   "t1Ms" | "t1LastSlowMs" | "slowestPanMs" | "pans" | "pansInTime"
 >;
@@ -147,7 +147,7 @@ export interface RunNumbers {
   readonly answer?: AnswerNumbers | undefined;
 }
 
-export interface Point {
+interface Point {
   readonly x: number;
   readonly y: number;
 }
@@ -178,40 +178,6 @@ const LOAD_ROOM_PX = 3;
  * them leave a large board none: a board of 200 models did not finish loading in ten minutes.
  */
 const PAN_REST_MS = 50;
-
-/**
- * A real drag of the bare pane by a few px with its four events sent at once, the other way
- * with every call so that the view stays where it was. The press, the move and the release then
- * meet in one frame, which no hand does: the bench's own pans are `panByHand`, and this one
- * stays for whoever wants that frame.
- */
-export async function pan(
-  cdp: CDPSession,
-  point: Point,
-  way: 1 | -1,
-  reach: Point = REST_REACH,
-): Promise<void> {
-  const there = { x: point.x + reach.x * way, y: point.y + reach.y * way };
-  const mouse = (
-    type: "mouseMoved" | "mousePressed" | "mouseReleased",
-    at: typeof point,
-    held: 0 | 1,
-  ) =>
-    cdp.send("Input.dispatchMouseEvent", {
-      type,
-      x: at.x,
-      y: at.y,
-      button: type === "mouseMoved" && held === 0 ? "none" : "left",
-      buttons: held,
-      clickCount: type === "mouseMoved" ? 0 : 1,
-    });
-  await Promise.all([
-    mouse("mouseMoved", point, 0),
-    mouse("mousePressed", point, 1),
-    mouse("mouseMoved", there, 1),
-    mouse("mouseReleased", there, 0),
-  ]);
-}
 
 /** What the probe tells the bench by itself (`BENCH_BINDING`), as something to wait on. */
 interface PageWords {
@@ -434,10 +400,7 @@ const median = (values: readonly number[]): number => {
 };
 
 /** The load's numbers from what the probe saw; `metrics` are the browser's own sums, where read. */
-export function loadNumbers(
-  state: ProbeState,
-  metrics: Readonly<Record<string, number>>,
-): LoadNumbers {
+function loadNumbers(state: ProbeState, metrics: Readonly<Record<string, number>>): LoadNumbers {
   const { drawnAt, paintedAt } = state;
   if (drawnAt === undefined || paintedAt === undefined) throw new Error("the board never drew");
   const answer = (pan: PanAnswer): number => pan.answered - pan.moved;
@@ -474,7 +437,7 @@ export function loadNumbers(
  * the load was given up before its last preview: every pan up to that moment is then one of
  * the load.
  */
-export function answerNumbers(state: ProbeState): AnswerNumbers {
+function answerNumbers(state: ProbeState): AnswerNumbers {
   const { drawnAt, paintedAt } = state;
   if (drawnAt === undefined) throw new Error("the board never drew");
   const answer = (pan: PanAnswer): number => pan.answered - pan.moved;
@@ -685,7 +648,7 @@ async function armNumbers(page: Page, repository: BenchRepository): Promise<ArmN
   return { armedMs: armed.switched, armRestedMs: armed.rested, leftMs: left.switched };
 }
 
-export interface LoadOptions {
+interface LoadOptions {
   readonly context: BrowserContext;
   readonly repository: BenchRepository;
   /** navigates the page to the board; the probe is installed by the context */

@@ -1,4 +1,4 @@
-import { COLORS } from "../draw/styles.js";
+import { COLORS } from "../draw/index.js";
 
 const SVG_OPEN =
   '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16" aria-hidden="true" focusable="false">';
@@ -8,9 +8,7 @@ const NOTE_PREVIEW =
   `<path d="M23 9h-6v6z" fill="${COLORS.line}" stroke="${COLORS.outline}" stroke-width="1" stroke-linejoin="round"/></svg>`;
 
 /**
- * Renders the legend into the shell's legend body (or a host's own panel), replacing what was
- * there: the one mark that is not plain to see, the folded corner of a sticky with notes. A tape's
- * colour means what the team gives it, so the legend names none.
+ * The legend's one row, the folded corner of a sticky with notes: a tape means what a team says.
  */
 export function renderLegend(body: HTMLElement): void {
   const owner = body.ownerDocument;

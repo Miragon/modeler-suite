@@ -29,9 +29,6 @@ export interface ModelToolsOptions {
   platform: ModelToolsPlatform;
 }
 
-const notOneOfThisAppsModels = (id: ModelId) =>
-  `${id.value} is not one of this app's models. List models names the models it can read and save.`;
-
 /**
  * The app's MCP tools for every notation: list the models a user may read, get one as text, save
  * an edited text. Each answer is text for an agent: what happened and what to do next.
@@ -61,7 +58,7 @@ export class ModelTools {
     const modelId = ModelId.of(id);
     const model = new CustomContentModel(this.#options.client, modelId);
     const notation = this.#notationOf(await model.type());
-    if (!notation) return notOneOfThisAppsModels(modelId);
+    if (!notation) return ModelTools.#notOneOfThisAppsModels(modelId);
     const details = await model.details();
     const version = details.stored.version.number;
     return [
@@ -79,7 +76,7 @@ export class ModelTools {
     const modelId = ModelId.of(id);
     const model = new CustomContentModel(this.#options.client, modelId);
     const notation = this.#notationOf(await model.type());
-    if (!notation) return notOneOfThisAppsModels(modelId);
+    if (!notation) return ModelTools.#notOneOfThisAppsModels(modelId);
     const result = await new AgentModelSave({
       repository: model,
       merge: notation.merge,
@@ -123,5 +120,9 @@ export class ModelTools {
         ].join("\n");
       }
     }
+  }
+
+  static #notOneOfThisAppsModels(id: ModelId) {
+    return `${id.value} is not one of this app's models. List models names the models it can read and save.`;
   }
 }

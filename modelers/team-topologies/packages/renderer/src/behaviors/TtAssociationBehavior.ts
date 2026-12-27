@@ -1,17 +1,11 @@
-/**
- * Keeps annotation connectors tidy while editing:
- *  - crops every laid-out connector to the outlines of the two shapes it joins
- *    (the layouter only knows their centres);
- *  - an annotation is attached to at most one element (the document stores a
- *    single `attachedTo`), so connecting it again replaces the old connector.
- */
+/** Crops connectors to both outlines, and a second connect replaces an annotation's connector. */
 
 import CommandInterceptor from "diagram-js/lib/command/CommandInterceptor";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type ConnectionDocking from "diagram-js/lib/layout/ConnectionDocking";
 import type { Connection } from "diagram-js/lib/model/Types";
-import { isTtAnnotation, isTtAssociation } from "../model/di-types.js";
+import { isTtAnnotation, isTtAssociation } from "../model/index.js";
 
 interface ConnectionContext {
   connection: Connection;

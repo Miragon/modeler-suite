@@ -8,5 +8,3 @@ export const eventStormingLassoModule: ModuleDeclaration = {
   __init__: ["eventStormingLassoBehavior"],
   eventStormingLassoBehavior: ["type", EventStormingLassoBehavior],
 };
-
-export { default as EventStormingLassoBehavior } from "./EventStormingLassoBehavior.js";

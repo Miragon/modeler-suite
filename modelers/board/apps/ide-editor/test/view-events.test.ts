@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { viewChanges, type PageFrames } from "../src/view-events.js";
-import type { BoardView, ViewedBoard } from "../src/zoom-target.js";
+import { ViewChanges, type PageFrames } from "../src/view-events.js";
+import type { Viewport } from "@miragon/board-renderer";
+import type { ViewedBoard } from "../src/zoom-target.js";
 
 /** A page whose frames the test draws by hand. */
 function fakePage() {
@@ -38,7 +39,7 @@ function fakePage() {
   };
 }
 
-function fakeBoard(start: BoardView = { x: 0, y: 0, zoom: 1 }) {
+function fakeBoard(start: Viewport = { x: 0, y: 0, zoom: 1 }) {
   let view = start;
   let reads = 0;
   const board: ViewedBoard = {
@@ -46,10 +47,10 @@ function fakeBoard(start: BoardView = { x: 0, y: 0, zoom: 1 }) {
       reads++;
       return { ...view };
     },
-    setViewState: (state) => void (view = state as BoardView),
+    setViewState: (state) => void (view = state as Viewport),
     contentBounds: () => undefined,
   };
-  return { board, reads: () => reads, moveTo: (next: BoardView) => void (view = next) };
+  return { board, reads: () => reads, moveTo: (next: Viewport) => void (view = next) };
 }
 
 describe("a board that does not report its view", () => {
@@ -57,7 +58,7 @@ describe("a board that does not report its view", () => {
     const page = fakePage();
     const fake = fakeBoard();
     let told = 0;
-    viewChanges(fake.board, page.frames)(() => void told++);
+    new ViewChanges(fake.board, page.frames).subscription()(() => void told++);
     const readsAtStart = fake.reads();
     expect(page.pending()).toBe(1);
 
@@ -83,7 +84,7 @@ describe("a board that does not report its view", () => {
   it("asks for no frame before somebody listens, and for none after the last one went", () => {
     const page = fakePage();
     const fake = fakeBoard();
-    const subscribe = viewChanges(fake.board, page.frames);
+    const subscribe = new ViewChanges(fake.board, page.frames).subscription();
     expect([page.pending(), page.visibilityListeners(), fake.reads()]).toEqual([0, 0, 0]);
 
     const stopFirst = subscribe(() => undefined);
@@ -104,7 +105,7 @@ describe("a board that does not report its view", () => {
     const page = fakePage();
     const fake = fakeBoard();
     let told = 0;
-    viewChanges(fake.board, page.frames)(() => void told++);
+    new ViewChanges(fake.board, page.frames).subscription()(() => void told++);
 
     page.setShown(false);
     expect(page.pending()).toBe(0);
@@ -124,7 +125,7 @@ describe("a board that does not report its view", () => {
     page.setShown(false);
     const fake = fakeBoard();
     let told = 0;
-    viewChanges(fake.board, page.frames)(() => void told++);
+    new ViewChanges(fake.board, page.frames).subscription()(() => void told++);
     expect(page.pending()).toBe(0);
     fake.moveTo({ x: 1, y: 1, zoom: 1 });
     page.setShown(true);
@@ -136,7 +137,7 @@ describe("a board that does not report its view", () => {
     const page = fakePage();
     const fake = fakeBoard({ x: 40, y: 142, zoom: 1 });
     let told = 0;
-    viewChanges(fake.board, page.frames)(() => void told++);
+    new ViewChanges(fake.board, page.frames).subscription()(() => void told++);
     page.frame();
     expect(told).toBe(0);
   });
@@ -144,7 +145,7 @@ describe("a board that does not report its view", () => {
   it("goes on when a listener stops listening while it is told", () => {
     const page = fakePage();
     const fake = fakeBoard();
-    const subscribe = viewChanges(fake.board, page.frames);
+    const subscribe = new ViewChanges(fake.board, page.frames).subscription();
     const heard: string[] = [];
     const stopFirst = subscribe(() => {
       heard.push("first");
@@ -163,9 +164,9 @@ describe("a board that reports its view", () => {
   it("is listened to, and never looked at", () => {
     const page = fakePage();
     const fake = fakeBoard();
-    const viewListeners = new Set<(view: BoardView) => void>();
+    const viewListeners = new Set<(view: Viewport) => void>();
     const handle = {
-      onViewChanged(this: unknown, listener: (view: BoardView) => void) {
+      onViewChanged(this: unknown, listener: (view: Viewport) => void) {
         // the event is a method of the board's handle
         expect(this).toBe(handle);
         viewListeners.add(listener);
@@ -174,7 +175,9 @@ describe("a board that reports its view", () => {
     };
     const board = { ...fake.board, board: handle };
     const heard: unknown[][] = [];
-    const stop = viewChanges(board, page.frames)((...args: unknown[]) => void heard.push(args));
+    const stop = new ViewChanges(board, page.frames).subscription()(
+      (...args: unknown[]) => void heard.push(args),
+    );
     expect(viewListeners.size).toBe(1);
     expect([page.pending(), page.visibilityListeners(), fake.reads()]).toEqual([0, 0, 0]);
 
@@ -189,7 +192,7 @@ describe("a board that reports its view", () => {
     const page = fakePage();
     const fake = fakeBoard();
     const board = { ...fake.board, board: { onViewChanged: true } };
-    viewChanges(board, page.frames)(() => undefined);
+    new ViewChanges(board, page.frames).subscription()(() => undefined);
     expect(page.pending()).toBe(1);
   });
 });

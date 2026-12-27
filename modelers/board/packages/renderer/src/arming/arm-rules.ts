@@ -87,29 +87,34 @@ export interface ArmPlacement {
 }
 
 /**
- * The shift that brings the stretch [start, start + size] into [low, low + span].
- * A stretch that fits: the least shift that puts all of it inside.
- * A stretch longer than the span, by the kind of anchor:
- *   centre   its start goes to `low`, wherever it lies;
- *   pointer  the least shift that leaves no gap: a start beyond `low` goes to it, an end short of
- *            the span's end goes to that end, and a stretch that covers the span is not moved.
+ * A stretch of the board along one axis, and the box it is to be brought into.
  */
-function shiftInto(
-  start: number,
-  size: number,
-  low: number,
-  span: number,
-  anchorKind: ArmAnchor,
-): number {
-  if (size > span) {
-    if (anchorKind === "centre") return Math.abs(start - low) <= EDGE_SLACK ? 0 : low - start;
-    if (start > low + EDGE_SLACK) return low - start;
-    const short = low + span - (start + size);
-    return short > EDGE_SLACK ? short : 0;
+class Stretch {
+  constructor(
+    private readonly start: number,
+    private readonly size: number,
+  ) {}
+
+  /**
+   * The shift that brings the stretch [start, start + size] into [low, low + span].
+   * A stretch that fits: the least shift that puts all of it inside.
+   * A stretch longer than the span, by the kind of anchor:
+   *   centre   its start goes to `low`, wherever it lies;
+   *   pointer  the least shift that leaves no gap: a start beyond `low` goes to it, an end short of
+   *            the span's end goes to that end, and a stretch that covers the span is not moved.
+   */
+  shiftInto(low: number, span: number, anchorKind: ArmAnchor): number {
+    const { start, size } = this;
+    if (size > span) {
+      if (anchorKind === "centre") return Math.abs(start - low) <= EDGE_SLACK ? 0 : low - start;
+      if (start > low + EDGE_SLACK) return low - start;
+      const short = low + span - (start + size);
+      return short > EDGE_SLACK ? short : 0;
+    }
+    if (start < low - EDGE_SLACK) return low - start;
+    const over = start + size - (low + span);
+    return over > EDGE_SLACK ? -over : 0;
   }
-  if (start < low - EDGE_SLACK) return low - start;
-  const over = start + size - (low + span);
-  return over > EDGE_SLACK ? -over : 0;
 }
 
 /**
@@ -151,8 +156,16 @@ export function armViewport(placement: ArmPlacement): Viewport {
     { x: box.x + margin, y: box.y + margin },
     { x: box.width - 2 * margin, y: box.height - 2 * margin },
   ];
-  const dx = shiftInto(zoomed.x + node.x * zoom, node.width * zoom, low.x, span.x, anchorKind);
-  const dy = shiftInto(zoomed.y + node.y * zoom, node.height * zoom, low.y, span.y, anchorKind);
+  const dx = new Stretch(zoomed.x + node.x * zoom, node.width * zoom).shiftInto(
+    low.x,
+    span.x,
+    anchorKind,
+  );
+  const dy = new Stretch(zoomed.y + node.y * zoom, node.height * zoom).shiftInto(
+    low.y,
+    span.y,
+    anchorKind,
+  );
   if (zoom === viewport.zoom && dx === 0 && dy === 0) return viewport;
   return { x: Math.round(zoomed.x + dx), y: Math.round(zoomed.y + dy), zoom };
 }
@@ -216,10 +229,10 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
   };
 }
 
-const linear = (t: number): number => Math.min(1, Math.max(0, t));
-
 /** a CSS easing token as a function; anything but a cubic-bezier() with x inside 0 to 1 eases linearly */
 export function parseEase(token: string): (t: number) => number {
+  /** the easing a token that names no curve gets */
+  const linear = (t: number): number => Math.min(1, Math.max(0, t));
   const match = /^cubic-bezier\(([^)]*)\)$/.exec(token.trim());
   if (!match) return linear;
   const parts = (match[1] ?? "").split(",").map((part) => Number(part.trim()));

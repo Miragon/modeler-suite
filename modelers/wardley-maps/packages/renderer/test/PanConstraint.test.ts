@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector } from "didi";
-import EvolutionGrid from "../src/evolution-grid/EvolutionGrid.js";
+import EvolutionGrid from "../src/draw/EvolutionGrid.js";
 import PanConstraint from "../src/pan-constraint/PanConstraint.js";
 
 type ViewBox = { x: number; y: number; width: number; height: number };

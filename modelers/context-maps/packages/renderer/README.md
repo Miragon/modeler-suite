@@ -37,12 +37,15 @@ All three share a common base (`CmBaseViewer`) with the same import/export and l
 ```ts
 import { Modeler } from "@miragon/context-maps-renderer";
 import "@miragon/context-maps-renderer/assets/context-maps.css";
-import { SAMPLE_DOCUMENT } from "@miragon/context-maps-schema-model";
+import { parseDocumentText } from "@miragon/context-maps-schema-model";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 
 const modeler = new Modeler({ container: document.querySelector("#canvas")! });
 
 // Load a document (fits the content, never above 100 %; an empty map shows 100 %)
-const { warnings } = modeler.importDocument(SAMPLE_DOCUMENT);
+const example = parseDocumentText(contextMapsNotation.exampleText);
+if (!example.ok) throw new Error(example.error);
+const { warnings } = modeler.importDocument(example.document);
 
 // Read the live canvas back as the canonical model
 const doc = modeler.exportDocument();
@@ -227,8 +230,18 @@ from the spec in [`@miragon/context-maps-schema-model`](../schema-model). Per-el
 ## Import / export
 
 The package reads and writes the canonical `CmDocument` (JSON) and exports a standalone **SVG**.
-PNG export and the embedded-PNG round-trip live in the [web app](../../apps/webapp) and the
-[VS Code extension](../../apps/vscode).
+The PNG is the hosts': the [IDE editor](../../apps/ide-editor) rasterizes the SVG and embeds the
+map in it with the schema model's `encodeDoc` and `pngInsertText`, the
+[VS Code extension](../../apps/vscode)'s `.cm.png` editor reads it back with `pngExtractText` and
+`decodeDoc`, and the [web app](../../apps/webapp) exports a plain PNG.
+
+Besides its main entry the package has:
+
+| Entry                              | What                                                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| `./assets/context-maps.css`        | The stylesheet the canvas needs (see [Quick start](#quick-start)).                            |
+| `./shortcuts`                      | `contextMapShortcuts`, the map's shortcut groups alone, without diagram-js or the stylesheet. |
+| `./theme/cd-tokens.generated.json` | The vendored design tokens, for a host's build or a test that reads a token by name.          |
 
 ## Development
 

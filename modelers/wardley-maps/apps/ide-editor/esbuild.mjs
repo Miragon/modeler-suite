@@ -10,11 +10,10 @@ const r = (path) => resolve(root, path);
 
 /** Package aliases pointing at the TS source (mirrors apps/webapp/vite.config.ts). */
 export const alias = {
-  "@miragon/wardley-renderer/themes": r("packages/renderer/src/appearance/index.ts"),
   "@miragon/wardley-renderer": r("packages/renderer/src/index.ts"),
   "@miragon/wardley-schema-model": r("packages/schema-model/src/index.ts"),
+  "@miragon/wardley-dsl/notation": r("packages/dsl/src/notation/index.ts"),
   "@miragon/wardley-dsl": r("packages/dsl/src/index.ts"),
-  "@miragon/wardley-transforms": r("packages/transforms/src/index.ts"),
 };
 
 /**

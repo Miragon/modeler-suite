@@ -10,21 +10,24 @@ import {
   type InteractionSurface,
   type ModelerMeta,
 } from '@miragon/modeler-api';
+import {
+  appearanceSurface,
+  CaughtError,
+  destroyedError,
+  SelectionListeners,
+  ViewboxState,
+} from '@miragon/modeler-diagram-js';
+import { diagramNotation } from '@miragon/__NOTATION__-dsl/notation';
 import type { ModuleDeclaration } from 'didi';
 import type Canvas from 'diagram-js/lib/core/Canvas';
 import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type Selection from 'diagram-js/lib/features/selection/Selection';
-import type { DiagramOptions } from '../BaseViewer.js';
-import type Gestures from '../gestures/Gestures.js';
-import type ContentBounds from '../io/ContentBounds.js';
-import { Modeler } from '../Modeler.js';
-import { NavigatedViewer } from '../NavigatedViewer.js';
-import { isNodeShape, type NodeShape } from '../model/di-types.js';
-import { appearanceOf } from './appearance.js';
-
-/** `meta.notation`: the stable id hosts bind the notation by (Design IQ's `contractNotation`). */
-export const NOTATION = '__NOTATION__';
+import type { Gestures } from '../gestures/index.js';
+import type { ContentBounds } from '../io/index.js';
+import { isNodeShape, type NodeShape } from '../model/index.js';
+import { THEMES } from '../theme/index.js';
+import { Modeler, NavigatedViewer, type DiagramOptions } from '../viewer/index.js';
 
 /** The contract's factory options plus the renderer's own. */
 export interface CollaborativeOptions extends CollaborativeModelerOptions {
@@ -47,252 +50,232 @@ export interface CollaborativeDiagram extends CollaborativeModeler {
   contentBounds(): ElementBounds | undefined;
 }
 
-interface ViewState {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 /** The editing mount (`meta.editable: true`) of the collaborative-modeler contract. */
 export function createCollaborativeModeler(
   options: CollaborativeOptions = {},
 ): CollaborativeDiagram {
-  return collaborative(
+  return new CollaborativeMount(
     new Modeler({
-      ...diagramOptions(options),
+      ...CollaborativeMount.diagramOptions(options),
       freeArea: options.freeArea,
       undoRedoKeys: options.undoRedoKeys ?? true,
     }),
     true,
-  );
+  ).surface();
 }
 
 /** The read-only mount (`meta.editable: false`): imports, exports and reveals, never edits. */
 export function createCollaborativeViewer(
   options: CollaborativeOptions = {},
 ): CollaborativeDiagram {
-  return collaborative(new NavigatedViewer(diagramOptions(options)), false);
-}
-
-function diagramOptions(options: CollaborativeOptions): DiagramOptions {
-  return {
-    width: '100%',
-    height: '100%',
-    additionalModules: options.additionalModules ?? [],
-    fitOnImport: options.fitOnImport ?? true,
-  };
-}
-
-function collaborative(
-  diagram: Modeler | NavigatedViewer,
-  editable: boolean,
-): CollaborativeDiagram {
-  const eventBus = diagram.get<EventBus>('eventBus');
-  const canvas = diagram.get<Canvas>('canvas');
-  const elementRegistry = diagram.get<ElementRegistry>('elementRegistry');
-  const selection = diagram.get<Selection>('selection');
-  const content = diagram.get<ContentBounds>('contentBounds');
-  // Only the editing mount runs gestures: the viewer has no dragging.
-  const gestures = diagram.getOptional<Gestures>('gestures');
-  const contentListeners = new Set<() => void>();
-  let destroyed = false;
-  let lastExport = '';
-  const selections = selectionListeners(eventBus, () => destroyed);
-  // The imports called during a user's action, in call order: each waits for the action and for
-  // the one called before it, so an earlier text never lands over a later one.
-  let waitingImports: Promise<unknown> | undefined;
-
-  const meta: ModelerMeta = { notation: NOTATION, apiVersion: MODELER_API_VERSION, editable };
-
-  if (editable) {
-    // An import clears the history without this event, so every delivery is a user's change (L3).
-    // An earlier listener may destroy the modeler, which drops every listener, or unsubscribe a
-    // later one during the same delivery.
-    eventBus.on('commandStack.changed', () => {
-      for (const listener of [...contentListeners]) {
-        if (contentListeners.has(listener)) listener();
-      }
-    });
-  }
-
-  const shapeOf = (id: string): NodeShape | undefined => {
-    const element = elementRegistry.get(id);
-    return isNodeShape(element) ? element : undefined;
-  };
-  const shapeIds = (elements: readonly unknown[]) =>
-    elements.filter(isNodeShape).map((element) => element.id);
-
-  const elements: DiagramElementsSurface = {
-    list: () => (destroyed ? [] : (elementRegistry.filter(isNodeShape) as NodeShape[]).map(info)),
-    reveal(id) {
-      const shape = destroyed ? undefined : shapeOf(id);
-      if (!shape) return false;
-      selection.select(shape);
-      canvas.scrollToElement(shape);
-      return true;
-    },
-    selection: () => (destroyed ? [] : shapeIds(selection.get())),
-    onSelection: (callback) => selections.subscribe((selected) => callback(shapeIds(selected))),
-    bounds(id): ElementBounds | undefined {
-      const shape = destroyed ? undefined : shapeOf(id);
-      return shape && { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
-    },
-  };
-
-  const interaction: InteractionSurface = {
-    active: () => !destroyed && (gestures?.isActive() ?? false),
-    onChange(callback) {
-      if (!gestures) return () => undefined;
-      return gestures.onChange((active) => {
-        if (!destroyed) callback(active);
-      });
-    },
-  };
-
-  const importNow = (text: string): Promise<ImportResult> => {
-    if (destroyed) return Promise.reject(destroyedError());
-    try {
-      const result = diagram.importText(text);
-      // A listener the import called (the end of a held gesture, the clear of the selection)
-      // destroyed the modeler: the import rejects, as one that waits does once the modeler is
-      // destroyed.
-      return destroyed ? Promise.reject(destroyedError()) : Promise.resolve(result);
-    } catch (error) {
-      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
-    }
-  };
-
-  return {
-    meta,
-    elements,
-    interaction,
-    appearance: appearanceOf(diagram.container, () => destroyed),
-    diagram,
-    attachTo(host) {
-      diagram.attachTo(host as HTMLElement);
-    },
-    /**
-     * Imports at once, unless a user's action is being applied (a host importing from the change
-     * listener of a drop, a keyboard create or a label commit, or from the selection listener
-     * inside a delete or at a drag's start): then it waits until the action has finished, so
-     * nothing the action still does finds its elements replaced, and settles after that import.
-     */
-    importText(text): Promise<ImportResult> {
-      const before = waitingImports ?? gestures?.actionEnded();
-      if (!before) return importNow(text);
-      const imported = before.then(() => importNow(text));
-      const settled = imported.then(
-        () => undefined,
-        () => undefined,
-      );
-      waitingImports = settled;
-      void settled.then(() => {
-        if (waitingImports === settled) waitingImports = undefined;
-      });
-      return imported;
-    },
-    exportText() {
-      // Asking a destroyed diagram would build a new one on the detached container.
-      return destroyed ? lastExport : diagram.exportText();
-    },
-    onContentChanged(callback) {
-      if (!editable) return () => undefined;
-      contentListeners.add(callback);
-      return () => contentListeners.delete(callback);
-    },
-    getViewState(): ViewState | undefined {
-      if (destroyed) return undefined;
-      try {
-        const { x, y, width, height } = canvas.viewbox();
-        const state = { x, y, width, height };
-        return isViewState(state) ? state : undefined;
-      } catch {
-        return undefined;
-      }
-    },
-    setViewState(state) {
-      if (destroyed || !isViewState(state)) return;
-      canvas.viewbox({ x: state.x, y: state.y, width: state.width, height: state.height });
-    },
-    // No padding: a host's fit adds its own margins (the shell's fit insets).
-    contentBounds: () => (destroyed ? undefined : content.contentBounds(0)),
-    destroy() {
-      if (destroyed) return;
-      lastExport = textToKeep(diagram);
-      destroyed = true;
-      contentListeners.clear();
-      // An import whose listener destroyed the modeler goes on to draw its document before its
-      // Promise rejects: the modeler keeps that document (#415). Whatever else runs on after the
-      // destroy reaches no host, so the text read above stays.
-      let imported = false;
-      eventBus.on('import.done', () => {
-        imported = true;
-      });
-      const tearDown = () => {
-        if (imported) lastExport = textToKeep(diagram);
-        diagram.destroy();
-      };
-      if (selections.delivering()) queueMicrotask(tearDown);
-      else if (gestures) gestures.tearDownAfterHandler(tearDown);
-      else diagram.destroy();
-    },
-  };
+  return new CollaborativeMount(
+    new NavigatedViewer(CollaborativeMount.diagramOptions(options)),
+    false,
+  ).surface();
 }
 
 /**
- * The host's selection listeners. The code that calls them goes on with the diagram once they have
- * returned, also when it is the host's own call: `reveal` scrolls to the node it selected, and an
- * import draws the diagram after the clear that emptied the selection. A `destroy()` from one of
- * them waits for that code (`delivering`).
+ * The contract's surfaces around a diagram-js modeler or viewer.
  */
-function selectionListeners(eventBus: EventBus, isDestroyed: () => boolean) {
-  let deliveries = 0;
-  return {
-    delivering: (): boolean => deliveries > 0,
-    subscribe(callback: (selected: unknown[]) => void): () => void {
-      // The teardown cancels a running drag, which brings back the selection from before it.
-      // diagram-js's event bus still calls a listener that an earlier one unsubscribed during the
-      // same delivery after unsubscribing itself.
-      let subscribed = true;
-      const listener = (event: unknown) => {
-        if (isDestroyed() || !subscribed) return;
-        deliveries += 1;
-        try {
-          callback((event as { newSelection?: unknown[] }).newSelection ?? []);
-        } finally {
-          deliveries -= 1;
+class CollaborativeMount {
+  readonly #eventBus: EventBus;
+  readonly #canvas: Canvas;
+  readonly #elementRegistry: ElementRegistry;
+  readonly #selection: Selection;
+  readonly #content: ContentBounds;
+  /** Only the editing mount runs gestures: the viewer has no dragging. */
+  readonly #gestures: Gestures | undefined;
+  readonly #contentListeners = new Set<() => void>();
+  readonly #selections: SelectionListeners;
+  readonly #viewbox: ViewboxState;
+  #destroyed = false;
+  #lastExport = '';
+  /**
+   * The imports called during a user's action, in call order: each waits for the action and for
+   * the one called before it, so an earlier text never lands over a later one.
+   */
+  #waitingImports: Promise<unknown> | undefined;
+
+  constructor(
+    private readonly diagram: Modeler | NavigatedViewer,
+    private readonly editable: boolean,
+  ) {
+    this.#eventBus = diagram.get<EventBus>('eventBus');
+    this.#canvas = diagram.get<Canvas>('canvas');
+    this.#elementRegistry = diagram.get<ElementRegistry>('elementRegistry');
+    this.#selection = diagram.get<Selection>('selection');
+    this.#content = diagram.get<ContentBounds>('contentBounds');
+    this.#gestures = diagram.getOptional<Gestures>('gestures');
+    this.#selections = new SelectionListeners(this.#eventBus, () => this.#destroyed);
+    this.#viewbox = new ViewboxState(this.#canvas);
+    if (editable) {
+      // An import clears the history without this event, so every delivery is a user's change (L3).
+      // An earlier listener may destroy the modeler, which drops every listener, or unsubscribe a
+      // later one during the same delivery.
+      this.#eventBus.on('commandStack.changed', () => {
+        for (const listener of [...this.#contentListeners]) {
+          if (this.#contentListeners.has(listener)) listener();
         }
-      };
-      eventBus.on('selection.changed', listener);
-      return () => {
-        subscribed = false;
-        eventBus.off('selection.changed', listener);
-      };
-    },
-  };
-}
-
-function destroyedError(): Error {
-  return new Error('The modeler was destroyed.');
-}
-
-function textToKeep(diagram: Modeler | NavigatedViewer): string {
-  try {
-    return diagram.exportText();
-  } catch {
-    return '';
+      });
+    }
   }
-}
 
-function info(shape: NodeShape): ElementInfo {
-  return shape.elementLabel ? { id: shape.id, name: shape.elementLabel } : { id: shape.id };
-}
+  static diagramOptions(options: CollaborativeOptions): DiagramOptions {
+    return {
+      width: '100%',
+      height: '100%',
+      additionalModules: options.additionalModules ?? [],
+      fitOnImport: options.fitOnImport ?? true,
+    };
+  }
 
-function isViewState(state: unknown): state is ViewState {
-  if (typeof state !== 'object' || state === null) return false;
-  const { x, y, width, height } = state as Record<string, unknown>;
-  const finite = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value);
-  return finite(x) && finite(y) && finite(width) && finite(height) && width > 0 && height > 0;
+  surface(): CollaborativeDiagram {
+    const diagram = this.diagram;
+    const meta: ModelerMeta = {
+      notation: diagramNotation.id,
+      apiVersion: MODELER_API_VERSION,
+      editable: this.editable,
+    };
+    return {
+      meta,
+      elements: this.#elements(),
+      interaction: this.#interaction(),
+      appearance: appearanceSurface(
+        () => diagram.container,
+        THEMES,
+        () => this.#destroyed,
+      ),
+      diagram,
+      attachTo: (host) => {
+        diagram.attachTo(host as HTMLElement);
+      },
+      importText: (text) => this.#importText(text),
+      // Asking a destroyed diagram would build a new one on the detached container.
+      exportText: () => (this.#destroyed ? this.#lastExport : diagram.exportText()),
+      onContentChanged: (callback) => {
+        if (!this.editable) return () => undefined;
+        this.#contentListeners.add(callback);
+        return () => this.#contentListeners.delete(callback);
+      },
+      getViewState: () => (this.#destroyed ? undefined : this.#viewbox.read()),
+      setViewState: (state) => {
+        if (!this.#destroyed) this.#viewbox.write(state);
+      },
+      // No padding: a host's fit adds its own margins (the shell's fit insets).
+      contentBounds: () => (this.#destroyed ? undefined : this.#content.contentBounds(0)),
+      destroy: () => this.#destroy(),
+    };
+  }
+
+  #elements(): DiagramElementsSurface {
+    const shapeOf = (id: string): NodeShape | undefined => {
+      const element = this.#elementRegistry.get(id);
+      return isNodeShape(element) ? element : undefined;
+    };
+    const shapeIds = (elements: readonly unknown[]) =>
+      elements.filter(isNodeShape).map((element) => element.id);
+    return {
+      list: () =>
+        this.#destroyed
+          ? []
+          : (this.#elementRegistry.filter(isNodeShape) as NodeShape[]).map(
+              CollaborativeMount.#info,
+            ),
+      reveal: (id) => {
+        const shape = this.#destroyed ? undefined : shapeOf(id);
+        if (!shape) return false;
+        this.#selection.select(shape);
+        this.#canvas.scrollToElement(shape);
+        return true;
+      },
+      selection: () => (this.#destroyed ? [] : shapeIds(this.#selection.get())),
+      onSelection: (callback) =>
+        this.#selections.subscribe((selected) => callback(shapeIds(selected))),
+      bounds: (id): ElementBounds | undefined => {
+        const shape = this.#destroyed ? undefined : shapeOf(id);
+        return shape && { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
+      },
+    };
+  }
+
+  #interaction(): InteractionSurface {
+    const gestures = this.#gestures;
+    return {
+      active: () => !this.#destroyed && (gestures?.isActive() ?? false),
+      onChange: (callback) => {
+        if (!gestures) return () => undefined;
+        return gestures.onChange((active) => {
+          if (!this.#destroyed) callback(active);
+        });
+      },
+    };
+  }
+
+  /**
+   * Imports at once, unless a user's action is being applied (a host importing from the change
+   * listener of a drop, a keyboard create or a label commit, or from the selection listener inside a
+   * delete or at a drag's start): then it waits until the action has finished, so nothing the
+   * action still does finds its elements replaced, and settles after that import.
+   */
+  #importText(text: string): Promise<ImportResult> {
+    const before = this.#waitingImports ?? this.#gestures?.actionEnded();
+    if (!before) return this.#importNow(text);
+    const imported = before.then(() => this.#importNow(text));
+    const settled = imported.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#waitingImports = settled;
+    void settled.then(() => {
+      if (this.#waitingImports === settled) this.#waitingImports = undefined;
+    });
+    return imported;
+  }
+
+  #importNow(text: string): Promise<ImportResult> {
+    if (this.#destroyed) return Promise.reject(destroyedError());
+    try {
+      const result = this.diagram.importText(text);
+      // A listener the import called (the end of a held gesture, the clear of the selection)
+      // destroyed the modeler: the import rejects, as one that waits does once the modeler is
+      // destroyed.
+      return this.#destroyed ? Promise.reject(destroyedError()) : Promise.resolve(result);
+    } catch (error) {
+      return Promise.reject(CaughtError.of(error));
+    }
+  }
+
+  #destroy(): void {
+    if (this.#destroyed) return;
+    const diagram = this.diagram;
+    this.#lastExport = CollaborativeMount.#textToKeep(diagram);
+    this.#destroyed = true;
+    this.#contentListeners.clear();
+    // An import whose listener destroyed the modeler goes on to draw its document before its
+    // Promise rejects: the modeler keeps that document (#415). Whatever else runs on after the
+    // destroy reaches no host, so the text read above stays.
+    let imported = false;
+    this.#eventBus.on('import.done', () => {
+      imported = true;
+    });
+    const tearDown = () => {
+      if (imported) this.#lastExport = CollaborativeMount.#textToKeep(diagram);
+      diagram.destroy();
+    };
+    if (this.#selections.delivering()) queueMicrotask(tearDown);
+    else if (this.#gestures) this.#gestures.tearDownAfterHandler(tearDown);
+    else diagram.destroy();
+  }
+
+  static #textToKeep(diagram: Modeler | NavigatedViewer): string {
+    try {
+      return diagram.exportText();
+    } catch {
+      return '';
+    }
+  }
+
+  static #info(shape: NodeShape): ElementInfo {
+    return shape.elementLabel ? { id: shape.id, name: shape.elementLabel } : { id: shape.id };
+  }
 }

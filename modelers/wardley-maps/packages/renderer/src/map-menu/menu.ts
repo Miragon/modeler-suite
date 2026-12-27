@@ -96,49 +96,68 @@ export const EXPORT_LABELS = {
   wmap: "Export as .wmap",
 } as const;
 
-function exportEntry(
-  id: string,
-  label: string,
-  action: MapExport,
-  icon?: MapMenuIcon,
-): MapMenuAction {
-  return {
-    kind: "action",
-    id,
-    label,
-    ...(icon ? { icon } : {}),
-    ...(action.shortcut ? { shortcut: action.shortcut } : {}),
-    onSelect: () => action.onSelect(),
-  };
-}
+/** The export and explore entries of the map menu. */
+class MapMenuEntries {
+  readonly #actions: MapMenuActions;
 
-function exportEntries(exports: MapExports): MapMenuAction[] {
-  const entries = [
-    exportEntry("export-png", EXPORT_LABELS.png, exports.png, "file-image"),
-    exportEntry("export-svg", EXPORT_LABELS.svg, exports.svg, "file-code-corner"),
-  ];
-  if (exports.transparentPng) {
-    entries.push(
-      exportEntry("export-png-transparent", EXPORT_LABELS.transparentPng, exports.transparentPng),
-    );
+  constructor(actions: MapMenuActions) {
+    this.#actions = actions;
   }
-  if (exports.json) entries.push(exportEntry("export-json", EXPORT_LABELS.json, exports.json));
-  if (exports.wmap) entries.push(exportEntry("export-wmap", EXPORT_LABELS.wmap, exports.wmap));
-  return entries;
-}
 
-function exploreCheckbox(explore: MapMenuExplore): MapMenuCheckbox {
-  return {
-    kind: "checkbox",
-    id: "explore-mode",
-    label: "Explore mode",
-    // Exploring changes only the view, and the checkbox is the way out of it under the host's lock.
-    keepEnabledWhenReadOnly: true,
-    checked: () => explore.isActive(),
-    onToggle: (checked) => {
-      if (checked !== explore.isActive()) explore.toggle();
-    },
-  };
+  static #exportEntry(
+    id: string,
+    label: string,
+    action: MapExport,
+    icon?: MapMenuIcon,
+  ): MapMenuAction {
+    return {
+      kind: "action",
+      id,
+      label,
+      ...(icon ? { icon } : {}),
+      ...(action.shortcut ? { shortcut: action.shortcut } : {}),
+      onSelect: () => action.onSelect(),
+    };
+  }
+
+  exportEntries(): MapMenuAction[] {
+    const exports = this.#actions.exports;
+    const entries = [
+      MapMenuEntries.#exportEntry("export-png", EXPORT_LABELS.png, exports.png, "file-image"),
+      MapMenuEntries.#exportEntry("export-svg", EXPORT_LABELS.svg, exports.svg, "file-code-corner"),
+    ];
+    if (exports.transparentPng) {
+      entries.push(
+        MapMenuEntries.#exportEntry(
+          "export-png-transparent",
+          EXPORT_LABELS.transparentPng,
+          exports.transparentPng,
+        ),
+      );
+    }
+    if (exports.json)
+      entries.push(MapMenuEntries.#exportEntry("export-json", EXPORT_LABELS.json, exports.json));
+    if (exports.wmap)
+      entries.push(MapMenuEntries.#exportEntry("export-wmap", EXPORT_LABELS.wmap, exports.wmap));
+    return entries;
+  }
+
+  exploreEntries(): MapMenuCheckbox[] {
+    const explore = this.#actions.explore;
+    if (!explore) return [];
+    const checkbox: MapMenuCheckbox = {
+      kind: "checkbox",
+      id: "explore-mode",
+      label: "Explore mode",
+      // Exploring changes only the view, and the checkbox is the way out of it under the host's lock.
+      keepEnabledWhenReadOnly: true,
+      checked: () => explore.isActive(),
+      onToggle: (checked) => {
+        if (checked !== explore.isActive()) explore.toggle();
+      },
+    };
+    return [checkbox];
+  }
 }
 
 /**
@@ -150,7 +169,8 @@ function exploreCheckbox(explore: MapMenuExplore): MapMenuCheckbox {
 export function mapMenu(actions: MapMenuActions): MapMenu {
   const { explore, mapTitle, shortcutsKey } = actions;
   const changesDocument = explore ? { disabled: () => explore.isActive() } : {};
-  const exploreEntries: MapMenuEntry[] = explore ? [exploreCheckbox(explore)] : [];
+  const entries = new MapMenuEntries(actions);
+  const exploreEntries: MapMenuEntry[] = entries.exploreEntries();
   const titleEntries: MapMenuEntry[] = mapTitle
     ? [
         {
@@ -181,7 +201,7 @@ export function mapMenu(actions: MapMenuActions): MapMenu {
         onSelect: () => actions.axisLabels(),
       },
     ],
-    export: exportEntries(actions.exports),
+    export: entries.exportEntries(),
     help: [
       {
         kind: "dialog",

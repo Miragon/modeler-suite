@@ -21,4 +21,3 @@ export {
   DRAW_TOOL_PALETTE_ENTRY,
 } from "./EventStormingDrawTool.js";
 export { default as EventStormingDrawingHandles } from "./EventStormingDrawingHandles.js";
-export { default as EventStormingDrawingHitProvider } from "./EventStormingDrawingHitProvider.js";

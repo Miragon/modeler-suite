@@ -3,22 +3,18 @@ import { hasModifier, isCmd, isKey } from "diagram-js/lib/features/keyboard/Keyb
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type EditorActions from "diagram-js/lib/features/editor-actions/EditorActions";
 import type Keyboard from "diagram-js/lib/features/keyboard/Keyboard";
-import type { MoveDirection } from "../modeling/CanvasModeling.js";
+import type { MoveDirection } from "../modeling/index.js";
 
 interface KeyContext {
   keyEvent: KeyboardEvent;
 }
 
 export interface KeyboardConfig {
-  /**
-   * The contract's `undoRedoKeys` option: bind Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z and Ctrl+Y to the
-   * canvas history (default true). A host that owns the history (VS Code) passes false, and the
-   * keys reach it unprevented.
-   */
+  /** A host that owns the history (VS Code) passes false, and the keys reach it unprevented. */
   undoRedoKeys?: boolean | undefined;
 }
 
-const UNDO_REDO_ACTIONS = new Set(["undo", "redo"]);
+const UNDO_REDO_ACTIONS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
 const ARROW_DIRECTIONS: Readonly<Record<string, MoveDirection>> = {
   ArrowUp: "up",
@@ -28,10 +24,8 @@ const ARROW_DIRECTIONS: Readonly<Record<string, MoveDirection>> = {
 };
 
 /**
- * diagram-js's bindings (copy, paste, delete, zoom, …) on the focused canvas, plus the tool keys
- * L (lasso), H (hand), E (label), Alt+arrow (move the sticky within its block or to the next one)
- * and Cmd/Ctrl+A: diagram-js binds no select all, and an unprevented one reaches VS Code, whose
- * Select All then selects the chrome's text.
+ * diagram-js's bindings plus L, H, E, Alt+arrow and Cmd/Ctrl+A: diagram-js binds no select all, and
+ * an unprevented one reaches VS Code, which then selects the chrome's text.
  */
 export default class KeyboardBindings extends BaseKeyboardBindings {
   static override $inject = ["eventBus", "keyboard", "config.diagramKeyboard"];

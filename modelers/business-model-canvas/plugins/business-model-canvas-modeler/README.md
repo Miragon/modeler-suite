@@ -55,7 +55,7 @@ its web app.
 ## Development
 
 The skills are plain Markdown under `skills/`. Every `bmc` code block in them must parse without
-findings and be canonical (`packages/dsl/test/skills.test.ts`, `npm run business-model-canvas test`).
+findings and be canonical (`packages/dsl/test/skills.sync.test.ts`, `npm run business-model-canvas test`).
 After editing, validate them:
 
 ```bash

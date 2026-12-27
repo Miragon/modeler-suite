@@ -15,11 +15,9 @@ const ALLOWED_KINDS: Readonly<Record<StaticViewType, ReadonlySet<ElementKind>>> 
 };
 
 /**
- * The elements and relationships of one static view while its statements run, with the rules of
- * Structurizr's `ModelView` and its four static subclasses: adding an element adds its
- * relationships to the elements already shown, removing one removes its relationships, and an
- * element whose ancestor or descendant is shown is not permitted in a container or component view
- * (`checkParentAndChildrenHaveNotAlreadyBeenAdded`; Structurizr's exception is ignored there).
+ * One static view's elements and relationships while its statements run, by the rules of
+ * Structurizr's `ModelView` and its static subclasses (with
+ * `checkParentAndChildrenHaveNotAlreadyBeenAdded`).
  */
 export class ViewContents {
   private readonly elements = new Set<ElementId>();

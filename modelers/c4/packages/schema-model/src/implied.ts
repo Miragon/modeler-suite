@@ -16,21 +16,18 @@ const IMPLIED_FIELDS: Relationship["fields"] = {
 };
 
 /**
- * The implied relationships of the explicit ones, in creation order (R-DSL §10.1, SPEC 4.1), as
- * Structurizr's two built-in strategies create them while the parser reads the relationships in
- * document order: for every pair of ancestors-or-self that are not related by ancestry, unless
- * a relationship (unless-any) or one with the same description (unless-same) already exists.
- * An explicit relationship its source already has with the same destination and description is
- * refused by Structurizr (`Element.has`), so it neither counts nor implies anything.
- *
- * An implied relationship carries its origin's tags: Structurizr gives it none of its own, but its
- * style and the `relationship.tag` expressions read the linked relationship's tags.
+ * The implied relationships of the explicit ones, in creation order (R-DSL §10.1, SPEC 4.1): for
+ * every pair of ancestors-or-self not related by ancestry, unless a relationship (unless-any) or
+ * one with the same description (unless-same) exists. A duplicate explicit one (`Element.has`)
+ * implies nothing. An implied relationship carries its origin's tags, as Structurizr's styles and
+ * `relationship.tag` read them.
  */
 export function impliedRelationships(
   events: readonly RelationshipEvent[],
   ancestry: Ancestry,
 ): Relationship[] {
   const state = new RelationshipState();
+  const chains = new AncestryChains(ancestry);
   const implied: Relationship[] = [];
   for (const { relationship, strategy } of events) {
     if (
@@ -40,9 +37,9 @@ export function impliedRelationships(
     }
     state.add(relationship);
     if (strategy === "none") continue;
-    for (const source of selfAndAncestors(relationship.sourceId, ancestry)) {
-      for (const destination of selfAndAncestors(relationship.destinationId, ancestry)) {
-        if (!impliedIsAllowed(source, destination, ancestry)) continue;
+    for (const source of chains.selfAndAncestors(relationship.sourceId)) {
+      for (const destination of chains.selfAndAncestors(relationship.destinationId)) {
+        if (!chains.impliedIsAllowed(source, destination)) continue;
         const exists =
           strategy === "unless-any"
             ? state.hasAny(source, destination)
@@ -103,23 +100,32 @@ class RelationshipState {
   }
 }
 
-function selfAndAncestors(id: ElementId, ancestry: Ancestry): ElementId[] {
-  const chain: ElementId[] = [];
-  const seen = new Set<ElementId>();
-  for (let current: ElementId | undefined = id; current !== undefined;) {
-    if (seen.has(current)) break;
-    seen.add(current);
-    chain.push(current);
-    current = ancestry.parents.get(current);
+/** The ancestry of one model, walked from an element up to its root. */
+class AncestryChains {
+  readonly #ancestry: Ancestry;
+
+  constructor(ancestry: Ancestry) {
+    this.#ancestry = ancestry;
   }
-  return chain;
-}
 
-function impliedIsAllowed(source: ElementId, destination: ElementId, ancestry: Ancestry): boolean {
-  if (source === destination) return false;
-  return !isAncestor(source, destination, ancestry) && !isAncestor(destination, source, ancestry);
-}
+  selfAndAncestors(id: ElementId): ElementId[] {
+    const chain: ElementId[] = [];
+    const seen = new Set<ElementId>();
+    for (let current: ElementId | undefined = id; current !== undefined;) {
+      if (seen.has(current)) break;
+      seen.add(current);
+      chain.push(current);
+      current = this.#ancestry.parents.get(current);
+    }
+    return chain;
+  }
 
-function isAncestor(candidate: ElementId, of: ElementId, ancestry: Ancestry): boolean {
-  return selfAndAncestors(of, ancestry).slice(1).includes(candidate);
+  impliedIsAllowed(source: ElementId, destination: ElementId): boolean {
+    if (source === destination) return false;
+    return !this.#isAncestor(source, destination) && !this.#isAncestor(destination, source);
+  }
+
+  #isAncestor(candidate: ElementId, of: ElementId): boolean {
+    return this.selfAndAncestors(of).slice(1).includes(candidate);
+  }
 }

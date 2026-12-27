@@ -16,21 +16,7 @@ import {
   type HostBoard,
   type HostBoardOptions,
 } from "../support/board.js";
-import {
-  arm,
-  badgeOf,
-  centreOf,
-  contrast,
-  delivered,
-  inLayer,
-  itemOf,
-  OUTSIDE_THE_BOARD,
-  paletteOf,
-  ready,
-  SOON,
-  stateOf,
-  zoomOf,
-} from "../support/on-board.js";
+import { centreOf, contrast, OUTSIDE_THE_BOARD, SOON } from "../support/on-board.js";
 import { watchWindowErrors, type WindowErrors } from "../support/window-errors.js";
 
 const PLAN_PATH = "plans/plan.items";
@@ -99,17 +85,17 @@ describe("a model node before its editor is there", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const mounted = await mount([NODES.plan], { gate });
-    await delivered(mounted);
+    await mounted.delivered();
 
-    expect(stateOf(mounted, "n_plan")).toBe("loading");
-    const badge = badgeOf(mounted, "n_plan");
+    expect(mounted.stateOf("n_plan")).toBe("loading");
+    const badge = mounted.badgeOf("n_plan");
     expect(badge.textContent).toBe("Loading…");
     expect(getComputedStyle(badge).display).toBe("grid");
     expect(mounted.engine("n_plan").classList.contains("board-engine--failed")).toBe(false);
     expect(mounted.editors.made).toHaveLength(0);
 
     open();
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     expect(badge.textContent).toBe("");
     expect(getComputedStyle(badge).display).toBe("none");
     await expect.poll(() => mounted.runtime.mounted("n_plan"), SOON).toBe(true);
@@ -121,11 +107,11 @@ describe("a model node before its editor is there", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const mounted = await mount([NODES.plan], { gate });
-    await arm(mounted, "n_plan");
-    expect(stateOf(mounted, "n_plan")).toBe("loading");
+    await mounted.arm("n_plan");
+    expect(mounted.stateOf("n_plan")).toBe("loading");
 
     open();
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
 
     const svg = mounted.engine("n_plan").querySelector(".djs-container > svg");
     await expect.poll(() => document.activeElement, SOON).toBe(svg);
@@ -133,7 +119,7 @@ describe("a model node before its editor is there", () => {
 
   it("loads a notation's code once for every node that shows it", async () => {
     const mounted = await mount([NODES.plan, NODES.twin, NODES.other]);
-    await ready(mounted, "n_plan", "n_twin", "n_other");
+    await mounted.ready("n_plan", "n_twin", "n_other");
 
     expect(mounted.editors.loads()).toBe(1);
     expect(mounted.editors.made).toHaveLength(3);
@@ -149,10 +135,10 @@ describe("the first fit of an editor in a node", () => {
   it("is made in the node body's layout px, with the room its registry entry asks for", async () => {
     const column: Insets = { top: 24, right: 24, bottom: 24, left: 160 };
     const mounted = await mount([NODES.plan, NODES.other], { insets: column });
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const engine = mounted.engine("n_plan");
     // the board fitted two nodes into its box: the preview is scaled, its layout size is not
-    expect(zoomOf(mounted)).not.toBe(1);
+    expect(mounted.zoom()).not.toBe(1);
     expect(engine.getBoundingClientRect().width).not.toBe(engine.clientWidth);
 
     const bounds = { x: 0, y: 0, width: 300, height: 160 };
@@ -167,7 +153,7 @@ describe("the first fit of an editor in a node", () => {
 describe("what the board shows of the host's files", () => {
   it("names the models in the headers and in the picker, by the registry's kind", async () => {
     const mounted = await mount([NODES.plan, NODES.other]);
-    await ready(mounted, "n_plan", "n_other");
+    await mounted.ready("n_plan", "n_other");
 
     const header = mounted.node("n_plan").querySelector(".board-node__header");
     expect(header?.querySelector(".board-node__title")?.textContent).toBe("plan");
@@ -184,14 +170,14 @@ describe("what the board shows of the host's files", () => {
     const mounted = await mount([NODES.readme, NODES.outside]);
 
     // no look of a failed file: the board has an editor to show, and the card is it
-    await expect.poll(() => stateOf(mounted, "n_readme"), SOON).toBe("card");
+    await expect.poll(() => mounted.stateOf("n_readme"), SOON).toBe("card");
     const card = mounted.engine("n_readme");
     expect(card.classList.contains("board-engine--failed")).toBe(false);
     expect(card.querySelector(".board-host-card__name")?.textContent).toBe("readme.md");
     await expect.poll(() => mounted.runtime.mounted("n_readme"), SOON).toBe(true);
 
-    await expect.poll(() => stateOf(mounted, "n_outside"), SOON).toBe("failed");
-    expect(badgeOf(mounted, "n_outside").textContent).toBe(
+    await expect.poll(() => mounted.stateOf("n_outside"), SOON).toBe("failed");
+    expect(mounted.badgeOf("n_outside").textContent).toBe(
       "This file could not be opened. this path is outside the repository",
     );
     // the board has no failed look for an editor that is there: the facade says it in the element
@@ -206,12 +192,12 @@ describe("what the board shows of the host's files", () => {
       rule: suffixRule({ models: [".plan"], pictures: PICTURE_SUFFIXES }),
     });
 
-    await expect.poll(() => stateOf(mounted, "n_hidden"), SOON).toBe("failed");
-    expect(badgeOf(mounted, "n_hidden").textContent).toBe(
+    await expect.poll(() => mounted.stateOf("n_hidden"), SOON).toBe("failed");
+    expect(mounted.badgeOf("n_hidden").textContent).toBe(
       "This file could not be opened. a board reaches no dot file and no file in a dot folder",
     );
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("failed");
-    expect(badgeOf(mounted, "n_other").textContent).toBe(
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("failed");
+    expect(mounted.badgeOf("n_other").textContent).toBe(
       "This file could not be opened. plans/other.items is no model a board shows here",
     );
     // and the picker offers neither: the page was not told that the host has such files
@@ -236,40 +222,40 @@ describe("a model that is edited in place", () => {
     // with the board's own motion: the board moves to the node before it arms it
     document.documentElement.style.removeProperty("--cd-motion-base");
     const mounted = await mount([NODES.plan, NODES.other]);
-    await ready(mounted, "n_plan", "n_other");
+    await mounted.ready("n_plan", "n_other");
     const editor = mounted.editorOf("n_plan");
-    expect(zoomOf(mounted)).not.toBe(1);
-    expect(getComputedStyle(paletteOf(mounted, "n_plan")).display).toBe("none");
+    expect(mounted.zoom()).not.toBe(1);
+    expect(getComputedStyle(mounted.paletteOf("n_plan")).display).toBe("none");
 
-    await commands.realInput([{ type: "click", ...centreOf(itemOf(mounted, "n_plan", "a")) }]);
+    await commands.realInput([{ type: "click", ...centreOf(mounted.itemOf("n_plan", "a")) }]);
     await mounted.settle();
     expect(editor.elements?.selection()).toEqual([]);
     expect(mounted.runtime.armedId()).toBeNull();
 
-    await arm(mounted, "n_plan");
+    await mounted.arm("n_plan");
 
-    expect(zoomOf(mounted)).toBe(1);
+    expect(mounted.zoom()).toBe(1);
     const engine = mounted.engine("n_plan");
     expect(engine.dataset.armed).toBe("true");
     expect(document.activeElement).toBe(engine.querySelector(".djs-container > svg"));
-    expect(getComputedStyle(paletteOf(mounted, "n_plan")).display).toBe("block");
+    expect(getComputedStyle(mounted.paletteOf("n_plan")).display).toBe("block");
     expect(editor.record.relayouts).toBeGreaterThan(0);
     // the other model stays a preview without its chrome
-    expect(getComputedStyle(paletteOf(mounted, "n_other")).display).toBe("none");
+    expect(getComputedStyle(mounted.paletteOf("n_other")).display).toBe("none");
     expect(mounted.backend.writes).toEqual([]);
     expect(mounted.runtime.lines).toEqual([]);
   });
 
   it("writes its file once per gesture, with the notation's rules, and never the board file", async () => {
     const mounted = await mount([NODES.plan, NODES.twin]);
-    await ready(mounted, "n_plan", "n_twin");
+    await mounted.ready("n_plan", "n_twin");
     const twin = mounted.editorOf("n_twin");
     const boardBefore = mounted.modeler.exportText();
     const { writes } = mounted.backend;
-    await arm(mounted, "n_plan");
+    await mounted.arm("n_plan");
 
     // a click selects and writes nothing
-    await commands.realInput([{ type: "click", ...centreOf(itemOf(mounted, "n_plan", "b")) }]);
+    await commands.realInput([{ type: "click", ...centreOf(mounted.itemOf("n_plan", "b")) }]);
     await expect.poll(() => mounted.editorOf("n_plan").elements?.selection()).toEqual(["b"]);
     expect(writes).toEqual([]);
 
@@ -279,7 +265,7 @@ describe("a model that is edited in place", () => {
     expect(writes[0]).toEqual({ path: PLAN_PATH, text: "# the plan\na 0 0 Alpha\n" });
 
     // a drag is many pointer moves and one write, at its drop
-    const from = centreOf(itemOf(mounted, "n_plan", "a"));
+    const from = centreOf(mounted.itemOf("n_plan", "a"));
     await commands.realInput([
       { type: "move", ...from },
       { type: "down" },
@@ -292,11 +278,11 @@ describe("a model that is edited in place", () => {
     await commands.realInput([
       {
         type: "click",
-        ...centreOf(paletteOf(mounted, "n_plan").querySelector("button") as Element),
+        ...centreOf(mounted.paletteOf("n_plan").querySelector("button") as Element),
       },
     ]);
     await expect.poll(() => writes.length, SOON).toBe(3);
-    await delivered(mounted);
+    await mounted.delivered();
     expect(writes).toHaveLength(3);
     expect(mounted.backend.textOf(PLAN_PATH)).toBe(writes[2]?.text);
 
@@ -312,7 +298,7 @@ describe("a model that is edited in place", () => {
 
   it("keeps its undo key from the window, and undoes with it", async () => {
     const mounted = await mount([NODES.plan], { containHistoryKeys: true });
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const { writes } = mounted.backend;
     const atWindow: string[] = [];
     const listener = (event: KeyboardEvent): void => {
@@ -320,8 +306,8 @@ describe("a model that is edited in place", () => {
     };
     window.addEventListener("keydown", listener);
     try {
-      await arm(mounted, "n_plan");
-      await commands.realInput([{ type: "click", ...centreOf(itemOf(mounted, "n_plan", "b")) }]);
+      await mounted.arm("n_plan");
+      await commands.realInput([{ type: "click", ...centreOf(mounted.itemOf("n_plan", "b")) }]);
       await commands.realInput([{ type: "press", key: "Delete" }]);
       await expect.poll(() => writes.length, SOON).toBe(1);
 
@@ -339,35 +325,35 @@ describe("a model that is edited in place", () => {
 
   it("is released by Done: nothing selected, no pad, no chrome, no write", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
-    await arm(mounted, "n_plan");
-    await commands.realInput([{ type: "click", ...centreOf(itemOf(mounted, "n_plan", "a")) }]);
+    await mounted.arm("n_plan");
+    await commands.realInput([{ type: "click", ...centreOf(mounted.itemOf("n_plan", "a")) }]);
     await expect.poll(() => editor.elements?.selection()).toEqual(["a"]);
     expect(mounted.engine("n_plan").querySelector(".stand-in-pad")).not.toBeNull();
 
     const done = mounted.element.querySelector("[data-board-done]") as Element;
     await commands.realInput([{ type: "click", ...centreOf(done) }]);
     await expect.poll(() => mounted.runtime.armedId(), SOON).toBeNull();
-    await expect.poll(() => inLayer(mounted, "n_plan"), SOON).toBe(false);
+    await expect.poll(() => mounted.inLayer("n_plan"), SOON).toBe(false);
 
     const engine = mounted.engine("n_plan");
     expect(editor.elements?.selection()).toEqual([]);
     expect(engine.querySelector(".stand-in-pad")).toBeNull();
     expect(engine.contains(document.activeElement)).toBe(false);
-    expect(getComputedStyle(paletteOf(mounted, "n_plan")).display).toBe("none");
+    expect(getComputedStyle(mounted.paletteOf("n_plan")).display).toBe("none");
     expect(engine.dataset.armed).toBe("false");
-    await delivered(mounted);
+    await mounted.delivered();
     expect(mounted.backend.writes).toEqual([]);
     expect(mounted.runtime.lines).toEqual([]);
   });
 
   it("is released by a real turn of the wheel on the board, before the board zooms", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
-    await arm(mounted, "n_plan");
-    await commands.realInput([{ type: "click", ...centreOf(itemOf(mounted, "n_plan", "a")) }]);
+    await mounted.arm("n_plan");
+    await commands.realInput([{ type: "click", ...centreOf(mounted.itemOf("n_plan", "a")) }]);
     await expect.poll(() => editor.elements?.selection()).toEqual(["a"]);
 
     // a point of the board beside the armed editor
@@ -379,22 +365,22 @@ describe("a model that is edited in place", () => {
       { type: "wheel", dy: 240 },
     ]);
     await expect.poll(() => mounted.runtime.armedId(), SOON).toBeNull();
-    await expect.poll(() => zoomOf(mounted), SOON).not.toBe(1);
+    await expect.poll(() => mounted.zoom(), SOON).not.toBe(1);
 
     expect(editor.elements?.selection()).toEqual([]);
     expect(mounted.engine("n_plan").querySelector(".stand-in-pad")).toBeNull();
-    expect(getComputedStyle(paletteOf(mounted, "n_plan")).display).toBe("none");
+    expect(getComputedStyle(mounted.paletteOf("n_plan")).display).toBe("none");
     expect(mounted.runtime.counters.arm.lateDisarms).toBe(0);
-    await delivered(mounted);
+    await mounted.delivered();
     expect(mounted.backend.writes).toEqual([]);
   });
 
   it("keeps a drag the person holds through a zoom the board refuses, as one write", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
-    await arm(mounted, "n_plan");
-    const from = centreOf(itemOf(mounted, "n_plan", "a"));
+    await mounted.arm("n_plan");
+    const from = centreOf(mounted.itemOf("n_plan", "a"));
     await commands.realInput([
       { type: "move", ...from },
       { type: "down" },
@@ -404,12 +390,12 @@ describe("a model that is edited in place", () => {
 
     // the board refuses a zoom under a held press
     mounted.modeler.setViewState({ x: 0, y: 0, zoom: 0.5 });
-    await delivered(mounted);
+    await mounted.delivered();
     expect(mounted.runtime.armedId()).toBe("n_plan");
 
     await commands.realInput([{ type: "up" }]);
     await expect.poll(() => mounted.backend.writes.length, SOON).toBe(1);
-    await delivered(mounted);
+    await mounted.delivered();
 
     expect(mounted.backend.writes).toEqual([
       { path: PLAN_PATH, text: "# the plan\na 40 30 Alpha\nb 200 100 Beta\n" },
@@ -420,10 +406,10 @@ describe("a model that is edited in place", () => {
 
   it("does not write a drop over a change from outside that came while the drag was held", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
-    await arm(mounted, "n_plan");
-    const from = centreOf(itemOf(mounted, "n_plan", "a"));
+    await mounted.arm("n_plan");
+    const from = centreOf(mounted.itemOf("n_plan", "a"));
     await commands.realInput([
       { type: "move", ...from },
       { type: "down" },
@@ -434,24 +420,24 @@ describe("a model that is edited in place", () => {
     // the outside's text waits for the end of the drag
     const outside = PLAN.replace("Beta", "Outside");
     mounted.backend.outside(PLAN_PATH, outside);
-    await delivered(mounted);
+    await mounted.delivered();
     expect(editor.record.imports).toEqual([PLAN]);
 
     await commands.realInput([{ type: "up" }]);
     await expect.poll(() => editor.record.imports, SOON).toEqual([PLAN, outside]);
     await mounted.files.settled();
-    await delivered(mounted);
+    await mounted.delivered();
 
     // The drop was made on the text before the outside's change: the file keeps that change,
     // and the canvas shows the file. The person sees the item back where it was.
     expect(mounted.backend.writes).toEqual([]);
     expect(mounted.backend.textOf(PLAN_PATH)).toBe(outside);
     expect(editor.exportText()).toBe("a 0 0 Alpha\nb 200 100 Outside\n");
-    expect(stateOf(mounted, "n_plan")).toBe("ready");
+    expect(mounted.stateOf("n_plan")).toBe("ready");
     expect(mounted.runtime.armedId()).toBe("n_plan");
 
     // the next drag is made on the file's text and is written
-    const again = centreOf(itemOf(mounted, "n_plan", "a"));
+    const again = centreOf(mounted.itemOf("n_plan", "a"));
     await commands.realInput([
       { type: "move", ...again },
       { type: "down" },
@@ -466,7 +452,7 @@ describe("a model that is edited in place", () => {
 
   it("an edit that crosses a change from outside on the channel is not the file's, and the canvas shows the file", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
     const outside = PLAN.replace("Beta", "Outside");
 
@@ -475,19 +461,19 @@ describe("a model that is edited in place", () => {
     editor.commands.move("a", 5, 5);
     await mounted.files.settled();
     await expect.poll(() => editor.exportText(), SOON).toBe("a 0 0 Alpha\nb 200 100 Outside\n");
-    await delivered(mounted);
+    await mounted.delivered();
 
     expect(mounted.backend.textOf(PLAN_PATH)).toBe(outside);
     expect(mounted.backend.writes).toEqual([]);
     expect(editor.record.imports).toEqual([PLAN, outside]);
-    expect(stateOf(mounted, "n_plan")).toBe("ready");
+    expect(mounted.stateOf("n_plan")).toBe("ready");
   });
 });
 
 describe("a change of a file from outside", () => {
   it("is imported with the view kept and nothing written back", async () => {
     const mounted = await mount([NODES.plan, NODES.twin]);
-    await ready(mounted, "n_plan", "n_twin");
+    await mounted.ready("n_plan", "n_twin");
     const editor = mounted.editorOf("n_plan");
     const twin = mounted.editorOf("n_twin");
     editor.setViewState({ x: -30, y: 12, scale: 0.8 });
@@ -496,26 +482,26 @@ describe("a change of a file from outside", () => {
     mounted.backend.outside(PLAN_PATH, PLAN.replace("Beta", "Better"));
     await expect.poll(() => editor.exportText(), SOON).toContain("Better");
     await expect.poll(() => twin.exportText(), SOON).toContain("Better");
-    await delivered(mounted);
+    await mounted.delivered();
 
     expect(editor.getViewState()).toEqual({ x: -30, y: 12, scale: 0.8 });
     expect(mounted.backend.writes).toEqual([]);
     expect([editor.record.changes, twin.record.changes]).toEqual([0, 0]);
-    expect(stateOf(mounted, "n_plan")).toBe("ready");
+    expect(mounted.stateOf("n_plan")).toBe("ready");
     expect(mounted.modeler.exportText()).toBe(boardBefore);
     expect(mounted.boardChanges()).toBe(0);
   });
 
   it("that the notation's rules call the same is not imported", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
     expect(editor.record.imports).toEqual([PLAN]);
 
     // another comment, the same items: the canvas shows this text already
     const reformatted = "# reviewed\na 0 0 Alpha\nb 200 100 Beta\n";
     mounted.backend.outside(PLAN_PATH, reformatted);
-    await delivered(mounted);
+    await mounted.delivered();
     expect(editor.record.imports).toEqual([PLAN]);
     expect(mounted.backend.writes).toEqual([]);
 
@@ -527,12 +513,12 @@ describe("a change of a file from outside", () => {
 
   it("that is invalid leaves the last canvas and writes nothing until a valid text arrives", async () => {
     const mounted = await mount([NODES.other]);
-    await ready(mounted, "n_other");
+    await mounted.ready("n_other");
     const editor = mounted.editorOf("n_other");
 
     mounted.backend.outside(OTHER_PATH, "this is no item\n");
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("invalid");
-    const badge = badgeOf(mounted, "n_other");
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("invalid");
+    const badge = mounted.badgeOf("n_other");
     expect(badge.textContent).toBe(
       "This file cannot be shown as it is. Open it in its own editor to repair it.",
     );
@@ -544,12 +530,12 @@ describe("a change of a file from outside", () => {
 
     // a change on that canvas is not written over the text somebody repairs
     editor.commands.move("c", 10, 10);
-    await delivered(mounted);
+    await mounted.delivered();
     expect(mounted.backend.writes).toEqual([]);
     expect(mounted.backend.textOf(OTHER_PATH)).toBe("this is no item\n");
 
     mounted.backend.outside(OTHER_PATH, "c 0 0 Gamma\nd 0 100 Delta\n");
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("ready");
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("ready");
     expect(editor.exportText()).toBe("c 0 0 Gamma\nd 0 100 Delta\n");
     expect(badge.title).toBe("");
     expect(mounted.backend.writes).toEqual([]);
@@ -561,11 +547,11 @@ describe("a change of a file from outside", () => {
   it("that is invalid says what the host says a person can do about it, where the host has a line of its own", async () => {
     const line = "This file cannot be shown as it is. Reset the example to get it back.";
     const mounted = await mount([NODES.other], { invalidText: line });
-    await ready(mounted, "n_other");
+    await mounted.ready("n_other");
 
     mounted.backend.outside(OTHER_PATH, "this is no item\n");
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("invalid");
-    const badge = badgeOf(mounted, "n_other");
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("invalid");
+    const badge = mounted.badgeOf("n_other");
     expect(badge.textContent).toBe(line);
     // the modeler's reason stays where whoever repairs the file finds it
     expect(badge.title).toBe('line 1: expected "<id> <x> <y> <name>"');
@@ -573,11 +559,11 @@ describe("a change of a file from outside", () => {
 
   it("that is invalid or removes the file takes the armed editor's input until the file is back", async () => {
     const mounted = await mount([NODES.plan]);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     const editor = mounted.editorOf("n_plan");
-    await arm(mounted, "n_plan");
-    const item = centreOf(itemOf(mounted, "n_plan", "a"));
-    const palette = centreOf(paletteOf(mounted, "n_plan"));
+    await mounted.arm("n_plan");
+    const item = centreOf(mounted.itemOf("n_plan", "a"));
+    const palette = centreOf(mounted.paletteOf("n_plan"));
     // What is painted on top at a point. Hit testing skips an inert subtree, so the editor is
     // taken out of `inert` for the question: the answer is then the paint order alone.
     const topmost = (point: { x: number; y: number }): Element | null => {
@@ -593,24 +579,24 @@ describe("a change of a file from outside", () => {
     };
 
     mounted.backend.outside(PLAN_PATH, "this is no item\n");
-    await expect.poll(() => stateOf(mounted, "n_plan"), SOON).toBe("invalid");
+    await expect.poll(() => mounted.stateOf("n_plan"), SOON).toBe("invalid");
     // the line lies over the editor's chrome, whatever z-index that has
-    expect(topmost(palette)).toBe(badgeOf(mounted, "n_plan"));
+    expect(topmost(palette)).toBe(mounted.badgeOf("n_plan"));
     await commands.realInput([
       { type: "click", ...item },
       { type: "press", key: "Delete" },
     ]);
-    await delivered(mounted);
+    await mounted.delivered();
     expect(editor.elements?.selection()).toEqual([]);
     expect(editor.exportText()).toBe("a 0 0 Alpha\nb 200 100 Beta\n");
 
     mounted.backend.remove(PLAN_PATH);
-    await expect.poll(() => stateOf(mounted, "n_plan"), SOON).toBe("gone");
-    expect(topmost(item)).toBe(badgeOf(mounted, "n_plan"));
-    expect(topmost(palette)).toBe(badgeOf(mounted, "n_plan"));
+    await expect.poll(() => mounted.stateOf("n_plan"), SOON).toBe("gone");
+    expect(topmost(item)).toBe(mounted.badgeOf("n_plan"));
+    expect(topmost(palette)).toBe(mounted.badgeOf("n_plan"));
 
     mounted.backend.outside(PLAN_PATH, PLAN);
-    await ready(mounted, "n_plan");
+    await mounted.ready("n_plan");
     await commands.realInput([{ type: "click", ...item }]);
     await expect.poll(() => editor.elements?.selection()).toEqual(["a"]);
     await commands.realInput([{ type: "press", key: "Delete" }]);
@@ -620,12 +606,12 @@ describe("a change of a file from outside", () => {
 
   it("that removes the file shows it gone, and shows it again when it is back", async () => {
     const mounted = await mount([NODES.other]);
-    await ready(mounted, "n_other");
+    await mounted.ready("n_other");
     const editor = mounted.editorOf("n_other");
 
     mounted.backend.remove(OTHER_PATH);
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("gone");
-    expect(badgeOf(mounted, "n_other").textContent).toBe(
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("gone");
+    expect(mounted.badgeOf("n_other").textContent).toBe(
       "This file is gone. The board keeps its place.",
     );
     await expect.poll(() => mounted.host.models?.list(), SOON).toEqual([PLAN_PATH]);
@@ -633,7 +619,7 @@ describe("a change of a file from outside", () => {
     expect(mounted.modeler.exportText()).toContain(OTHER_PATH);
 
     mounted.backend.outside(OTHER_PATH, "c 0 0 Gamma\ne 300 0 Epsilon\n");
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("ready");
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("ready");
     await expect.poll(() => editor.exportText(), SOON).toBe("c 0 0 Gamma\ne 300 0 Epsilon\n");
     await expect.poll(() => mounted.host.models?.list(), SOON).toEqual([OTHER_PATH, PLAN_PATH]);
     expect(mounted.backend.writes).toEqual([]);
@@ -642,7 +628,7 @@ describe("a change of a file from outside", () => {
 
   it("that moves the file is exactly one change of the board, and the node keeps its editor", async () => {
     const mounted = await mount([NODES.plan, NODES.other]);
-    await ready(mounted, "n_plan", "n_other");
+    await mounted.ready("n_plan", "n_other");
     const before = mounted.editorOf("n_other");
 
     mounted.backend.move(OTHER_PATH, "plans/renamed.items");
@@ -650,7 +636,7 @@ describe("a change of a file from outside", () => {
     await expect
       .poll(() => mounted.sessions.some((session) => session.path === "plans/renamed.items"), SOON)
       .toBe(true);
-    await delivered(mounted);
+    await mounted.delivered();
 
     expect(mounted.boardChanges()).toBe(1);
     const text = mounted.modeler.exportText();
@@ -662,7 +648,7 @@ describe("a change of a file from outside", () => {
     expect(mounted.editors.made).toHaveLength(2);
     expect(before.record.destroyed).toBe(0);
     expect(before.record.imports).toEqual([OTHER]);
-    expect(stateOf(mounted, "n_other")).toBe("ready");
+    expect(mounted.stateOf("n_other")).toBe("ready");
     expect(after.exportText()).toBe(OTHER);
     const byPath = [...mounted.sessions].sort((a, b) => (a.path < b.path ? -1 : 1));
     expect(byPath).toEqual([
@@ -680,9 +666,9 @@ describe("a change of a file from outside", () => {
 describe("a model whose file is not there when its node mounts", () => {
   it("says so, and is shown and written once the file came", async () => {
     const mounted = await mount([NODES.late, NODES.other]);
-    await ready(mounted, "n_other");
-    await expect.poll(() => stateOf(mounted, "n_late"), SOON).toBe("failed");
-    expect(badgeOf(mounted, "n_late").textContent).toBe(
+    await mounted.ready("n_other");
+    await expect.poll(() => mounted.stateOf("n_late"), SOON).toBe("failed");
+    expect(mounted.badgeOf("n_late").textContent).toBe(
       "This file could not be opened. plans/late.items is no text file of this repository",
     );
     const asked = (): number => mounted.opens.filter((path) => path === "plans/late.items").length;
@@ -690,11 +676,11 @@ describe("a model whose file is not there when its node mounts", () => {
 
     // a checkout, or a file somebody made beside the board
     mounted.backend.outside("plans/late.items", PLAN);
-    await ready(mounted, "n_late");
+    await mounted.ready("n_late");
     const editor = mounted.editorOf("n_late");
     expect(editor.exportText()).toBe("a 0 0 Alpha\nb 200 100 Beta\n");
     expect(mounted.engine("n_late").querySelectorAll(".djs-shape")).toHaveLength(2);
-    expect(badgeOf(mounted, "n_late").hidden).toBe(true);
+    expect(mounted.badgeOf("n_late").hidden).toBe(true);
     expect(asked()).toBe(2);
     expect(mounted.sessions.map((session) => session.path)).toEqual([
       OTHER_PATH,
@@ -713,31 +699,31 @@ describe("a model whose file is not there when its node mounts", () => {
 
   it("is not asked for again by a change of the list that does not have its path", async () => {
     const mounted = await mount([NODES.late, NODES.outside]);
-    await expect.poll(() => stateOf(mounted, "n_late"), SOON).toBe("failed");
-    await expect.poll(() => stateOf(mounted, "n_outside"), SOON).toBe("failed");
+    await expect.poll(() => mounted.stateOf("n_late"), SOON).toBe("failed");
+    await expect.poll(() => mounted.stateOf("n_outside"), SOON).toBe("failed");
     const asked = [...mounted.opens];
 
     mounted.backend.outside("plans/another.items", OTHER);
     await expect.poll(() => mounted.files.paths(), SOON).toContain("plans/another.items");
-    await delivered(mounted);
+    await mounted.delivered();
 
     expect(mounted.opens).toEqual(asked);
-    expect(stateOf(mounted, "n_late")).toBe("failed");
+    expect(mounted.stateOf("n_late")).toBe("failed");
     // a path the host refuses is on no list, so it is never asked for again
-    expect(badgeOf(mounted, "n_outside").textContent).toBe(
+    expect(mounted.badgeOf("n_outside").textContent).toBe(
       "This file could not be opened. this path is outside the repository",
     );
   });
 
   it("leaves nothing behind when its node goes before the file came", async () => {
     const mounted = await mount([NODES.late]);
-    await expect.poll(() => stateOf(mounted, "n_late"), SOON).toBe("failed");
+    await expect.poll(() => mounted.stateOf("n_late"), SOON).toBe("failed");
 
     await mounted.modeler.importText(boardText());
     await expect.poll(() => mounted.element.querySelector(".board-engine"), SOON).toBeNull();
     mounted.backend.outside("plans/late.items", PLAN);
     await expect.poll(() => mounted.files.paths(), SOON).toContain("plans/late.items");
-    await delivered(mounted);
+    await mounted.delivered();
 
     expect(mounted.opens).toEqual(["plans/late.items"]);
     expect(mounted.sessions).toEqual([]);
@@ -787,9 +773,9 @@ describe("a new picture", () => {
 describe("the end", () => {
   it("of the board closes each session once and leaves no element", async () => {
     const mounted = await mount([NODES.plan, NODES.twin, NODES.other, NODES.readme, NODES.outside]);
-    await ready(mounted, "n_plan", "n_twin", "n_other");
+    await mounted.ready("n_plan", "n_twin", "n_other");
     const { sessions, editors } = mounted;
-    await arm(mounted, "n_plan");
+    await mounted.arm("n_plan");
 
     await mounted.destroy();
     board = undefined;
@@ -808,8 +794,8 @@ describe("the end", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const mounted = await mount([NODES.plan], { gate });
-    await delivered(mounted);
-    expect(stateOf(mounted, "n_plan")).toBe("loading");
+    await mounted.delivered();
+    expect(mounted.stateOf("n_plan")).toBe("loading");
     const { sessions, editors } = mounted;
 
     // the board without the node: its editor is destroyed before the code arrived
@@ -826,8 +812,8 @@ describe("the end", () => {
     let open!: () => void;
     const sessionGate = new Promise<void>((resolve) => (open = resolve));
     const mounted = await mount([NODES.plan], { sessionGate });
-    await delivered(mounted);
-    expect(stateOf(mounted, "n_plan")).toBe("loading");
+    await mounted.delivered();
+    expect(mounted.stateOf("n_plan")).toBe("loading");
     const { sessions, editors } = mounted;
     expect(sessions).toEqual([]);
 
@@ -844,8 +830,8 @@ describe("an editor that cannot be made", () => {
   it("says so in the node, and its session ends with the node", async () => {
     const mounted = await mount([NODES.plan], { madeNotation: "another" });
 
-    await expect.poll(() => stateOf(mounted, "n_plan"), SOON).toBe("failed");
-    expect(badgeOf(mounted, "n_plan").textContent).toBe(
+    await expect.poll(() => mounted.stateOf("n_plan"), SOON).toBe("failed");
+    expect(mounted.badgeOf("n_plan").textContent).toBe(
       "This file could not be opened. expected a 'stand-in' modeler, got 'another'",
     );
     expect(mounted.engine("n_plan").querySelector(".board-host-editor")).toBeNull();
@@ -859,17 +845,17 @@ describe("an editor that cannot be made", () => {
 
   it("is tried again by the next node after its code failed to load", async () => {
     const mounted = await mount([NODES.plan], { failingLoads: 1 });
-    await expect.poll(() => stateOf(mounted, "n_plan"), SOON).toBe("failed");
-    expect(badgeOf(mounted, "n_plan").textContent).toBe(
+    await expect.poll(() => mounted.stateOf("n_plan"), SOON).toBe("failed");
+    expect(mounted.badgeOf("n_plan").textContent).toBe(
       "This file could not be opened. the code did not load",
     );
 
     await mounted.modeler.importText(boardText(NODES.plan, NODES.other));
-    await ready(mounted, "n_other");
+    await mounted.ready("n_other");
 
     expect(mounted.editors.loads()).toBe(2);
     // the board asks an editor once per node and path: the first node stays as it failed
-    expect(stateOf(mounted, "n_plan")).toBe("failed");
+    expect(mounted.stateOf("n_plan")).toBe("failed");
 
     // the session of the node whose code never came ends with the node, like every other
     const { sessions } = mounted;
@@ -885,12 +871,12 @@ describe("what a node says, under the sheet", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const mounted = await mount([NODES.plan, NODES.other, NODES.outside], { gate });
-    await expect.poll(() => stateOf(mounted, "n_outside"), SOON).toBe("failed");
+    await expect.poll(() => mounted.stateOf("n_outside"), SOON).toBe("failed");
     const seen: Record<string, { ratio: number; covers: boolean }> = {};
     const look = (id: string): void => {
-      const badge = badgeOf(mounted, id);
+      const badge = mounted.badgeOf(id);
       const style = getComputedStyle(badge);
-      seen[stateOf(mounted, id) ?? ""] = {
+      seen[mounted.stateOf(id) ?? ""] = {
         ratio: contrast(style.color, style.backgroundColor),
         covers: badge.offsetHeight === mounted.engine(id).offsetHeight,
       };
@@ -898,11 +884,11 @@ describe("what a node says, under the sheet", () => {
     look("n_plan");
     look("n_outside");
     open();
-    await ready(mounted, "n_plan", "n_other");
+    await mounted.ready("n_plan", "n_other");
     mounted.backend.outside(OTHER_PATH, "broken\n");
     mounted.backend.remove(PLAN_PATH);
-    await expect.poll(() => stateOf(mounted, "n_other"), SOON).toBe("invalid");
-    await expect.poll(() => stateOf(mounted, "n_plan"), SOON).toBe("gone");
+    await expect.poll(() => mounted.stateOf("n_other"), SOON).toBe("invalid");
+    await expect.poll(() => mounted.stateOf("n_plan"), SOON).toBe("gone");
     look("n_other");
     look("n_plan");
 

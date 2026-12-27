@@ -6,18 +6,14 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import {
-  FALLBACK_PRESENCE_COLOR,
-  safePresenceColor,
-  safePresenceLabel,
-} from "../src/canvas/presence-format.js";
+import { FALLBACK_PRESENCE_COLOR, PresenceFormat } from "../src/canvas/index.js";
 import { fest } from "../src/theme/cd-tokens.generated.json";
 
 describe("the colour of a peer", () => {
   it.each(["#abc", "#abcd", "#a1b2c3", "#A1B2C3", "#a1b2c3d4", "#335DE5"])(
     "is the peer's own where it is a hex colour: %s",
     (colour) => {
-      expect(safePresenceColor(colour)).toBe(colour);
+      expect(new PresenceFormat({ color: colour }).color()).toBe(colour);
     },
   );
 
@@ -40,40 +36,48 @@ describe("the colour of a peer", () => {
     ["a number", 0x335de5],
     ["a list", ["#abc"]],
   ])("is the fallback for %s", (_what, colour) => {
-    expect(safePresenceColor(colour)).toBe(FALLBACK_PRESENCE_COLOR);
+    expect(new PresenceFormat({ color: colour }).color()).toBe(FALLBACK_PRESENCE_COLOR);
   });
 
   it("falls back to the design system's quiet text colour, which is a hex colour itself", () => {
     expect(FALLBACK_PRESENCE_COLOR).toBe(fest["--cd-text-leise"]);
     expect(FALLBACK_PRESENCE_COLOR).toMatch(/^#[0-9A-Fa-f]{6}$/);
-    expect(safePresenceColor(FALLBACK_PRESENCE_COLOR)).toBe(FALLBACK_PRESENCE_COLOR);
+    expect(new PresenceFormat({ color: FALLBACK_PRESENCE_COLOR }).color()).toBe(
+      FALLBACK_PRESENCE_COLOR,
+    );
   });
 });
 
 describe("the name of a peer", () => {
   it("is shown as it is where nothing in it can break out of a text", () => {
-    expect(safePresenceLabel("Ada Lovelace")).toBe("Ada Lovelace");
-    expect(safePresenceLabel("Zoë Müller-Strauß")).toBe("Zoë Müller-Strauß");
+    expect(new PresenceFormat({ name: "Ada Lovelace" }).label()).toBe("Ada Lovelace");
+    expect(new PresenceFormat({ name: "Zoë Müller-Strauß" }).label()).toBe("Zoë Müller-Strauß");
   });
 
   it("loses control characters, double quotes and backslashes", () => {
-    expect(safePresenceLabel('Ada "the\\Countess" Lovelace')).toBe("Ada theCountess Lovelace");
-    expect(safePresenceLabel("Ada\u0000\u0007\u001b\u001f\u007f Lovelace")).toBe("Ada Lovelace");
-    expect(safePresenceLabel("Ada\nLove\tlace\r")).toBe("AdaLovelace");
-    expect(safePresenceLabel('"}; content: "x')).toBe("}; content: x");
+    expect(new PresenceFormat({ name: 'Ada "the\\Countess" Lovelace' }).label()).toBe(
+      "Ada theCountess Lovelace",
+    );
+    expect(new PresenceFormat({ name: "Ada\u0000\u0007\u001b\u001f\u007f Lovelace" }).label()).toBe(
+      "Ada Lovelace",
+    );
+    expect(new PresenceFormat({ name: "Ada\nLove\tlace\r" }).label()).toBe("AdaLovelace");
+    expect(new PresenceFormat({ name: '"}; content: "x' }).label()).toBe("}; content: x");
   });
 
   it("loses the blanks around it, also those a removed character leaves", () => {
-    expect(safePresenceLabel("  Ada  ")).toBe("Ada");
-    expect(safePresenceLabel('" Ada "')).toBe("Ada");
+    expect(new PresenceFormat({ name: "  Ada  " }).label()).toBe("Ada");
+    expect(new PresenceFormat({ name: '" Ada "' }).label()).toBe("Ada");
   });
 
   it("has 24 characters at most", () => {
     const alphabet = "abcdefghijklmnopqrstuvwxyz";
-    expect(safePresenceLabel(alphabet)).toBe("abcdefghijklmnopqrstuvwx");
-    expect(safePresenceLabel(alphabet.slice(0, 24))).toBe(alphabet.slice(0, 24));
+    expect(new PresenceFormat({ name: alphabet }).label()).toBe("abcdefghijklmnopqrstuvwx");
+    expect(new PresenceFormat({ name: alphabet.slice(0, 24) }).label()).toBe(alphabet.slice(0, 24));
     // the limit holds for what is left, not for what came in
-    expect(safePresenceLabel(`${'"'.repeat(30)}${alphabet}`)).toBe("abcdefghijklmnopqrstuvwx");
+    expect(new PresenceFormat({ name: `${'"'.repeat(30)}${alphabet}` }).label()).toBe(
+      "abcdefghijklmnopqrstuvwx",
+    );
   });
 
   it.each([
@@ -85,7 +89,7 @@ describe("the name of a peer", () => {
     ["a number", 42],
     ["an object", { name: "Ada" }],
   ])('is "?" for %s', (_what, name) => {
-    expect(safePresenceLabel(name)).toBe("?");
+    expect(new PresenceFormat({ name: name }).label()).toBe("?");
   });
 });
 

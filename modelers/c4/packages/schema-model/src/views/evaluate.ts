@@ -29,41 +29,39 @@ const COUPLING_KINDS: readonly ElementKind[] = [
 
 const GROUPABLE: ReadonlySet<ElementKind> = new Set(COUPLING_KINDS);
 
-/** The model items an expression selects, as `ExpressionParser.evaluateExpression` finds them. */
-export function evaluate(index: ModelIndex, expression: Expression, report: Report): Evaluation {
-  const items = new Evaluator(index, report).items(expression);
-  const elementOrder = (element: ModelElement) => index.elementOrder.get(element.id) ?? 0;
-  const relationshipOrder = (relationship: Relationship) =>
-    index.relationshipOrder.get(relationship) ?? 0;
-  const elements: ModelElement[] = [];
-  const relationships: Relationship[] = [];
-  for (const item of items) {
-    if (isRelationship(item)) relationships.push(item);
-    else elements.push(item);
-  }
-  return {
-    elements: elements.sort((left, right) => elementOrder(left) - elementOrder(right)),
-    relationships: relationships.sort(
-      (left, right) => relationshipOrder(left) - relationshipOrder(right),
-    ),
-  };
-}
-
-function isRelationship(item: Item): item is Relationship {
-  return "sourceId" in item;
-}
-
-class Evaluator {
+/** Evaluates the expressions of one view against the model, as `ExpressionParser` does. */
+export class Evaluator {
   constructor(
     private readonly index: ModelIndex,
     private readonly report: Report,
   ) {}
 
+  /** The model items an expression selects, as `ExpressionParser.evaluateExpression` finds them. */
+  evaluate(expression: Expression): Evaluation {
+    const index = this.index;
+    const items = this.items(expression);
+    const elementOrder = (element: ModelElement) => index.elementOrder.get(element.id) ?? 0;
+    const relationshipOrder = (relationship: Relationship) =>
+      index.relationshipOrder.get(relationship) ?? 0;
+    const elements: ModelElement[] = [];
+    const relationships: Relationship[] = [];
+    for (const item of items) {
+      if (Evaluator.#isRelationship(item)) relationships.push(item);
+      else elements.push(item);
+    }
+    return {
+      elements: elements.sort((left, right) => elementOrder(left) - elementOrder(right)),
+      relationships: relationships.sort(
+        (left, right) => relationshipOrder(left) - relationshipOrder(right),
+      ),
+    };
+  }
+
   private get elements(): readonly ModelElement[] {
     return this.index.workspace.elements;
   }
 
-  items(expression: Expression): Set<Item> {
+  private items(expression: Expression): Set<Item> {
     switch (expression.kind) {
       case "all":
         return new Set();
@@ -103,7 +101,7 @@ class Evaluator {
       }
       case "elementTag":
         return this.where(
-          (element) => hasAllTags(element.tags, expression.tags) === expression.equals,
+          (element) => Evaluator.#hasAllTags(element.tags, expression.tags) === expression.equals,
         );
       case "elementTechnology":
         return this.where(
@@ -120,13 +118,15 @@ class Evaluator {
       case "relationshipTag":
         return new Set(
           this.index.relationships.filter(
-            (relationship) => hasAllTags(relationship.tags, expression.tags) === expression.equals,
+            (relationship) =>
+              Evaluator.#hasAllTags(relationship.tags, expression.tags) === expression.equals,
           ),
         );
       case "relationshipProperty":
         return new Set(
           this.index.relationships.filter(
-            (relationship) => propertiesOf(relationship)[expression.name] === expression.value,
+            (relationship) =>
+              Evaluator.#propertiesOf(relationship)[expression.name] === expression.value,
           ),
         );
       default:
@@ -156,7 +156,9 @@ class Evaluator {
   private operandElements(operand: Expression): ModelElement[] {
     if (operand.kind === "reference")
       return [...(this.index.elementsNamed(operand.identifier) ?? [])];
-    return [...this.items(operand)].filter((item): item is ModelElement => !isRelationship(item));
+    return [...this.items(operand)].filter(
+      (item): item is ModelElement => !Evaluator.#isRelationship(item),
+    );
   }
 
   private endElements(operand: Expression): Set<ModelElement> {
@@ -205,10 +207,15 @@ class Evaluator {
   /** `<source>-><destination>` with `*` on either side. */
   private between(source: string, destination: string): Set<Item> {
     if (source === "*" && destination === "*") return new Set(this.index.relationships);
-    if (destination === "*") return this.byEnd("source", this.endElements(reference(source)));
-    if (source === "*") return this.byEnd("destination", this.endElements(reference(destination)));
-    const sources = this.byEnd("source", this.endElements(reference(source)));
-    const destinations = this.byEnd("destination", this.endElements(reference(destination)));
+    if (destination === "*")
+      return this.byEnd("source", this.endElements(Evaluator.#reference(source)));
+    if (source === "*")
+      return this.byEnd("destination", this.endElements(Evaluator.#reference(destination)));
+    const sources = this.byEnd("source", this.endElements(Evaluator.#reference(source)));
+    const destinations = this.byEnd(
+      "destination",
+      this.endElements(Evaluator.#reference(destination)),
+    );
     return new Set([...sources].filter((item) => destinations.has(item)));
   }
 
@@ -224,21 +231,25 @@ class Evaluator {
   private unresolved(identifier: string): void {
     this.report({ code: "unresolved-reference", text: identifier });
   }
-}
 
-function reference(identifier: string): Expression {
-  return { kind: "reference", identifier };
-}
+  static #isRelationship(item: Item): item is Relationship {
+    return "sourceId" in item;
+  }
 
-/** `ModelItem.hasTag` per tag: every listed tag, trimmed, among the item's tags. */
-function hasAllTags(itemTags: readonly string[], wanted: readonly string[]): boolean {
-  return wanted.every((tag) => itemTags.includes(tag.trim()));
-}
+  static #reference(identifier: string): Expression {
+    return { kind: "reference", identifier };
+  }
 
-/** Relationship properties, when the parser records them on the relationship. */
-function propertiesOf(relationship: Relationship): Readonly<Record<string, string>> {
-  const withProperties = relationship as Relationship & {
-    readonly properties?: Readonly<Record<string, string>>;
-  };
-  return withProperties.properties ?? {};
+  /** `ModelItem.hasTag` per tag: every listed tag, trimmed, among the item's tags. */
+  static #hasAllTags(itemTags: readonly string[], wanted: readonly string[]): boolean {
+    return wanted.every((tag) => itemTags.includes(tag.trim()));
+  }
+
+  /** Relationship properties, when the parser records them on the relationship. */
+  static #propertiesOf(relationship: Relationship): Readonly<Record<string, string>> {
+    const withProperties = relationship as Relationship & {
+      readonly properties?: Readonly<Record<string, string>>;
+    };
+    return withProperties.properties ?? {};
+  }
 }

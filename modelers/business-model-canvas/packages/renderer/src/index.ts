@@ -1,33 +1,36 @@
 import "./assets/business-model-canvas.css";
 
+export { Modeler } from "./viewer/index.js";
 export {
-  BaseViewer,
-  CONTAINER_CLASS,
-  type DiagramOptions,
-  type ImportOutcome,
-} from "./BaseViewer.js";
-export { Viewer } from "./Viewer.js";
-export { NavigatedViewer } from "./NavigatedViewer.js";
-export { Modeler } from "./Modeler.js";
-export {
-  NOTATION,
   createCollaborativeModeler,
   createCollaborativeViewer,
   type CollaborativeDiagram,
-  type CollaborativeOptions,
-  type DiagramElementsSurface,
-  mergeCanvasText,
 } from "./collaborative/index.js";
-export { THEMES } from "./themes.js";
-export { Gestures, type GestureListener } from "./gestures/index.js";
-export { ContentBounds, saveSVG, type Bounds } from "./io/index.js";
-export { LabelEditing, type OpenLabelEdit } from "./label-editing/index.js";
+export { THEMES } from "./theme/index.js";
+export { Gestures } from "./gestures/index.js";
+export { ContentBounds } from "./io/index.js";
+export { LabelEditing } from "./label-editing/index.js";
 export { ReadOnly } from "./read-only/index.js";
 export { StickyFactory, isStickyShape, type StickyShape } from "./model/index.js";
 export { CanvasModeling } from "./modeling/index.js";
 export { ATTRIBUTION } from "./canvas-frame/index.js";
 export { COLORS } from "./draw/index.js";
-export * from "./menu/index.js";
-export * from "./dialogs/index.js";
-export * from "./legend/index.js";
-export * from "./notes-panel/index.js";
+export {
+  SHORTCUTS_KEY,
+  TEXT_EXPORT_LABEL,
+  createShortcutsDialog,
+  diagramMenu,
+  diagramShortcuts,
+  type ShortcutGroup,
+  type ShortcutsDialog,
+  type ShortcutsDialogChrome,
+  type ShortcutsDialogOptions,
+} from "./menu/index.js";
+export {
+  canvasModelActions,
+  openCanvasTitleDialog,
+  type CanvasModelActions,
+  type ChromeDialogOptions,
+} from "./dialogs/index.js";
+export { renderLegend } from "./legend/index.js";
+export { connectNotes, type InspectorSlot, type NotesConnection } from "./notes-panel/index.js";

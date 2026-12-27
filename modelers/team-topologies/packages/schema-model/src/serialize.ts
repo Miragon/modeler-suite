@@ -1,10 +1,4 @@
-/**
- * Deterministic serialisation of the document model.
- *
- * Producing byte-stable JSON (sorted arrays, fixed key order, rounded
- * coordinates) makes diagrams diff-friendly in version control and gives
- * stable share URLs / embedded payloads.
- */
+/** Byte-stable JSON (sorted, fixed key order, rounded), for diffs and stable share links. */
 
 import {
   ANNOTATION_FIELDS,
@@ -12,9 +6,9 @@ import {
   FLOW_FIELDS,
   INTERACTION_FIELDS,
   TEAM_NODE_FIELDS,
-} from "./foreign";
-import { appendForeignFields, canonicalCopier, type CanonicalCopy } from "./canonical-copy";
-import { DOCUMENT_VERSION } from "./types";
+} from "./foreign.js";
+import { CanonicalCopier } from "./canonical-copy.js";
+import { DOCUMENT_VERSION } from "./types.js";
 import type {
   FlowShape,
   InteractionShape,
@@ -23,72 +17,101 @@ import type {
   TeamNode,
   TextAnnotation,
   TtDocument,
-} from "./types";
+} from "./types.js";
 
-/** Round to 2 decimals to strip floating-point drift from drag operations. */
-function round(n: number): number {
-  return Math.round(n * 100) / 100;
+/** One document brought into canonical form: sorted, rounded, version-stamped. */
+class DocumentCanonicalizer {
+  readonly #copier = new CanonicalCopier();
+
+  /** Round to 2 decimals to strip floating-point drift from drag operations. */
+  static #round(n: number): number {
+    return Math.round(n * 100) / 100;
+  }
+
+  static #position(p: Position): Position {
+    return { x: DocumentCanonicalizer.#round(p.x), y: DocumentCanonicalizer.#round(p.y) };
+  }
+
+  static #size(s: Size): Size {
+    return {
+      width: DocumentCanonicalizer.#round(s.width),
+      height: DocumentCanonicalizer.#round(s.height),
+    };
+  }
+
+  static #byId(a: { id: string }, b: { id: string }): number {
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+
+  /** Drops undefined fields and applies a fixed key order to a node. */
+  #node(n: TeamNode): TeamNode {
+    const out: TeamNode = {
+      id: n.id,
+      type: n.type,
+      label: n.label,
+      position: DocumentCanonicalizer.#position(n.position),
+      size: DocumentCanonicalizer.#size(n.size),
+      ...(n.description ? { description: n.description } : {}),
+      ...(n.fill ? { fill: n.fill } : {}),
+      ...(n.stroke ? { stroke: n.stroke } : {}),
+    };
+    return this.#copier.withForeignFields(out, n, TEAM_NODE_FIELDS);
+  }
+
+  #interaction(e: InteractionShape): InteractionShape {
+    const out: InteractionShape = {
+      id: e.id,
+      mode: e.mode,
+      position: DocumentCanonicalizer.#position(e.position),
+      size: DocumentCanonicalizer.#size(e.size),
+      ...(e.label ? { label: e.label } : {}),
+      ...(e.fill ? { fill: e.fill } : {}),
+      ...(e.stroke ? { stroke: e.stroke } : {}),
+    };
+    return this.#copier.withForeignFields(out, e, INTERACTION_FIELDS);
+  }
+
+  #flow(f: FlowShape): FlowShape {
+    const out: FlowShape = {
+      id: f.id,
+      position: DocumentCanonicalizer.#position(f.position),
+      size: DocumentCanonicalizer.#size(f.size),
+      ...(f.label ? { label: f.label } : {}),
+    };
+    return this.#copier.withForeignFields(out, f, FLOW_FIELDS);
+  }
+
+  #annotation(a: TextAnnotation): TextAnnotation {
+    const out: TextAnnotation = {
+      id: a.id,
+      text: a.text,
+      position: DocumentCanonicalizer.#position(a.position),
+      size: DocumentCanonicalizer.#size(a.size),
+      ...(a.attachedTo ? { attachedTo: a.attachedTo } : {}),
+    };
+    return this.#copier.withForeignFields(out, a, ANNOTATION_FIELDS);
+  }
+
+  document(doc: TtDocument): TtDocument {
+    const byId = DocumentCanonicalizer.#byId;
+    return this.#copier.withForeignFields(
+      {
+        version: DOCUMENT_VERSION,
+        title: doc.title,
+        nodes: [...doc.nodes].map((node) => this.#node(node)).sort(byId),
+        interactions: [...doc.interactions]
+          .map((interaction) => this.#interaction(interaction))
+          .sort(byId),
+        flows: [...doc.flows].map((flow) => this.#flow(flow)).sort(byId),
+        annotations: [...doc.annotations]
+          .map((annotation) => this.#annotation(annotation))
+          .sort(byId),
+      },
+      doc,
+      DOCUMENT_FIELDS,
+    );
+  }
 }
-
-function normPosition(p: Position): Position {
-  return { x: round(p.x), y: round(p.y) };
-}
-
-function normSize(s: Size): Size {
-  return { width: round(s.width), height: round(s.height) };
-}
-
-/** Drops undefined fields and applies a fixed key order to a node. */
-function normNode(n: TeamNode, copy: CanonicalCopy): TeamNode {
-  const out: TeamNode = {
-    id: n.id,
-    type: n.type,
-    label: n.label,
-    position: normPosition(n.position),
-    size: normSize(n.size),
-  };
-  if (n.description) out.description = n.description;
-  if (n.fill) out.fill = n.fill;
-  if (n.stroke) out.stroke = n.stroke;
-  return appendForeignFields(out, n, TEAM_NODE_FIELDS, copy);
-}
-
-function normInteraction(e: InteractionShape, copy: CanonicalCopy): InteractionShape {
-  const out: InteractionShape = {
-    id: e.id,
-    mode: e.mode,
-    position: normPosition(e.position),
-    size: normSize(e.size),
-  };
-  if (e.label) out.label = e.label;
-  if (e.fill) out.fill = e.fill;
-  if (e.stroke) out.stroke = e.stroke;
-  return appendForeignFields(out, e, INTERACTION_FIELDS, copy);
-}
-
-function normFlow(f: FlowShape, copy: CanonicalCopy): FlowShape {
-  const out: FlowShape = {
-    id: f.id,
-    position: normPosition(f.position),
-    size: normSize(f.size),
-  };
-  if (f.label) out.label = f.label;
-  return appendForeignFields(out, f, FLOW_FIELDS, copy);
-}
-
-function normAnnotation(a: TextAnnotation, copy: CanonicalCopy): TextAnnotation {
-  const out: TextAnnotation = {
-    id: a.id,
-    text: a.text,
-    position: normPosition(a.position),
-    size: normSize(a.size),
-  };
-  if (a.attachedTo) out.attachedTo = a.attachedTo;
-  return appendForeignFields(out, a, ANNOTATION_FIELDS, copy);
-}
-
-const byId = (a: { id: string }, b: { id: string }): number =>
-  a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
 /**
  * Returns a canonicalised copy of a document (sorted, rounded, version-stamped). Fields the
@@ -98,37 +121,5 @@ const byId = (a: { id: string }, b: { id: string }): number =>
  * contains itself. A document that shares nothing has no such limit.
  */
 export function canonicalize(doc: TtDocument): TtDocument {
-  const copy = canonicalCopier();
-  return appendForeignFields(
-    {
-      version: DOCUMENT_VERSION,
-      title: doc.title,
-      nodes: [...doc.nodes].map((node) => normNode(node, copy)).sort(byId),
-      interactions: [...doc.interactions]
-        .map((interaction) => normInteraction(interaction, copy))
-        .sort(byId),
-      flows: [...doc.flows].map((flow) => normFlow(flow, copy)).sort(byId),
-      annotations: [...doc.annotations]
-        .map((annotation) => normAnnotation(annotation, copy))
-        .sort(byId),
-    },
-    doc,
-    DOCUMENT_FIELDS,
-    copy,
-  );
-}
-
-/**
- * Serialises a document to deterministic JSON. An empty `annotations` list is left out, so
- * re-saving a model that has no annotations changes nothing but its version stamp. The pretty
- * form is the file on disk and ends with a line break, like the files editors and Git expect;
- * the compact form (share links, local storage) has none.
- */
-export function serializeDocument(doc: TtDocument, pretty = true): string {
-  const canonical = canonicalize(doc);
-  const output =
-    canonical.annotations.length > 0
-      ? canonical
-      : Object.fromEntries(Object.entries(canonical).filter(([key]) => key !== "annotations"));
-  return pretty ? `${JSON.stringify(output, null, 2)}\n` : JSON.stringify(output);
+  return new DocumentCanonicalizer().document(doc);
 }

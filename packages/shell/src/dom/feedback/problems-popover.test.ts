@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultMessages, type ProblemItem } from "../../core/index.js";
 import { documentKeyups, keyup } from "../../../test/support/dom.js";
 import {
-  createProblemsPopover,
   type ProblemsPopover,
   type ProblemsPopoverContext,
+  ShellProblemsPopover,
 } from "./problems-popover.js";
 
 const popovers: ProblemsPopover[] = [];
@@ -40,7 +40,7 @@ function setup(overrides: Partial<ProblemsPopoverContext> = {}) {
   root.append(canvas, pill, layer);
   document.body.append(root);
   const onSelectItem = vi.fn();
-  const popover = createProblemsPopover({
+  const popover = new ShellProblemsPopover({
     ownerDocument: document,
     root,
     layer,

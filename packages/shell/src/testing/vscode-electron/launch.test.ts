@@ -4,19 +4,19 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
-  VSCODE_SMOKE_SKIPPABLE_STEPS,
   customEditorViewType,
   defaultVsCodeCachePath,
   extensionIdOf,
-  isPlainFileName,
+  type ExtensionManifest,
+  LaunchPath,
   matchesFilenamePattern,
   platformKeys,
   resolveExtensionMain,
+  VSCODE_SMOKE_SKIPPABLE_STEPS,
   vsCodeEnvironment,
   vsCodeLaunchArgs,
   vsCodeSmokeSkip,
   vsCodeUserSettings,
-  type ExtensionManifest,
 } from "./launch.js";
 
 const paths = {
@@ -322,8 +322,8 @@ describe("customEditorViewType", () => {
 
 describe("isPlainFileName", () => {
   it("takes a file name without a path or glob characters", () => {
-    expect(isPlainFileName("board.storm")).toBe(true);
-    expect(isPlainFileName("teams.ttm.json")).toBe(true);
+    expect(new LaunchPath("board.storm").isPlainFileName()).toBe(true);
+    expect(new LaunchPath("teams.ttm.json").isPlainFileName()).toBe(true);
     for (const name of [
       "",
       ".hidden",
@@ -332,7 +332,7 @@ describe("isPlainFileName", () => {
       "a b.storm",
       "../board.storm",
     ]) {
-      expect(isPlainFileName(name)).toBe(false);
+      expect(new LaunchPath(name).isPlainFileName()).toBe(false);
     }
   });
 });

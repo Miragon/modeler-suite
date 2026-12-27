@@ -411,7 +411,7 @@ describe("palette skin", () => {
     press(entry(diagram, "hand-tool"), "Escape");
     document.removeEventListener("keydown", listener);
     expect(listener).toHaveBeenCalledTimes(1);
-    expect((listener.mock.calls[0]?.[0] as KeyboardEvent).key).toBe("Escape");
+    expect((listener.mock.calls[0]?.[0] as KeyboardEvent | undefined)?.key).toBe("Escape");
   });
 
   it("names each entry's shortcut in aria-keyshortcuts (guide §5.6)", () => {

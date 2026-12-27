@@ -1,60 +1,13 @@
-/**
- * The notation legend as a card of its own, for hosts without the Miragon
- * modeler shell (opt-in: `additionalModules: [cmLegendModule]`; the shell
- * renders `renderLegend` into its own legend instead). A collapsible card
- * (bottom-left of the canvas): subdomain types, integration roles (OHS/PL/ACL/CF) and the
- * relationship patterns — driven entirely by the notation spec, so it can
- * never drift from what the canvas draws. Shipped by the renderer so every
- * embedder gets it, replacing the per-host copies the reference apps carried.
- * Hovering a row shows the spelled-out explanation instantly (custom CSS
- * tooltip — a native `title` only appears after the OS hover delay).
- * Collapsed it shrinks to a button in the same corner, never disappearing. It starts closed on
- * every canvas, so the card never covers the diagram unasked: the user opens it with its button,
- * and a host restores a state it stored with `setOpen()`.
- */
-
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { chromeIcon } from "../draw/lucide.js";
+import { LucideIcon } from "../draw/index.js";
 import { legendGroups, type LegendRow } from "./legendContent.js";
 
-function legendRow(row: LegendRow): HTMLElement {
-  const element = document.createElement("div");
-  element.className = "cm-legend__row cm-legend-item";
-  const icon = document.createElement("span");
-  icon.className = "cm-legend__icon";
-  icon.innerHTML = row.preview;
-  const text = document.createElement("span");
-  text.textContent = row.label;
-  const tip = document.createElement("span");
-  tip.className = "cm-legend-tip";
-  tip.textContent = row.explanation;
-  // The tip is position: fixed (anchored here) so it escapes the card's
-  // scroll clipping when a small canvas forces the legend body to scroll.
-  element.addEventListener("mouseenter", () => {
-    const bounds = element.getBoundingClientRect();
-    tip.style.left = `${bounds.right + 10}px`;
-    tip.style.top = `${bounds.top + bounds.height / 2}px`;
-  });
-  element.append(icon, text, tip);
-  return element;
-}
-
-function group(label: string, rows: HTMLElement[]): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "cm-legend__group";
-  el.setAttribute("role", "group");
-  el.setAttribute("aria-label", label);
-  el.append(...rows);
-  return el;
-}
-
-function divider(): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "cm-legend__divider";
-  return el;
-}
-
+/**
+ * The legend as a card of its own, for hosts without the shell (`additionalModules:
+ * [cmLegendModule]`). Closed at first, so it never covers the map unasked; `setOpen()` restores a
+ * stored state.
+ */
 export default class CmLegend {
   static $inject = ["canvas", "eventBus"];
 
@@ -83,9 +36,7 @@ export default class CmLegend {
   }
 
   private render(): void {
-    // The activated toggle removes itself with the re-render — hand the focus
-    // to its counterpart so the keyboard path survives, but only when the
-    // focus actually was inside (the initial render must not steal it).
+    // The re-render removes the focused toggle; the first render must not steal the focus.
     const hadFocus = this.host.contains(this.host.ownerDocument.activeElement);
     this.host.replaceChildren(this.openState ? this.panel() : this.collapsedButton());
     if (hadFocus) {
@@ -107,16 +58,18 @@ export default class CmLegend {
     close.className = "cm-legend__close";
     close.setAttribute("aria-expanded", "true");
     close.setAttribute("aria-label", "Close legend");
-    close.innerHTML = chromeIcon("x");
+    close.innerHTML = new LucideIcon("x").chrome();
     close.addEventListener("click", () => this.toggle());
     head.append(title, close);
 
-    const groups = legendGroups().map((entry) => group(entry.label, entry.rows.map(legendRow)));
-    // Groups live in a scrollable body so a small canvas never clips the head
-    // (and with it the collapse button) away.
+    const groups = legendGroups().map((entry) =>
+      CmLegend.#group(entry.label, entry.rows.map(CmLegend.#legendRow)),
+    );
     const body = document.createElement("div");
     body.className = "cm-legend__body";
-    groups.forEach((element, index) => body.append(...(index > 0 ? [divider()] : []), element));
+    groups.forEach((element, index) =>
+      body.append(...(index > 0 ? [CmLegend.#divider()] : []), element),
+    );
     box.append(head, body);
     return box;
   }
@@ -130,5 +83,41 @@ export default class CmLegend {
     button.textContent = "Legend";
     button.addEventListener("click", () => this.toggle());
     return button;
+  }
+
+  static #legendRow(row: LegendRow): HTMLElement {
+    const element = document.createElement("div");
+    element.className = "cm-legend__row cm-legend-item";
+    const icon = document.createElement("span");
+    icon.className = "cm-legend__icon";
+    icon.innerHTML = row.preview;
+    const text = document.createElement("span");
+    text.textContent = row.label;
+    const tip = document.createElement("span");
+    tip.className = "cm-legend-tip";
+    tip.textContent = row.explanation;
+    // Fixed, so the card's scroll does not clip it.
+    element.addEventListener("mouseenter", () => {
+      const bounds = element.getBoundingClientRect();
+      tip.style.left = `${bounds.right + 10}px`;
+      tip.style.top = `${bounds.top + bounds.height / 2}px`;
+    });
+    element.append(icon, text, tip);
+    return element;
+  }
+
+  static #group(label: string, rows: HTMLElement[]): HTMLElement {
+    const el = document.createElement("div");
+    el.className = "cm-legend__group";
+    el.setAttribute("role", "group");
+    el.setAttribute("aria-label", label);
+    el.append(...rows);
+    return el;
+  }
+
+  static #divider(): HTMLElement {
+    const el = document.createElement("div");
+    el.className = "cm-legend__divider";
+    return el;
   }
 }

@@ -9,6 +9,9 @@ export default defineConfig({
       "@miragon/business-model-canvas-schema-model": fileURLToPath(
         new URL("../../../packages/schema-model/src/index.ts", import.meta.url),
       ),
+      "@miragon/business-model-canvas-dsl/notation": fileURLToPath(
+        new URL("../../../packages/dsl/src/notation/index.ts", import.meta.url),
+      ),
       "@miragon/business-model-canvas-dsl": fileURLToPath(
         new URL("../../../packages/dsl/src/index.ts", import.meta.url),
       ),

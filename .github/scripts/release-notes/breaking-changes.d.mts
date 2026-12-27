@@ -16,8 +16,8 @@ export interface BreakingChangeReport {
   complete: boolean;
 }
 
-export declare function squashCommitMessage(
-  pullRequest: Pick<PullRequest, "number" | "title" | "commits">,
-): string;
-
-export declare function breakingChangeReport(pullRequest: PullRequest): BreakingChangeReport;
+export declare class SquashedPullRequest {
+  constructor(pullRequest: Omit<PullRequest, "body"> & Partial<Pick<PullRequest, "body">>);
+  get commitMessage(): string;
+  breakingChangeReport(): BreakingChangeReport;
+}

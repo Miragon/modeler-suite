@@ -1,7 +1,7 @@
 {
   "name": "board-modeler",
   "private": true,
-  "version": "0.4.3",
+  "version": "0.5.1",
   "displayName": "Modeler Board",
   "description": "View and edit boards directly in VS Code: a canvas of a repository's own files, with its models edited in place, as plain-text *.board files.",
   "publisher": "miragon-gmbh",
@@ -20,6 +20,7 @@
     "directory": "modelers/board/apps/vscode"
   },
   "bugs": "https://github.com/Miragon/modeler-suite/issues",
+  "qna": "https://github.com/Miragon/modeler-suite/issues",
   "homepage": "https://github.com/Miragon/modeler-suite/tree/main/modelers/board#readme",
   "license": "MIT",
   "engines": {
@@ -40,6 +41,13 @@
     "diagram"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./board-editor-options": "./src/boardEditorOptions.ts",
+    "./esbuild": "./esbuild.config.mjs",
+    "./problems": "./src/problems.ts",
+    "./webview": "./src/webview/main.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:board.boardEditor"
@@ -202,25 +210,26 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/board-files": "0.1.0",
-    "@miragon/board-host": "0.3.2",
-    "@miragon/board-renderer": "0.2.2",
-    "@miragon/board-schema-model": "0.2.0",
-    "@miragon/modeler-shell": "0.17.0",
+    "@miragon/board-files": "0.2.0",
+    "@miragon/board-host": "0.4.0",
+    "@miragon/board-modeler-workspace": "0.0.0",
+    "@miragon/board-renderer": "0.4.0",
+    "@miragon/board-schema-model": "0.4.0",
+    "@miragon/modeler-shell": "0.19.0",
     "@xyflow/react": "12.12.1",
-    "board-ide-editor": "0.2.4",
-    "board-suite-editors": "0.3.2",
+    "board-ide-editor": "0.3.0",
+    "board-suite-editors": "0.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/vscode": "1.96.0",
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }

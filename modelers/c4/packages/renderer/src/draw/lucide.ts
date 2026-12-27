@@ -2,6 +2,8 @@
  * Lucide (lucide-static 1.59.0, lucide 1.61.0) @license ISC
  * Copyright (c) 2026 Lucide Icons and Contributors */
 
+import { LucideSvg, type LucideIconSize } from "@miragon/modeler-diagram-js";
+
 /*
  * The Lucide icons of the palette tools, of the canvas's drill badge, of its feedback and of the
  * hint of hidden relationships, copied unchanged from `icon-nodes.json`. Renderers never import the modeler shell, so they cannot take
@@ -57,27 +59,19 @@ export const INFO_NODES: readonly (readonly [string, Readonly<Record<string, str
 
 export type LucideIconName = keyof typeof LUCIDE;
 
-export interface LucideIconOptions {
-  /** Rendered width and height in px. */
-  size: number;
-  /** Stroke width on the 24 grid. */
-  strokeWidth: number;
-}
-
-/** Guide §11: palette tools 20px at stroke 2; the shell draws the chrome's icons. */
-export const PALETTE_TOOL_ICON: LucideIconOptions = { size: 20, strokeWidth: 2 };
-
 /** Guide §11: every other Lucide icon at stroke 2.5 on the 24 grid, the canvas's too. */
 export const LUCIDE_STROKE_WIDTH = 2.5;
 
-export function lucideIcon(
-  name: LucideIconName,
-  options: LucideIconOptions = PALETTE_TOOL_ICON,
-): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${options.size}" height="${options.size}" ` +
-    `viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${options.strokeWidth}" ` +
-    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">` +
-    `${LUCIDE[name]}</svg>`
-  );
+/** One of the Lucide icons above, as markup. */
+export class LucideIcon {
+  readonly #name: LucideIconName;
+
+  constructor(name: LucideIconName) {
+    this.#name = name;
+  }
+
+  /** Guide §11: a palette tool at 20px and stroke 2 unless `options` say otherwise. */
+  svg(options: LucideIconSize = LucideSvg.PALETTE_TOOL): string {
+    return new LucideSvg(options).of(LUCIDE[this.#name]);
+  }
 }

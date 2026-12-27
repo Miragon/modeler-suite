@@ -5,8 +5,7 @@
 import type { ReactFlowInstance } from "@xyflow/react";
 import { useEffect } from "react";
 
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import type { BoardContextValue } from "../runtime/board-context.js";
+import type { BoardFlowEdge, BoardFlowNode, BoardContextValue } from "../runtime/index.js";
 import type { CanvasFlowStore } from "./click-ownership.js";
 
 export function useCanvasKeys(

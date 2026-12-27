@@ -1,11 +1,11 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type { Injector } from "didi";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
-import type { WardleyShape } from "../model/di-types.js";
-import { NOTE_COLORS } from "../draw/styles.js";
-import { isCanvasKey, isKeyAimedAt, isKeyOnHiddenTarget } from "../a11y/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
+import type { WardleyShape } from "../model/index.js";
+import { NOTE_COLORS } from "../draw/index.js";
+import { AimedKey, isKeyOnHiddenTarget } from "../a11y/index.js";
 
 /** Must match `grid-template-columns` of `.wardley-color-picker` (arrow-key navigation). */
 const GRID_COLUMNS = 3;
@@ -37,7 +37,8 @@ export default class WardleyColorPicker {
   // in the canvas container too, and Escape there belongs to that control.
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
-    if (!isKeyAimedAt(e, this.popover) && !isCanvasKey(e, this.canvas)) return;
+    if (!new AimedKey(e).isAimedAt(this.popover) && !new AimedKey(e).isCanvasKey(this.canvas))
+      return;
     e.preventDefault();
     e.stopPropagation();
     this.close({ restoreFocus: true });
@@ -59,7 +60,7 @@ export default class WardleyColorPicker {
   /** Opens the swatch grid for `shape` at the click position (viewport coordinates). */
   open(shape: WardleyShape, clientX: number, clientY: number): void {
     this.close();
-    if (isReadOnly(this.injector)) return;
+    if (WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     const container = this.canvas.getContainer();
     const rect = container.getBoundingClientRect();
 

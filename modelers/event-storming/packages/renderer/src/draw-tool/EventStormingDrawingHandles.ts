@@ -7,12 +7,12 @@ import {
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import { install as installClickTrap } from "diagram-js/lib/util/ClickTrap";
-import { COLORS } from "../draw/styles.js";
-import { isDrawing, type EventStormingShape } from "../model/di-types.js";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
+import { COLORS } from "../draw/index.js";
+import { type EventStormingShape, DRAWING_SHAPES } from "../model/index.js";
+import type { EventStormingModeling } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT, type EventStormingReadOnly } from "../read-only/index.js";
 import type { EventStormingGestures } from "../gesture/index.js";
-import { focusCanvasWithoutRing, isUnhandledKey, targetsCanvas } from "../keyboard/index.js";
+import { focusCanvasWithoutRing, isUnhandledKey, targetsCanvas } from "@miragon/modeler-diagram-js";
 
 interface Point {
   x: number;
@@ -25,22 +25,15 @@ interface Point {
  */
 const COMMAND_START_EVENTS = ["commandStack.execute", "commandStack.revert"];
 
-/**
- * Behind `eventStormingGestures`, which marks the user action there first, so that a host's import
- * from the interaction listener the end of the drag calls waits for the command; ahead of the
- * command's own listeners.
- */
+// Behind `eventStormingGestures`, so an import from the drag end's listener waits for the command;
+// ahead of the command's own listeners.
 const BEFORE_THE_COMMAND = 10_000;
 
 /**
- * Vertex handles for drawings: when exactly one drawing is selected, every point gets a small
- * draggable handle. Dragging shows a live preview; releasing commits the new geometry (points +
- * recomputed bbox) as ONE undoable command; Escape on the canvas ends the drag without one, and so
- * do any command before the release and the read-only lock. The point drag is a gesture of its
- * own, outside diagram-js's dragging, so it reports itself to `eventStormingGestures` from its
- * first move, and its release holds the drop while the command applies. While it runs,
- * `EventStormingKeyboard` takes the keys that would nudge or duplicate the drawing or start a
- * second gesture without acting (`isDraggingPoint`).
+ * Point handles of the one selected drawing: a drag previews, the release commits the new points
+ * as one undoable command; Escape, any command before the release and the read-only lock end the
+ * drag without one. The drag reports itself to `eventStormingGestures` and holds the drop while
+ * its command applies; the keyboard leaves the drawing alone meanwhile (`isDraggingPoint`).
  */
 export default class EventStormingDrawingHandles {
   static $inject = [
@@ -57,6 +50,7 @@ export default class EventStormingDrawingHandles {
   private pointDrag: { shape: EventStormingShape; unbind: () => void } | null = null;
   private releaseTrap: (() => void) | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -76,7 +70,7 @@ export default class EventStormingDrawingHandles {
     eventBus.on("selection.changed", (event: { newSelection?: unknown[] }) => {
       const sel = event.newSelection ?? [];
       const only = sel.length === 1 ? sel[0] : null;
-      this.attach(isDrawing(only) ? (only as EventStormingShape) : null);
+      this.attach(DRAWING_SHAPES.is(only) ? (only as EventStormingShape) : null);
     });
     // Keep the handles glued to the shape while it is moved/changed.
     eventBus.on("element.changed", (event: { element?: unknown }) => {
@@ -88,11 +82,8 @@ export default class EventStormingDrawingHandles {
       if (this.pointDrag?.shape === event.element) this.endPointDrag();
     });
     // The release writes back every point as the press found it, which would undo a command in
-    // between (an undo or a redo pressed mid-drag, a host's edit) and cost its redo step: the drag
-    // ends first, without a commit, as Wardley Maps' point drag does. The release ends the drag
-    // before its own command. The button is still down, as after Escape; the trap comes first, so
-    // that a host that destroys the board from the interaction listener the end calls drops it
-    // with the board.
+    // between and cost its redo: the drag ends first, without a commit. The click trap comes first,
+    // so a host that destroys the board from the end's listener drops it with the board.
     eventBus.on(COMMAND_START_EVENTS, BEFORE_THE_COMMAND, () => {
       if (!this.pointDrag) return;
       this.trapReleaseClick();
@@ -219,10 +210,8 @@ export default class EventStormingDrawingHandles {
   }
 
   /**
-   * The button is still down when Escape, a command or the lock ends the drag, and its release
-   * clicks the canvas, which diagram-js would take for a click on the empty board that clears the
-   * selection. The trap goes once that click came, or a moment after a release that clicked
-   * nothing, as diagram-js's own.
+   * The release after an early end clicks the canvas, which diagram-js would take for a click that
+   * clears the selection; the trap goes after that click, or a moment after a release without one.
    */
   private trapReleaseClick(): void {
     this.dropReleaseTrap();
@@ -239,19 +228,8 @@ export default class EventStormingDrawingHandles {
     this.releaseTrap = undefined;
   }
 
-  /** New bbox + relative points — ONE undoable updateProperties command. */
   private commit(shape: EventStormingShape, points: Point[]): void {
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
-    const x = Math.min(...xs);
-    const y = Math.min(...ys);
-    this.modeling.updateProperties(shape, {
-      x,
-      y,
-      width: Math.max(Math.max(...xs) - x, 4),
-      height: Math.max(Math.max(...ys) - y, 4),
-      drawingPoints: points.map((p) => ({ x: p.x - x, y: p.y - y })),
-    });
+    this.modeling.setDrawingPoints(shape, points);
     this.render();
   }
 

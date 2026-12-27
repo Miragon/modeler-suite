@@ -1,6 +1,6 @@
-import { connectBackend } from "@miragon/board-files";
+import { connectBackend, type FilesBackend } from "@miragon/board-files";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { NO_MODEL, NO_MODELS_TO_ADD, NO_PICTURE, noRepository } from "../src/no-repository.js";
+import { NO_MODEL, NO_MODELS_TO_ADD, NO_PICTURE, NoRepository } from "../src/no-repository.js";
 import { REACH } from "../src/reach.js";
 
 const messageOf = (error: unknown): string =>
@@ -9,7 +9,7 @@ const messageOf = (error: unknown): string =>
 describe("the files of a board without a repository", () => {
   const ports: Array<{ dispose(): void }> = [];
   const port = (): ReturnType<typeof connectBackend> => {
-    const files = connectBackend(noRepository(), REACH);
+    const files = connectBackend(new NoRepository(), REACH);
     ports.push(files);
     return files;
   };
@@ -18,7 +18,7 @@ describe("the files of a board without a repository", () => {
   });
 
   test("lists nothing, and never tells of a change", () => {
-    const backend = noRepository();
+    const backend: FilesBackend = new NoRepository();
     const told = vi.fn();
     const stops = [
       backend.onListChanged(told),

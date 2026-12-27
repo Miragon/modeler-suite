@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from "node:fs/promises";
 import { defineConfig } from "tsup";
 
 export default defineConfig([
@@ -11,6 +12,7 @@ export default defineConfig([
       "vscode-webview": "src/vscode-webview.ts",
       "orca-webview": "src/orca-webview.ts",
       export: "src/export.ts",
+      web: "src/web.ts",
       testing: "src/testing.ts",
       "testing-vscode-stub": "src/testing-vscode-stub.ts",
       "testing-orca-stub": "src/testing-orca-stub.ts",
@@ -20,7 +22,6 @@ export default defineConfig([
       "testing-orca-editor-bundle": "src/testing-orca-editor-bundle.ts",
     },
     format: ["esm", "cjs"],
-    dts: true,
     sourcemap: true,
     // openWebviewBundle finds the stub's script next to itself through import.meta.url, in CJS too
     shims: true,
@@ -33,6 +34,14 @@ export default defineConfig([
       "!testing-vscode-stub-script.global.js*",
       "!testing-orca-stub-script.global.js*",
     ],
+    // tsc emits no declaration for a .d.ts of the sources, which the extension's declarations name
+    onSuccess: async () => {
+      await mkdir("dist/vscode/design-iq", { recursive: true });
+      await copyFile(
+        "src/vscode/design-iq/design-iq-api.d.ts",
+        "dist/vscode/design-iq/design-iq-api.d.ts",
+      );
+    },
   },
   {
     entry: { shell: "src/shell.css" },

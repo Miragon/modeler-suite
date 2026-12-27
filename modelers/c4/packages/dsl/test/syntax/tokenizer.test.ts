@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { escapedText } from "../../src/syntax/index.js";
-import { parseSound, statementsOf, statementValues, valuesOf } from "./support/cst.js";
+import { Tokenizer } from "../../src/syntax/index.js";
+import { CstView, parseSound, statementValues, valuesOf } from "./support/cst.js";
 
 function only(text: string) {
-  const [statement] = statementsOf(parseSound(text));
+  const [statement] = new CstView(parseSound(text)).statements();
   if (!statement) {
     throw new Error(`no statement in ${JSON.stringify(text)}`);
   }
@@ -51,7 +51,7 @@ describe("the tokenizer (R-DSL §2.4)", () => {
   it("hands out the text before escapes resolve, for substitution in Structurizr's order", () => {
     const [, token] = only('person "a\\"${NAME}\\n"').tokens;
     expect(token?.value).toBe('a"${NAME}\n');
-    expect(token && escapedText(token)).toBe('a\\"${NAME}\\n');
+    expect(token && Tokenizer.escapedText(token)).toBe('a\\"${NAME}\\n');
   });
 
   it.each([

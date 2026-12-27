@@ -2,10 +2,10 @@ import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector } from "didi";
-import { isStickyShape, type StickyShape } from "../model/di-types.js";
-import type CanvasModeling from "../modeling/CanvasModeling.js";
-import { FONT, STICKY_PADDING } from "../draw/styles.js";
-import { isKeyOnHiddenTarget } from "../keyboard/CanvasKeys.js";
+import { isStickyShape, type StickyShape } from "../model/index.js";
+import type { CanvasModeling } from "../modeling/index.js";
+import { FONT, STICKY_PADDING } from "../draw/index.js";
+import { isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
 
 /** A label edit open right now: the element's id and the text typed so far, not yet committed. */
 export interface OpenLabelEdit {
@@ -20,11 +20,9 @@ interface EditLock {
 const FIELD_CLASS = "diagram-label-editor";
 
 /**
- * In-place label editing. Only the user's own gestures commit (Enter, leaving the field, a click
- * or drag on the canvas), and every commit is one undoable command. What a host does never
- * commits (contract L1, L5): an import takes the open edit down without committing and reopens
- * it on the element with the same id (`suspend`/`resumeAfterImport`), and a view change (a host's
- * `setViewState` or fit, a scroll, a zoom) keeps it open and moves the field along.
+ * In-place label editing. Only the user's own gestures commit, each as one undoable command; what a
+ * host does never commits (L1, L5): an import suspends the edit and reopens it on the same id, a
+ * view change moves the field along.
  */
 export default class LabelEditing {
   static $inject = ["canvas", "eventBus", "canvasModeling", "elementRegistry", "injector"];
@@ -34,6 +32,7 @@ export default class LabelEditing {
   private suspended: OpenLabelEdit | undefined;
   private resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     eventBus: EventBus,
@@ -46,8 +45,7 @@ export default class LabelEditing {
     });
     eventBus.on(["element.mousedown", "drag.init"], () => this.complete());
     eventBus.on("canvas.viewbox.changed", () => this.followView());
-    // Undo or redo changed the model underneath the field: drop the edit instead of writing it
-    // onto an element that may be gone.
+    // Undo or redo changed the model under the field: its element may be gone.
     eventBus.on("commandStack.changed", () => this.cancel());
     // Before the canvas goes: a field still open would commit onto the destroyed diagram.
     eventBus.on("diagram.destroy", 1500, () => {
@@ -106,7 +104,7 @@ export default class LabelEditing {
     if (!field || !element) return;
     this.close();
     if (this.elementRegistry.get(element.id) === element) {
-      this.modeling.setText(element.id, normalizedText(field.value));
+      this.modeling.setText(element.id, LabelEditing.#normalizedText(field.value));
     }
   }
 
@@ -115,22 +113,14 @@ export default class LabelEditing {
     this.close();
   }
 
-  /**
-   * Takes an open edit down for an import, without committing it (L1). An edit an earlier import
-   * took down and has not reopened yet stays suspended: imports that waited for the user's action
-   * run back to back.
-   */
+  /** Without committing (L1); an edit already suspended stays so for back-to-back imports. */
   suspend(): void {
     clearTimeout(this.resumeTimer);
     this.suspended = this.openEdit() ?? this.suspended;
     this.cancel();
   }
 
-  /**
-   * Reopens a suspended edit, with its typed text, on the element with the same id if the
-   * imported document still has it (the contract's RECOMMENDATION). Deferred to the next task, so
-   * it opens in the view the host restores around the import.
-   */
+  /** On the same id, a task later, so it opens in the view the host restores after the import. */
   resumeAfterImport(): void {
     clearTimeout(this.resumeTimer);
     const edit = this.suspended;
@@ -176,10 +166,7 @@ export default class LabelEditing {
     this.centreText();
   }
 
-  /**
-   * The typed lines start where the drawn text starts, so nothing jumps when the field opens;
-   * typing more keeps the block in the middle of the sticky.
-   */
+  /** The typed lines start where the drawn text starts, so nothing jumps when the field opens. */
   private centreText(): void {
     const { field, element } = this;
     if (!field || !element) return;
@@ -199,13 +186,13 @@ export default class LabelEditing {
     const free = Math.max(0, field.clientHeight - content);
     field.style.paddingTop = `${free / 2}px`;
   }
-}
 
-/** Shift+Enter keeps a line break; spaces within a line collapse. */
-function normalizedText(value: string): string {
-  return value
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line !== "")
-    .join("\n");
+  /** Shift+Enter keeps a line break; spaces within a line collapse. */
+  static #normalizedText(value: string): string {
+    return value
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\s+/g, " ").trim())
+      .filter((line) => line !== "")
+      .join("\n");
+  }
 }

@@ -1,12 +1,5 @@
-import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-
-const tokens = JSON.parse(
-  readFileSync(
-    new URL("../../../packages/renderer/src/theme/cd-tokens.generated.json", import.meta.url),
-    "utf8",
-  ),
-) as { hell: Record<string, string> };
+import tokens from "@miragon/context-maps-renderer/theme/cd-tokens.generated.json" with { type: "json" };
 
 /** Guide §10.7: a PNG of a notation without a plot lies on `hell['--cd-ui-grund']`. */
 export const PNG_GROUND = tokens.hell["--cd-ui-grund"]!.toLowerCase();

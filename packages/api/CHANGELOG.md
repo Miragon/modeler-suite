@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.1.0](https://github.com/Miragon/modeler-suite/compare/modeler-api-v2.0.0...modeler-api-v2.1.0) (2026-12-22)
+
+
+### Features
+
+* **api:** a NotationDescriptor for the hosts without a canvas, with its conformance cases ([8d3d470](https://github.com/Miragon/modeler-suite/commit/8d3d470b7788344e165819cafdc394c17f1b854a))
+* **api:** the range of a finding, where the parser knows it ([8d3d470](https://github.com/Miragon/modeler-suite/commit/8d3d470b7788344e165819cafdc394c17f1b854a))
+* **api:** the themes a notation's canvas draws in, on its descriptor ([8d3d470](https://github.com/Miragon/modeler-suite/commit/8d3d470b7788344e165819cafdc394c17f1b854a))
+
+
+### Bug Fixes
+
+* **api:** the notation kit reads what an inserted example keeps through the model ([8d3d470](https://github.com/Miragon/modeler-suite/commit/8d3d470b7788344e165819cafdc394c17f1b854a))
+* **api:** the notation merge case merges with a change on one side ([8d3d470](https://github.com/Miragon/modeler-suite/commit/8d3d470b7788344e165819cafdc394c17f1b854a))
+
 ## [2.0.0](https://github.com/Miragon/modeler-suite/compare/modeler-api-v1.7.0...modeler-api-v2.0.0) (2026-11-20)
 
 

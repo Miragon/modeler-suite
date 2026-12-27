@@ -1,11 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { SAMPLE_DOCUMENT, serializeDocumentText } from "@miragon/context-maps-schema-model";
-import {
-  EMPTY_MAP,
-  EXAMPLE_MAP,
-  withExampleInserted,
-} from "../../../apps/ide-editor/src/examples.js";
+import { serializeDocumentText, parseDocumentText } from "@miragon/context-maps-schema-model";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 import { openWebview } from "./support/webview.js";
+
+/** The bundled example, as a host reads it from the notation. */
+const sampleReading = parseDocumentText(contextMapsNotation.exampleText);
+if (!sampleReading.ok) throw new Error(sampleReading.error);
+const SAMPLE_DOCUMENT = sampleReading.document;
+
+const EMPTY_MAP = contextMapsNotation.newModelText("New context map");
+const EXAMPLE_MAP = contextMapsNotation.exampleText;
+const { withExampleInserted } = contextMapsNotation;
 
 /**
  * The webview and the extension's document plumbing (`registerModelerEditor` of the shell, with the

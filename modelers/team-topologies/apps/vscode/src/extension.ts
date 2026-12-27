@@ -1,11 +1,11 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
-import { PNG_VIEW_TYPE, registerSideBySideCommands, registerWebviewCommands } from "./commands.js";
-import { DIAGNOSTIC_COLLECTION_NAME } from "./diagnostics.js";
-import { registerDiagramEditor } from "./diagramEditor.js";
-import { DIAGRAM_VIEW_TYPE } from "./diagramEditorOptions.js";
+import { PNG_VIEW_TYPE, TopologyCommands } from "./commands.js";
+import { EmbeddedTopologyDiagnostics, TopologyDiagnostics } from "./diagnostics.js";
+import { TopologyDiagramEditor } from "./diagramEditor.js";
+import { DIAGRAM_VIEW_TYPE, EMPTY_DIAGRAM } from "./diagramEditorOptions.js";
 import { DiagramPanels } from "./diagramPanels.js";
-import { EMPTY_MAP, EXAMPLE_MAP } from "team-topologies-ide-editor/examples";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 import { TtPngEditorProvider } from "./TtPngEditorProvider.js";
 
 const NEW_DIAGRAM = {
@@ -16,11 +16,7 @@ const NEW_DIAGRAM = {
   defaultFileName: "team-topology.tt",
 };
 
-/**
- * A new, embedded PNG diagram (`*.tt.png`) for the PNG editor. The file starts as a 0-byte
- * placeholder, since only the webview renders, and is "dirty" at once: a Cmd+S materializes the
- * rendered PNG with the embedded document.
- */
+/** A new `*.tt.png` starts as an empty placeholder, dirty at once: only the webview renders. */
 const NEW_PNG_DIAGRAM = {
   viewType: PNG_VIEW_TYPE,
   text: "",
@@ -28,7 +24,6 @@ const NEW_PNG_DIAGRAM = {
   saveLabel: "Create diagram",
   filters: { "Team Topologies (PNG)": ["png"] },
   defaultFileName: "team-topology.tt.png",
-  // The PNG editor claims only *.tt.png and *.ttm.png.
   targetPath: (chosenPath: string) =>
     /\.(tt|ttm)\.png$/i.test(chosenPath)
       ? chosenPath
@@ -36,22 +31,23 @@ const NEW_PNG_DIAGRAM = {
 };
 
 export function activate(context: vscode.ExtensionContext): void {
-  const diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_COLLECTION_NAME);
-  const textDiagrams = registerDiagramEditor(context, diagnostics);
+  const diagnostics = new TopologyDiagnostics();
+  const embeddedDiagnostics = new EmbeddedTopologyDiagnostics();
+  const textDiagrams = new TopologyDiagramEditor(context, diagnostics).register();
   const panels = new DiagramPanels(context.extensionUri, textDiagrams);
   context.subscriptions.push(
     diagnostics,
+    embeddedDiagnostics,
     textDiagrams,
-    TtPngEditorProvider.register(panels, diagnostics),
-    ...registerWebviewCommands((name) => panels.runCommand(name)),
-    ...registerSideBySideCommands(() => panels.revealTextDiagram()),
+    TtPngEditorProvider.register(panels, embeddedDiagnostics),
+    ...new TopologyCommands(panels).register(),
     registerNewDocumentCommand(vscode, "teamTopologies.newDiagram", {
       ...NEW_DIAGRAM,
-      text: EMPTY_MAP,
+      text: EMPTY_DIAGRAM,
     }),
     registerNewDocumentCommand(vscode, "teamTopologies.newFromExample", {
       ...NEW_DIAGRAM,
-      text: EXAMPLE_MAP,
+      text: teamTopologiesNotation.exampleText,
     }),
     registerNewDocumentCommand(vscode, "teamTopologies.newPngDiagram", NEW_PNG_DIAGRAM),
   );

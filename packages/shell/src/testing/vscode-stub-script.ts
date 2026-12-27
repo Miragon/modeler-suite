@@ -8,15 +8,22 @@ import {
 export const STUB_OPTIONS_ATTRIBUTE = "data-options";
 
 /**
- * Installs the VS Code stub with the options its own `<script>` element carries in `data-options`:
- * the classic script `openWebviewBundle` serves as the first script of the page's `<body>`.
+ * The VS Code stub as its own classic script installs it, from that `<script>` element.
  */
-export function installVsCodeWebviewStubFromScript(script: Element | null): VsCodeWebviewStub {
-  const options = script?.getAttribute(STUB_OPTIONS_ATTRIBUTE);
-  if (!options) {
-    throw new Error(
-      `@miragon/modeler-shell: the VS Code stub's <script> carries no ${STUB_OPTIONS_ATTRIBUTE}`,
-    );
+export class VsCodeStubScript {
+  /**
+   * Installs the VS Code stub with the options its own `<script>` element carries in `data-options`:
+   * the classic script `openWebviewBundle` serves as the first script of the page's `<body>`.
+   */
+  constructor(private readonly script: Element | null) {}
+
+  install(): VsCodeWebviewStub {
+    const options = this.script?.getAttribute(STUB_OPTIONS_ATTRIBUTE);
+    if (!options) {
+      throw new Error(
+        `@miragon/modeler-shell: the VS Code stub's <script> carries no ${STUB_OPTIONS_ATTRIBUTE}`,
+      );
+    }
+    return installVsCodeWebviewStub(JSON.parse(options) as VsCodeWebviewStubOptions);
   }
-  return installVsCodeWebviewStub(JSON.parse(options) as VsCodeWebviewStubOptions);
 }

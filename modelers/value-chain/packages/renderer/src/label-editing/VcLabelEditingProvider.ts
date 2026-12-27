@@ -2,11 +2,11 @@ import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element } from "diagram-js/lib/model/Types";
-import { labelInset } from "../draw/geometry.js";
-import { FONT, LABEL_PADDING } from "../draw/styles.js";
-import { isOrgUnit, isVcShape, type VcShape } from "../model/di-types.js";
-import type VcModeling from "../modeling/VcModeling.js";
-import { isKeyOnHiddenTarget } from "../keyboard/VcCanvasKeys.js";
+import { ShapeGeometry } from "../draw/index.js";
+import { FONT, LABEL_PADDING } from "../draw/index.js";
+import { isOrgUnit, isVcShape, type VcShape } from "../model/index.js";
+import type { VcModeling } from "../modeling/index.js";
+import { isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
 
 interface DirectEditingLike {
   registerProvider(provider: unknown): void;
@@ -32,19 +32,6 @@ interface EditingContext {
   options?: Record<string, unknown>;
 }
 
-/**
- * The library takes every key of its box (Enter saves, Escape cancels, each one stopped), also one
- * the browser still sends to a box the host made inert or hid: such a key goes to the page instead.
- */
-function leaveKeysOnHiddenBoxToPage(directEditing: DirectEditingLike): void {
-  const textbox = directEditing._textbox;
-  if (!textbox) return;
-  const handleKey = textbox.keyHandler;
-  textbox.keyHandler = (event) => {
-    if (!isKeyOnHiddenTarget(event)) handleKey(event);
-  };
-}
-
 /** A label edit open right now: the element and the text typed so far, not yet committed. */
 export interface OpenLabelEdit {
   element: VcShape;
@@ -58,12 +45,9 @@ interface SuspendedEdit {
 }
 
 /**
- * In-place label editing via diagram-js-direct-editing: double click (or E) opens a centered
- * text box over the shape's label area; editing commits through the command stack (undoable).
- * Only the user's own gestures commit (Enter, leaving the text box, a click or drag on the
- * canvas); a view change keeps the edit open and moves the text box along. An import takes an open
- * edit down without committing it and reopens it on the element with the same id, with the typed
- * text, when the imported diagram still has that element.
+ * In-place label editing (double click or E), committed through the command stack. Only the
+ * user's own gestures commit; a view change moves the open edit along, and an import reopens it on
+ * the element with the same id, with the typed text, when that is still there.
  */
 export default class VcLabelEditingProvider {
   static $inject = ["directEditing", "canvas", "eventBus", "vcModeling", "elementRegistry"];
@@ -71,6 +55,7 @@ export default class VcLabelEditingProvider {
   private suspended: SuspendedEdit | null = null;
   private resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly directEditing: DirectEditingLike,
     private readonly canvas: Canvas,
@@ -79,7 +64,7 @@ export default class VcLabelEditingProvider {
     private readonly elementRegistry: ElementRegistry,
   ) {
     directEditing.registerProvider(this);
-    leaveKeysOnHiddenBoxToPage(directEditing);
+    VcLabelEditingProvider.leaveKeysOnHiddenBoxToPage(directEditing);
 
     eventBus.on("element.dblclick", (event: { element?: Element }) => {
       if (event.element && isVcShape(event.element)) {
@@ -87,8 +72,7 @@ export default class VcLabelEditingProvider {
       }
     });
 
-    // Open editing on freshly appended/created-with-source steps (after the default
-    // handlers at priority 1000 have created the shape).
+    // After the default handlers at priority 1000 have created the shape.
     eventBus.on("autoPlace.end", 500, (event: { shape?: Element }) => {
       this.editAppended(event.shape);
     });
@@ -103,19 +87,16 @@ export default class VcLabelEditingProvider {
       },
     );
 
-    // Interacting elsewhere commits (does not discard) the pending edit.
     eventBus.on(["element.mousedown", "drag.init", "autoPlace.start", "popupMenu.open"], () => {
       if (directEditing.isActive()) {
         directEditing.complete();
       }
     });
 
-    // diagram-js cannot tell a host's fit or restore from a wheel zoom, and a host's view change
-    // must not write half-typed input into the document (contract L5): the edit stays open.
+    // A host's view change must not commit half-typed input (contract L5), so the edit stays open.
     eventBus.on("canvas.viewbox.changed", () => this.followView());
 
-    // Model changed underneath the editor (undo/redo via chrome or API) — discard the
-    // pending edit instead of committing against a possibly removed element.
+    // An undo or redo may have removed the element: discard, never commit.
     eventBus.on("commandStack.changed", () => {
       if (directEditing.isActive()) {
         directEditing.cancel();
@@ -142,10 +123,8 @@ export default class VcLabelEditingProvider {
   }
 
   /**
-   * Takes an open edit down WITHOUT committing it, for an import that replaces the diagram: its
-   * element is about to be removed, and a later commit would apply the typed text to a detached
-   * shape. Hosts re-import remote states while the user types; `resumeAfterImport` brings the
-   * editor back with the typed text.
+   * Takes an open edit down without committing it, for an import that removes its element;
+   * `resumeAfterImport` brings it back with the typed text.
    */
   suspend(): void {
     clearTimeout(this.resumeTimer);
@@ -158,9 +137,8 @@ export default class VcLabelEditingProvider {
   }
 
   /**
-   * Reopens a suspended edit on the element with the same id, if the imported diagram still has
-   * it. Deferred to the next task, so the text box opens in the view and selection the host
-   * restores around the import.
+   * Reopens a suspended edit on the element with the same id, if there is one, in the next task:
+   * after the view and selection the host restores around the import.
    */
   resumeAfterImport(): void {
     clearTimeout(this.resumeTimer);
@@ -177,10 +155,8 @@ export default class VcLabelEditingProvider {
   }
 
   /**
-   * The editor opens on the shape the diagram holds now, or not at all. `importText` waits until
-   * the append has finished, but a host that calls the synchronous `importDocument` from the
-   * append's change listener has replaced the diagram by then: the shape the append made is
-   * removed, and an echo of the text drew another one with its id.
+   * Opens on the shape the diagram holds now, or not at all: a synchronous `importDocument` from the
+   * append's change listener has replaced the appended shape.
    */
   private editAppended(appended: Element | undefined): void {
     const live = appended && this.elementRegistry.get(appended.id);
@@ -234,7 +210,9 @@ export default class VcLabelEditingProvider {
     const shape = element;
     const bbox = this.canvas.getAbsoluteBBox(shape);
     const zoom = this.canvas.zoom();
-    const rawInset = isOrgUnit(shape) ? LABEL_PADDING + 5 : labelInset(shape.width, shape.height);
+    const rawInset = isOrgUnit(shape)
+      ? LABEL_PADDING + 5
+      : new ShapeGeometry(shape.width, shape.height).labelInset();
     const inset = rawInset * zoom;
 
     const bounds = {
@@ -244,9 +222,8 @@ export default class VcLabelEditingProvider {
       height: bbox.height,
     };
 
-    // The text box writes its fill and border as inline styles, so the roles come in here. It also
-    // writes `outline: none`, which would beat the focus ring of value-chain.css: the empty value
-    // drops that declaration.
+    // The text box writes inline styles; the empty `outline` drops its `none`, which would beat the
+    // focus ring of value-chain.css.
     const style = {
       fontFamily: FONT.family,
       fontSize: `${FONT.size * zoom}px`,
@@ -267,10 +244,23 @@ export default class VcLabelEditingProvider {
   }
 
   update(element: Element, newText: string): void {
-    this.vcModeling.updateLabel(element as VcShape, sanitizeLabel(newText));
+    this.vcModeling.updateLabel(element as VcShape, VcLabelEditingProvider.sanitizeLabel(newText));
   }
-}
 
-function sanitizeLabel(text: string): string {
-  return text.replace(/\r\n?/g, "\n").trim();
+  /**
+   * The library takes every key of its box (Enter saves, Escape cancels, each one stopped), also one
+   * the browser still sends to a box the host made inert or hid: such a key goes to the page instead.
+   */
+  private static leaveKeysOnHiddenBoxToPage(directEditing: DirectEditingLike): void {
+    const textbox = directEditing._textbox;
+    if (!textbox) return;
+    const handleKey = textbox.keyHandler;
+    textbox.keyHandler = (event) => {
+      if (!isKeyOnHiddenTarget(event)) handleKey(event);
+    };
+  }
+
+  private static sanitizeLabel(text: string): string {
+    return text.replace(/\r\n?/g, "\n").trim();
+  }
 }

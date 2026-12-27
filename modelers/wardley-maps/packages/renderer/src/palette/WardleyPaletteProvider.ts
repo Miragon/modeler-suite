@@ -2,27 +2,28 @@ import type Palette from "diagram-js/lib/features/palette/Palette";
 import type Create from "diagram-js/lib/features/create/Create";
 import type Dragging from "diagram-js/lib/features/dragging/Dragging";
 import type LassoTool from "diagram-js/lib/features/lasso-tool/LassoTool";
-import type WardleyDrawTool from "../draw-tool/WardleyDrawTool.js";
+import type { WardleyDrawTool } from "../draw-tool/index.js";
 import type {
   PaletteEntries,
   PaletteEntry,
   default as PaletteProvider,
 } from "diagram-js/lib/features/palette/PaletteProvider";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
-import type { CreateNewExtra } from "../model/WardleyElementFactory.js";
+import type { WardleyElementFactory } from "../elements/index.js";
+import type { CreateNewExtra } from "../elements/index.js";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Parent, Shape } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import { isKeyboardClick } from "@miragon/modeler-diagram-js";
 import type { FreeRect } from "../free-rect/index.js";
-import { isWardleyShape, type WardleyShape, type WardleyShapeType } from "../model/di-types.js";
-import { PALETTE_ICONS, attitudeIcon } from "../draw/palette-icons.js";
+import { isWardleyShape, type WardleyShape, type WardleyShapeType } from "../model/index.js";
+import { PaletteIcon, PALETTE_ICONS } from "../draw/index.js";
 import { focusCanvasWithoutRing } from "../a11y/index.js";
 import { LASSO_SELECTION } from "../lasso/index.js";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 
 interface PaletteSpec {
   key: string;
@@ -101,7 +102,7 @@ const SPECS: readonly PaletteSpec[] = [
     type: "attitude",
     label: "Pioneers",
     title: "Pioneers region",
-    icon: attitudeIcon("pioneers"),
+    icon: PaletteIcon.attitude("pioneers"),
     group: GROUP_STRATEGY,
     extra: { attitudeKind: "pioneers" },
   },
@@ -110,7 +111,7 @@ const SPECS: readonly PaletteSpec[] = [
     type: "attitude",
     label: "Settlers",
     title: "Settlers region",
-    icon: attitudeIcon("settlers"),
+    icon: PaletteIcon.attitude("settlers"),
     group: GROUP_STRATEGY,
     extra: { attitudeKind: "settlers" },
   },
@@ -119,7 +120,7 @@ const SPECS: readonly PaletteSpec[] = [
     type: "attitude",
     label: "Town Planners",
     title: "Town Planners region",
-    icon: attitudeIcon("townplanners"),
+    icon: PaletteIcon.attitude("townplanners"),
     group: GROUP_STRATEGY,
     extra: { attitudeKind: "townplanners" },
   },
@@ -196,7 +197,7 @@ const DRAW_TOOL: PaletteToolSpec = {
 
 /**
  * A toggle, not one of diagram-js's tools: its key has no `-tool`, so neither the shell nor
- * `WardleyPaletteArmedTool` writes its `aria-pressed`.
+ * `WardleyPaletteToolbar` writes its `aria-pressed`.
  */
 export const EXPLORE_ENTRY = "explore";
 const EXPLORE_TOOL: PaletteToolSpec = {
@@ -212,18 +213,6 @@ const PLOT_INSET = 24;
 const STACK_OFFSET = 24;
 const MAX_STACK_STEPS = 12;
 
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-}
-
-/**
- * Enter or Space on an entry arrives as a click without a pointer: the keyboard of the Miragon
- * modeler shell dispatches it with `detail === 0`, every pointer click has 1 or more.
- */
-function isKeyboardClick(event: Event): boolean {
-  return event.type === "click" && (event as MouseEvent).detail === 0;
-}
-
 export default class WardleyPaletteProvider implements PaletteProvider {
   static $inject = [
     "palette",
@@ -235,12 +224,13 @@ export default class WardleyPaletteProvider implements PaletteProvider {
   ];
 
   /**
-   * The palette tooltip (`WardleyPaletteTooltip`, or one a host puts in its place) shows `title` and
+   * The palette tooltip (the kit's `PaletteTooltip`, or one a host puts in its place) shows `title` and
    * `shortcut`, and the Miragon modeler shell shows its chrome tooltip instead; only without either
    * does an entry need a native title.
    */
   private readonly needsNativeTitle: boolean;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     palette: Palette,
     private readonly create: Create,
@@ -276,7 +266,8 @@ export default class WardleyPaletteProvider implements PaletteProvider {
       // A pointer's press ends the lasso's waiting drag first; without one, that drag would wait
       // on behind the draw tool and take the canvas's next press as well. The lock refuses the
       // draw tool and leaves the lasso active, so the lasso stays armed then.
-      if (isKeyboardClick(event) && !isReadOnly(this.injector)) this.putLassoDown();
+      if (isKeyboardClick(event) && !WardleyReadOnly.isReadOnlyIn(this.injector))
+        this.putLassoDown();
       this.drawTool.toggle();
       this.focusCanvasAfterPointer(event);
     });
@@ -348,7 +339,7 @@ export default class WardleyPaletteProvider implements PaletteProvider {
    */
   createAtFreeCenter(entryId: string): WardleyShape | undefined {
     const spec = SPECS.find((candidate) => `create.${candidate.key}` === entryId);
-    if (!spec || isReadOnly(this.injector)) return undefined;
+    if (!spec || WardleyReadOnly.isReadOnlyIn(this.injector)) return undefined;
     const modeling = this.injector.get<Modeling>("modeling");
     const canvas = this.injector.get<Canvas>("canvas");
     const grid = this.injector.get<EvolutionGrid>("evolutionGrid");
@@ -454,13 +445,19 @@ export default class WardleyPaletteProvider implements PaletteProvider {
   ): string {
     // Next to a styled tooltip a native `title` would pop up a second, slower one.
     const nativeTitle = this.needsNativeTitle
-      ? ` title="${escapeAttribute(shortcut ? `${title} (${shortcut})` : title)}"`
+      ? ` title="${WardleyPaletteProvider.#escapeAttribute(shortcut ? `${title} (${shortcut})` : title)}"`
       : "";
-    const keyShortcut = shortcut ? ` aria-keyshortcuts="${escapeAttribute(shortcut)}"` : "";
+    const keyShortcut = shortcut
+      ? ` aria-keyshortcuts="${WardleyPaletteProvider.#escapeAttribute(shortcut)}"`
+      : "";
     const state =
       (pressed === undefined ? "" : ` aria-pressed="${String(pressed)}"`) +
       (disabled ? ' aria-disabled="true"' : "");
     return `<div class="entry wardley-palette-entry"${draggable ? ' draggable="true"' : ""}${nativeTitle}${keyShortcut}${state}>${icon}</div>`;
+  }
+
+  static #escapeAttribute(value: string): string {
+    return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   }
 }
 

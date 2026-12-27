@@ -41,13 +41,21 @@ interface CustomContentPage {
   _links?: { next?: string };
 }
 
-const summary = (content: CustomContent): ModelSummary => ({
-  id: ModelId.of(content.id),
-  title: content.title,
-  spaceId: content.spaceId,
-  version: ModelVersion.of(content.version.number),
-  updatedAt: content.version.createdAt ? new Date(content.version.createdAt) : undefined,
-});
+/** What a listing tells of one model, read from its custom content. */
+class ContentSummary {
+  constructor(private readonly content: CustomContent) {}
+
+  toSummary(): ModelSummary {
+    const { id, title, spaceId, version } = this.content;
+    return {
+      id: ModelId.of(id),
+      title,
+      spaceId,
+      version: ModelVersion.of(version.number),
+      updatedAt: version.createdAt ? new Date(version.createdAt) : undefined,
+    };
+  }
+}
 
 /**
  * One model as custom content of its own, its text in the `raw` body. Confluence takes an update
@@ -94,7 +102,7 @@ export class CustomContentModel implements ModelRepository {
     const content = await this.#get("body-format=raw");
     const { webui, base } = content._links ?? {};
     return {
-      ...summary(content),
+      ...new ContentSummary(content).toSummary(),
       stored: this.#stored(content),
       url: webui ? `${base ?? ""}${webui}` : undefined,
     };
@@ -149,7 +157,7 @@ export class CustomContentModels {
     let path: string | undefined = `/wiki/api/v2/custom-content?${query}`;
     while (path) {
       const page: CustomContentPage = await this.#client.getJson(path, "list the models");
-      models.push(...page.results.map(summary));
+      models.push(...page.results.map((content) => new ContentSummary(content).toSummary()));
       path = page._links?.next;
     }
     return models;
@@ -168,7 +176,7 @@ export class CustomContentModels {
       { type: String(this.type), spaceId, title, body: { representation: "raw", value: text } },
       "create the model",
     );
-    return summary(created);
+    return new ContentSummary(created).toSummary();
   }
 
   model(id: ModelId): CustomContentModel {

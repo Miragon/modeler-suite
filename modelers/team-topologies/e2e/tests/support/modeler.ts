@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { WebAppPage } from "@miragon/modeler-shell/testing";
 
 /**
  * Shared gesture + assertion helpers for the webapp e2e specs. Kept deliberately
@@ -47,42 +48,21 @@ export interface CanvasFraction {
 /** The canvas slot of the modeler shell, diagram-js's container. */
 export const CANVAS = ".cd-shell-canvas";
 
-/** Waits until the app has started: its first diagram (the link's, the autosave's or an empty one) is in place. */
-export async function waitForApp(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __ttApp?: { ready?: boolean } }).__ttApp?.ready === true,
-  );
+/** The web app's page: its handle `window.__ttApp` (apps/webapp/src/main.ts), start screen and menu. */
+export function webApp(page: Page): WebAppPage {
+  return new WebAppPage(page, { appHandle: "__ttApp" });
 }
 
 /** Navigate to the app and wait until it has started. */
 export async function gotoApp(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
-  await waitForApp(page);
-}
-
-/** The start screen's card (the shell's empty state). */
-export function startScreen(page: Page): Locator {
-  return page.locator('[data-chrome="empty-state"]');
-}
-
-/** Leave the start screen onto a blank canvas so modelling can begin. */
-export async function startBlankCanvas(page: Page): Promise<void> {
-  await startScreen(page).getByRole("button", { name: "New diagram" }).click();
-  await expect(startScreen(page)).toBeHidden();
+  await webApp(page).waitUntilReady();
 }
 
 /** Load the bundled example topology (stable ids) from the start screen. */
 export async function loadExample(page: Page): Promise<void> {
-  await startScreen(page).getByRole("button", { name: "Show example" }).click();
+  await webApp(page).startScreen().getByRole("button", { name: "Show example" }).click();
   await expect(page.locator(`${CANVAS} .djs-element`).first()).toBeVisible();
-}
-
-/** Opens the chrome menu and returns its dropdown. */
-export async function openMenu(page: Page): Promise<Locator> {
-  await page.locator('[data-chrome="menu"]').click();
-  const dropdown = page.locator(".cd-shell-menu[role='menu']");
-  await expect(dropdown).toBeVisible();
-  return dropdown;
 }
 
 /** The toast that shows `text`. */

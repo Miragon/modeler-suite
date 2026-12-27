@@ -28,11 +28,29 @@ const text = serializeDSL(board); // back to .storm text, losslessly
 
 ### A new board
 
-`newModelText(title)` is the text of a new, empty board with that title, exactly as
-`serializeDSL` writes it, so the first save of a board created from it changes nothing:
-`newModelText("Order Checkout")` is `"title Order Checkout\n"`. The title becomes one line (each
+`eventStormingNotation.newModelText(title)` (from `@miragon/event-storming-dsl/notation`) is the
+text of a new, empty board with that title, exactly as `serializeDSL` writes it, so the first save
+of a board created from it changes nothing: `eventStormingNotation.newModelText("Order Checkout")` is `"title Order Checkout\n"`. The title becomes one line (each
 run of white space and control characters one space, the ends trimmed), and its comment markers
 are written as in a sticky's name (`//` as `∕∕`), since the parser would cut the title there.
+
+### The notation, for a host without a canvas
+
+`@miragon/event-storming-dsl/notation` exports `eventStormingNotation`, the `NotationDescriptor` of
+[`@miragon/modeler-api`](../../../../packages/api/README.md#the-notation-descriptor) that
+Confluence, the VS Code extension and agents read instead of the renderer: its names, the `.storm`
+suffix, the themes the canvas draws in (light only), the example and `withExampleInserted`,
+`newModelText`, the three-way merge of two edits (the board's title, style and level field by
+field, the elements by id, the arrows by their ends; a conflict throws a `MergeConflictError`),
+the parser's findings as warnings with their codes, and the outline (every sticky along the
+timeline, then each named aggregate with its commands and events).
+
+```ts
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+eventStormingNotation.findings(text); // [{ code: "arrow-unknown-end", severity: "warning", line, … }]
+eventStormingNotation.merge(lastSynced, external, draft); // the merged .storm text
+```
 
 ## The `.storm` format
 

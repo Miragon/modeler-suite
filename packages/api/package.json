@@ -1,6 +1,6 @@
 {
   "name": "@miragon/modeler-api",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "ONE interface every Miragon modeler implements: the collaborative-modeler contract and its conformance test kit.",
   "keywords": [
     "modeler",
@@ -58,10 +58,11 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
-    "lint": "eslint .",
+    "build": "tsup && tsc -p tsconfig.build.json && node ../../tooling/cjs-declarations.mjs",
+    "lint": "oxlint --type-aware --deny-warnings && npm run depcruise",
     "publint": "publint",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs"
   }
 }

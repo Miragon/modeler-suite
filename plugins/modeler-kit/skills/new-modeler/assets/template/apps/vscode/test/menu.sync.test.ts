@@ -9,7 +9,6 @@ import {
   type ShellHandle,
 } from '@miragon/modeler-shell';
 import {
-  commandKeyLabel,
   diagramMenu,
   diagramShortcuts,
   type DiagramMenu,
@@ -44,9 +43,12 @@ describe('the renderer menu against @miragon/modeler-shell', () => {
     });
 
     it(`writes Cmd/Ctrl chips as the shell does (${platform})`, () => {
-      expect(commandKeyLabel('Z', platform, defaultMessages.keyNames)).toBe(
-        shellCommandKeyLabel('Z', platform, defaultMessages.keyNames),
+      const edit = diagramShortcuts({ platform, lang: 'en', messages: defaultMessages }).find(
+        (group) => group.title === 'Edit',
       );
+      expect(edit?.rows.find((row) => row.action === 'Select all')?.keys).toEqual([
+        shellCommandKeyLabel('A', platform, defaultMessages.keyNames),
+      ]);
     });
   }
 

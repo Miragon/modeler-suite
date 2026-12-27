@@ -3,7 +3,13 @@
   "compilerOptions": {
     "lib": ["ES2023"],
     "types": ["node"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@miragon/context-maps-schema-model/notation": [
+        "../../packages/schema-model/src/notation/index.ts"
+      ],
+      "@miragon/context-maps-schema-model": ["../../packages/schema-model/src/index.ts"]
+    }
   },
   "include": ["vite.config.ts"]
 }

@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { OxlintProbes } from "./support/oxlint-probes";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -37,12 +37,73 @@ function dependsOnShell(modelerRoot: string, packageName: string) {
   );
 }
 
-async function restrictionsReported(modelerRoot: string, relativePath: string, code: string) {
-  const eslint = new ESLint({ cwd: modelerRoot });
-  const [result] = await eslint.lintText(code, { filePath: join(modelerRoot, relativePath) });
-  return (result?.messages ?? [])
-    .map((message) => message.ruleId)
-    .filter((ruleId) => ruleId === "no-restricted-imports" || ruleId === "no-restricted-globals");
+const DOM_FREE_FORBIDDEN = [
+  'import "diagram-js";',
+  'import "diagram-js/lib/core";',
+  'import "tiny-svg";',
+  'import "min-dom";',
+  'import "@miragon/modeler-shell";',
+  "export const width = window.innerWidth;",
+  "export const body = document.body;",
+];
+const CONTRACT_CODES = [
+  'import { MODELER_API_VERSION } from "@miragon/modeler-api";',
+  'import type { CollaborativeModeler } from "@miragon/modeler-api";',
+];
+const NOTATION_FORBIDDEN = [
+  'import "diagram-js";',
+  'import "@miragon/modeler-api/conformance";',
+  "export const body = document.body;",
+];
+const NOTATION_CODES = [
+  'import { ModelOutline } from "@miragon/modeler-api";',
+  ...NOTATION_FORBIDDEN,
+];
+const TEST_CODES = [
+  'import { registerNotationConformance } from "@miragon/modeler-api/conformance";',
+  'import "diagram-js";',
+];
+const SHELL_CODES = ['import "@miragon/modeler-shell";'];
+
+/** One probe per code at the path, each in a file of its own beside it. */
+function probesAt(relativePath: string, codes: readonly string[]) {
+  return codes.map((code, index) => ({
+    file: relativePath.replace(/(\.test)?\.ts$/, `-${index}$&`),
+    code,
+  }));
+}
+
+const domFreeSource = (packageName: string) => `packages/${packageName}/src/boundary-probe.ts`;
+const contractSource = (packageName: string) => `packages/${packageName}/src/contract-probe.ts`;
+const notationSource = (packageName: string) =>
+  `packages/${packageName}/src/notation/boundary-probe.ts`;
+const testSource = (packageName: string) => `packages/${packageName}/test/boundary-probe.test.ts`;
+const shellSource = (packageName: string) => `packages/${packageName}/src/shell-probe.ts`;
+
+/** Every probe of a modeler, linted in one run of Oxlint. */
+function modelerProbes(boundaries: ModelerBoundaries, packageNames: readonly string[]) {
+  return [
+    ...boundaries.domFreePackages.flatMap((packageName) => [
+      ...probesAt(domFreeSource(packageName), DOM_FREE_FORBIDDEN),
+      ...probesAt(contractSource(packageName), CONTRACT_CODES),
+      ...probesAt(notationSource(packageName), NOTATION_CODES),
+      ...probesAt(testSource(packageName), TEST_CODES),
+    ]),
+    ...packageNames.flatMap((packageName) => probesAt(shellSource(packageName), SHELL_CODES)),
+  ];
+}
+
+/** The import and global restrictions each code broke at the path. */
+function restrictionsOf(
+  reported: ReadonlyMap<string, readonly string[]>,
+  relativePath: string,
+  codes: readonly string[],
+) {
+  return probesAt(relativePath, codes).map((probe) =>
+    (reported.get(probe.file) ?? []).filter(
+      (rule) => rule === "no-restricted-imports" || rule === "no-restricted-globals",
+    ),
+  );
 }
 
 function forbiddenRule(modelerRoot: string, ruleName: string): ForbiddenRule {
@@ -62,38 +123,47 @@ function ruleCovers(rule: ForbiddenRule, relativePath: string) {
 }
 
 describe.each(modelers)("$name boundaries", ({ root, boundaries, packageNames }) => {
-  describe.each(boundaries.domFreePackages)("DOM-free package %s", (packageName) => {
-    const source = `packages/${packageName}/src/boundary-probe.ts`;
+  let reported: ReadonlyMap<string, readonly string[]>;
+  beforeAll(() => {
+    reported = OxlintProbes.rulesReported(
+      relative(ROOT, root),
+      modelerProbes(boundaries, packageNames),
+    );
+  });
+  const restrictionsReported = (_: string, relativePath: string, codes: readonly string[]) =>
+    restrictionsOf(reported, relativePath, codes);
 
-    it("rejects diagram-js, DOM libraries, the shell and DOM globals in ESLint", async () => {
-      for (const code of [
-        'import "diagram-js";',
-        'import "diagram-js/lib/core";',
-        'import "tiny-svg";',
-        'import "min-dom";',
-        'import "@miragon/modeler-shell";',
-        "export const width = window.innerWidth;",
-        "export const body = document.body;",
-      ]) {
-        expect(await restrictionsReported(root, source, code), code).not.toHaveLength(0);
-      }
+  describe.each(boundaries.domFreePackages)("DOM-free package %s", (packageName) => {
+    const source = domFreeSource(packageName);
+
+    it("rejects diagram-js, DOM libraries, the shell and DOM globals in Oxlint", () => {
+      restrictionsReported(root, source, DOM_FREE_FORBIDDEN).forEach((found, index) =>
+        expect(found, DOM_FREE_FORBIDDEN[index]).not.toHaveLength(0),
+      );
     });
 
-    it("takes only types from the contract in ESLint", async () => {
-      expect(
-        await restrictionsReported(
-          root,
-          source,
-          'import { MODELER_API_VERSION } from "@miragon/modeler-api";',
-        ),
-      ).not.toHaveLength(0);
-      expect(
-        await restrictionsReported(
-          root,
-          source,
-          'import type { CollaborativeModeler } from "@miragon/modeler-api";',
-        ),
-      ).toHaveLength(0);
+    it("takes only types from the contract in Oxlint", () => {
+      const [value, types] = restrictionsReported(
+        root,
+        contractSource(packageName),
+        CONTRACT_CODES,
+      );
+      expect(value).not.toHaveLength(0);
+      expect(types).toHaveLength(0);
+    });
+
+    it("lets its notation entry take the contract's runtime, but still no DOM library", () => {
+      const notation = notationSource(packageName);
+      const [runtime, ...rest] = restrictionsReported(root, notation, NOTATION_CODES);
+      expect(runtime).toHaveLength(0);
+      rest.forEach((found, index) => expect(found, NOTATION_FORBIDDEN[index]).not.toHaveLength(0));
+      expect(ruleCovers(forbiddenRule(root, "dom-free-contract-types-only"), notation)).toBe(false);
+    });
+
+    it("lets its tests run the contract's kits, but still no DOM library", () => {
+      const [kits, diagramJs] = restrictionsReported(root, testSource(packageName), TEST_CODES);
+      expect(kits).toHaveLength(0);
+      expect(diagramJs).not.toHaveLength(0);
     });
 
     it("is covered by every DOM-free dependency-cruiser rule", () => {
@@ -111,14 +181,12 @@ describe.each(modelers)("$name boundaries", ({ root, boundaries, packageNames })
     expect(packageNames.filter((packageName) => dependsOnShell(root, packageName))).toEqual([]);
   });
 
-  it("keeps the shell out of every package", async () => {
+  it("keeps the shell out of every package", () => {
     expect(packageNames).toContain("renderer");
     for (const packageName of packageNames) {
-      const source = `packages/${packageName}/src/boundary-probe.ts`;
-      expect(
-        await restrictionsReported(root, source, 'import "@miragon/modeler-shell";'),
-        source,
-      ).not.toHaveLength(0);
+      const source = shellSource(packageName);
+      const [found] = restrictionsReported(root, source, SHELL_CODES);
+      expect(found, source).not.toHaveLength(0);
       expect(ruleCovers(forbiddenRule(root, "packages-no-shell"), source), source).toBe(true);
     }
   });

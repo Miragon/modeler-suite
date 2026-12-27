@@ -17,20 +17,20 @@ import {
   isWardleyConnection,
   type WardleyConnection,
   type WardleyShape,
-} from "../model/di-types.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
-import type WardleyLabelEditing from "../label-editing/WardleyLabelEditing.js";
-import type WardleyEvolveDragging from "../evolve/WardleyEvolveDragging.js";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
-import type WardleyColorPicker from "../color-picker/WardleyColorPicker.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type WardleyLinkEditing from "../link-editing/WardleyLinkEditing.js";
-import type WardleyLinkOpener from "../link-editing/WardleyLinkOpener.js";
+} from "../model/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
+import type { WardleyLabelEditing } from "../label-editing/index.js";
+import type { WardleyEvolveDragging } from "../evolve/index.js";
+import type { WardleyElementFactory } from "../elements/index.js";
+import type { WardleyColorPicker } from "../color-picker/index.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { WardleyLinkEditing } from "../link-editing/index.js";
+import type { WardleyLinkOpener } from "../link-editing/index.js";
 import { canHaveLink, linkOf, type WardleyLinksConfig } from "../link-editing/index.js";
 import { POPUP_PROVIDER_ID } from "../popup/index.js";
-import { isReadOnly } from "../read-only/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
 import { focusCanvasWithoutRing, isKeyOnHiddenTarget } from "../a11y/index.js";
-import { chromeIcon } from "../draw/lucide.js";
+import { CHROME_ICONS } from "../draw/index.js";
 
 /** Rows of the compact pad: primary actions, then properties, then the destructive action. */
 const GROUP_PRIMARY = "edit";
@@ -40,21 +40,8 @@ const GROUP_DANGER = "danger";
 /** Distance (diagram px) below the source at which a keyboard-appended component is placed. */
 const KEYBOARD_APPEND_OFFSET = 80;
 
-const PAD_PREVIOUS_KEYS = new Set(["ArrowLeft", "ArrowUp"]);
-const PAD_NEXT_KEYS = new Set(["ArrowRight", "ArrowDown"]);
-
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-}
-
-/**
- * ContextPad entry as a focusable icon button. `draggable=true` is mandatory for entries with a
- * `dragstart` action, or diagram-js does not fire the drag. Explore mode's pad uses it too.
- */
-export function cpHtml(iconSvg: string, label: string, draggable = false): string {
-  const name = escapeAttribute(label);
-  return `<div class="entry wardley-cp-entry" role="button" tabindex="0" aria-label="${name}"${draggable ? ' draggable="true"' : ""} title="${name}">${iconSvg}</div>`;
-}
+const PAD_PREVIOUS_KEYS: ReadonlySet<string> = new Set(["ArrowLeft", "ArrowUp"]);
+const PAD_NEXT_KEYS: ReadonlySet<string> = new Set(["ArrowRight", "ArrowDown"]);
 
 /** Context actions per element (concept doc §5.5). */
 export default class WardleyContextPadProvider implements ContextPadProvider {
@@ -78,6 +65,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
   /** Synthetic clicks created for Enter/Space, so actions can pick a pointer-free variant. */
   private readonly keyboardEvents = new WeakSet<Event>();
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly contextPad: ContextPad,
     private readonly modeling: Modeling,
@@ -103,7 +91,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
   }
 
   getContextPadEntries(element: Element): ContextPadEntries {
-    if (isReadOnly(this.injector)) return {};
+    if (WardleyReadOnly.isReadOnlyIn(this.injector)) return {};
     if (isWardleyConnection(element)) return this.connectionEntries(element);
     if (!isWardleyShape(element)) return {};
     const shape = element as WardleyShape;
@@ -114,7 +102,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
     entries["delete"] = {
       group: GROUP_DANGER,
       title: "Delete",
-      html: cpHtml(chromeIcon("trash"), "Delete"),
+      html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.trash, "Delete"),
       action: {
         click: this.focusingCanvas(() =>
           this.modeling.removeElements([shape as unknown as Element]),
@@ -132,13 +120,13 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       "edit-value": {
         group: GROUP_PRIMARY,
         title: editTitle,
-        html: cpHtml(chromeIcon("pencil"), editTitle),
+        html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.pencil, editTitle),
         action: { click: () => this.labelEditing.activateConnection(conn) },
       },
       delete: {
         group: GROUP_DANGER,
         title: "Delete connection",
-        html: cpHtml(chromeIcon("trash"), "Delete connection"),
+        html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.trash, "Delete connection"),
         action: {
           click: this.focusingCanvas(() =>
             this.modeling.removeElements([conn as unknown as Element]),
@@ -155,7 +143,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["edit-label"] = {
         group: GROUP_PRIMARY,
         title: "Edit label",
-        html: cpHtml(chromeIcon("pencil"), "Edit label"),
+        html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.pencil, "Edit label"),
         action: { click: () => this.labelEditing.activate(shape) },
       };
     }
@@ -181,7 +169,11 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["append"] = {
         group: GROUP_PRIMARY,
         title: "Append component (auto-connect)",
-        html: cpHtml(chromeIcon("circle-plus"), "Append component", true),
+        html: WardleyContextPadProvider.cpHtml(
+          CHROME_ICONS["circle-plus"],
+          "Append component",
+          true,
+        ),
         action: { click: startAppend, dragstart: startAppend },
       };
 
@@ -191,7 +183,11 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["connect"] = {
         group: GROUP_PRIMARY,
         title: "Connect to existing element (A)",
-        html: cpHtml(chromeIcon("arrow-right"), "Connect to existing element (A)", true),
+        html: WardleyContextPadProvider.cpHtml(
+          CHROME_ICONS["arrow-right"],
+          "Connect to existing element (A)",
+          true,
+        ),
         action: { click: startConnect, dragstart: startConnect },
       };
     }
@@ -203,7 +199,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
         entries["evolve-clear"] = {
           group: GROUP_PRIMARY,
           title: "Remove evolve",
-          html: cpHtml(chromeIcon("chevrons-right-x"), "Remove evolve"),
+          html: WardleyContextPadProvider.cpHtml(CHROME_ICONS["chevrons-right-x"], "Remove evolve"),
           action: { click: this.focusingCanvas(() => this.wardleyModeling.clearMovement(shape)) },
         };
       } else if (shape.evolution < 0.999) {
@@ -216,8 +212,8 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
         entries["evolve"] = {
           group: GROUP_PRIMARY,
           title: "Evolve: drag to set the target maturity",
-          html: cpHtml(
-            chromeIcon("chevrons-right"),
+          html: WardleyContextPadProvider.cpHtml(
+            CHROME_ICONS["chevrons-right"],
             "Evolve: drag to set the target maturity",
             true,
           ),
@@ -233,7 +229,10 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["settings"] = {
         group: GROUP_PROPERTIES,
         title: "Settings (type, sourcing, inertia)",
-        html: cpHtml(chromeIcon("sliders-horizontal"), "Settings (type, sourcing, inertia)"),
+        html: WardleyContextPadProvider.cpHtml(
+          CHROME_ICONS["sliders-horizontal"],
+          "Settings (type, sourcing, inertia)",
+        ),
         action: {
           click: (event: Event) => {
             const e = event as MouseEvent;
@@ -258,11 +257,9 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["stroke-style"] = {
         group: GROUP_PROPERTIES,
         title,
-        html: cpHtml(chromeIcon("line-style"), title),
+        html: WardleyContextPadProvider.cpHtml(CHROME_ICONS["line-style"], title),
         action: {
-          click: this.focusingCanvas(() =>
-            this.wardleyModeling.updateProperties(shape, { strokeStyle: next }),
-          ),
+          click: this.focusingCanvas(() => this.wardleyModeling.setStrokeStyle(shape, next)),
         },
       };
     }
@@ -271,7 +268,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
     entries["color"] = {
       group: GROUP_PROPERTIES,
       title: "Color",
-      html: cpHtml(chromeIcon("palette"), "Color"),
+      html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.palette, "Color"),
       action: {
         click: (event: Event) => {
           const e = event as MouseEvent;
@@ -288,7 +285,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["link"] = {
         group: GROUP_PROPERTIES,
         title,
-        html: cpHtml(chromeIcon("link"), title),
+        html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.link, title),
         action: { click: () => linkEditing.activate(shape) },
       };
     }
@@ -297,7 +294,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["link-map"] = {
         group: GROUP_PROPERTIES,
         title: "Link to map…",
-        html: cpHtml(chromeIcon("map"), "Link to map…"),
+        html: WardleyContextPadProvider.cpHtml(CHROME_ICONS.map, "Link to map…"),
         action: {
           click: this.focusingCanvas(
             () => void this.linkChosenMap(shape.id, linkEditing, chooseTarget),
@@ -311,7 +308,10 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       entries["open-link"] = {
         group: GROUP_PROPERTIES,
         title: `Open link (${openableLink})`,
-        html: cpHtml(chromeIcon("external-link"), `Open link (${openableLink})`),
+        html: WardleyContextPadProvider.cpHtml(
+          CHROME_ICONS["external-link"],
+          `Open link (${openableLink})`,
+        ),
         action: { click: this.focusingCanvas(() => opener.open(openableLink)) },
       };
     }
@@ -329,7 +329,7 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
     chooseTarget: () => Promise<string | undefined>,
   ): Promise<void> {
     const address = await chooseTarget().catch(() => undefined);
-    if (address === undefined || isReadOnly(this.injector)) return;
+    if (address === undefined || WardleyReadOnly.isReadOnlyIn(this.injector)) return;
     const element = this.injector.get<ElementRegistry>("elementRegistry").get(elementId);
     if (!isWardleyShape(element) || !canHaveLink(element)) return;
     linkEditing.setLink(element, address);
@@ -433,5 +433,18 @@ export default class WardleyContextPadProvider implements ContextPadProvider {
       .get<{ select(element: unknown): void }>("selection", false)
       ?.select(created ?? next);
     this.labelEditing.activate((created ?? next) as unknown as WardleyShape);
+  }
+
+  static #escapeAttribute(value: string): string {
+    return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+
+  /**
+   * ContextPad entry as a focusable icon button. `draggable=true` is mandatory for entries with a
+   * `dragstart` action, or diagram-js does not fire the drag. Explore mode's pad uses it too.
+   */
+  static cpHtml(iconSvg: string, label: string, draggable = false): string {
+    const name = WardleyContextPadProvider.#escapeAttribute(label);
+    return `<div class="entry wardley-cp-entry" role="button" tabindex="0" aria-label="${name}"${draggable ? ' draggable="true"' : ""} title="${name}">${iconSvg}</div>`;
   }
 }

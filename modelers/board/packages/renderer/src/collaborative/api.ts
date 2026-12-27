@@ -5,8 +5,8 @@ import type {
   ElementsSurface,
 } from "@miragon/modeler-api";
 import type * as Y from "yjs";
-import type { BoardHost } from "../host/types.js";
-import type { BoardStore } from "../store/board-store.js";
+import type { BoardHost } from "../host/index.js";
+import type { BoardStore } from "../store/index.js";
 
 /** `meta.notation` of a board: the stable id a host binds the notation by. */
 export const NOTATION = "board";
@@ -48,7 +48,7 @@ export interface BoardModelerOptions extends CollaborativeModelerOptions {
    * One document takes one board per page. The board tells its own changes from everyone
    * else's by the origin of the transaction (BOARD_LOCAL, BOARD_AMEND, its undo manager), and
    * the two origins are one value for every board store: a write through another store on the
-   * same document under them, a second board's or the host's own `createBoardStore(doc)`,
+   * same document under them, a second board's or the host's own `new BoardStore(doc)`,
    * counts as this board's. It is reported by `onContentChanged`, and a gesture among them is
    * on this board's history, where this board's undo takes it back.
    *

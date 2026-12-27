@@ -1,15 +1,12 @@
+import { WebListingSite } from "./site.js";
 import { describe, expect, it } from "vitest";
 import {
   LISTING_IMAGE_FILE,
   MAX_DESCRIPTION_LENGTH,
   parseWebListing,
-  robotsTxt,
-  sitemapXml,
-  softwareApplication,
-  webListingMarkup,
   type WebListing,
 } from "./listing.js";
-import { geistFontUrl, webNotFoundPage } from "./not-found-page.js";
+import { geistFontUrl } from "./not-found-page.js";
 
 const listed = {
   name: "Wardley Maps Modeler",
@@ -49,11 +46,11 @@ describe("parseWebListing", () => {
   });
 });
 
-describe("webListingMarkup", () => {
+describe("WebListingSite.headMarkup", () => {
   const listing = parseWebListing(listed);
 
   it("writes description, canonical, Open Graph, Twitter and JSON-LD", () => {
-    const markup = webListingMarkup(listing);
+    const markup = WebListingSite.of(listing).headMarkup();
     expect(markup).toContain(`<meta name="description" content="${listed.description}">`);
     expect(markup).toContain(`<link rel="canonical" href="${listed.url}">`);
     expect(markup).toContain(`<meta property="og:title" content="${listed.name}">`);
@@ -63,11 +60,11 @@ describe("webListingMarkup", () => {
     );
     expect(markup).toContain(`<meta name="twitter:card" content="summary_large_image">`);
     const jsonLd = /<script type="application\/ld\+json">(.*)<\/script>/.exec(markup)?.[1];
-    expect(JSON.parse(jsonLd ?? "")).toEqual(softwareApplication(listing));
+    expect(JSON.parse(jsonLd ?? "")).toEqual(WebListingSite.of(listing).softwareApplication());
   });
 
   it("leaves canonical, og:url and the image out without an address", () => {
-    const markup = webListingMarkup(parseWebListing(unaddressed));
+    const markup = WebListingSite.of(parseWebListing(unaddressed)).headMarkup();
     expect(markup).not.toContain("canonical");
     expect(markup).not.toContain("og:url");
     expect(markup).not.toContain("image");
@@ -80,16 +77,16 @@ describe("webListingMarkup", () => {
       name: `Maps "&" <Modeler>`,
       description: "</script><script>alert(1)</script>",
     };
-    const markup = webListingMarkup(hostile);
+    const markup = WebListingSite.of(hostile).headMarkup();
     expect(markup).toContain(`content="Maps &quot;&amp;&quot; &lt;Modeler&gt;"`);
     expect(markup.match(/<\/script>/g)).toHaveLength(1);
     expect(markup).not.toContain("<script>alert");
   });
 });
 
-describe("softwareApplication", () => {
+describe("WebListingSite.softwareApplication", () => {
   it("describes a free web app of Miragon with its docs", () => {
-    expect(softwareApplication(parseWebListing(listed))).toMatchObject({
+    expect(WebListingSite.of(parseWebListing(listed)).softwareApplication()).toMatchObject({
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       name: listed.name,
@@ -101,23 +98,25 @@ describe("softwareApplication", () => {
   });
 });
 
-describe("robotsTxt and sitemapXml", () => {
+describe("WebListingSite.robotsTxt and sitemapXml", () => {
   it("allow every path and name the sitemap of the address", () => {
     const listing = parseWebListing(listed);
-    expect(robotsTxt(listing)).toBe(
+    expect(WebListingSite.of(listing).robotsTxt()).toBe(
       `User-agent: *\nAllow: /\n\nSitemap: ${listed.url}sitemap.xml\n`,
     );
-    expect(sitemapXml(listing)).toContain(`<url><loc>${listed.url}</loc></url>`);
+    expect(WebListingSite.of(listing).sitemapXml()).toContain(
+      `<url><loc>${listed.url}</loc></url>`,
+    );
   });
 
   it("have no sitemap without an address", () => {
     const listing = parseWebListing(unaddressed);
-    expect(robotsTxt(listing)).toBe("User-agent: *\nAllow: /\n");
-    expect(sitemapXml(listing)).toBeUndefined();
+    expect(WebListingSite.of(listing).robotsTxt()).toBe("User-agent: *\nAllow: /\n");
+    expect(WebListingSite.of(listing).sitemapXml()).toBeUndefined();
   });
 });
 
-describe("webNotFoundPage", () => {
+describe("WebListingSite.notFoundPage", () => {
   const options = {
     themes: ["light"] as const,
     themeColors: { light: "#335DE5", dark: "#1D1D1D" },
@@ -126,7 +125,7 @@ describe("webNotFoundPage", () => {
   };
 
   it("is a page of its own that sends people to the modeler and the docs", () => {
-    const page = webNotFoundPage(parseWebListing(listed), options);
+    const page = WebListingSite.of(parseWebListing(listed)).notFoundPage(options);
     expect(page).toMatch(/^<!doctype html>/);
     expect(page).toContain(`<meta name="robots" content="noindex">`);
     expect(page).toContain(`data-cd-theme="light"`);
@@ -142,10 +141,12 @@ describe("webNotFoundPage", () => {
 
   it("writes in Geist when the build hands its file, and in the system sans without", () => {
     const font = "/assets/geist-latin-wght-normal-BgDaEnEv.woff2";
-    expect(webNotFoundPage(parseWebListing(listed), { ...options, font })).toContain(
+    expect(WebListingSite.of(parseWebListing(listed)).notFoundPage({ ...options, font })).toContain(
       `src: url("${font}") format("woff2")`,
     );
-    expect(webNotFoundPage(parseWebListing(listed), options)).not.toContain("@font-face");
+    expect(WebListingSite.of(parseWebListing(listed)).notFoundPage(options)).not.toContain(
+      "@font-face",
+    );
   });
 
   it("finds the build's Geist file for Latin among its file names", () => {
@@ -161,7 +162,7 @@ describe("webNotFoundPage", () => {
   });
 
   it("follows the system mode where the modeler can show dark", () => {
-    const page = webNotFoundPage(parseWebListing(listed), {
+    const page = WebListingSite.of(parseWebListing(listed)).notFoundPage({
       ...options,
       themes: ["light", "dark"],
     });
@@ -170,7 +171,10 @@ describe("webNotFoundPage", () => {
   });
 
   it("reads only roles, the radii and shadows, and the primary button's fixed fill", () => {
-    const page = webNotFoundPage(parseWebListing(listed), { ...options, tokensCss: "" });
+    const page = WebListingSite.of(parseWebListing(listed)).notFoundPage({
+      ...options,
+      tokensCss: "",
+    });
     const style = /<style>([\s\S]*)<\/style>/.exec(page)?.[1] ?? "";
     const variables = new Set(style.match(/var\(--[a-z0-9-]+\)/g));
     const allowed = /^var\(--cd-(ui-[a-z-]+|radius-[a-z]+|shadow-\d|blau|blau-link|weiss)\)$/;

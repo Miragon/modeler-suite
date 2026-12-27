@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   IMAGE_EXPORT_KINDS,
-  createNewDocument,
   defaultFileCommandMessages,
   exportToFile,
   registerNewDocumentCommand,
@@ -354,7 +353,20 @@ describe("exportToFile", () => {
   });
 });
 
-describe("createNewDocument and registerNewDocumentCommand", () => {
+/** Runs a "New …" command once, as VS Code does when the user picks it. */
+function createThroughCommand(
+  host: ReturnType<typeof fakeVsCode>,
+  options: NewDocumentOptions,
+): Promise<FakeUri | undefined> {
+  const command = "test.newDocument";
+  const registration = registerNewDocumentCommand(host.vscode, command, options);
+  const run = host.registered.get(command);
+  registration.dispose();
+  if (!run) throw new Error(`${command} is not registered`);
+  return Promise.resolve(run() as FakeUri | undefined);
+}
+
+describe("registerNewDocumentCommand", () => {
   const NEW_CHAIN: NewDocumentOptions = {
     viewType: "valueChain.diagramEditor",
     text: '{\n  "name": "Größe"\n}\n',
@@ -400,7 +412,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
   it("suggests no name without a workspace folder", async () => {
     const host = fakeVsCode();
 
-    await createNewDocument(host.vscode, NEW_CHAIN);
+    await createThroughCommand(host, NEW_CHAIN);
 
     expect(host.dialogs[0]).not.toHaveProperty("defaultUri");
   });
@@ -408,7 +420,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
   it("writes and opens nothing when the dialog is dismissed", async () => {
     const host = fakeVsCode({ folder: "/workspace" });
 
-    await expect(createNewDocument(host.vscode, NEW_CHAIN)).resolves.toBeUndefined();
+    await expect(createThroughCommand(host, NEW_CHAIN)).resolves.toBeUndefined();
 
     expect(host.written).toEqual([]);
     expect(host.executed).toEqual([]);
@@ -424,9 +436,9 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
     const claimed = uri("/work/chain.vc");
 
     host.state.saveTarget = uri("/work/chain.json");
-    const renamed = await createNewDocument(host.vscode, options);
+    const renamed = await createThroughCommand(host, options);
     host.state.saveTarget = claimed;
-    const kept = await createNewDocument(host.vscode, options);
+    const kept = await createThroughCommand(host, options);
 
     expect(renamed?.path).toBe("/work/chain.vc.json");
     expect(kept).toBe(claimed);
@@ -459,7 +471,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
       const host = hostWithExistingChain();
       host.state.answer = "Replace";
 
-      const created = await createNewDocument(host.vscode, RENAMING_CHAIN);
+      const created = await createThroughCommand(host, RENAMING_CHAIN);
 
       expect(host.notifications).toEqual([
         {
@@ -479,7 +491,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
     it("stays as it is, and nothing opens, when the question is dismissed", async () => {
       const host = hostWithExistingChain();
 
-      await expect(createNewDocument(host.vscode, RENAMING_CHAIN)).resolves.toBeUndefined();
+      await expect(createThroughCommand(host, RENAMING_CHAIN)).resolves.toBeUndefined();
 
       expect(host.notifications.map(({ modal }) => modal)).toEqual([true]);
       expect(host.written).toEqual([]);
@@ -491,8 +503,8 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
       host.state.saveTarget = uri("/work/chain.vc.json");
       host.state.existing.add("/work/chain.vc.json");
 
-      await createNewDocument(host.vscode, RENAMING_CHAIN);
-      await createNewDocument(host.vscode, NEW_CHAIN);
+      await createThroughCommand(host, RENAMING_CHAIN);
+      await createThroughCommand(host, NEW_CHAIN);
 
       expect(host.notifications).toEqual([]);
       expect(host.written).toHaveLength(2);
@@ -502,7 +514,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
       const host = hostWithExistingChain();
       host.state.answer = "Ersetzen";
 
-      const created = await createNewDocument(host.vscode, {
+      const created = await createThroughCommand(host, {
         ...RENAMING_CHAIN,
         messages: {
           alreadyExists: (fileName) => `${fileName} gibt es schon. Willst du sie ersetzen?`,
@@ -528,7 +540,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
     host.state.writeError = new Error("read-only file system");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await expect(createNewDocument(host.vscode, NEW_CHAIN)).resolves.toBeUndefined();
+    await expect(createThroughCommand(host, NEW_CHAIN)).resolves.toBeUndefined();
 
     expect(host.notifications).toEqual([
       {
@@ -550,7 +562,7 @@ describe("createNewDocument and registerNewDocumentCommand", () => {
     host.state.writeError = new Error("read-only file system");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await createNewDocument(host.vscode, {
+    await createThroughCommand(host, {
       ...NEW_CHAIN,
       messages: { couldNotCreate: (fileName) => `${fileName} konnte nicht angelegt werden.` },
     });

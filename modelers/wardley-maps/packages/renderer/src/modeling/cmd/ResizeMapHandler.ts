@@ -2,11 +2,7 @@ import type CommandHandler from "diagram-js/lib/command/CommandHandler";
 import type { ElementLike } from "diagram-js/lib/core/Types";
 import type { MapSize } from "@miragon/wardley-schema-model";
 import type { RootBusinessObject } from "../../io/index.js";
-import {
-  configWithSize,
-  withoutRawSizeStatements,
-  type MapProjection,
-} from "../../map-resize/index.js";
+import MapProjection from "../MapProjection.js";
 
 export interface ResizeMapContext {
   /** New explicit size; `undefined` removes the `size` line (default plot). */
@@ -34,9 +30,12 @@ export default class ResizeMapHandler implements CommandHandler {
     // An unreadable `size` line kept in the passthrough would be written after the new one, and
     // OWM lets the last size line win.
     return this.projection.apply(
-      withRawPassthrough(
-        { ...businessObject, config: configWithSize(businessObject.config, context.size) },
-        withoutRawSizeStatements(businessObject.rawPassthrough),
+      ResizeMapHandler.#withRawPassthrough(
+        {
+          ...businessObject,
+          config: MapProjection.configWithSize(businessObject.config, context.size),
+        },
+        MapProjection.withoutRawSizeStatements(businessObject.rawPassthrough),
       ),
     );
   }
@@ -45,18 +44,21 @@ export default class ResizeMapHandler implements CommandHandler {
     const businessObject = this.projection.root()?.businessObject;
     if (!businessObject) return [];
     return this.projection.apply(
-      withRawPassthrough(
-        { ...businessObject, config: configWithSize(businessObject.config, context.oldSize) },
+      ResizeMapHandler.#withRawPassthrough(
+        {
+          ...businessObject,
+          config: MapProjection.configWithSize(businessObject.config, context.oldSize),
+        },
         context.oldRawPassthrough,
       ),
     );
   }
-}
 
-function withRawPassthrough(
-  businessObject: RootBusinessObject,
-  rawPassthrough: readonly string[] | undefined,
-): RootBusinessObject {
-  const { rawPassthrough: _previous, ...rest } = businessObject;
-  return rawPassthrough ? { ...rest, rawPassthrough } : rest;
+  static #withRawPassthrough(
+    businessObject: RootBusinessObject,
+    rawPassthrough: readonly string[] | undefined,
+  ): RootBusinessObject {
+    const { rawPassthrough: _previous, ...rest } = businessObject;
+    return rawPassthrough ? { ...rest, rawPassthrough } : rest;
+  }
 }

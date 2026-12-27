@@ -1,5 +1,5 @@
 /*
- * The peers of the room over the canvas (ide/presence.ts): HTML beside the diagram's SVG, so no
+ * The peers of the room over the canvas (ide/ide-presence.ts): HTML beside the diagram's SVG, so no
  * export takes it along, and never in the pointer's way. The look is designIQ's web canvas: a
  * 1.5 px outline 3 px off the element (the offset is in the placement), dashed for an agent, and
  * the name on the peer's colour above the first outline. A peer without a hex colour reads as

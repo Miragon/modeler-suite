@@ -14,37 +14,21 @@ import {
   isEventStormingShape,
   isEventStormingConnection,
   isStickyKind,
+  type EventStormingConnection,
   type EventStormingShape,
-} from "../model/di-types.js";
-import type EventStormingModeling from "../modeling/EventStormingModeling.js";
-import type EventStormingLabelEditing from "../label-editing/EventStormingLabelEditing.js";
-import type EventStormingElementFactory from "../model/EventStormingElementFactory.js";
-import type EventStormingColorPicker from "../color-picker/EventStormingColorPicker.js";
-import type EventStormingSpellingVariants from "../vocabulary/EventStormingSpellingVariants.js";
+} from "../model/index.js";
+import type { EventStormingModeling } from "../modeling/index.js";
+import type { EventStormingLabelEditing } from "../label-editing/index.js";
+import type { EventStormingElementFactory } from "../elements/index.js";
+import type { EventStormingColorPicker } from "../color-picker/index.js";
+import type { EventStormingSpellingVariants } from "../vocabulary/index.js";
 import { POPUP_PROVIDER_ID } from "../popup/index.js";
 import { READ_ONLY_CHANGED_EVENT, type EventStormingReadOnly } from "../read-only/index.js";
-import { chromeIcon, type LucideIconName } from "../draw/lucide.js";
-import { focusCanvasWithoutRing } from "../keyboard/index.js";
+import { type LucideIconName, ChromeIcon } from "../draw/index.js";
+import { focusCanvasWithoutRing } from "@miragon/modeler-diagram-js";
 
 /** Title of the single append entry — the kind is chosen in the popup, not in the pad. */
 const APPEND_TITLE = "Append sticky (auto-connect, choose the type after placing)";
-
-/**
- * ContextPad entry as HTML with a Lucide icon. `draggable=true` is mandatory for entries with a
- * `dragstart` action — otherwise diagram-js does not fire the drag.
- */
-function cpHtml(icon: LucideIconName, title: string, draggable = false): string {
-  return `<div class="entry event-storming-cp-entry"${draggable ? ' draggable="true"' : ""} title="${escapeAttribute(title)}">${chromeIcon(icon)}</div>`;
-}
-
-/** A title that quotes a sticky's label, which may hold any character, as an HTML attribute. */
-function escapeAttribute(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 
 /** Context actions per element. */
 export default class EventStormingContextPadProvider implements ContextPadProvider {
@@ -64,6 +48,7 @@ export default class EventStormingContextPadProvider implements ContextPadProvid
     "eventStormingSpellingVariants",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     contextPad: ContextPad,
     private readonly modeling: Modeling,
@@ -87,115 +72,21 @@ export default class EventStormingContextPadProvider implements ContextPadProvid
 
   getContextPadEntries(element: Element): ContextPadEntries {
     if (this.readOnly?.isReadOnly()) return {};
-    // Connections: edit the arrow annotation + delete.
-    if (isEventStormingConnection(element)) {
-      const conn = element;
-      return {
-        "edit-label": {
-          group: "edit",
-          title: "Edit arrow label",
-          html: cpHtml("pencil", "Edit arrow label"),
-          action: { click: () => this.labelEditing.activateConnection(conn) },
-        },
-        delete: {
-          group: "delete",
-          title: "Delete connection",
-          html: cpHtml("trash", "Delete connection"),
-          action: { click: this.focusingCanvas(() => this.modeling.removeElements([element])) },
-        },
-      };
-    }
+    if (isEventStormingConnection(element)) return this.connectionEntries(element);
     if (!isEventStormingShape(element)) return {};
     const shape = element as EventStormingShape;
-    const entries: ContextPadEntries = {};
     const kind = shape.eventStormingType;
-
-    if (isStickyKind(kind)) {
-      // Append: drags out a BLANK sticky and creates the arrow automatically (diagram-js Create
-      // with `source` -> modeling.appendShape). The kind is chosen in the change-type popup that
-      // opens on placement (see EventStormingAppendBehavior), so ONE entry suffices and it is
-      // available on every workshop level — the popup applies the level filter.
-      const startAppend = this.focusingCanvas((event: Event) => {
-        const next = this.factory.createProvisional();
-        this.create.start(event as MouseEvent, next as unknown as Element, {
-          source: shape as unknown as Element,
-        });
-      });
-      entries["append"] = {
-        group: "append",
-        title: APPEND_TITLE,
-        html: cpHtml("plus", APPEND_TITLE, true),
-        action: { click: startAppend, dragstart: startAppend },
-      };
-
-      const startConnect = this.focusingCanvas((event: Event) => {
-        this.connect.start(event as MouseEvent, shape as unknown as Element);
-      });
-      entries["connect"] = {
-        group: "edit",
-        title: "Connect to existing sticky",
-        html: cpHtml("arrow-right", "Connect to existing sticky", true),
-        action: { click: startConnect, dragstart: startConnect },
-      };
-
-      entries["change-kind"] = {
-        group: "edit",
-        title: "Change type",
-        html: cpHtml("replace", "Change type"),
-        action: {
-          click: (event: Event) => {
-            const e = event as MouseEvent;
-            this.popupMenu.open(shape as unknown as Element, POPUP_PROVIDER_ID, {
-              x: e.clientX,
-              y: e.clientY,
-            });
-          },
-        },
-      };
-    }
-
-    // Drawings: cycle the stroke style (solid -> dashed -> dotted).
-    if (kind === "drawing") {
-      const next =
-        shape.strokeStyle === "dashed"
-          ? "dotted"
-          : shape.strokeStyle === "dotted"
-            ? undefined
-            : "dashed";
-      const title = `Line style: ${shape.strokeStyle ?? "solid"} (click to change)`;
-      entries["stroke-style"] = {
-        group: "edit",
-        title,
-        html: cpHtml("line-style", title),
-        action: {
-          click: this.focusingCanvas(() => this.eventStormingModeling.setStrokeStyle(shape, next)),
-        },
-      };
-    }
-
-    // Recoloring is offered for DRAWINGS only — stickies and notes carry their notation color
-    // (the model-wide `color` override and the DSL `(color ...)` suffix still round-trip, there
-    // is just no pad action for them).
-    if (kind === "drawing") {
-      entries["color"] = {
-        group: "edit",
-        title: "Color",
-        html: cpHtml("palette", "Color"),
-        action: {
-          click: (event: Event) => {
-            const e = event as MouseEvent;
-            this.colorPicker.open(shape, e.clientX, e.clientY);
-          },
-        },
-      };
-    }
+    const entries: ContextPadEntries = {
+      ...(isStickyKind(kind) ? this.stickyEntries(shape) : {}),
+      ...(kind === "drawing" ? this.drawingEntries(shape) : {}),
+    };
 
     // Drawings have no label (pure geometry).
     if (kind !== "drawing") {
       entries["edit-label"] = {
         group: "edit",
         title: "Edit label",
-        html: cpHtml("pencil", "Edit label"),
+        html: EventStormingContextPadProvider.cpHtml("pencil", "Edit label"),
         action: { click: () => this.labelEditing.activate(shape) },
       };
     }
@@ -207,7 +98,7 @@ export default class EventStormingContextPadProvider implements ContextPadProvid
       entries["unify-spelling"] = {
         group: "edit",
         title,
-        html: cpHtml("spell-check", title),
+        html: EventStormingContextPadProvider.cpHtml("spell-check", title),
         action: { click: this.focusingCanvas(() => spellingVariants.unify(shape)) },
       };
     }
@@ -216,7 +107,7 @@ export default class EventStormingContextPadProvider implements ContextPadProvid
     entries["delete"] = {
       group: "delete",
       title: "Delete",
-      html: cpHtml("trash", "Delete"),
+      html: EventStormingContextPadProvider.cpHtml("trash", "Delete"),
       action: {
         click: this.focusingCanvas(() =>
           this.modeling.removeElements([shape as unknown as Element]),
@@ -227,15 +118,126 @@ export default class EventStormingContextPadProvider implements ContextPadProvid
     return entries;
   }
 
-  /**
-   * The entries take no focus, so a click on one drops it to `<body>`, where the board's keys do
-   * not act: Cmd/Ctrl+Z after a delete or Delete after a connect would do nothing. Entries that
-   * open the label editor, the type popup or the colour picker leave the focus to them.
-   */
+  /** An arrow's entries: edit its annotation, delete it. */
+  private connectionEntries(conn: EventStormingConnection): ContextPadEntries {
+    return {
+      "edit-label": {
+        group: "edit",
+        title: "Edit arrow label",
+        html: EventStormingContextPadProvider.cpHtml("pencil", "Edit arrow label"),
+        action: { click: () => this.labelEditing.activateConnection(conn) },
+      },
+      delete: {
+        group: "delete",
+        title: "Delete connection",
+        html: EventStormingContextPadProvider.cpHtml("trash", "Delete connection"),
+        action: {
+          click: this.focusingCanvas(() =>
+            this.modeling.removeElements([conn as unknown as Element]),
+          ),
+        },
+      },
+    };
+  }
+
+  // The one append entry serves every level: the kind is chosen in the popup after placing, which
+  // applies the level filter.
+  private stickyEntries(shape: EventStormingShape): ContextPadEntries {
+    const startAppend = this.focusingCanvas((event: Event) => {
+      const next = this.factory.createProvisional();
+      this.create.start(event as MouseEvent, next as unknown as Element, {
+        source: shape as unknown as Element,
+      });
+    });
+    const startConnect = this.focusingCanvas((event: Event) => {
+      this.connect.start(event as MouseEvent, shape as unknown as Element);
+    });
+    return {
+      append: {
+        group: "append",
+        title: APPEND_TITLE,
+        html: EventStormingContextPadProvider.cpHtml("plus", APPEND_TITLE, true),
+        action: { click: startAppend, dragstart: startAppend },
+      },
+      connect: {
+        group: "edit",
+        title: "Connect to existing sticky",
+        html: EventStormingContextPadProvider.cpHtml(
+          "arrow-right",
+          "Connect to existing sticky",
+          true,
+        ),
+        action: { click: startConnect, dragstart: startConnect },
+      },
+      "change-kind": {
+        group: "edit",
+        title: "Change type",
+        html: EventStormingContextPadProvider.cpHtml("replace", "Change type"),
+        action: {
+          click: (event: Event) => {
+            const e = event as MouseEvent;
+            this.popupMenu.open(shape as unknown as Element, POPUP_PROVIDER_ID, {
+              x: e.clientX,
+              y: e.clientY,
+            });
+          },
+        },
+      },
+    };
+  }
+
+  // Only drawings are recoloured here: stickies and notes carry their notation colour.
+  private drawingEntries(shape: EventStormingShape): ContextPadEntries {
+    const next =
+      shape.strokeStyle === "dashed"
+        ? "dotted"
+        : shape.strokeStyle === "dotted"
+          ? undefined
+          : "dashed";
+    const title = `Line style: ${shape.strokeStyle ?? "solid"} (click to change)`;
+    return {
+      "stroke-style": {
+        group: "edit",
+        title,
+        html: EventStormingContextPadProvider.cpHtml("line-style", title),
+        action: {
+          click: this.focusingCanvas(() => this.eventStormingModeling.setStrokeStyle(shape, next)),
+        },
+      },
+      color: {
+        group: "edit",
+        title: "Color",
+        html: EventStormingContextPadProvider.cpHtml("palette", "Color"),
+        action: {
+          click: (event: Event) => {
+            const e = event as MouseEvent;
+            this.colorPicker.open(shape, e.clientX, e.clientY);
+          },
+        },
+      },
+    };
+  }
+
+  // A click on an entry drops the focus to `<body>`, where the board's keys do not act. Entries
+  // that open an editor, popup or picker leave the focus to it.
   private focusingCanvas(action: (event: Event) => void): (event: Event) => void {
     return (event) => {
       action(event);
       if (this.canvas) focusCanvasWithoutRing(this.canvas);
     };
+  }
+
+  // `draggable` is needed for an entry with a `dragstart`, or diagram-js fires no drag.
+  private static cpHtml(icon: LucideIconName, title: string, draggable = false): string {
+    return `<div class="entry event-storming-cp-entry"${draggable ? ' draggable="true"' : ""} title="${EventStormingContextPadProvider.escapeAttribute(title)}">${new ChromeIcon(icon).svg()}</div>`;
+  }
+
+  /** A title that quotes a sticky's label, which may hold any character, as an HTML attribute. */
+  private static escapeAttribute(text: string): string {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
   }
 }

@@ -12,5 +12,3 @@ export const keyboardModule: ModuleDeclaration = {
   diagramEditorActions: ["type", EditorActions],
   canvasKeys: ["type", CanvasKeys],
 };
-
-export type { KeyboardConfig } from "./KeyboardBindings.js";

@@ -9,7 +9,9 @@ import { parseDSLWithDiagnostics } from "@miragon/event-storming-dsl";
 import type { EventStormingBoard } from "@miragon/event-storming-schema-model";
 import { formatVsCodeSmoke, runVsCodeSmoke } from "@miragon/modeler-shell/testing/vscode-electron";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { EVENT_STORMING_THEMES } from "../../../packages/renderer/src/theme/themes.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+const EVENT_STORMING_THEMES = eventStormingNotation.themes;
 
 const run = promisify(execFile);
 const extensionSources = fileURLToPath(new URL("..", import.meta.url));

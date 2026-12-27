@@ -1,20 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  WebListingSite,
   LISTING_MARKER,
   START_MARKER,
   geistFontUrl,
   parseWebListing,
   webHeadMarkup,
-  webListingFiles,
-  webListingMarkup,
   webStartMarkup,
 } from '@miragon/modeler-shell/core';
 import { defineConfig, type Plugin } from 'vite';
 import tokens from '../../packages/renderer/src/theme/cd-tokens.generated.json' with { type: 'json' };
 import workspace from '../../package.json' with { type: 'json' };
 import { START_SCREEN, STORED_DOCUMENT_KEYS } from './src/start-screen.ts';
-import { THEMES } from '../../packages/renderer/src/themes.ts';
+import { THEMES } from '../../packages/dsl/src/notation/themes.ts';
 
 const fromRoot = (path: string): string => resolve(import.meta.dirname, '../..', path);
 
@@ -44,15 +43,15 @@ const listing = parseWebListing(workspace.modelerSuite.listing);
 const listingFiles = (): Plugin => ({
   name: 'miragon-listing',
   transformIndexHtml: (html) =>
-    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+    html.replace(LISTING_MARKER, WebListingSite.of(listing).headMarkup()).replace(
       START_MARKER,
       webStartMarkup({
         ...START_SCREEN,
         komet: '/miragon-komet-blau.svg',
         showExample: true,
         dropZone: true,
-        // The File group's Open… has no shortcut here; with one, pass { shortcut: true }.
-        openFile: { shortcut: false },
+        // The shell's web app opens a file with Cmd/Ctrl+O.
+        openFile: { shortcut: true },
         storedDocumentKeys: STORED_DOCUMENT_KEYS,
       }),
     ),
@@ -66,7 +65,7 @@ const listingFiles = (): Plugin => ({
       komet: '/miragon-komet-blau.svg',
       font: geistFontUrl(Object.keys(bundle)),
     };
-    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+    for (const [fileName, source] of Object.entries(WebListingSite.of(listing).files(notFound))) {
       this.emitFile({ type: 'asset', fileName, source });
     }
   },
@@ -87,6 +86,11 @@ export default defineConfig({
       {
         find: '@miragon/__NOTATION__-schema-model',
         replacement: fromRoot('packages/schema-model/src/index.ts'),
+      },
+      // Before the package's own name: an alias of a name also catches its subpaths.
+      {
+        find: '@miragon/__NOTATION__-dsl/notation',
+        replacement: fromRoot('packages/dsl/src/notation/index.ts'),
       },
       { find: '@miragon/__NOTATION__-dsl', replacement: fromRoot('packages/dsl/src/index.ts') },
     ],

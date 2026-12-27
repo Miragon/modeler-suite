@@ -47,16 +47,15 @@ export interface PresenceSurface {
 /** The ids an editor publishes and draws per peer at most, designIQ's cap. */
 export const PRESENCE_MAX_SELECTION = 50;
 
-/** C0 controls, DEL, backslash and double quote: what designIQ strips from a name, too. */
-function isShownInName(character: string): boolean {
-  const code = character.charCodeAt(0);
-  return code > 0x1f && code !== 0x7f && character !== "\\" && character !== '"';
-}
-
 /** A peer's name as a label: cleaned, cut to 24 UTF-16 units, `"?"` when nothing is left. */
 export function presenceLabel(name: unknown): string {
   if (typeof name !== "string") return "?";
-  const clean = [...name].filter(isShownInName).join("").trim();
+  // C0 controls, DEL, backslash and double quote: what designIQ strips from a name, too
+  const isShown = (character: string): boolean => {
+    const code = character.charCodeAt(0);
+    return code > 0x1f && code !== 0x7f && character !== "\\" && character !== '"';
+  };
+  const clean = [...name].filter(isShown).join("").trim();
   return clean === "" ? "?" : clean.slice(0, 24);
 }
 
@@ -65,12 +64,6 @@ const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 /** A peer's colour if it is a hex colour, else `undefined` (the drawing's neutral). */
 export function presenceColor(color: unknown): string | undefined {
   return typeof color === "string" && HEX_COLOR.test(color) ? color : undefined;
-}
-
-function isFinitePoint(value: unknown): value is Point {
-  if (typeof value !== "object" || value === null) return false;
-  const { x, y } = value as Record<string, unknown>;
-  return typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y);
 }
 
 /**
@@ -82,6 +75,13 @@ export function presenceCanvasOf(value: unknown): { selection: string[]; cursor?
   if (typeof value !== "object" || value === null) return null;
   const { selection, cursor } = value as Record<string, unknown>;
   if (!Array.isArray(selection)) return null;
+  const isFinitePoint = (point: unknown): point is Point => {
+    if (typeof point !== "object" || point === null) return false;
+    const { x, y } = point as Record<string, unknown>;
+    return (
+      typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)
+    );
+  };
   const ids = [
     ...new Set(selection.filter((id): id is string => typeof id === "string" && id !== "")),
   ].slice(0, PRESENCE_MAX_SELECTION);

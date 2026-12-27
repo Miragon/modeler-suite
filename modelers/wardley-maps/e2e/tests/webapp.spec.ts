@@ -17,7 +17,7 @@ import {
   showDiagramOrigin,
   startNewMap,
   typeNameLines,
-  waitForViewer,
+  webApp,
 } from "./support/viewer.js";
 
 /**
@@ -31,7 +31,7 @@ import {
 test.describe("webapp export round-trip", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await waitForViewer(page);
+    await webApp(page).waitUntilReady();
   });
 
   test("loads the Tea Shop example and exports stable DSL + SVG", async ({ page }) => {

@@ -2,15 +2,14 @@ import { PICTURE_SUFFIXES } from "@miragon/board-files";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
-  createFileIndex,
-  createIndexPool,
+  type FileEvent,
+  type FileIndex,
+  FileIndexes,
   FOLDER_LOOKS,
   LIST_REST_MS,
   MOVE_MEMORY_MS,
-  type FileEvent,
-  type FileIndex,
 } from "../src/files/file-index.js";
-import { createMemoryVsCode, MemoryUri, type MemoryVsCode } from "../src/files/memory-vscode.js";
+import { createMemoryVsCode, MemoryUri, type MemoryVsCode } from "./__mocks__/memory-vscode.js";
 
 const SUFFIXES = { models: [".owm", ".tt", ".ttm.json"], pictures: PICTURE_SUFFIXES };
 const ROOT = MemoryUri.file("/repo");
@@ -49,7 +48,7 @@ interface Indexed {
 /** an index of /repo whose first search is done; the clock is the test's (fake timers) */
 async function indexed(files: Record<string, string> = FILES): Promise<Indexed> {
   const memory = createMemoryVsCode(files, { workspaceFolders: ["/repo"] });
-  const index = createFileIndex(memory.vscode, ROOT, SUFFIXES);
+  const index = FileIndexes.create(memory.vscode, ROOT, SUFFIXES);
   let told = 0;
   const events: Indexed["events"] = [];
   index.onListChanged(() => (told += 1));
@@ -82,7 +81,7 @@ describe("the file index of a repository root", () => {
   test("is empty until the first search answered, and tells its listeners once when it did", async () => {
     const memory = createMemoryVsCode(FILES);
     const release = memory.holdSearches();
-    const index = createFileIndex(memory.vscode, ROOT, SUFFIXES);
+    const index = FileIndexes.create(memory.vscode, ROOT, SUFFIXES);
     let told = 0;
     index.onListChanged(() => (told += 1));
     await vi.advanceTimersByTimeAsync(10 * LIST_REST_MS);
@@ -640,7 +639,7 @@ describe("the moves the index tells", () => {
 describe("the indexes of an extension", () => {
   test("are one per root however many boards of it are open, and end with the last of them", async () => {
     const memory = createMemoryVsCode(FILES);
-    const pool = createIndexPool(memory.vscode, SUFFIXES);
+    const pool = FileIndexes.pool(memory.vscode, SUFFIXES);
     const first = pool.acquire(ROOT);
     const second = pool.acquire(MemoryUri.file("/repo"));
     const other = pool.acquire(MemoryUri.file("/elsewhere"));

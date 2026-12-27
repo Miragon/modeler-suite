@@ -25,62 +25,72 @@ const BUILT_TEXT = /\.(?:[cm]?js|css)$/;
  * }} Measured the packages in the two bundles and the works copied into their sources
  */
 
-/** @returns {Promise<Measured>} */
-async function measured() {
-  const { host, web } = bundleOptions({ production: true });
-  const files = [];
-  for (const options of [host, web]) {
-    const { metafile } = await esbuild.build({
-      ...options,
-      write: false,
-      metafile: true,
-      logLevel: "silent",
-      absWorkingDir: app,
-    });
-    files.push(...metafileInputs(metafile, app));
-  }
-  return {
-    bundled: bundledPackages(files).packages,
-    works: copiedWorks(files).works.map(({ work }) => work),
-  };
-}
+/** The built and the packed extension, held against its bundles measured again. */
+class ExtensionNotices {
+  /** @type {Measured} */
+  #measured;
 
-/**
- * @param {string} file
- * @param {Measured} build
- * @returns {{ problems: string[], files: number }}
- */
-function checkVsix(file, { bundled, works }) {
-  const { names, read } = zipEntries(readFileSync(file));
-  const manifest = JSON.parse(readFileSync(resolve(app, "package.json"), "utf8"));
-  const built = names
-    .filter((name) => name.startsWith(BUNDLES))
-    .map((name) => name.slice(BUNDLES.length));
-  const notices = built.includes(NOTICES_FILE)
-    ? read(`${BUNDLES}${NOTICES_FILE}`).toString("utf8")
-    : undefined;
-  const texts = Object.fromEntries(
-    built
-      .filter((name) => BUILT_TEXT.test(name))
-      .map((name) => [name, read(`${BUNDLES}${name}`).toString("utf8")]),
-  );
-  return {
-    problems: [
-      ...vsixProblems(names, manifest),
-      ...noticesProblems({ notices, texts, names: built, bundled, works }),
-    ],
-    files: names.length,
-  };
+  /** @param {Measured} measured */
+  constructor(measured) {
+    this.#measured = measured;
+  }
+
+  static async measure() {
+    const { host, web } = bundleOptions({ production: true });
+    const files = [];
+    for (const options of [host, web]) {
+      const { metafile } = await esbuild.build({
+        ...options,
+        write: false,
+        metafile: true,
+        logLevel: "silent",
+        absWorkingDir: app,
+      });
+      files.push(...metafileInputs(metafile, app));
+    }
+    return new ExtensionNotices({
+      bundled: bundledPackages(files).packages,
+      works: copiedWorks(files).works.map(({ work }) => work),
+    });
+  }
+
+  checkDist() {
+    return checkBuildNotices(resolve(app, "dist"), this.#measured);
+  }
+
+  /**
+   * @param {string} file
+   * @returns {{ problems: string[], files: number }}
+   */
+  checkVsix(file) {
+    const { names, read } = zipEntries(readFileSync(file));
+    const manifest = JSON.parse(readFileSync(resolve(app, "package.json"), "utf8"));
+    const textOf = (/** @type {string} */ name) => read(`${BUNDLES}${name}`).toString("utf8");
+    const built = names
+      .filter((name) => name.startsWith(BUNDLES))
+      .map((name) => name.slice(BUNDLES.length));
+    const notices = built.includes(NOTICES_FILE) ? textOf(NOTICES_FILE) : undefined;
+    const texts = Object.fromEntries(
+      built.filter((name) => BUILT_TEXT.test(name)).map((name) => [name, textOf(name)]),
+    );
+    return {
+      problems: [
+        ...vsixProblems(names, manifest),
+        ...noticesProblems({ notices, texts, names: built, ...this.#measured }),
+      ],
+      files: names.length,
+    };
+  }
 }
 
 const asked = process.argv.indexOf("--vsix");
 const vsix = resolve(asked === -1 ? `${app}/board-modeler.vsix` : (process.argv[asked + 1] ?? ""));
-const build = await measured();
-const dist = checkBuildNotices(resolve(app, "dist"), build);
+const extension = await ExtensionNotices.measure();
+const dist = extension.checkDist();
 const problems = dist.problems.map((problem) => `dist: ${problem}`);
 let packed = "no VSIX is packed, so only dist was read";
 if (existsSync(vsix)) {
-  const checked = checkVsix(vsix, build);
+  const checked = extension.checkVsix(vsix);
   problems.push(...checked.problems.map((problem) => `VSIX: ${problem}`));
   packed = `the VSIX (${checked.files} files) holds them, its papers and nothing it should leave out`;
 } else if (asked !== -1) {

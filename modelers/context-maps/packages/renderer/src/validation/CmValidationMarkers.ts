@@ -1,26 +1,12 @@
-/**
- * Live semantic-rule markers on the canvas: a relationship with validation
- * findings gets a small marker next to the issue — the problem pill's icons in
- * the status roles: `triangle-alert` for warnings, `circle-x` if any finding is
- * an error. Sided findings (e.g. an ACL issue
- * is a downstream concern) anchor at the BOTTOM-RIGHT corner of that end's
- * role-chip box (geometry shared with the renderer via endRoleChipLayout);
- * findings about the relationship as a whole sit at the middle of the line.
- * Hovering shows the message(s) instantly via a CSS tooltip (a native `title`
- * would only appear after the OS hover delay). Implemented as diagram-js
- * overlays (HTML above the SVG), so hover is not swallowed by the connection
- * hit layer and the marker follows its element. Recomputed on every change.
- */
-
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type Overlays from "diagram-js/lib/features/overlays/Overlays";
 import type { Point } from "diagram-js/lib/util/Types";
-import { validateDocument, type SemanticFinding } from "@miragon/context-maps-schema-model";
-import type CmExporter from "../io/CmExporter.js";
-import { isCmRelationship, type CmRelationship } from "../model/di-types.js";
-import { endRoleChipLayout } from "../draw/endRoleChips.js";
-import { chromeIcon } from "../draw/lucide.js";
+import { ContextMap, type SemanticFinding } from "@miragon/context-maps-schema-model";
+import type { CmExporter } from "../io/index.js";
+import { isCmRelationship, type CmRelationship } from "../model/index.js";
+import { EndRoleChips } from "../draw/index.js";
+import { LucideIcon } from "../draw/index.js";
 
 const OVERLAY_TYPE = "cm-validation";
 const MARKER_SIZE = 22;
@@ -34,76 +20,10 @@ interface RankedFinding extends SemanticFinding {
   kind: "error" | "warning";
 }
 
-function markerHtml(findings: RankedFinding[]): HTMLElement {
-  const hasError = findings.some((finding) => finding.kind === "error");
-  const marker = document.createElement("div");
-  marker.className = "cm-validation-marker";
-  marker.dataset.severity = hasError ? "error" : "warning";
-  marker.innerHTML = chromeIcon(hasError ? "circle-x" : "triangle-alert");
-
-  const tooltip = document.createElement("div");
-  tooltip.className = "cm-validation-tooltip";
-  for (const finding of findings) {
-    const message = document.createElement("div");
-    message.className = "cm-validation-tooltip__message";
-    message.textContent = finding.message;
-    tooltip.appendChild(message);
-  }
-  marker.appendChild(tooltip);
-  return marker;
-}
-
 /**
- * Where the marker sits. Sided findings anchor at the bottom-right corner of
- * the role-chip box of that end (that is where the offending OHS/PL/ACL/CF
- * badge is drawn); without chips they fall back to a point near the endpoint.
- * Whole-relationship findings sit at the middle of the line, nudged off it.
+ * A marker per relationship end a finding points at (the whole relationship's in the middle), as
+ * overlays above the SVG, so the connection's hit layer does not swallow their hover.
  */
-function anchorPoint(relationship: CmRelationship, waypoints: Point[], side: MarkerSide): Point {
-  const start = waypoints[0];
-  const end = waypoints[waypoints.length - 1];
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const ux = dx / length;
-  const uy = dy / length;
-
-  if (side === "middle") {
-    return {
-      x: (start.x + end.x) / 2 + -uy * LINE_OFFSET,
-      y: (start.y + end.y) / 2 + ux * LINE_OFFSET,
-    };
-  }
-
-  const customerSupplier = relationship.pattern === "customer-supplier";
-  const layout =
-    side === "upstream"
-      ? endRoleChipLayout(
-          start,
-          end,
-          customerSupplier ? "S" : "U",
-          relationship.upstreamRoles ?? [],
-        )
-      : endRoleChipLayout(
-          end,
-          start,
-          customerSupplier ? "C" : "D",
-          relationship.downstreamRoles ?? [],
-        );
-  if (layout) {
-    // Centred (almost) on the chip box corner: the triangle's visible body is
-    // bottom-heavy, so half the marker overlapping the corner reads as sitting
-    // right AT the corner instead of floating next to it.
-    const corner = { x: layout.box.x + layout.box.width, y: layout.box.y + layout.box.height };
-    return { x: corner.x + 1, y: corner.y + 1 };
-  }
-
-  const along = Math.min(END_DISTANCE, length * 0.35);
-  const baseX = side === "upstream" ? start.x + ux * along : end.x - ux * along;
-  const baseY = side === "upstream" ? start.y + uy * along : end.y - uy * along;
-  return { x: baseX + -uy * LINE_OFFSET, y: baseY + ux * LINE_OFFSET };
-}
-
 export default class CmValidationMarkers {
   static $inject = ["eventBus", "elementRegistry", "overlays", "cmExporter"];
 
@@ -121,11 +41,9 @@ export default class CmValidationMarkers {
   private refresh(): void {
     this.overlays.remove({ type: OVERLAY_TYPE });
 
-    const report = validateDocument(this.exporter.export());
-    // One marker per relationship END the findings point at (or the middle for
-    // whole-relationship findings), so the triangle sits next to the issue.
+    const report = ContextMap.of(this.exporter.export()).validate();
     const byAnchor = new Map<string, { relationshipId: string; findings: RankedFinding[] }>();
-    const collect = (findings: SemanticFinding[], kind: RankedFinding["kind"]): void => {
+    const collect = (findings: readonly SemanticFinding[], kind: RankedFinding["kind"]): void => {
       for (const finding of findings) {
         if (!finding.relationshipId) continue;
         const key = `${finding.relationshipId} ${finding.side ?? "middle"}`;
@@ -143,7 +61,7 @@ export default class CmValidationMarkers {
       const waypoints = (element.waypoints ?? []) as Point[];
       if (waypoints.length < 2) continue;
       const side = key.split(" ")[1] as MarkerSide;
-      const { x: markerX, y: markerY } = anchorPoint(element, waypoints, side);
+      const { x: markerX, y: markerY } = CmValidationMarkers.#anchorPoint(element, waypoints, side);
 
       // Overlay positions on a connection are relative to its waypoint bbox.
       const bboxX = Math.min(...waypoints.map((p) => p.x));
@@ -153,8 +71,71 @@ export default class CmValidationMarkers {
           left: markerX - bboxX - MARKER_SIZE / 2,
           top: markerY - bboxY - MARKER_SIZE / 2,
         },
-        html: markerHtml(group.findings),
+        html: CmValidationMarkers.#markerHtml(group.findings),
       });
     }
+  }
+
+  static #markerHtml(findings: RankedFinding[]): HTMLElement {
+    const hasError = findings.some((finding) => finding.kind === "error");
+    const marker = document.createElement("div");
+    marker.className = "cm-validation-marker";
+    marker.dataset.severity = hasError ? "error" : "warning";
+    marker.innerHTML = new LucideIcon(hasError ? "circle-x" : "triangle-alert").chrome();
+
+    const tooltip = document.createElement("div");
+    tooltip.className = "cm-validation-tooltip";
+    for (const finding of findings) {
+      const message = document.createElement("div");
+      message.className = "cm-validation-tooltip__message";
+      message.textContent = finding.message;
+      tooltip.appendChild(message);
+    }
+    marker.appendChild(tooltip);
+    return marker;
+  }
+
+  /** A sided finding at its end's role chips, else near the endpoint; a whole one mid-line. */
+  static #anchorPoint(relationship: CmRelationship, waypoints: Point[], side: MarkerSide): Point {
+    const start = waypoints[0];
+    const end = waypoints[waypoints.length - 1];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+
+    if (side === "middle") {
+      return {
+        x: (start.x + end.x) / 2 + -uy * LINE_OFFSET,
+        y: (start.y + end.y) / 2 + ux * LINE_OFFSET,
+      };
+    }
+
+    const customerSupplier = relationship.pattern === "customer-supplier";
+    const layout =
+      side === "upstream"
+        ? EndRoleChips.at(
+            start,
+            end,
+            customerSupplier ? "S" : "U",
+            relationship.upstreamRoles ?? [],
+          )
+        : EndRoleChips.at(
+            end,
+            start,
+            customerSupplier ? "C" : "D",
+            relationship.downstreamRoles ?? [],
+          );
+    if (layout) {
+      // The triangle is bottom-heavy: overlapping the corner, it reads as sitting at it.
+      const corner = { x: layout.box.x + layout.box.width, y: layout.box.y + layout.box.height };
+      return { x: corner.x + 1, y: corner.y + 1 };
+    }
+
+    const along = Math.min(END_DISTANCE, length * 0.35);
+    const baseX = side === "upstream" ? start.x + ux * along : end.x - ux * along;
+    const baseY = side === "upstream" ? start.y + uy * along : end.y - uy * along;
+    return { x: baseX + -uy * LINE_OFFSET, y: baseY + ux * LINE_OFFSET };
   }
 }

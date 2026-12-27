@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { legendPreview, legendRows } from "../src/legend/legendContent.js";
-import { ROLE_LIGHT } from "../src/draw/styles.js";
+import { legendPreview, legendRows } from "../src/legend/index.js";
+import { ROLE_LIGHT } from "../src/draw/index.js";
 import {
   boundary,
   c4Colours,

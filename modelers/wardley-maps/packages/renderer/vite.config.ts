@@ -14,10 +14,12 @@ const EXTERNAL = [
   "object-refs",
   "inherits-browser",
   "path-intersection",
-  "clsx",
   "@miragon/wardley-schema-model",
   "@miragon/wardley-dsl",
+  /^@miragon\/wardley-dsl\//,
   "@miragon/modeler-api",
+  "@miragon/modeler-diagram-js",
+  /^@miragon\/modeler-diagram-js\//,
 ];
 
 export default defineConfig({
@@ -27,10 +29,12 @@ export default defineConfig({
     cssCodeSplit: false,
     lib: {
       // `./themes` is DOM-free, for hosts that read the list outside the browser (a VS Code
-      // extension host).
+      // extension host); so is `./shortcuts`, the map's shortcut table, which a Node test loads
+      // without diagram-js or the stylesheet.
       entry: {
         index: resolve(__dirname, "src/index.ts"),
         "appearance/index": resolve(__dirname, "src/appearance/index.ts"),
+        "map-menu/shortcuts": resolve(__dirname, "src/map-menu/shortcuts.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,

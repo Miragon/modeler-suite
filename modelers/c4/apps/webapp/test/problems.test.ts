@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseWorkspace } from "@miragon/c4-dsl";
 import type { Diagnostic } from "@miragon/c4-schema-model";
-import { openedWithProblemsText, problemItems } from "../src/problems.js";
+import { WorkspaceProblems } from "../src/problems.js";
 
 function diagnostic(
   fields: Partial<Diagnostic> & Pick<Diagnostic, "severity" | "line">,
@@ -28,9 +28,9 @@ const TEXT = [
   "}",
 ].join("\n");
 
-describe("problemItems", () => {
+describe("WorkspaceProblems: findings", () => {
   it("lists errors first, then warnings, each in the order of the text, and leaves infos out", () => {
-    const items = problemItems(
+    const findings = new WorkspaceProblems(
       [
         diagnostic({ severity: "warning", line: 4, message: "W4" }),
         diagnostic({ severity: "info", line: 1, message: "I1" }),
@@ -38,9 +38,8 @@ describe("problemItems", () => {
         diagnostic({ severity: "error", line: 2, message: "E2" }),
       ],
       TEXT,
-      () => true,
-    );
-    expect(items.map((item) => [item.severity, item.message])).toEqual([
+    ).findings();
+    expect(findings.map((finding) => [finding.severity, finding.message])).toEqual([
       ["error", "E2"],
       ["error", "E4"],
       ["warning", "W4"],
@@ -48,51 +47,45 @@ describe("problemItems", () => {
   });
 
   it("places a row by its line and statement, cut to the row's width", () => {
-    const [third, fourth] = problemItems(
+    const [third, fourth] = new WorkspaceProblems(
       [diagnostic({ severity: "warning", line: 4 }), diagnostic({ severity: "warning", line: 3 })],
       TEXT,
-      () => true,
-    );
-    expect(third?.location).toBe(
-      'Line 3 · a = softwareSystem "A" "A system whose description runs on…',
-    );
-    expect(fourth?.location).toBe("Line 4 · b -> a");
-    expect(problemItems([diagnostic({ severity: "error", line: 9 })], TEXT, () => true)[0]).toEqual(
-      expect.objectContaining({ location: "Line 9" }),
-    );
+    ).findings();
+    expect(third).toMatchObject({
+      line: 3,
+      text: 'a = softwareSystem "A" "A system whose description runs on…',
+    });
+    expect(fourth).toMatchObject({ line: 4, text: "b -> a" });
+    expect(
+      new WorkspaceProblems([diagnostic({ severity: "error", line: 9 })], TEXT).findings()[0],
+    ).toMatchObject({
+      line: 9,
+      text: undefined,
+    });
   });
 
-  it("keeps an element only where a view can reveal it, so a click on the row shows it", () => {
-    const items = problemItems(
-      [
-        diagnostic({ severity: "warning", line: 3, elementId: "a" }),
-        diagnostic({ severity: "warning", line: 4, elementId: "hidden" }),
-      ],
+  it("names the element a click on the row reveals", () => {
+    const [finding] = new WorkspaceProblems(
+      [diagnostic({ severity: "warning", line: 3, elementId: "a" })],
       TEXT,
-      (id) => id === "a",
-    );
-    expect(items[0]?.elementId).toBe("a");
-    expect(items[1]).not.toHaveProperty("elementId");
+    ).findings();
+    expect(finding?.elementId).toBe("a");
   });
 
   it("reads the parser's own findings: an unresolved reference is a compatibility error", () => {
     const parse = parseWorkspace(`${TEXT}\n`);
-    const items = problemItems(parse.diagnostics, parse.text, () => false);
-    expect(items.length).toBeGreaterThan(0);
-    expect(items[0]).toEqual(
-      expect.objectContaining({ severity: "error", location: "Line 4 · b -> a" }),
-    );
+    const findings = new WorkspaceProblems(parse.diagnostics, parse.text).findings();
+    expect(findings.length).toBeGreaterThan(0);
+    expect(findings[0]).toMatchObject({ severity: "error", line: 4, text: "b -> a" });
   });
 });
 
 describe("openedWithProblemsText", () => {
   it("counts errors and warnings and names the pill (guide §9)", () => {
-    const error = { severity: "error" as const, message: "E" };
-    const warning = { severity: "warning" as const, message: "W" };
-    expect(openedWithProblemsText([warning], "1 problem")).toBe(
+    expect(WorkspaceProblems.openedWithProblemsText({ errors: 0, warnings: 1 }, "1 problem")).toBe(
       "Opened with 1 warning. Details under “1 problem” bottom left.",
     );
-    expect(openedWithProblemsText([error, error, warning], "3 problems")).toBe(
+    expect(WorkspaceProblems.openedWithProblemsText({ errors: 2, warnings: 1 }, "3 problems")).toBe(
       "Opened with 2 errors and 1 warning. Details under “3 problems” bottom left.",
     );
   });

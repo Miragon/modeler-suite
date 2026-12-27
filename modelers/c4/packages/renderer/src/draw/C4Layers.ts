@@ -1,11 +1,11 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import type { Scene, SceneGroup } from "../scene/types.js";
-import { groupTextLayout, titleTextLayout } from "../text/elementTextLayout.js";
+import type { Scene, SceneGroup } from "../model/index.js";
+import { TextLayout } from "./elementTextLayout.js";
 import type SceneLookup from "./SceneLookup.js";
-import { rectanglePath } from "./shapes.js";
-import { applyRole } from "./styles.js";
-import { append, appendBand, clearChildren, svgElement } from "./svg.js";
+import { ShapeGeometry } from "./shapes.js";
+import { Paints } from "./styles.js";
+import { Svg } from "./svg.js";
 
 /** Below the root plane: groups are frames behind everything (SPEC 1.5 step 6, 6.5). */
 export const FRAMES_LAYER = "c4-frames";
@@ -17,19 +17,6 @@ export const TITLE_LAYER_INDEX = 1;
 const GROUP_STROKE = 1.5;
 const GROUP_DASH = "2 4";
 const GROUP_RADIUS = 8;
-
-/** A view with no element and no boundary (a blank landscape) shows no title (SPEC 6.5). */
-export function drawsTitle(scene: Scene): boolean {
-  return scene.elements.length > 0 || scene.boundaries.length > 0;
-}
-
-function framesSignature(scene: Scene): string {
-  return JSON.stringify(scene.groups.map(({ key, name, box, depth }) => [key, name, box, depth]));
-}
-
-function titleSignature(scene: Scene): string {
-  return drawsTitle(scene) ? JSON.stringify(scene.title) : "";
-}
 
 /**
  * The two layers of the canvas `<svg>` that hold no diagram-js element (SPEC 1.5 step 6): group
@@ -64,13 +51,13 @@ export default class C4Layers {
   sync(scene: Scene): boolean {
     this.lastScene = scene;
     let drew = false;
-    const frames = framesSignature(scene);
+    const frames = C4Layers.framesSignature(scene);
     if (frames !== this.frames) {
       this.drawFrames(scene.groups);
       this.frames = frames;
       drew = true;
     }
-    const title = titleSignature(scene);
+    const title = C4Layers.titleSignature(scene);
     if (title !== this.title) {
       this.drawTitle(scene);
       this.title = title;
@@ -87,8 +74,8 @@ export default class C4Layers {
   }
 
   clear(): void {
-    clearChildren(this.layer(FRAMES_LAYER, FRAMES_LAYER_INDEX));
-    clearChildren(this.layer(TITLE_LAYER, TITLE_LAYER_INDEX));
+    new Svg(this.layer(FRAMES_LAYER, FRAMES_LAYER_INDEX)).clearChildren();
+    new Svg(this.layer(TITLE_LAYER, TITLE_LAYER_INDEX)).clearChildren();
     this.frames = undefined;
     this.title = undefined;
     this.lastScene = undefined;
@@ -103,39 +90,56 @@ export default class C4Layers {
 
   private drawFrames(groups: readonly SceneGroup[]): void {
     const layer = this.layer(FRAMES_LAYER, FRAMES_LAYER_INDEX);
-    clearChildren(layer);
+    new Svg(layer).clearChildren();
     const outerFirst = [...groups].sort((a, b) => a.depth - b.depth);
     for (const group of outerFirst) {
-      const node = append(layer, svgElement("g", { class: "c4-group", "data-group": group.key }));
+      const node = new Svg(layer).append(
+        Svg.element("g", { class: "c4-group", "data-group": group.key }),
+      );
       const inset = GROUP_STROKE / 2;
-      const frame = svgElement("path", {
+      const frame = Svg.element("path", {
         class: "c4-frame",
-        d: rectanglePath(
-          group.box.x + inset,
-          group.box.y + inset,
-          group.box.width - GROUP_STROKE,
-          group.box.height - GROUP_STROKE,
+        d: ShapeGeometry.rectanglePath(
+          {
+            x: group.box.x + inset,
+            y: group.box.y + inset,
+            width: group.box.width - GROUP_STROKE,
+            height: group.box.height - GROUP_STROKE,
+          },
           GROUP_RADIUS,
         ),
         fill: "none",
         "stroke-width": GROUP_STROKE,
         "stroke-dasharray": GROUP_DASH,
       });
-      applyRole(frame, "cd-c-stroke-kontur");
-      append(node, frame);
-      for (const band of groupTextLayout(group).bands) {
-        appendBand(node, band, { x: 0, y: 0 }, "c4-band c4-band-name");
+      new Paints(frame).applyRole("cd-c-stroke-kontur");
+      new Svg(node).append(frame);
+      for (const band of TextLayout.ofGroup(group).bands) {
+        new Svg(node).appendBand(band, { x: 0, y: 0 }, "c4-band c4-band-name");
       }
     }
   }
 
   private drawTitle(scene: Scene): void {
     const layer = this.layer(TITLE_LAYER, TITLE_LAYER_INDEX);
-    clearChildren(layer);
-    if (!drawsTitle(scene)) return;
-    const node = append(layer, svgElement("g", { class: "c4-title" }));
-    for (const band of titleTextLayout(scene.title).bands) {
-      appendBand(node, band, { x: 0, y: 0 }, `c4-band c4-band-${band.band}`);
+    new Svg(layer).clearChildren();
+    if (!C4Layers.drawsTitle(scene)) return;
+    const node = new Svg(layer).append(Svg.element("g", { class: "c4-title" }));
+    for (const band of TextLayout.ofTitle(scene.title).bands) {
+      new Svg(node).appendBand(band, { x: 0, y: 0 }, `c4-band c4-band-${band.band}`);
     }
+  }
+
+  /** A view with no element and no boundary (a blank landscape) shows no title (SPEC 6.5). */
+  private static drawsTitle(scene: Scene): boolean {
+    return scene.elements.length > 0 || scene.boundaries.length > 0;
+  }
+
+  private static framesSignature(scene: Scene): string {
+    return JSON.stringify(scene.groups.map(({ key, name, box, depth }) => [key, name, box, depth]));
+  }
+
+  private static titleSignature(scene: Scene): string {
+    return C4Layers.drawsTitle(scene) ? JSON.stringify(scene.title) : "";
   }
 }

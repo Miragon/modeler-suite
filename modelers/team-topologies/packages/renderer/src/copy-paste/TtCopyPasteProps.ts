@@ -1,14 +1,10 @@
 /**
- * Carries the Team Topologies props across a copy-paste. diagram-js stores each
- * copied element as a plain descriptor whose built-in listener only records
- * geometry (`id/x/y/width/height/…`). Our domain data lives as flat attributes
- * on the shape (not a moddle businessObject), so without this the pasted copy
- * would lose its type, label, description, colours and the fields of other tools. This listener copies
- * those fields onto the descriptor; they then flow through to the new shape.
+ * diagram-js copies only an element's geometry; the domain data are flat attributes of the shape,
+ * so this listener copies them onto the descriptor.
  */
 
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { isTtAssociation, isTtElement } from "../model/di-types.js";
+import { isTtAssociation, isTtElement } from "../model/index.js";
 
 /** Flat props that define a Team Topologies shape, beyond geometry. */
 const TT_PROPS = [

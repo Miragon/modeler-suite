@@ -1,6 +1,6 @@
 import RuleProvider from "diagram-js/lib/features/rules/RuleProvider";
 import type { Element } from "diagram-js/lib/model/Types";
-import { isStickyShape } from "../model/di-types.js";
+import { isStickyShape } from "../model/index.js";
 
 /**
  * A sticky goes wherever it is dropped, on a block or on another sticky: the drop decides its

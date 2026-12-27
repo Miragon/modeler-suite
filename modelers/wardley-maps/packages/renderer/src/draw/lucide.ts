@@ -5,6 +5,8 @@
  * @license MIT, Copyright (c) 2013-present Cole Bemis
  * Full notices: README.md of @miragon/wardley-renderer */
 
+import { LucideSvg } from "@miragon/modeler-diagram-js";
+
 /**
  * The Lucide icons of the context pad and of explore mode's toolbar, pad and chips (guide §5.14),
  * inlined so the renderer has no icon runtime dependency. Copied unchanged from lucide-static
@@ -53,9 +55,9 @@ export const LUCIDE = {
 export type LucideIconName = keyof typeof LUCIDE;
 
 /**
- * A chrome icon (guide §5.14, §11): 16px with stroke 2.5 on the 24 grid, so the stroke matches the
- * shell's chrome icons; `currentColor`, so the surrounding role decides the colour.
+ * The chrome icons (guide §5.14, §11) as SVG markup: 16px with stroke 2.5 on the 24 grid, so the
+ * stroke matches the shell's chrome icons; `currentColor`, so the surrounding role decides the colour.
  */
-export function chromeIcon(name: LucideIconName): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${LUCIDE[name]}</svg>`;
-}
+export const CHROME_ICONS = Object.fromEntries(
+  Object.entries(LUCIDE).map(([name, inner]) => [name, LucideSvg.CHROME.of(inner)]),
+) as Readonly<Record<LucideIconName, string>>;

@@ -1,12 +1,14 @@
 {
   "name": "@miragon/team-topologies-webapp",
-  "version": "0.24.1",
+  "version": "0.26.1",
   "private": true,
   "type": "module",
   "description": "Team Topologies Modeler web application (Vite demo editor).",
   "scripts": {
     "dev": "portless",
+    "predev:app": "npm run build -w @miragon/team-topologies-schema-model",
     "dev:app": "vite --host 127.0.0.1 --port ${PORT:-5181}",
+    "prebuild": "npm run build -w @miragon/team-topologies-schema-model",
     "build": "vite build",
     "preview": "vite preview",
     "check:build": "node scripts/check-build.mjs",
@@ -15,10 +17,10 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/modeler-shell": "0.17.0",
-    "@miragon/team-topologies-renderer": "0.24.1",
-    "@miragon/team-topologies-schema-model": "0.24.1",
-    "@miragon/team-topologies-ui": "0.24.1",
+    "@miragon/modeler-shell": "0.19.0",
+    "@miragon/team-topologies-renderer": "0.26.1",
+    "@miragon/team-topologies-schema-model": "0.26.1",
+    "@miragon/team-topologies-ui": "0.26.1",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
     "lz-string": "1.5.0",
@@ -29,6 +31,6 @@
   },
   "devDependencies": {
     "portless": "0.19.0",
-    "vite": "8.4.1"
+    "vite": "8.4.3"
   }
 }

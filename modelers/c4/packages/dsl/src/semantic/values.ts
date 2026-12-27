@@ -1,5 +1,4 @@
-import { javaTrim } from "../syntax/characters.js";
-import { escapedText, unescapeToken } from "../syntax/index.js";
+import { Characters, Tokenizer } from "../syntax/index.js";
 import type { Token } from "../types.js";
 
 /** `STRING_SUBSTITUTION_PATTERN` `\$\{[a-zA-Z0-9-_.]+?}`. */
@@ -26,7 +25,7 @@ export class Constants {
 
   tokenValue(token: Token): TokenValue {
     if (!token.substitutes) return { value: token.value, unknown: [] };
-    const original = escapedText(token);
+    const original = Tokenizer.escapedText(token);
     let substituted = original;
     const unknown: string[] = [];
     for (const match of original.matchAll(SUBSTITUTION)) {
@@ -35,7 +34,7 @@ export class Constants {
       if (known === undefined) unknown.push(before);
       else substituted = substituted.split(before).join(known.value);
     }
-    return { value: unescapeToken(substituted), unknown };
+    return { value: new Characters(substituted).unescapeToken(), unknown };
   }
 
   /** Undefined when the name is valid and not a constant yet, else why Structurizr refuses it. */
@@ -48,16 +47,26 @@ export class Constants {
   }
 }
 
-/** Java's `String.split(",")`: trailing empty parts dropped, an empty text one empty part. */
-export function javaSplit(text: string, separator = ","): string[] {
-  if (text.length === 0) return [""];
-  const parts = text.split(separator);
-  while (parts.length > 1 && parts[parts.length - 1] === "") parts.pop();
-  if (parts.length === 1 && parts[0] === "" && text.length > 0) return [];
-  return parts;
-}
+/** The comma-separated tags of one token. */
+export class TagList {
+  readonly #text: string;
 
-/** The comma-separated tags of one token, each trimmed as Java does (`ModelItem.addTags`). */
-export function tagsOf(text: string): string[] {
-  return javaSplit(text).map(javaTrim);
+  constructor(text: string) {
+    this.#text = text;
+  }
+
+  /** Each tag trimmed as Java does (`ModelItem.addTags`). */
+  tags(): string[] {
+    return this.#javaSplit().map((part) => new Characters(part).javaTrim());
+  }
+
+  /** Java's `String.split(",")`: trailing empty parts dropped, an empty text one empty part. */
+  #javaSplit(separator = ","): string[] {
+    const text = this.#text;
+    if (text.length === 0) return [""];
+    const parts = text.split(separator);
+    while (parts.length > 1 && parts[parts.length - 1] === "") parts.pop();
+    if (parts.length === 1 && parts[0] === "" && text.length > 0) return [];
+    return parts;
+  }
 }

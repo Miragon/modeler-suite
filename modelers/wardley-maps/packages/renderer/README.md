@@ -56,7 +56,6 @@ marks every entry but the lasso `aria-disabled="true"`; explore mode's toolbar i
 | `undo()` / `redo()` / `canUndo()` / `canRedo()`                            | `Modeler` only: the canvas command stack.                                                                                                           |
 | `commitPendingEdits()`                                                     | `Modeler` only: saves an open inline editor, e.g. before a save shortcut.                                                                           |
 | `on(event, callback)` / `off(event, callback)`                             | diagram-js events, see below.                                                                                                                       |
-| `blobToBase64(blob)`                                                       | Encodes a Blob, such as the PNG of the shell's `svgToPng` (see below), as Base64 without the data-URL prefix.                                       |
 | `setAsideEditorState(modeler)` / `restoreEditorState(…)`                   | Keeps the selection and an open inline editor across a re-import of an externally changed map.                                                      |
 
 `setEvolutionLabels` turns an empty stage into its default label and `->` into `→`, so the labels

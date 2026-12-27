@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import type { Appearance, ShellHost, Theme } from "../src/index.js";
 import { vsCodeStubSearch, type ShellConformanceHarness, type ShowHooks } from "../src/testing.js";
-import { colorThemeKindOf } from "../src/testing-vscode-stub.js";
+import { VsCodeThemeKind } from "../src/testing-vscode-stub.js";
 import { openWebviewBundle } from "../src/testing-webview-bundle.js";
 import { DEMO_WEBVIEW_DIST, demoStubScript } from "./demo-webview.js";
 import { demoLabelEditor } from "./label-editor-hooks.js";
@@ -86,7 +86,7 @@ export function demoHarness(
   };
   for (const slot of without) delete show[slot];
   const query = (requested: Appearance): URLSearchParams => {
-    const search = new URLSearchParams(vsCodeStubSearch(requested));
+    const search = new URLSearchParams(vsCodeStubSearch({ requested }));
     search.set("host", host);
     search.set("themes", themes.join(","));
     for (const slot of ["legend", "inspector"] as const) {
@@ -115,7 +115,7 @@ export function demoHarness(
       if (!switchAtRuntime) return;
       await page.evaluate(
         (kind) => window.__demo?.vscode?.setColorThemeKind(kind),
-        colorThemeKindOf(requested),
+        VsCodeThemeKind.requesting(requested).kind,
       );
       await page.waitForFunction(
         () =>

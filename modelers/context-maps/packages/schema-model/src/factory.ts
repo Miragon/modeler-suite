@@ -4,18 +4,16 @@
  */
 
 import { nanoid } from "nanoid";
-import { SUBDOMAIN_TYPE_SPECS } from "./notation";
+import { SUBDOMAIN_TYPE_SPECS } from "./notation-spec.js";
 import type {
   BoundedContext,
-  DownstreamRole,
   Position,
   Relationship,
   RelationshipPattern,
   SubdomainType,
-  UpstreamRole,
   CmDocument,
-} from "./types";
-import { DOCUMENT_VERSION, isSymmetricPattern } from "./types";
+} from "./types.js";
+import { DOCUMENT_VERSION, isSymmetricPattern } from "./types.js";
 
 export function newId(prefix: string): string {
   return `${prefix}_${nanoid(8)}`;
@@ -48,23 +46,26 @@ export function createRelationship(
   pattern: RelationshipPattern,
   overrides: Partial<Omit<Relationship, "id" | "from" | "to" | "pattern">> = {},
 ): Relationship {
-  const rel: Relationship = {
+  // Roles only make sense on asymmetric patterns.
+  const roles = isSymmetricPattern(pattern)
+    ? {}
+    : {
+        ...(overrides.upstreamRoles?.length ? { upstreamRoles: [...overrides.upstreamRoles] } : {}),
+        ...(overrides.downstreamRoles?.length
+          ? { downstreamRoles: [...overrides.downstreamRoles] }
+          : {}),
+      };
+  return {
     id: newId("rel"),
     from,
     to,
     pattern,
+    ...roles,
+    ...(overrides.label ? { label: overrides.label } : {}),
+    ...(overrides.implementationTechnology
+      ? { implementationTechnology: overrides.implementationTechnology }
+      : {}),
   };
-  // Roles only make sense on asymmetric patterns.
-  if (!isSymmetricPattern(pattern)) {
-    if (overrides.upstreamRoles?.length)
-      rel.upstreamRoles = [...overrides.upstreamRoles] as UpstreamRole[];
-    if (overrides.downstreamRoles?.length)
-      rel.downstreamRoles = [...overrides.downstreamRoles] as DownstreamRole[];
-  }
-  if (overrides.label) rel.label = overrides.label;
-  if (overrides.implementationTechnology)
-    rel.implementationTechnology = overrides.implementationTechnology;
-  return rel;
 }
 
 /** An empty document with sensible defaults. */

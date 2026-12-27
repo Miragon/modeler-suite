@@ -1,4 +1,5 @@
-import { CLOSE_ICON, element, uniqueId } from "./dom.js";
+import { ChromeElement, randomIdSuffix } from "@miragon/modeler-diagram-js";
+import { CLOSE_ICON } from "./dom.js";
 
 /** What a dialog needs of the chrome around the map; a `@miragon/modeler-shell` handle fits. */
 export interface DialogChrome {
@@ -35,28 +36,10 @@ export function dialogButton(
   label: string,
   variant: "primary" | "secondary" | "ghost",
 ): HTMLButtonElement {
-  const created = element("button", "wardley-button", label);
+  const created = ChromeElement.of("button", "wardley-button", label);
   created.type = "button";
   created.dataset["variant"] = variant;
   return created;
-}
-
-function header(
-  chrome: DialogChrome,
-  title: string,
-  titleId: string,
-  onClose: () => void,
-): HTMLElement {
-  const head = element("header", "wardley-dialog-header");
-  const heading = element("h3", "wardley-dialog-title", title);
-  heading.id = titleId;
-  const close = element("button", "wardley-dialog-close");
-  close.type = "button";
-  close.setAttribute("aria-label", chrome.messages.close);
-  close.innerHTML = CLOSE_ICON;
-  close.addEventListener("click", onClose);
-  head.append(heading, close);
-  return head;
 }
 
 /**
@@ -66,15 +49,60 @@ function header(
  * calls it with the diagram's teardown, since the chrome removes only what it added itself.
  */
 export function createMapDialog(chrome: DialogChrome, parts: MapDialogParts): MapDialog {
-  let dialog: HTMLDialogElement | undefined;
+  const dialog = new ChromeDialog(chrome, parts);
+  // A plain handle, as before the dialog was a class: its functions work taken off the object.
+  return {
+    open: () => dialog.open(),
+    isOpen: () => dialog.isOpen(),
+    close: () => dialog.close(),
+    destroy: () => dialog.destroy(),
+  };
+}
 
-  function build(): HTMLDialogElement {
-    const titleId = uniqueId(`${parts.className}-title`);
-    const created = element("dialog", `wardley-dialog ${parts.className}`);
+class ChromeDialog implements MapDialog {
+  readonly #chrome: DialogChrome;
+  readonly #parts: MapDialogParts;
+  #dialog: HTMLDialogElement | undefined;
+
+  constructor(chrome: DialogChrome, parts: MapDialogParts) {
+    this.#chrome = chrome;
+    this.#parts = parts;
+  }
+
+  open(): void {
+    this.#dialog ??= this.#build();
+    if (this.#dialog.open) return;
+    this.#parts.beforeOpen?.();
+    this.#dialog.showModal();
+    this.#parts.afterOpen?.();
+  }
+
+  close(): void {
+    this.#dialog?.close();
+  }
+
+  isOpen(): boolean {
+    return this.#dialog?.open === true;
+  }
+
+  destroy(): void {
+    this.#dialog?.remove();
+    this.#dialog = undefined;
+  }
+
+  #build(): HTMLDialogElement {
+    const chrome = this.#chrome;
+    const parts = this.#parts;
+    // Ids stay unique when two maps share a page (two webviews never do, a web page may).
+    const titleId = `${parts.className}-title-${randomIdSuffix()}`;
+    const created = ChromeElement.of("dialog", `wardley-dialog ${parts.className}`);
     created.setAttribute("aria-labelledby", titleId);
     const close = () => created.close();
-    const panel = element("div", "wardley-dialog-panel");
-    panel.append(header(chrome, parts.title, titleId, close), ...parts.content(close));
+    const panel = ChromeElement.of("div", "wardley-dialog-panel");
+    panel.append(
+      ChromeDialog.#header(chrome, parts.title, titleId, close),
+      ...parts.content(close),
+    );
     created.append(panel);
     // A press that started on the panel (selecting text, then releasing outside) is no backdrop
     // click; the panel covers all of the dialog's own box, so the backdrop is the dialog itself.
@@ -94,21 +122,21 @@ export function createMapDialog(chrome: DialogChrome, parts: MapDialogParts): Ma
     return created;
   }
 
-  return {
-    open() {
-      dialog ??= build();
-      if (dialog.open) return;
-      parts.beforeOpen?.();
-      dialog.showModal();
-      parts.afterOpen?.();
-    },
-    close() {
-      dialog?.close();
-    },
-    isOpen: () => dialog?.open === true,
-    destroy() {
-      dialog?.remove();
-      dialog = undefined;
-    },
-  };
+  static #header(
+    chrome: DialogChrome,
+    title: string,
+    titleId: string,
+    onClose: () => void,
+  ): HTMLElement {
+    const head = ChromeElement.of("header", "wardley-dialog-header");
+    const heading = ChromeElement.of("h3", "wardley-dialog-title", title);
+    heading.id = titleId;
+    const close = ChromeElement.of("button", "wardley-dialog-close");
+    close.type = "button";
+    close.setAttribute("aria-label", chrome.messages.close);
+    close.innerHTML = CLOSE_ICON;
+    close.addEventListener("click", onClose);
+    head.append(heading, close);
+    return head;
+  }
 }

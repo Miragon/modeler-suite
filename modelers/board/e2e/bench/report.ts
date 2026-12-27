@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { RunNumbers } from "./measure.js";
 import { OUT } from "./settings.js";
 
-export type Temperature = "cold" | "warm";
+type Temperature = "cold" | "warm";
 
 export interface BoardResult {
   readonly place: string;
@@ -20,14 +20,14 @@ export interface BoardResult {
   readonly runs: Readonly<Record<Temperature, readonly RunNumbers[]>>;
 }
 
-export interface Spread {
+interface Spread {
   readonly median: number;
   readonly min: number;
   readonly max: number;
   readonly runs: number;
 }
 
-export function spread(values: readonly number[]): Spread | undefined {
+function spread(values: readonly number[]): Spread | undefined {
   if (values.length === 0) return undefined;
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -46,7 +46,7 @@ export function spread(values: readonly number[]): Spread | undefined {
 type Column = readonly [title: string, read: (run: RunNumbers) => number | undefined];
 
 /** The table's columns: the plan's three numbers first, then what stands beside them. */
-export const COLUMNS: readonly Column[] = [
+const COLUMNS: readonly Column[] = [
   ["T1 ms", (run) => run.answer?.t1Ms],
   ["T2 ms", (run) => run.load.t2Ms],
   ["heap MB", (run) => run.memory.heapMB],

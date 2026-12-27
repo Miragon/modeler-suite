@@ -2,10 +2,7 @@ import type { ModuleDeclaration } from "didi";
 import TtFlatModelBehavior from "./TtFlatModelBehavior.js";
 import TtAssociationBehavior from "./TtAssociationBehavior.js";
 
-/**
- * Editing behaviors that keep the Team Topologies model flat (no nesting) and
- * annotation connectors cropped and one per annotation.
- */
+/** The model stays flat, and an annotation's one connector cropped. */
 export const ttBehaviorsModule: ModuleDeclaration = {
   __init__: ["ttFlatModelBehavior", "ttAssociationBehavior"],
   ttFlatModelBehavior: ["type", TtFlatModelBehavior],

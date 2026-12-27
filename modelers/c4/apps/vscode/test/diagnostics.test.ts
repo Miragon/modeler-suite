@@ -1,19 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 import { parseCst, parseWorkspace } from "@miragon/c4-dsl";
-import {
-  C4Diagnostics,
-  DIAGNOSTIC_COLLECTION_NAME,
-  DIAGNOSTIC_SOURCE,
-  documentDiagnostics,
-  isStructurizrWorkspaceDocument,
-  isStructurizrWorkspaceText,
-} from "../src/diagnostics.js";
+import { c4Notation } from "@miragon/c4-dsl/notation";
+import { C4Diagnostics, DIAGNOSTIC_SOURCE } from "../src/diagnostics.js";
 import { DIAGRAM_VIEW_TYPE } from "../src/diagramEditorOptions.js";
 import { activate } from "../src/extension.js";
-import { FakeTextDocument, FakeUri, fakeVsCode } from "./fakeVsCode.js";
+import { FakeTextDocument, FakeUri, fakeVsCode } from "./__mocks__/vscode.js";
 
-vi.mock("vscode", async () => (await import("./fakeVsCode.js")).vscodeModule);
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
 
 const VALID = 'workspace {\n    model {\n        a = person "A"\n    }\n}\n';
 const DUPLICATE =
@@ -41,9 +35,9 @@ function document(path: string, text: string, scheme = "file"): vscode.TextDocum
 
 function collection() {
   const found = fakeVsCode.diagnosticCollections.find(
-    (candidate) => candidate.name === DIAGNOSTIC_COLLECTION_NAME,
+    (candidate) => candidate.name === DIAGNOSTIC_SOURCE,
   );
-  if (!found) throw new Error("No c4 diagnostic collection.");
+  if (!found) throw new Error("No C4 Modeler diagnostic collection.");
   return found;
 }
 
@@ -68,7 +62,7 @@ describe("which documents are Structurizr workspaces", () => {
     ["/*/\nworkspace {\n}\n"],
     ["/*\n/* nested\n*/\n*/\nworkspace {\n}\n"],
   ])("reads %j as one", (text) => {
-    expect(isStructurizrWorkspaceText(text)).toBe(true);
+    expect(C4Diagnostics.isStructurizrWorkspaceText(text)).toBe(true);
   });
 
   it.each([
@@ -81,7 +75,7 @@ describe("which documents are Structurizr workspaces", () => {
     [`/*\n/* nested\n*/\nworkspace {\n*/\n${ACPI}`],
     [`/*\n// end */\nworkspace {\n*/\n${ACPI}`],
   ])("leaves %j alone", (text) => {
-    expect(isStructurizrWorkspaceText(text)).toBe(false);
+    expect(C4Diagnostics.isStructurizrWorkspaceText(text)).toBe(false);
   });
 
   it.each([
@@ -91,33 +85,48 @@ describe("which documents are Structurizr workspaces", () => {
   ])("reads the comments of %j as the canvas's parser does", (text) => {
     const [first] = parseCst(text).nodes.filter((node) => node.kind === "statement");
     const keyword = first?.kind === "statement" ? first.tokens[0]?.value : undefined;
-    expect(isStructurizrWorkspaceText(text)).toBe(keyword === "workspace");
+    expect(C4Diagnostics.isStructurizrWorkspaceText(text)).toBe(keyword === "workspace");
   });
 
   it("needs a .c4 or .dsl file and leaves Git's copies alone", () => {
-    expect(isStructurizrWorkspaceDocument(document("/shop/workspace.c4", VALID))).toBe(true);
-    expect(isStructurizrWorkspaceDocument(document("/shop/SHOP.C4", VALID))).toBe(true);
-    expect(isStructurizrWorkspaceDocument(document("/shop/workspace.dsl", VALID))).toBe(true);
-    expect(isStructurizrWorkspaceDocument(document("/shop/SHOP.DSL", VALID))).toBe(true);
-    expect(isStructurizrWorkspaceDocument(document("/shop/model.c4", LIKEC4))).toBe(false);
-    expect(isStructurizrWorkspaceDocument(document("/shop/workspace.c4", VALID, "git"))).toBe(
+    expect(
+      C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/workspace.c4", VALID)),
+    ).toBe(true);
+    expect(C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/SHOP.C4", VALID))).toBe(
+      true,
+    );
+    expect(
+      C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/workspace.dsl", VALID)),
+    ).toBe(true);
+    expect(C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/SHOP.DSL", VALID))).toBe(
+      true,
+    );
+    expect(C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/model.c4", LIKEC4))).toBe(
       false,
     );
-    expect(isStructurizrWorkspaceDocument(document("/shop/workspace.txt", VALID))).toBe(false);
-    expect(isStructurizrWorkspaceDocument(document("/shop/workspace.dsl", VALID, "git"))).toBe(
-      false,
-    );
+    expect(
+      C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/workspace.c4", VALID, "git")),
+    ).toBe(false);
+    expect(
+      C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/workspace.txt", VALID)),
+    ).toBe(false);
+    expect(
+      C4Diagnostics.isStructurizrWorkspaceDocument(document("/shop/workspace.dsl", VALID, "git")),
+    ).toBe(false);
   });
 });
 
-describe("documentDiagnostics", () => {
+describe("the findings in the Problems view", () => {
   it.each([
     ["LF", DUPLICATE],
     ["CRLF", DUPLICATE.replace(/\n/g, "\r\n")],
   ])("puts a finding on its exact range with its code (%s)", (_name, text) => {
     const result = parseWorkspace(text);
     const [finding] = result.diagnostics;
-    const [diagnostic] = documentDiagnostics(result, document("/a.dsl", text));
+    const diagnostics = new C4Diagnostics();
+    const workspace = fakeDocument("/a.dsl", text);
+    diagnostics.refresh(asTextDocument(workspace));
+    const [diagnostic] = findings(workspace);
 
     expect(finding?.code).toBe("duplicate-identifier");
     expect(diagnostic).toMatchObject({
@@ -130,13 +139,41 @@ describe("documentDiagnostics", () => {
         end: { line: finding!.endLine - 1, character: finding!.endColumn - 1 },
       },
     });
+    expect(diagnostic?.range).toMatchObject({
+      start: workspace.positionAt(finding!.range.start),
+      end: workspace.positionAt(finding!.range.end),
+    });
+    diagnostics.dispose();
+  });
+
+  it("turns a fault of the parser into an error of its own, so the diagram still opens", () => {
+    const fault = vi.spyOn(c4Notation, "findings").mockImplementation(() => {
+      throw new Error("stack overflow");
+    });
+    const diagnostics = new C4Diagnostics();
+    const workspace = fakeDocument("/a.dsl", VALID);
+
+    expect(diagnostics.refresh(asTextDocument(workspace))).toEqual({ count: 1, errors: 1 });
+    expect(findings(workspace)).toMatchObject([
+      {
+        message: "Couldn't check this file (stack overflow). Report it with the file attached.",
+        severity: 0,
+        source: DIAGNOSTIC_SOURCE,
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+      },
+    ]);
+    fault.mockRestore();
+    diagnostics.dispose();
   });
 
   it("keeps the parser's severity: a file it does not read is a warning", () => {
-    const result = parseWorkspace(INCLUDE);
-    expect(documentDiagnostics(result, document("/a.dsl", INCLUDE))).toMatchObject([
+    const diagnostics = new C4Diagnostics();
+    const workspace = fakeDocument("/a.dsl", INCLUDE);
+    diagnostics.refresh(asTextDocument(workspace));
+    expect(findings(workspace)).toMatchObject([
       { severity: 1, code: "c4.include-not-read", range: { start: { line: 1, character: 4 } } },
     ]);
+    diagnostics.dispose();
   });
 
   it("is 'C4 Modeler' as the source the Problems view names", () => {
@@ -153,7 +190,7 @@ describe("C4Diagnostics, for every open Structurizr workspace", () => {
 
     const diagnostics = new C4Diagnostics();
 
-    expect(collection().name).toBe("c4");
+    expect(collection().name).toBe("C4 Modeler");
     expect(findings(workspace).map((finding) => finding.code)).toEqual(["c4.duplicate-identifier"]);
     expect(collection().get(acpi.uri)).toBeUndefined();
     diagnostics.dispose();
@@ -228,9 +265,9 @@ describe("C4Diagnostics, for every open Structurizr workspace", () => {
     const diagnostics = new C4Diagnostics();
     const acpi = fakeDocument("/firmware/dsdt.dsl", ACPI);
 
-    expect(diagnostics.refreshEditor(asTextDocument(acpi))).toEqual({ count: 1, errors: 1 });
     expect(diagnostics.refresh(asTextDocument(acpi))).toEqual({ count: 1, errors: 1 });
-    diagnostics.releaseEditor(asTextDocument(acpi));
+    expect(diagnostics.refresh(asTextDocument(acpi))).toEqual({ count: 1, errors: 1 });
+    diagnostics.clear(asTextDocument(acpi));
 
     expect(collection().get(acpi.uri)).toBeUndefined();
     diagnostics.dispose();
@@ -240,7 +277,7 @@ describe("C4Diagnostics, for every open Structurizr workspace", () => {
     const diagnostics = new C4Diagnostics();
     const workspace = fakeDocument("/shop/workspace.dsl", WITH_DYNAMIC_VIEW);
 
-    expect(diagnostics.refreshEditor(asTextDocument(workspace))).toEqual({ count: 0, errors: 0 });
+    expect(diagnostics.refresh(asTextDocument(workspace))).toEqual({ count: 0, errors: 0 });
     expect(findings(workspace).map((finding) => finding.code)).toEqual([
       "c4.view-type-not-editable",
     ]);
@@ -251,8 +288,8 @@ describe("C4Diagnostics, for every open Structurizr workspace", () => {
     const diagnostics = new C4Diagnostics();
     const workspace = fakeDocument("/shop/workspace.dsl", INCLUDE);
 
-    expect(diagnostics.refreshEditor(asTextDocument(workspace))).toEqual({ count: 1, errors: 0 });
-    diagnostics.releaseEditor(asTextDocument(workspace));
+    expect(diagnostics.refresh(asTextDocument(workspace))).toEqual({ count: 1, errors: 0 });
+    diagnostics.clear(asTextDocument(workspace));
 
     expect(findings(workspace)).toHaveLength(1);
     diagnostics.dispose();
@@ -261,10 +298,10 @@ describe("C4Diagnostics, for every open Structurizr workspace", () => {
   it("reads the views of the last text without a rejection, as the canvas of an invalid file shows it", () => {
     const diagnostics = new C4Diagnostics();
     const workspace = fakeDocument("/shop/workspace.dsl", VALID);
-    diagnostics.refreshEditor(asTextDocument(workspace));
+    diagnostics.refresh(asTextDocument(workspace));
 
     workspace.setText(DUPLICATE);
-    diagnostics.refreshEditor(asTextDocument(workspace));
+    diagnostics.refresh(asTextDocument(workspace));
 
     expect(diagnostics.readable(asTextDocument(workspace))?.text).toBe(VALID);
     expect(diagnostics.readable(document("/never/valid.dsl", DUPLICATE))).toBeUndefined();

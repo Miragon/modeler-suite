@@ -1,10 +1,10 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
-import { registerBoardEditor } from "./boardEditor.js";
+import { BoardEditor } from "./boardEditor.js";
 import { BOARD_VIEW_TYPE } from "./boardEditorOptions.js";
-import { registerBoardCommands } from "./commands.js";
+import { BoardCommands } from "./commands.js";
 import { BoardDiagnostics } from "./diagnostics.js";
-import { EMPTY_BOARD, EXAMPLE_BOARD } from "event-storming-ide-editor/examples";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
 
 const NEW_BOARD = {
   viewType: BOARD_VIEW_TYPE,
@@ -16,18 +16,18 @@ const NEW_BOARD = {
 
 export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = new BoardDiagnostics();
-  const editors = registerBoardEditor(context, diagnostics);
+  const editors = new BoardEditor(diagnostics).register(context);
   context.subscriptions.push(
     diagnostics,
     editors,
-    ...registerBoardCommands(editors),
+    ...new BoardCommands(editors).register(),
     registerNewDocumentCommand(vscode, "eventStorming.newBoard", {
       ...NEW_BOARD,
-      text: EMPTY_BOARD,
+      text: eventStormingNotation.newModelText("New board"),
     }),
     registerNewDocumentCommand(vscode, "eventStorming.newBoardFromExample", {
       ...NEW_BOARD,
-      text: EXAMPLE_BOARD,
+      text: eventStormingNotation.exampleText,
     }),
   );
 }

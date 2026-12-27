@@ -1,4 +1,5 @@
-import type { ModelPicture, OutlineSection } from "../core/index.js";
+import type { OutlineSection } from "@miragon/modeler-api";
+import type { ModelPicture } from "../core/index.js";
 
 type AdfNode = Readonly<Record<string, unknown>>;
 

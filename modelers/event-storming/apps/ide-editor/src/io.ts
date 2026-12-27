@@ -16,15 +16,24 @@ export interface BoardPng {
   readonly fontFallback: boolean;
 }
 
-/** "Export as PNG" (2×, on the paper) or, `transparent`, "Export as PNG (4×, transparent)". */
-export async function boardPng(svg: string, transparent = false): Promise<BoardPng> {
-  let fontFallback = false;
-  const png = await svgToPng(svg, {
-    ...(transparent ? { background: "transparent", scale: 4 } : { background: PNG_BACKGROUND }),
-    fonts: GEIST_FACES,
-    onFontFallback: () => {
-      fontFallback = true;
-    },
-  });
-  return { png, fontFallback };
+/** The board's picture as a PNG, as the editor's image exports write it. */
+export class BoardPicture {
+  readonly #svg: string;
+
+  constructor(svg: string) {
+    this.#svg = svg;
+  }
+
+  /** "Export as PNG" (2×, on the paper) or, `transparent`, "Export as PNG (4×, transparent)". */
+  async png(transparent = false): Promise<BoardPng> {
+    let fontFallback = false;
+    const png = await svgToPng(this.#svg, {
+      ...(transparent ? { background: "transparent", scale: 4 } : { background: PNG_BACKGROUND }),
+      fonts: GEIST_FACES,
+      onFontFallback: () => {
+        fontFallback = true;
+      },
+    });
+    return { png, fontFallback };
+  }
 }

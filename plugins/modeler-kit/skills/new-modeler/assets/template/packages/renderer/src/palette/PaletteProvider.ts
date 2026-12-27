@@ -9,11 +9,11 @@ import type BasePaletteProvider from 'diagram-js/lib/features/palette/PalettePro
 import type Selection from 'diagram-js/lib/features/selection/Selection';
 import type { Shape } from 'diagram-js/lib/model/Types';
 import type { DiagramPoint, FreeArea, FreeAreaInsets } from '@miragon/modeler-api';
+import { isKeyboardClick } from '@miragon/modeler-diagram-js';
 import type { Injector } from 'didi';
-import { ICONS, paletteEntryHtml } from '../draw/icons.js';
-import { isNodeShape, type NodeShape } from '../model/di-types.js';
-import type NodeFactory from '../model/NodeFactory.js';
-import type LabelEditing from '../label-editing/LabelEditing.js';
+import { ICONS } from '../draw/index.js';
+import { isNodeShape, type NodeFactory, type NodeShape } from '../model/index.js';
+import type { LabelEditing } from '../label-editing/index.js';
 
 export interface PaletteConfig {
   /**
@@ -59,6 +59,7 @@ export default class PaletteProvider {
     'config.palette',
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     palette: Palette,
     private readonly create: Create,
@@ -87,20 +88,20 @@ export default class PaletteProvider {
         group: 'tools',
         title: 'Lasso',
         shortcut: 'L',
-        html: paletteEntryHtml(ICONS.lassoTool),
+        html: PaletteProvider.#entryHtml(ICONS.lassoTool),
         action: { click: (event) => this.lassoTool.activateSelection(event as MouseEvent, false) },
       },
       'hand-tool': {
         group: 'tools',
         title: 'Hand',
         shortcut: 'H',
-        html: paletteEntryHtml(ICONS.handTool),
+        html: PaletteProvider.#entryHtml(ICONS.handTool),
         action: { click: (event) => this.handTool.activateHand(event as MouseEvent, false, false) },
       },
       'create.node': {
         group: 'elements',
         title: 'Node',
-        html: paletteEntryHtml(ICONS.createNode, true),
+        html: PaletteProvider.#entryHtml(ICONS.createNode, true),
         action: { click: createNode, dragstart: createNode },
       },
     };
@@ -160,9 +161,9 @@ export default class PaletteProvider {
         Math.abs(element.y + element.height / 2 - point.y) < 1,
     );
   }
-}
 
-/** The click the shell synthesises for Enter or Space on an entry: no pointer, detail 0. */
-function isKeyboardClick(event: Event): boolean {
-  return event.type === 'click' && (event as MouseEvent).detail === 0;
+  /** No native `title`: the chrome's tooltip names the entry from `title` and `shortcut`. */
+  static #entryHtml(iconSvg: string, draggable = false): string {
+    return `<div class="entry"${draggable ? ' draggable="true"' : ''}>${iconSvg}</div>`;
+  }
 }

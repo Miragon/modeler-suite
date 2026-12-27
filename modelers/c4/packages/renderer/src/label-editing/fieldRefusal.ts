@@ -1,6 +1,6 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { EditOutcome } from "@miragon/c4-dsl";
-import { EDIT_REFUSED_EVENT, type EditRefusedEvent } from "../services.js";
+import { EDIT_REFUSED_EVENT, type EditRefusedEvent } from "../model/index.js";
 
 /** Ahead of every app listener: the app turns the event into a toast. */
 const BEFORE_THE_APP = 100_000;

@@ -1,6 +1,6 @@
 import { PLOT_MAX, PLOT_MIN, drawnPlotLength } from "@miragon/wardley-schema-model";
-import { linkCore, type TextSpan } from "./lexer.js";
-import { withoutOuterLineBreaks } from "./names.js";
+import { DslLine, type TextSpan } from "./lexer.js";
+import { DslText } from "./names.js";
 
 /*
  * What the parser reports: the code of each kind of finding, the diagnostic that carries it, and
@@ -70,88 +70,105 @@ export interface Finding {
   readonly message: string;
 }
 
-export function unknownStatement(line: string): Finding {
-  const core = linkCore(line);
-  if (/->|\+('[^']*')?(<>|>|<)/.test(core)) {
-    return { code: "link-name-missing", message: "Link needs a name on both sides" };
+/** A finding the parser puts together from parts. */
+export class ParseFinding implements Finding {
+  readonly code: ParseDiagnosticCode;
+  readonly message: string;
+
+  constructor(code: ParseDiagnosticCode, message: string) {
+    this.code = code;
+    this.message = message;
   }
-  const flowValue = /\+'[^']*'/.exec(core);
-  if (flowValue) {
-    const message = `Flow ${flowValue[0]} has no direction: add ">", "<" or "<>"`;
-    return { code: "flow-direction-missing", message };
-  }
-  return { code: "statement-unknown", message: `Unknown statement "${line.split(/\s/)[0]}"` };
-}
 
-export function duplicateName(sourceName: string, name: string): Finding {
-  return {
-    code: "name-duplicate",
-    message: `Duplicate name "${sourceName}": renamed to "${name}"; links bind to the first "${sourceName}"`,
-  };
-}
-
-/**
- * Why the parser changed a name, or nothing when it only dropped the line breaks around it: those
- * go without a diagnostic, like the spaces around a name.
- */
-export function renameDiagnostic(sourceName: string, name: string): Finding | undefined {
-  const trimmed = withoutOuterLineBreaks(sourceName);
-  if (!trimmed) {
-    const message = `Name "${sourceName}" has only line breaks: renamed to "${name}"`;
-    return { code: "name-empty", message };
-  }
-  if (name === trimmed) return undefined;
-  return {
-    code: "name-reserved-text-escaped",
-    message: `Name "${sourceName}" renamed to "${name}", because a name cannot hold link operators ("->", "+>", "+<", "+'"), comment markers or a leading "{"`,
-  };
-}
-
-export function unreadableNumberMessage(text: string): string {
-  return `Unreadable number in "${text}": ignored`;
-}
-
-export function yAxisLabelsMessage(read: readonly string[]): string {
-  return `y-axis takes "Label" or "Label->Bottom->Top": read as "${read.join("->")}"`;
-}
-
-/** The spans as they stand in the text, neighbours separated only by spaces joined into one. */
-export function quotedSpans(text: string, spans: readonly TextSpan[]): string {
-  const pieces: string[] = [];
-  let start = spans[0]!.at;
-  let end = start + spans[0]!.text.length;
-  for (let i = 1; i < spans.length; i++) {
-    const span = spans[i]!;
-    if (text.slice(end, span.at).trim() !== "") {
-      pieces.push(text.slice(start, end));
-      start = span.at;
+  static unknownStatement(line: string): ParseFinding {
+    const core = new DslLine(line).linkCore();
+    if (/->|\+('[^']*')?(<>|>|<)/.test(core)) {
+      return new ParseFinding("link-name-missing", "Link needs a name on both sides");
     }
-    end = span.at + span.text.length;
+    const flowValue = /\+'[^']*'/.exec(core);
+    if (flowValue) {
+      const message = `Flow ${flowValue[0]} has no direction: add ">", "<" or "<>"`;
+      return new ParseFinding("flow-direction-missing", message);
+    }
+    return new ParseFinding("statement-unknown", `Unknown statement "${line.split(/\s/)[0]}"`);
   }
-  pieces.push(text.slice(start, end));
-  return pieces.map((piece) => `"${piece}"`).join(", ");
-}
 
-export function misplacedEvolveSuffixHint(misplaced: { name: string; suffix: string }): string {
-  const { name, suffix } = misplaced;
-  return suffix.startsWith("(")
-    ? `; for component "${name}", write "${suffix}" after the target`
-    : `; for component "${name}", write "${suffix}" on its component line`;
-}
+  static duplicateName(sourceName: string, name: string): ParseFinding {
+    return new ParseFinding(
+      "name-duplicate",
+      `Duplicate name "${sourceName}": renamed to "${name}"; links bind to the first "${sourceName}"`,
+    );
+  }
 
-export function sizeOutsideLimits(width: number, height: number): string | null {
-  const below = width < PLOT_MIN.width || height < PLOT_MIN.height;
-  const above = width > PLOT_MAX.width || height > PLOT_MAX.height;
-  if (!below && !above) return null;
-  const drawnWidth = drawnPlotLength(width, "width");
-  const drawnHeight = drawnPlotLength(height, "height");
-  const minimum = `${PLOT_MIN.width}×${PLOT_MIN.height}`;
-  const maximum = `${PLOT_MAX.width}×${PLOT_MAX.height}`;
-  const limit =
-    below && above
-      ? `outside ${minimum} to ${maximum}`
-      : below
-        ? `below the minimum ${minimum}`
-        : `above the maximum ${maximum}`;
-  return `Map size ${width}×${height} is ${limit}: drawn at ${drawnWidth}×${drawnHeight}`;
+  /**
+   * Why the parser changed a name, or nothing when it only dropped the line breaks around it: those
+   * go without a diagnostic, like the spaces around a name.
+   */
+  static renameDiagnostic(sourceName: string, name: string): ParseFinding | undefined {
+    const trimmed = new DslText(sourceName).withoutOuterLineBreaks();
+    if (!trimmed) {
+      const message = `Name "${sourceName}" has only line breaks: renamed to "${name}"`;
+      return new ParseFinding("name-empty", message);
+    }
+    if (name === trimmed) return undefined;
+    return new ParseFinding(
+      "name-reserved-text-escaped",
+      `Name "${sourceName}" renamed to "${name}", because a name cannot hold link operators ("->", "+>", "+<", "+'"), comment markers or a leading "{"`,
+    );
+  }
+
+  static unreadableNumber(text: string): ParseFinding {
+    return new ParseFinding("number-unreadable", `Unreadable number in "${text}": ignored`);
+  }
+
+  static yAxisLabelsUnreadable(read: readonly string[]): ParseFinding {
+    return new ParseFinding(
+      "y-axis-labels-unreadable",
+      `y-axis takes "Label" or "Label->Bottom->Top": read as "${read.join("->")}"`,
+    );
+  }
+
+  /** The spans as they stand in the text, neighbours separated only by spaces joined into one. */
+  static quotedSpans(text: string, spans: readonly TextSpan[]): string {
+    const pieces: string[] = [];
+    let start = spans[0]!.at;
+    let end = start + spans[0]!.text.length;
+    for (let i = 1; i < spans.length; i++) {
+      const span = spans[i]!;
+      if (text.slice(end, span.at).trim() !== "") {
+        pieces.push(text.slice(start, end));
+        start = span.at;
+      }
+      end = span.at + span.text.length;
+    }
+    pieces.push(text.slice(start, end));
+    return pieces.map((piece) => `"${piece}"`).join(", ");
+  }
+
+  static misplacedEvolveSuffixHint(misplaced: { name: string; suffix: string }): string {
+    const { name, suffix } = misplaced;
+    return suffix.startsWith("(")
+      ? `; for component "${name}", write "${suffix}" after the target`
+      : `; for component "${name}", write "${suffix}" on its component line`;
+  }
+
+  static sizeOutsideLimits(width: number, height: number): ParseFinding | null {
+    const below = width < PLOT_MIN.width || height < PLOT_MIN.height;
+    const above = width > PLOT_MAX.width || height > PLOT_MAX.height;
+    if (!below && !above) return null;
+    const drawnWidth = drawnPlotLength(width, "width");
+    const drawnHeight = drawnPlotLength(height, "height");
+    const minimum = `${PLOT_MIN.width}×${PLOT_MIN.height}`;
+    const maximum = `${PLOT_MAX.width}×${PLOT_MAX.height}`;
+    const limit =
+      below && above
+        ? `outside ${minimum} to ${maximum}`
+        : below
+          ? `below the minimum ${minimum}`
+          : `above the maximum ${maximum}`;
+    return new ParseFinding(
+      "size-outside-limits",
+      `Map size ${width}×${height} is ${limit}: drawn at ${drawnWidth}×${drawnHeight}`,
+    );
+  }
 }

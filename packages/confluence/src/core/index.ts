@@ -12,8 +12,7 @@ export {
   type SyncNotices,
 } from "./model-sync.js";
 export { ModelVersion } from "./model-version.js";
-export type { ConfluenceNotation } from "./notation.js";
-export { ModelOutline, type OutlineSection } from "./model-outline.js";
+export { ConfluenceNotation, type ConfluenceNotationOptions } from "./notation.js";
 export { ModelPicture } from "./model-picture.js";
 export { PictureLoader, type PictureLoaderOptions } from "./picture-loader.js";
 export { PictureRefresh, type PictureRefreshOptions } from "./picture-refresh.js";

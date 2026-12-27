@@ -1,6 +1,6 @@
-import type HostLauncher from "../context-pad/HostLauncher.js";
+import type { HostLauncher } from "../host-launcher/index.js";
 import { NoteMarkers } from "./NoteMarkers.js";
-import { mountNotesPanel, type InspectorSlot, type NotesPanel } from "./NotesPanel.js";
+import { NotesPanelView, type InspectorSlot, type NotesPanel } from "./NotesPanel.js";
 
 interface ServiceSource {
   get<T>(name: string, strict?: boolean): T;
@@ -16,7 +16,7 @@ export interface NotesConnection {
  * pad's "Notes" and the N key. The panel is the one place where notes are written.
  */
 export function connectNotes(inspector: InspectorSlot, diagram: ServiceSource): NotesConnection {
-  const panel = mountNotesPanel(inspector, diagram);
+  const panel = NotesPanelView.mount(inspector, diagram);
   const markers = new NoteMarkers(
     diagram,
     (scope, addNote) => panel.show(scope, addNote),

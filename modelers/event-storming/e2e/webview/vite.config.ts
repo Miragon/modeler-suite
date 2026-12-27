@@ -40,12 +40,12 @@ export default defineConfig({
         replacement: fromRepository("packages/schema-model/src/index.ts"),
       },
       {
-        find: "@miragon/event-storming-dsl",
-        replacement: fromRepository("packages/dsl/src/index.ts"),
+        find: "@miragon/event-storming-dsl/notation",
+        replacement: fromRepository("packages/dsl/src/notation/index.ts"),
       },
       {
-        find: "@miragon/event-storming-transforms",
-        replacement: fromRepository("packages/transforms/src/index.ts"),
+        find: "@miragon/event-storming-dsl",
+        replacement: fromRepository("packages/dsl/src/index.ts"),
       },
     ],
   },

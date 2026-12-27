@@ -60,3 +60,6 @@ export { wardleyMapSchema, mapElementSchema, mapEdgeSchema } from "./schema.js";
 export type { WardleyMapInput } from "./schema.js";
 
 export { migrate, CURRENT_SCHEMA_VERSION } from "./migrations.js";
+
+export { MapModel } from "./map-model.js";
+export type { EvolveOptions } from "./map-model.js";

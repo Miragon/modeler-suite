@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
-import { EXAMPLE_DOCUMENT } from "../../../apps/ide-editor/src/examples.js";
-import { openWebview } from "./support/webview.js";
+import { VsCodeWebviewPage } from "@miragon/modeler-shell/testing";
+import { businessModelCanvasNotation } from "@miragon/business-model-canvas-dsl/notation";
+
+const EXAMPLE_DOCUMENT = businessModelCanvasNotation.exampleText;
 
 /**
  * The webview and the extension's document plumbing (`registerModelerEditor` of the shell, with the
@@ -64,7 +66,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a text typed on the canvas rewrites only its sticky's line, whose echo is not imported", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await rename(page, TALKS, "Meetups");
 
     await expect.poll(() => documentText(page)).not.toBe(EXAMPLE_DOCUMENT);
@@ -81,7 +83,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a sticky dragged into another block is one edit, and no update comes back", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     const from = (await page.locator(`.djs-shape[data-element-id="${TALKS}"]`).boundingBox())!;
     const onto = (await page.locator('.djs-shape[data-element-id="bpmn-io"]').boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -98,7 +100,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("a change in the text editor reaches the canvas", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await page.evaluate(
       (text) => {
         const { host, document } = window.vscodeHost!;
@@ -116,7 +118,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("undo and redo in VS Code take the canvas back and forth, one canvas change per step", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await rename(page, TALKS, "Meetups");
     await expect.poll(() => documentText(page)).toContain("text: Meetups\n");
     await rename(page, TALKS, "Conferences");
@@ -137,7 +139,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("an edit VS Code refuses takes the canvas back to the document", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     await page.evaluate(() => {
       window.vscodeHost!.document.readOnly = true;
     });
@@ -152,7 +154,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a change that leaves the canvas as it was keeps the document's own trailing spaces", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     const reformatted = EXAMPLE_DOCUMENT.replace(/\n/g, "  \n");
     await page.evaluate((text) => {
       const { host, document } = window.vscodeHost!;
@@ -178,7 +180,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("a save posts nothing to the canvas", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await new VsCodeWebviewPage(page).open({ host: true });
     const before = await postedTypes(page);
 
     await page.evaluate(() => window.vscodeHost!.host.save(window.vscodeHost!.document));

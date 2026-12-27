@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { allowClipboardWrite } from "./support/safari.js";
-import { exportDSL, openExample, waitForViewer } from "./support/viewer.js";
+import { exportDSL, openExample, webApp } from "./support/viewer.js";
 
 /**
  * Share copies the link inside the click (apps/webapp/src/clipboard.ts) through a ClipboardItem
@@ -85,7 +85,7 @@ test("copies the link inside the click and confirms with a toast, without an err
   context,
 }) => {
   await page.goto("/");
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
   await openExample(page);
 
   await page.locator('[data-chrome="primary"]').click();
@@ -97,6 +97,6 @@ test("copies the link inside the click and confirms with a toast, without an err
   expect(page.url()).toMatch(/\/#mz=[\w-]+$/);
   const shared = await context.newPage();
   await shared.goto(page.url());
-  await waitForViewer(shared);
+  await webApp(shared).waitUntilReady();
   expect(await exportDSL(shared)).toBe(await exportDSL(page));
 });

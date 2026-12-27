@@ -20,7 +20,7 @@ export interface KeyboardConfig {
   undoRedoKeys?: boolean | undefined;
 }
 
-const UNDO_REDO_ACTIONS = new Set(["undo", "redo"]);
+const UNDO_REDO_ACTIONS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
 /** Ahead of diagram-js's own Delete binding, which ignores the modifiers. */
 const BEFORE_THE_DELETE_BINDING = 1500;

@@ -1,4 +1,4 @@
-import { fest, hell } from "../theme/cd-tokens.generated.json";
+import { fest, hell } from "../theme/index.js";
 
 /**
  * Canvas colours: the light roles of the vendored tokens (guide §10.1), written as SVG

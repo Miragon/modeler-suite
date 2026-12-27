@@ -1,5 +1,5 @@
 ---
-description: "How the Miragon Modeler Suite is tested and released: the CI jobs, release-please, and publishing to npm, the VS Code Marketplace and Open VSX."
+description: "How the Miragon Modeler Suite is tested and released: the CI jobs, release-please, and publishing to npm, the VS Code Marketplace, Open VSX and Netlify."
 ---
 
 # CI, releases and publishing
@@ -9,14 +9,14 @@ pull request for every package, extension and web app, and one Netlify site per 
 workflows live in [`.github/workflows/`](../.github/workflows), their logic in
 [`.github/scripts/`](../.github/scripts), so it runs locally too.
 
-| Event                        | Workflow                                                                                                                                                                              | Jobs                                                                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| pull request                 | [`ci.yml`](../.github/workflows/ci.yml)                                                                                                                                               | `changes`, then what it reaches: shared, per modeler, template, docs, VS Code and Orca smokes; always-on checks; `ci-ok`, the merge gate |
-| pull request                 | [`pr-title.yml`](../.github/workflows/pr-title.yml), [`release-notes.yml`](../.github/workflows/release-notes.yml)                                                                    | `validate-pr-title` (required next to `ci-ok`), `breaking-changes`                                                                       |
-| pull request, `main`, weekly | [`codeql.yml`](../.github/workflows/codeql.yml)                                                                                                                                       | `analyze` (not for a pull request that changes only prose)                                                                               |
-| Dependabot pull request      | [`dependabot-automerge-eligibility.yml`](../.github/workflows/dependabot-automerge-eligibility.yml), then [`dependabot-automerge.yml`](../.github/workflows/dependabot-automerge.yml) | `label-eligible`, then `auto-merge` of npm patch and minor updates                                                                       |
-| push to `main`               | [`ci.yml`](../.github/workflows/ci.yml), [`release-please.yml`](../.github/workflows/release-please.yml), [`docs.yml`](../.github/workflows/docs.yml)                                 | CI as on a pull request; `plan`, `build / …`, `publish / …` when a release pull request is merged; the docs deploy when `docs/` changed  |
-| Mondays                      | [`smoke-weekly.yml`](../.github/workflows/smoke-weekly.yml)                                                                                                                           | every modeler's VS Code smoke and every Orca plugin's smoke; an issue when one fails                                                     |
+| Event                        | Workflow                                                                                                                                                                              | Jobs                                                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pull request                 | [`ci.yml`](../.github/workflows/ci.yml)                                                                                                                                               | `changes`, then what it reaches: shared, per modeler, template, docs, VS Code and Orca smokes; previews of the web apps it changes; always-on checks; `ci-ok`, the merge gate |
+| pull request                 | [`pr-title.yml`](../.github/workflows/pr-title.yml), [`release-notes.yml`](../.github/workflows/release-notes.yml)                                                                    | `validate-pr-title` (required next to `ci-ok`), `breaking-changes`                                                                                                            |
+| pull request, `main`, weekly | [`codeql.yml`](../.github/workflows/codeql.yml)                                                                                                                                       | `analyze` (not for a pull request that changes only prose)                                                                                                                    |
+| Dependabot pull request      | [`dependabot-automerge-eligibility.yml`](../.github/workflows/dependabot-automerge-eligibility.yml), then [`dependabot-automerge.yml`](../.github/workflows/dependabot-automerge.yml) | `label-eligible`, then `auto-merge` of npm patch and minor updates                                                                                                            |
+| push to `main`               | [`ci.yml`](../.github/workflows/ci.yml), [`release-please.yml`](../.github/workflows/release-please.yml), [`docs.yml`](../.github/workflows/docs.yml)                                 | CI as on a pull request; `plan`, `build / …`, `publish / …` when a release pull request is merged; the docs deploy when `docs/` changed                                       |
+| Mondays                      | [`smoke-weekly.yml`](../.github/workflows/smoke-weekly.yml)                                                                                                                           | every modeler's VS Code smoke and every Orca plugin's smoke; an issue when one fails                                                                                          |
 
 ## CI and the merge gate
 
@@ -30,16 +30,17 @@ other run is ever cancelled or replaced.
 The first job, `changes` (`.github/scripts/ci-paths.sh affected`), compares the change with its base
 commit and decides which jobs it can break:
 
-| Changed path                                                                                                                                                                                      | Runs                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modelers/<m>/**`                                                                                                                                                                                 | the jobs of modeler `<m>` and its smokes                                                                                                                |
-| `modelers/<m>/packages/**`, `modelers/<m>/example/**`, `modelers/<m>/apps/vscode/package.json`                                                                                                    | also the jobs of the board, which bundles the other modelers' packages from source and reads their example files and the suffixes their extensions open |
-| `packages/**`, `.github/workflows/{ci,vscode-smoke,orca-smoke}.yml`, `.github/{actions,scripts}/**`, any other root file                                                                          | the shared jobs, the template job and every modeler                                                                                                     |
-| `plugins/modeler-kit/**`, `modelers/event-storming/packages/renderer/src/theme/**`                                                                                                                | the template job (and, for the theme, Event Storming)                                                                                                   |
-| `docs/**`                                                                                                                                                                                         | the docs job                                                                                                                                            |
-| `docs/modelers/<m>/**`, the format page of modeler `<m>`                                                                                                                                          | also the jobs of modeler `<m>`, whose unit tests parse the page's examples                                                                              |
-| `extensions/confluence/**`, `modelers/<m>/apps/confluence/**`, and `modelers/<m>/packages/**` or `modelers/<m>/apps/ide-editor/**` of a modeler with an `apps/confluence`                         | the Confluence job (as do the paths that run everything)                                                                                                |
-| `modelers/<m>/docs/**`, Markdown at the root or at the top of a modeler, `LICENSE`, `plugins/**`, `test/**`, `extensions/**`, `.claude-plugin/**`, `.husky/**`, every other file under `.github/` | nothing but the always-on jobs                                                                                                                          |
+| Changed path                                                                                                                                                                                          | Runs                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modelers/<m>/**`                                                                                                                                                                                     | the jobs of modeler `<m>` and its smokes                                                                                                                                                                      |
+| `modelers/<m>/packages/**`, `modelers/<m>/example/**`, `modelers/<m>/apps/vscode/package.json`                                                                                                        | also the jobs of the board, which bundles the other modelers' packages from source and reads their example files and the suffixes their extensions open (not for `packages/operations`, which no app bundles) |
+| `packages/**`, `.github/workflows/{ci,vscode-smoke,orca-smoke}.yml`, `.github/{actions,scripts}/**`, any other root file                                                                              | the shared jobs, the template job and every modeler                                                                                                                                                           |
+| `plugins/modeler-kit/**`, `modelers/event-storming/packages/renderer/src/theme/**`                                                                                                                    | the template job (and, for the theme, Event Storming)                                                                                                                                                         |
+| `docs/**`                                                                                                                                                                                             | the docs job                                                                                                                                                                                                  |
+| `packages/operations/**`, `modelers/<m>/packages/operations/**`, and `modelers/<m>/packages/schema-model/**` or `modelers/<m>/vitest.config.ts` of a modeler with an operations package               | also the Windows job of the operations packages (as do the paths that run everything)                                                                                                                         |
+| `docs/modelers/<m>/**`, the format page of modeler `<m>`                                                                                                                                              | also the jobs of modeler `<m>`, whose unit tests parse the page's examples                                                                                                                                    |
+| `extensions/confluence/**`, `modelers/<m>/apps/confluence/**`, and `modelers/<m>/packages/**` (but `packages/operations`) or `modelers/<m>/apps/ide-editor/**` of a modeler with an `apps/confluence` | the Confluence job (as do the paths that run everything)                                                                                                                                                      |
+| `modelers/<m>/docs/**`, Markdown at the root or at the top of a modeler, `LICENSE`, `plugins/**`, `test/**`, `extensions/**`, `.claude-plugin/**`, `.husky/**`, every other file under `.github/`     | nothing but the always-on jobs                                                                                                                                                                                |
 
 Markdown elsewhere is no documentation here: skills under `modelers/<m>/plugins/` feed drift tests,
 and a package or an extension ships its README. The always-on jobs read the rest: the
@@ -53,8 +54,10 @@ that cannot be fetched run everything; so does any path no rule names.
 
 - **Always** (`format-check`, `pin-check`, `shared-test`, `dependency-review`): Prettier over the
   whole suite; exact pins in every `package.json` and every Playwright pin equal to the root's;
-  ESLint of modeler-api and modeler-shell, the type check of both and of the root tests, their unit
-  tests plus `test:plugin`
+  Oxlint of modeler-api, modeler-shell, modeler-diagram-js, modeler-operations and
+  modeler-confluence, the type check of each and of the root tests and knip over the whole suite,
+  their unit tests (the operations kit's on its sources and then on its build, `test:dist`) plus
+  `test:plugin`
   (the repository-level checks in `test/`: the modeler-kit and release-config drift tests, the
   manifests and skills of every plugin in the marketplace, every modeler's boundaries, the
   Dependabot auto-merge workflow, the path decisions of `ci-paths.sh` and the verdict of `ci-ok`),
@@ -64,14 +67,14 @@ that cannot be fetched run everything; so does any path no rule names.
   Playwright image of the root's `playwright` pin); the shell's Playwright suite in four shards,
   each of which runs a quarter of the other tests and then a quarter of the saboteurs that run the
   whole kit (sharded together, those all fell into one shard).
-- **Per modeler**, a matrix over the modelers the change reaches: `modeler-check` (ESLint, type
+- **Per modeler**, a matrix over the modelers the change reaches: `modeler-check` (Oxlint, type
   check, dependency-cruiser, build, unit tests, web app build and `check:build`, VSIX via
   `package:vscode`), `modeler-test-browser` and `modeler-e2e` (in the Playwright image of the
   root's `playwright` pin). Every job builds the shared packages first. The Node version is the
   floor of the root's `engines.node`, raised to the modeler's own (Node 24.15.0 for context-maps).
 - **Template** (`template`): a modeler created from the new-modeler template, to run what nothing
   else runs. The shared packages are built and packed as they are published (`npm pack` of
-  `packages/api` and `packages/shell`, so a release pull request tests the unreleased versions),
+  `packages/api`, `packages/shell` and `packages/diagram-js`, so a release pull request tests the unreleased versions),
   `.github/scripts/template-instance.mjs` writes the template into a folder of the runner with the
   skill's `new-modeler.mjs`, copies the vendored `cd-tokens.generated.*` and `cd-canvas.css` of
   Event Storming's renderer into it (the template has none), points every dependency on the shared
@@ -84,10 +87,20 @@ that cannot be fetched run everything; so does any path no rule names.
   (`npm run build:shared`, then `node .github/scripts/template-instance.mjs <empty folder>`;
   `npx playwright install chromium` once). The drift test of `test:plugin` only type-checks the
   template against the sources.
-- **Confluence** (`confluence`): `@miragon/modeler-confluence` (ESLint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
+- **Operations on Windows** (`operations-windows`, on `windows-latest`): the unit tests of
+  `@miragon/modeler-operations` and of each modeler's operations package
+  (`@miragon/context-maps-operations`), on the sources with nothing built, at the floor of the root's
+  `engines.node`, after a checkout that keeps the line endings as committed (the runner's Git
+  writes CRLF otherwise). designIQ local runs the engines on Windows too, and the kit's tests spawn
+  Node on its sources, read its fixture by URL and time its walks with Windows' own bound. The
+  next modeler's operations package joins the job's step as it lands; a change under
+  `packages/operations/` or `modelers/<m>/packages/operations/` starts it (decision 10 of
+  [#755](https://github.com/Miragon/modeler-suite/issues/755)).
+- **Confluence** (`confluence`): `@miragon/modeler-confluence` (Oxlint with its layer rules, type check, unit tests) and the Forge app in `extensions/confluence`, its own npm project: `npm ci`, the build (which checks `manifest.yml` against `notation-apps.mjs` and runs the app's dependency rules), its type check, its functions loaded in Node, then the harness spec against every notation the app carries, in the Playwright image of the root's `playwright` pin. It runs on the Node of the app's Volta pin, which Forge CLI needs. `forge lint` needs a Forge login, so it is no CI step: `forge deploy` runs it before every deploy.
 - **Docs** (`docs`): the VitePress site in `docs/` as [`docs.yml`](../.github/workflows/docs.yml)
   deploys it from `main`: a build with the Miragon docs kit (`@miragon/docs-starter`), which fails
   on a dead link.
+- **Web app previews** (`webapp-preview`): a preview of every web app the pull request changes, from the build `modeler-check` has checked, and one comment that lists them. See [Previews](#previews).
 - **VS Code smoke** ([`vscode-smoke.yml`](../.github/workflows/vscode-smoke.yml)), called once with
   the modelers the change reaches: each packaged extension in a real VS Code under `xvfb`, on the
   newest stable release and on the oldest that `engines.vscode` accepts. Every run takes all of the
@@ -104,8 +117,8 @@ that cannot be fetched run everything; so does any path no rule names.
 `ci-ok` (`.github/scripts/ci-gate.sh`) is the merge gate; the ruleset requires it and the PR title
 check `validate-pr-title`. It needs every other job of `ci.yml` (and fails if one is missing from
 its `needs`), and it fails on any failed or cancelled job. Every job that needs another needs
-`changes` alone, so a job skipped because `changes` failed comes with that failure, and a skip
-passes.
+`changes` alone, but for `webapp-preview`, which takes its builds from `modeler-check`, so a job
+skipped because one it needs failed comes with that failure, and a skip passes.
 
 ### Template smoke
 
@@ -134,13 +147,13 @@ or Orca release can break them without a change here. A failure opens, or commen
 [release-please](https://github.com/googleapis/release-please) keeps one release pull request,
 `chore: release main`, for the whole suite. Every package keeps its own version, changelog and tag:
 
-| Component path                   | Component (tag `<component>-v<version>`) | Publishes                              |
-| -------------------------------- | ---------------------------------------- | -------------------------------------- |
-| `packages/api`, `packages/shell` | `modeler-api`, `modeler-shell`           | npm                                    |
-| `modelers/<m>/packages/<p>`      | `<m>-<p>`, e.g. `wardley-renderer`       | npm                                    |
-| `modelers/<m>/apps/vscode`       | `<m>-vscode`                             | VS Code Marketplace, Open VSX          |
-| `modelers/<m>/apps/webapp`       | `<m>-webapp`                             | nothing (Netlify deploys `main`)       |
-| `modelers/team-topologies`       | `team-topologies`                        | its two npm packages and its extension |
+| Component path                                                                 | Component (tag `<component>-v<version>`)                                   | Publishes                                           |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `packages/api`, `packages/shell`, `packages/diagram-js`, `packages/operations` | `modeler-api`, `modeler-shell`, `modeler-diagram-js`, `modeler-operations` | npm                                                 |
+| `modelers/<m>/packages/<p>`                                                    | `<m>-<p>`, e.g. `wardley-renderer`                                         | npm                                                 |
+| `modelers/<m>/apps/vscode`                                                     | `<m>-vscode`                                                               | VS Code Marketplace, Open VSX                       |
+| `modelers/<m>/apps/webapp`                                                     | `<m>-webapp`                                                               | its Netlify site                                    |
+| `modelers/team-topologies`                                                     | `team-topologies`                                                          | its two npm packages, its extension and its web app |
 
 for `<m>` in event-storming, context-maps, value-chain and c4; Wardley Maps lives in
 `modelers/wardley-maps` and keeps its released components `wardley-<p>`, `wardley-vscode` and
@@ -149,11 +162,13 @@ lockstep: one component whose `extra-files` move every one of its packages, the 
 marketplace entry to the same version, with its changelog in `modelers/team-topologies/CHANGELOG.md`.
 Every other changelog stays in its package.
 
+A web app is deployed only where the modeler has a `netlify.toml`: Value Chain and the board have none, so their `-webapp` components publish nothing.
+
 Business Model Canvas (`modelers/business-model-canvas`) **publishes nothing to npm**: every one of
 its workspaces is `private`, so `release-plan.mjs` publishes none of its packages, which its web app,
 VS Code extension and Orca plugin bundle from source. Its seven components still get a version, a
 changelog and a tag on every release: `business-model-canvas-schema-model`, `-dsl`, `-renderer`,
-`-ide-editor`, `-vscode` (Marketplace and Open VSX), `-webapp` (nothing) and `-orca` (the catalog
+`-ide-editor`, `-vscode` (Marketplace and Open VSX), `-webapp` (its Netlify site) and `-orca` (the catalog
 for Orca, its `extra-files` move `orca-plugin.json`). Each starts with `initial-version` 0.1.0;
 remove that key once the components have been released.
 
@@ -171,6 +186,15 @@ source. Its eight components get a version, a changelog and a tag on every relea
 `-vscode` (Marketplace and Open VSX) and `-webapp` (nothing: the board has no Netlify site). It has
 no Orca plugin. Each starts with `initial-version` 0.1.0; remove that key once the components have
 been released.
+
+`@miragon/modeler-operations` (`packages/operations`), the kit every operations package builds on,
+publishes to npm, ESM only. Its component `modeler-operations` starts with `initial-version` 0.1.0,
+and its first publish takes the [manual step](#the-first-release-of-a-new-npm-package) of every new
+npm package; remove that key once 0.1.0 has been released.
+
+`@miragon/context-maps-operations` (`modelers/context-maps/packages/operations`), Context Maps' engine
+and reading, publishes to npm, ESM only like the kit. Its component `context-maps-operations` starts
+the same way, with `initial-version` 0.1.0 and the manual step for its first publish.
 
 A component that was never released stands at 0.0.0 in `.release-please-manifest.json` and needs an
 `initial-version`: without one release-please proposes 1.0.0 for its first release.
@@ -249,12 +273,12 @@ modeler's label (`modeler: wardley`, …).
 [`release-please.yml`](../.github/workflows/release-please.yml) runs on every push to `main`. When a
 release pull request is merged, it tags each released component, creates its GitHub release and
 publishes exactly what released (`.github/scripts/release-plan.mjs`: every public workspace, every
-extension and every Orca plugin at or below a released component's path, but nothing of a
+extension, every Orca plugin and every web app with a Netlify site at or below a released component's path, but nothing of a
 [modeler that is held back](#a-modeler-that-is-held-back)):
 
 Every target takes the same three steps. A **build** job without an environment builds and checks
 it; then each **publish** job, which needs every build job, waits for its environment's approval,
-so the environments `npm`, `vscode-marketplace` and `orca` ask at the same moment and one "Review
+so the environments `npm`, `vscode-marketplace`, `orca` and `netlify` ask at the same moment and one "Review
 deployments" approves all of them. If one build fails, nothing is published; re-running the failed
 jobs builds again and then publishes.
 
@@ -262,7 +286,8 @@ jobs builds again and then publishes.
   packs it with `npm pack`; `publish / npm (<package>)` publishes that very tarball in the
   environment `npm`, with OIDC trusted publishing and provenance, on Node 24 (npm 11.5.1 or
   later). A version already on the registry is skipped; a package that was never published fails
-  with a hint (publish it once by hand, then attach the trusted publisher). The exit status of
+  with a hint (publish it once by hand, then attach the trusted publisher), and so does an E404 of
+  `npm publish` (the trusted publisher is missing, does not match or has expired). The exit status of
   `npm publish` is the verdict; the registry can take minutes to list an accepted version.
 - **VS Code**: `build / vscode (<extension>)` builds and packs the VSIX and smoke-tests that very
   VSIX in the newest stable VS Code; `publish / vscode-marketplace (<extension>)` and
@@ -290,9 +315,10 @@ jobs builds again and then publishes.
   files of the pinned commit in miragon/orca-plugins.
 
 - **Confluence (Forge)**: `build / forge` builds the app in `extensions/confluence` with every notation, loads its functions in Node and runs the harness spec, and uploads `static/` and `src/generated/` as the artifact `forge-app`; `publish / forge` deploys that build to Forge's production environment in the environment `atlassian`. Both run only while the repository variable `PUBLISH_CONFLUENCE` is `'true'`, the build also in the dry run. See [The Confluence app on Atlassian Forge](#the-confluence-app-on-atlassian-forge).
+- **Web apps**: `build / webapp (<modeler>)` builds the web app and runs its `check:build`; `publish / webapp (<modeler>)`, in the environment `netlify`, deploys that build to the production of the modeler's site, with the release tag as the deploy's message. See [Web apps on Netlify](#web-apps-on-netlify).
 
 A release runs from `main` only. Started by hand with `dry_run`, on any branch, the workflow runs
-every build job for every package, extension and plugin and publishes nothing.
+every build job for every package, extension, plugin and web app and publishes nothing.
 
 ### A modeler that is held back
 
@@ -300,13 +326,13 @@ A modeler can be on `main` before it is public. `HELD_BACK` in
 [`release-plan.mjs`](../.github/scripts/release-plan.mjs) names such a modeler by its folder. Today
 it names none; the board was the first, from its merge until the pull request that made it public. A release still gives a held modeler's components their versions, changelogs,
 tags and GitHub releases, and the plan lists nothing of it: no package for npm, no extension for
-the VS Code Marketplace and Open VSX, no plugin for the Orca catalog. Its VSIX is not even built,
+the VS Code Marketplace and Open VSX, no plugin for the Orca catalog, no web app for Netlify. Its VSIX is not even built,
 so no artifact of that run carries it. Only the dry run lists a held modeler, to build and
 smoke-test it like every other; its VSIX is then an artifact of that run for seven days. What the
-plan does not decide stays out as well: a `netlify.toml`, a page under `docs/modelers/`, an entry
+plan does not decide stays out as well: a page under `docs/modelers/`, an entry
 of the extension pack and a plugin of the Claude marketplace.
 [`test/release-workflow.test.ts`](../test/release-workflow.test.ts) runs the plan and fails when a
-held modeler has one of the four.
+held modeler has one of the three. A held modeler with a `netlify.toml` still gets previews in pull requests.
 
 The hold ends with a deliberate edit and in no other way: the pull request that makes the modeler
 public takes it off `HELD_BACK` and off the list of the same name in that test. The edit alone
@@ -319,19 +345,33 @@ the board its extension. On Open VSX the first publish is the
 ### The first release of a new npm package
 
 Trusted publishing can only be bound to a package that already exists, so the first `npm publish`
-of a new name fails with E404. This is how `@miragon/modeler-api@1.0.0` was bootstrapped:
+of a new name fails with E404. And npm keeps a new binding only if it publishes within 2 days of
+its creation: a trusted publisher that has not published by then expires, still shows in
+`npm trust list`, and the next publish through it fails with E404 as well
+([npm's docs](https://docs.npmjs.com/trusted-publishers/), "Trusted publisher configuration
+expiry"). A re-run that skips a version already on npm does not count. This is how
+`@miragon/modeler-api@1.0.0` and `@miragon/modeler-operations@0.1.0` were bootstrapped:
 
 1. Merge the package's first release PR as usual. The tag is created, the publish job fails.
 2. A maintainer with publish rights to `@miragon` publishes that version once from a clean
    checkout of the tag: `npm ci && npm run build -w <path> && npm publish -w <path>`, in a terminal
-   (npm aborts the web 2FA with EOTP in a non-interactive shell).
-3. Bind the trusted publisher:
+   (npm aborts the web 2FA with EOTP in a non-interactive shell). A modeler's package builds on the
+   shared ones and on its schema model: there the build is
+   `npm run build:shared && npm run <modeler> build`.
+3. Re-run the failed publish job. It skips with "already published".
+4. Bind the trusted publisher when the package's next release is due, and merge that release
+   within 2 days:
    `npm trust github @miragon/<name> --repo Miragon/modeler-suite --file release-please.yml --env npm --allow-publish`.
-4. Re-run the failed publish job. It skips with "already published"; later releases publish
-   without a token.
+   Its publish validates the binding; later releases publish without a token.
+
+A binding that expired is deleted and made anew: `npm trust list @miragon/<name>` names its id,
+`npm trust revoke @miragon/<name> --id=<id>` deletes it, then step 4 again. This is what
+`@miragon/board-schema-model` needed: published by hand on 2026-11-17, its binding never
+published until the release of 0.3.0 on 2026-12-20, which failed with E404 until the binding was
+made anew and the job re-run.
 
 Packages published before the suite existed were bound for their old repository and need the
-binding of step 3 for `Miragon/modeler-suite` before their first release from here.
+binding of step 4 for `Miragon/modeler-suite` before their first release from here.
 
 ### Trusted publishing on the VS Code Marketplace and Open VSX
 
@@ -362,7 +402,7 @@ extension that exists, so the first release of a new extension needs one manual 
 
 1. Merge the extension's first release PR. `publish / open-vsx (<extension>)` fails.
 2. A namespace owner downloads the artifact `vsix-<extension>` of that run and publishes it once
-   with an Open VSX access token: `npx --yes ovsx@1.3.0 publish --packagePath <file>.vsix -p <token>`.
+   with an Open VSX access token: `npx --yes --ignore-scripts ovsx@1.3.0 publish --packagePath <file>.vsix -p <token>`.
 3. Register the trusted publisher for the extension as above.
 4. Re-run the failed publish job. It passes with `--skip-duplicate`; later releases publish without
    a token.
@@ -383,10 +423,40 @@ Registering the production app in Miragon's developer space (its app id replaces
 
 ## Web apps on Netlify
 
-Each web app is a Netlify site configured by `modelers/<m>/netlify.toml`: Netlify installs the
-workspace at the root, builds the shared packages and the web app, and publishes
-`modelers/<m>/apps/webapp/dist`. Its `ignore` command skips the build unless the modeler, the shared
-packages or the root install changed. Site settings (Site configuration → Build & deploy):
+`modelers/<m>/netlify.toml` marks a web app that is deployed. Netlify builds none of them itself: the file's `ignore = "exit 0"` skips its production builds and its deploy previews. The workflows deploy the build they have checked, with [`deploy-webapp.sh`](../.github/scripts/deploy-webapp.sh) and a pinned Netlify CLI.
+
+| Event                             | Web apps                                                                          |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| pull request that changes one     | a preview of each, listed in one comment                                          |
+| push to `main`                    | nothing                                                                           |
+| release pull request merged       | those of the released components go live, with the same approval as every publish |
+| Release workflow with a tag given | that one web app goes live again                                                  |
+
+### Previews
+
+A pull request previews a web app when it changes the modeler's own folder (but its prose and its operations package), or `packages/api`, `packages/shell` or `packages/diagram-js`, which preview all of them. CI, the docs and the root's files, the lockfile included, preview nothing. The release pull request previews every modeler it touches.
+
+A preview lives at `https://pr-<number>--<site>.netlify.app`. One comment lists them and is updated on every push. A preview that fails to deploy is named there and fails no check. Pull requests from Dependabot and from forks have no token and get no preview.
+
+### Roll back or deploy again
+
+Start the Release workflow on `main` with the release tag of the web app. It builds the tagged commit, asks for the approval of `netlify` and releases nothing:
+
+```bash
+gh workflow run release-please.yml -f redeploy_webapp=wardley-webapp-v0.18.0
+```
+
+Team Topologies is one component, so its tag is `team-topologies-v<version>`. When only the deploy itself failed, re-running the failed job is enough.
+
+### Setup
+
+- The secret `NETLIFY_AUTH_TOKEN` (of the organisation) holds a Netlify access token.
+- The environment `netlify` has the reviewers and the branch rule (`main`) of `npm`.
+- One repository variable per site holds its id: `NETLIFY_SITE_ID_<MODELER>`, e.g. `NETLIFY_SITE_ID_WARDLEY_MAPS`.
+- A new web app needs a Netlify site, its variable and a `netlify.toml` like the other modelers'.
+- No site sends the notification _Deploy preview link as GitHub PR comment_ (Site configuration → Notifications): Netlify would comment on every build it skips.
+
+Site settings (Site configuration → Build & deploy):
 
 | Setting           | Value                                             |
 | ----------------- | ------------------------------------------------- |

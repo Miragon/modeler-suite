@@ -27,7 +27,16 @@ const vectorPictures = import.meta.glob<string>("../../../example/assets/**/*.sv
   eager: true,
 });
 
-const pathOf = (key: string): string => key.slice(FOLDER.length);
+/**
+ * The paths of a folder's files, as the bundler names them.
+ */
+class FolderPaths {
+  constructor(private readonly folder: string) {}
+
+  pathOf(key: string): string {
+    return key.slice(this.folder.length);
+  }
+}
 
 const board = boards[`${FOLDER}example.board`];
 if (board === undefined) throw new Error("modelers/board/example has no example.board");
@@ -35,10 +44,12 @@ if (board === undefined) throw new Error("modelers/board/example has no example.
 export const EXAMPLE: ExampleRepository = {
   board,
   files: {
-    ...Object.fromEntries(Object.entries(models).map(([key, text]) => [pathOf(key), text])),
+    ...Object.fromEntries(
+      Object.entries(models).map(([key, text]) => [new FolderPaths(FOLDER).pathOf(key), text]),
+    ),
     ...Object.fromEntries(
       Object.entries(vectorPictures).map(([key, text]) => [
-        pathOf(key),
+        new FolderPaths(FOLDER).pathOf(key),
         { bytes: new TextEncoder().encode(text), mime: "image/svg+xml" },
       ]),
     ),

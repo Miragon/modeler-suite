@@ -30,10 +30,16 @@ const rawText = {
   setup(build) {
     // In the namespace of files, so that the metafile names such a file as it names every other:
     // by its path from the working directory.
-    build.onResolve({ filter: /\?raw$/ }, ({ path, resolveDir }) => ({
-      path: resolve(resolveDir, path.slice(0, -"?raw".length)),
-      pluginData: { raw: true },
-    }));
+    // A file of another workspace comes by that workspace's npm name, through node_modules.
+    build.onResolve({ filter: /\?raw$/ }, async ({ path, resolveDir, kind }) => {
+      const file = path.slice(0, -"?raw".length);
+      return {
+        path: file.startsWith(".")
+          ? resolve(resolveDir, file)
+          : (await build.resolve(file, { resolveDir, kind })).path,
+        pluginData: { raw: true },
+      };
+    });
     build.onLoad({ filter: /.*/ }, ({ path, pluginData }) =>
       pluginData?.raw === true
         ? { contents: readFileSync(path, "utf8"), loader: "text" }

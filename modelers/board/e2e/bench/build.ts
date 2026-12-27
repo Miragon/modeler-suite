@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import { build as viteBuild, normalizePath, type Plugin } from "vite";
-import { bundleOptions } from "../../apps/vscode/esbuild.config.mjs";
+import { bundleOptions } from "board-modeler/esbuild";
 import { OUT, REPOSITORY_GLOBAL } from "./settings.js";
 
 const WEBAPP = fileURLToPath(new URL("../../apps/webapp/", import.meta.url));

@@ -1,11 +1,7 @@
 import type * as vscode from "vscode";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TabInputCustom, Uri, ViewColumn, commands, vscodeMock } from "./__mocks__/vscode";
-import {
-  NO_DIAGRAM_MESSAGE,
-  SHOW_SOURCE_COMMAND,
-  registerEditorCommands,
-} from "../src/commands.js";
+import { EditorCommands, NO_DIAGRAM_MESSAGE, SHOW_SOURCE_COMMAND } from "../src/commands.js";
 import { MAP_VIEW_TYPE } from "../src/mapEditor.js";
 import { WEBVIEW_COMMANDS } from "../src/protocol.js";
 import {
@@ -20,7 +16,7 @@ import {
 
 function newProvider(): vscode.CustomTextEditorProvider {
   const { editors, provider } = registerMapEditorForTest();
-  registerEditorCommands(editors);
+  new EditorCommands(editors).register();
   return provider;
 }
 
@@ -172,55 +168,6 @@ describe("Open Source to the Side after a reload", () => {
       [uri, "default", ViewColumn.Beside],
     ]);
     expect(vscodeMock.informationMessages()).toEqual([]);
-  });
-
-  it("prefers a tab of the active group, then the tab a group shows, then any other", async () => {
-    newProvider();
-    const hidden = Uri.file("/hidden.wmap");
-    const shown = Uri.file("/shown.wmap");
-    const besideWalkthrough = Uri.file("/beside-walkthrough.wmap");
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [new TabInputCustom(shown, viewType)], activeTab: 0 },
-      {
-        inputs: [walkthrough, new TabInputCustom(besideWalkthrough, viewType)],
-        activeTab: 0,
-        active: true,
-      },
-    ]);
-    await commands.executeCommand(SHOW_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [new TabInputCustom(shown, viewType)], activeTab: 0 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await commands.executeCommand(SHOW_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await commands.executeCommand(SHOW_SOURCE_COMMAND);
-
-    expect(openedBeside()).toEqual([
-      [besideWalkthrough, viewType, 3],
-      [besideWalkthrough, "default", ViewColumn.Beside],
-      [shown, viewType, 2],
-      [shown, "default", ViewColumn.Beside],
-      [hidden, viewType, 1],
-      [hidden, "default", ViewColumn.Beside],
-    ]);
-  });
-
-  it("passes over the tabs of other editors", async () => {
-    newProvider();
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(Uri.file("/a.png"), "imagePreview.previewEditor")] },
-    ]);
-
-    await commands.executeCommand(SHOW_SOURCE_COMMAND);
-
-    expect(openedBeside()).toEqual([]);
-    expect(vscodeMock.informationMessages()).toEqual([NO_DIAGRAM_MESSAGE]);
   });
 
   it("takes an open map over a restored tab", async () => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { readLink } from "../../apps/webapp/src/link.js";
+import { readLink } from "./support/link.js";
 import { allowClipboardWrite } from "./support/safari.js";
 import { EXAMPLE_DEFAULT_VIEW } from "./support/documents.js";
 import {

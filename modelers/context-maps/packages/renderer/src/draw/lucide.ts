@@ -5,12 +5,9 @@
  * triangle-alert and x. Feather @license MIT
  * Copyright (c) 2013-present Cole Bemis */
 
-/**
- * The Lucide icons of the in-canvas chrome (context pad, connect handles, the lasso tool, the
- * Close buttons of the title dialog and the legend) and of the team glyph on the canvas, inlined
- * so the renderer has no icon runtime dependency. Copied unchanged from lucide-static 1.59.0
- * (`icon-nodes.json`).
- */
+import { LucideSvg } from "@miragon/modeler-diagram-js";
+
+/** Inlined unchanged from lucide-static's `icon-nodes.json`, so the renderer needs no icon package. */
 export const LUCIDE = {
   "arrow-left-right":
     '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
@@ -39,19 +36,15 @@ export type LucideIconName = keyof typeof LUCIDE;
 /** Guide §11: stroke 2.5 in units of the 24 grid, so the line grows with the icon's size. */
 export const LUCIDE_STROKE_WIDTH = 2.5;
 
-function lucideSvg(name: LucideIconName, size: number, strokeWidth: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${LUCIDE[name]}</svg>`;
-}
+export class LucideIcon {
+  constructor(private readonly name: LucideIconName) {}
 
-/**
- * A chrome icon (guide §5.14, §11): 16px with stroke 2.5 on the 24 grid, so the stroke matches the
- * shell's chrome icons; `currentColor`, so the surrounding role decides the colour.
- */
-export function chromeIcon(name: LucideIconName): string {
-  return lucideSvg(name, 16, LUCIDE_STROKE_WIDTH);
-}
+  /** Guide §5.14, §11: the shell's chrome size, in `currentColor`. */
+  chrome(): string {
+    return LucideSvg.CHROME.of(LUCIDE[this.name]);
+  }
 
-/** A palette tool icon (guide §5.5): 20px with stroke 2, the same 1.67px line as the chrome. */
-export function toolIcon(name: LucideIconName): string {
-  return lucideSvg(name, 20, 2);
+  tool(): string {
+    return LucideSvg.PALETTE_TOOL.of(LUCIDE[this.name]);
+  }
 }

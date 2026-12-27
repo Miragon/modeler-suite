@@ -1,16 +1,16 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element } from "diagram-js/lib/model/Types";
-import type SceneLookup from "../draw/SceneLookup.js";
+import type { SceneLookup } from "../draw/index.js";
 
 /** The handles at a relationship's ends, which c4.css hides: reconnecting is not in v1. */
-export const BENDPOINT_END_CLASS = "c4-bendpoint-end";
+const BENDPOINT_END_CLASS = "c4-bendpoint-end";
 /**
  * The handle on the bend that fans a line out of its pair, which c4.css hides: the layout draws
  * that bend and the label on it, the user placed no vertex there. The floating handle carries it
  * too while it snaps to that bend under the pointer.
  */
-export const BENDPOINT_FAN_CLASS = "c4-bendpoint-fan";
+const BENDPOINT_FAN_CLASS = "c4-bendpoint-fan";
 
 /** After diagram-js's Bendpoints (1000), which draws the handles anew on these events. */
 const AFTER_THE_HANDLES = 500;

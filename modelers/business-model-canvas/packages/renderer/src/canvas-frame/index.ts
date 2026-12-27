@@ -7,3 +7,5 @@ export const canvasFrameModule: ModuleDeclaration = {
 };
 
 export { ATTRIBUTION } from "./CanvasFrame.js";
+export { TITLE_MARKER } from "./CanvasFrame.js";
+export type { default as CanvasFrame } from "./CanvasFrame.js";

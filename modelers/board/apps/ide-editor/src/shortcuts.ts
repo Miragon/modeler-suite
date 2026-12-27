@@ -33,45 +33,49 @@ export interface BoardShortcutsOptions {
   pictures?: PictureGestures | undefined;
 }
 
-export function boardShortcuts(
-  chrome: ShortcutsChrome,
-  options: BoardShortcutsOptions = {},
-): ShortcutGroup[] {
-  const { platform, messages } = chrome;
-  const { keyNames } = messages;
-  const mac = platform === "mac";
-  const command = (key: string): string => commandKeyLabel(key, platform, keyNames);
-  const fileGroup: ShortcutGroup = {
-    title: "File",
-    rows: [
-      { action: "Open…", keys: [command("O")] },
-      { action: BOARD_EXPORT_LABEL, keys: [command("S")] },
-    ],
-  };
-  const shiftDrop = mac ? "⇧ drop" : `${keyNames.shift}+drop`;
-  const pictureRows = options.pictures
-    ? [
-        {
-          action: "Add a picture",
-          keys: [command("V"), options.pictures === "shift-drop" ? shiftDrop : "Drop"],
-        },
-      ]
-    : [];
-  return [
-    ...(options.fileKeys === true ? [fileGroup] : []),
-    {
-      title: messages.shortcutsEdit,
+/**
+ * The board's shortcuts as groups of the shell's shortcut list.
+ */
+export class BoardShortcuts {
+  constructor(private readonly chrome: ShortcutsChrome) {}
+
+  groups(options: BoardShortcutsOptions = {}): ShortcutGroup[] {
+    const { platform, messages } = this.chrome;
+    const { keyNames } = messages;
+    const mac = platform === "mac";
+    const command = (key: string): string => commandKeyLabel(key, platform, keyNames);
+    const fileGroup: ShortcutGroup = {
+      title: "File",
       rows: [
-        { action: "Undo", keys: [command("Z")] },
-        { action: "Redo", keys: [mac ? "⌘⇧Z" : `${keyNames.ctrl}+Y`] },
-        { action: "Delete the selection", keys: mac ? ["⌫", "⌦"] : ["Del", "Backspace"] },
-        { action: "Move the selection", keys: ["←", "→", "↑", "↓"] },
-        { action: "Add to the selection", keys: [mac ? "⌘ click" : `${keyNames.ctrl}+click`] },
-        { action: "Select with a box", keys: [mac ? "⇧ drag" : `${keyNames.shift}+drag`] },
-        { action: "Edit a note or a model", keys: ["Double-click"] },
-        { action: "Finish a note", keys: ["Esc", command("Enter")] },
-        ...pictureRows,
+        { action: "Open…", keys: [command("O")] },
+        { action: BOARD_EXPORT_LABEL, keys: [command("S")] },
       ],
-    },
-  ];
+    };
+    const shiftDrop = mac ? "⇧ drop" : `${keyNames.shift}+drop`;
+    const pictureRows = options.pictures
+      ? [
+          {
+            action: "Add a picture",
+            keys: [command("V"), options.pictures === "shift-drop" ? shiftDrop : "Drop"],
+          },
+        ]
+      : [];
+    return [
+      ...(options.fileKeys === true ? [fileGroup] : []),
+      {
+        title: messages.shortcutsEdit,
+        rows: [
+          { action: "Undo", keys: [command("Z")] },
+          { action: "Redo", keys: [mac ? "⌘⇧Z" : `${keyNames.ctrl}+Y`] },
+          { action: "Delete the selection", keys: mac ? ["⌫", "⌦"] : ["Del", "Backspace"] },
+          { action: "Move the selection", keys: ["←", "→", "↑", "↓"] },
+          { action: "Add to the selection", keys: [mac ? "⌘ click" : `${keyNames.ctrl}+click`] },
+          { action: "Select with a box", keys: [mac ? "⇧ drag" : `${keyNames.shift}+drag`] },
+          { action: "Edit a note or a model", keys: ["Double-click"] },
+          { action: "Finish a note", keys: ["Esc", command("Enter")] },
+          ...pictureRows,
+        ],
+      },
+    ];
+  }
 }

@@ -8,8 +8,7 @@ import { parseWorkspace } from "@miragon/c4-dsl";
 import { formatVsCodeSmoke, runVsCodeSmoke } from "@miragon/modeler-shell/testing/vscode-electron";
 import { createVSIX } from "@vscode/vsce";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { THEMES } from "../../../packages/renderer/src/themes.js";
-import { EXAMPLE_DIAGRAM } from "../src/examples.js";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 
 const extensionRoot = fileURLToPath(new URL("..", import.meta.url));
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -58,7 +57,7 @@ it(
   async () => {
     const result = await runVsCodeSmoke({
       extensionPath: join(packageDirectory, "extension"),
-      fixture: { fileName: "workspace.c4", text: EXAMPLE_DIAGRAM },
+      fixture: { fileName: "workspace.c4", text: c4Notation.exampleText },
       undoSteps: 1,
       parse(text) {
         const { ok, diagnostics } = parseWorkspace(text);
@@ -67,7 +66,7 @@ it(
           throw new Error(rejections.map(({ line, message }) => `${line}: ${message}`).join("; "));
         }
       },
-      themes: THEMES,
+      themes: c4Notation.themes,
       name: "c4",
       screenshotDir: join(repositoryRoot, "test-results/vscode-smoke"),
       vscodeVersion: process.env.VSCODE_VERSION || undefined,

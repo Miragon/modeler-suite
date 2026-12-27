@@ -49,7 +49,7 @@ export const PLACEHOLDER_BOARD = [
 ].join("\n");
 
 /** The table's rows as text: per line the cells, the aggregate's only in its first line. */
-export const AGGREGATES_TABLE = [
+export const AGGREGATES_TABLE: readonly (readonly string[])[] = [
   ["Place Order", "Order", "Order Placed"],
   ["Ship Order", "Order Shipped"],
   ["", "Payment", "Payment Received"],

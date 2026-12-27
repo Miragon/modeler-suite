@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { semanticSources, type SemanticSources } from "../../src/semantic/index.js";
+import { type SemanticSources, SourceIndexing } from "../../src/semantic/index.js";
 import type { SourceIndex, Statement } from "../../src/types.js";
 import { dsl, parse } from "./support/parse.js";
 
@@ -57,7 +57,7 @@ const first = (text: string, statement: Statement | undefined) =>
     : text.slice(statement.range.start, text.indexOf("\n", statement.range.start));
 
 function sources(): SemanticSources {
-  const found = semanticSources(parse(TEXT).sources);
+  const found = SourceIndexing.semanticSources(parse(TEXT).sources);
   if (found === undefined) throw new Error("no semantic sources");
   return found;
 }
@@ -199,7 +199,7 @@ describe("the source index (SPEC 11.2 WP3)", () => {
           }
       }
     `;
-    const index = semanticSources(parse(text).sources);
+    const index = SourceIndexing.semanticSources(parse(text).sources);
     expect(index?.references("shop.web").map((site) => [site.written, site.relativeTo])).toEqual([
       ["web", "shop"],
     ]);
@@ -217,7 +217,7 @@ describe("the source index (SPEC 11.2 WP3)", () => {
       identifierModeAt: () => "flat",
       references: () => [],
     };
-    expect(semanticSources(fake)).toBeUndefined();
+    expect(SourceIndexing.semanticSources(fake)).toBeUndefined();
   });
 });
 

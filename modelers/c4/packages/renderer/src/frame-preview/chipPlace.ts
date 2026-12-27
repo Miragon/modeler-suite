@@ -1,4 +1,5 @@
 import type { Box, Point, Size } from "@miragon/c4-schema-model";
+import { Rectangle } from "../geometry/index.js";
 
 /** What a warning chip keeps clear of, in diagram units. */
 export interface ChipSurroundings {
@@ -14,59 +15,54 @@ export interface ChipFrame {
   readonly roomInside: boolean;
 }
 
-/**
- * The top left of a frame's warning chip: above the frame's top left, else slid right along the
- * top past the chrome over it, else below the frame, else just inside its top edge, each as far
- * right as the frame reaches (a chip wider than its frame may only stand at the frame's left);
- * the first spot that shows and that no chrome covers, since HTML chrome draws over the canvas.
- * Without surroundings, or where no spot is clear, above the top left.
- */
-export function chipPlace(
-  frame: ChipFrame,
-  size: Size,
-  offset: number,
-  surroundings: ChipSurroundings | undefined,
-): Point {
-  const { box } = frame;
-  const above = { x: box.x, y: box.y - size.height - offset };
-  if (!surroundings) return above;
-  const rows = [
-    { start: box.x, y: above.y },
-    { start: box.x, y: box.y + box.height + offset },
-    ...(frame.roomInside ? [{ start: box.x + offset, y: box.y + offset }] : []),
-  ];
-  for (const row of rows) {
-    const spot = clearSpotInRow(row.start, row.y, box.x + box.width, size, surroundings);
-    if (spot) return spot;
-  }
-  return above;
-}
+/** Where the warning chip of one frame goes. */
+export class ChipPlace {
+  readonly #frame: ChipFrame;
 
-function clearSpotInRow(
-  start: number,
-  y: number,
-  end: number,
-  size: Size,
-  { chrome, visible }: ChipSurroundings,
-): Point | undefined {
-  if (y < visible.y || y + size.height > visible.y + visible.height) return undefined;
-  const limit = Math.min(Math.max(end, start + size.width), visible.x + visible.width);
-  let x = Math.max(start, visible.x);
-  for (let step = 0; step <= chrome.length; step++) {
-    if (x + size.width > limit) return undefined;
-    const chip = { x, y, ...size };
-    const covering = chrome.filter((box) => overlaps(chip, box));
-    if (covering.length === 0) return { x, y };
-    x = Math.max(...covering.map((box) => box.x + box.width));
+  constructor(frame: ChipFrame) {
+    this.#frame = frame;
   }
-  return undefined;
-}
 
-function overlaps(first: Box, second: Box): boolean {
-  return (
-    first.x < second.x + second.width &&
-    second.x < first.x + first.width &&
-    first.y < second.y + second.height &&
-    second.y < first.y + first.height
-  );
+  /**
+   * The top left of a frame's warning chip: above the frame's top left, else slid right along the
+   * top past the chrome over it, else below the frame, else just inside its top edge, each as far
+   * right as the frame reaches (a chip wider than its frame may only stand at the frame's left);
+   * the first spot that shows and that no chrome covers, since HTML chrome draws over the canvas.
+   * Without surroundings, or where no spot is clear, above the top left.
+   */
+  topLeft(size: Size, offset: number, surroundings: ChipSurroundings | undefined): Point {
+    const frame = this.#frame;
+    const { box } = frame;
+    const above = { x: box.x, y: box.y - size.height - offset };
+    if (!surroundings) return above;
+    const rows = [
+      { start: box.x, y: above.y },
+      { start: box.x, y: box.y + box.height + offset },
+      ...(frame.roomInside ? [{ start: box.x + offset, y: box.y + offset }] : []),
+    ];
+    for (const row of rows) {
+      const spot = ChipPlace.#clearSpotInRow(row, box.x + box.width, size, surroundings);
+      if (spot) return spot;
+    }
+    return above;
+  }
+
+  static #clearSpotInRow(
+    { start, y }: { readonly start: number; readonly y: number },
+    end: number,
+    size: Size,
+    { chrome, visible }: ChipSurroundings,
+  ): Point | undefined {
+    if (y < visible.y || y + size.height > visible.y + visible.height) return undefined;
+    const limit = Math.min(Math.max(end, start + size.width), visible.x + visible.width);
+    let x = Math.max(start, visible.x);
+    for (let step = 0; step <= chrome.length; step++) {
+      if (x + size.width > limit) return undefined;
+      const chip = Rectangle.of({ x, y, ...size });
+      const covering = chrome.filter((box) => chip.overlaps(box));
+      if (covering.length === 0) return { x, y };
+      x = Math.max(...covering.map((box) => box.x + box.width));
+    }
+    return undefined;
+  }
 }

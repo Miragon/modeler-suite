@@ -4,7 +4,11 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "lib": ["ES2022"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@miragon/c4-schema-model": ["../../packages/schema-model/src/index.ts"],
+      "@miragon/c4-dsl/notation": ["../../packages/dsl/src/notation/index.ts"]
+    }
   },
   "include": ["vite.config.ts"]
 }

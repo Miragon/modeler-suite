@@ -20,22 +20,16 @@ import {
 } from "lucide-react";
 import { memo, useRef, useSyncExternalStore } from "react";
 
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import { requestEdit } from "../gestures/edit-request.js";
-import { importImages } from "../gestures/images.js";
-import { notices } from "../gestures/notices.js";
-import { useBoardPlacement } from "../gestures/placement.js";
-import { describeModel, imagesOf, modelListOf } from "../host/defaults.js";
-import { useBoardContext, useBoardZoom } from "../runtime/board-context.js";
 import {
-  addGroupAround,
-  addNode,
-  formatBytes,
-  IMAGE_ACCEPT,
-  IMAGE_LIMIT_BYTES,
-  IMAGE_TYPE_NAMES,
-  NEW_NODE,
-} from "../store/actions.js";
+  type BoardFlowEdge,
+  type BoardFlowNode,
+  useBoardContext,
+  useBoardZoom,
+} from "../runtime/index.js";
+import { ImageImport, notices, useBoardPlacement } from "../gestures/index.js";
+import { type BoardHost, HostPorts } from "../host/index.js";
+import { formatBytes, IMAGE_ACCEPT, IMAGE_LIMIT_BYTES, IMAGE_TYPE_NAMES } from "../store/index.js";
+import { NEW_NODE } from "@miragon/board-schema-model";
 
 /** the zoom buttons' title while armedzoom=lock holds them */
 const ZOOM_LOCKED = "The zoom is locked while a model is edited. Choose Done first.";
@@ -66,7 +60,7 @@ function DoneControl({ armed }: { armed: string | null }) {
     armed === null
       ? undefined
       : store.getSnapshot().nodes.find((node) => node.id === armed)?.attrs.file;
-  const model = file === undefined ? null : describeModel(host, file).title;
+  const model = file === undefined ? null : HostPorts.of(host).describeModel(file).title;
   // the visible word "Done" leads the accessible name in both states
   const label =
     armed === null
@@ -167,9 +161,6 @@ export function Toolbar() {
 
 // ── board features: the add actions ──────────────────────────────────────────
 
-const selectsSomething = (state: ReactFlowState): boolean =>
-  state.nodes.some((node) => node.selected) || state.edges.some((edge) => edge.selected);
-
 /**
  * Text, image, group, model, and delete. Every action is one gesture of the board store: a new
  * element (an image also a new repository file), never a change of a model file. A new node lands
@@ -183,33 +174,36 @@ const AddActions = memo(function AddActions() {
   const flow = useReactFlow<BoardFlowNode, BoardFlowEdge>();
   const { centre, select } = useBoardPlacement();
   const picker = useRef<HTMLInputElement>(null);
-  const hasSelection = useStore(selectsSomething);
+  const hasSelection = useStore(
+    (state: ReactFlowState) =>
+      state.nodes.some((node) => node.selected) || state.edges.some((edge) => edge.selected),
+  );
   const shown = useSyncExternalStore(notices.subscribe, notices.getSnapshot);
   // the repository's model files. The bench's hub never gains or loses one; a host's list arrives
   // after the board and changes when a model is created, renamed or deleted
-  const modelList = modelListOf(host);
+  const modelList = HostPorts.of(host).modelList();
   const models = useSyncExternalStore(modelList.onChange, modelList.list);
   const limit = `${IMAGE_TYPE_NAMES}, up to ${formatBytes(IMAGE_LIMIT_BYTES)}`;
 
   const addText = (): void => {
     // the new note opens in its textarea: an armed editor hands the keys back first
     void board.arm(null);
-    const id = addNode(store, { type: "text", ...NEW_NODE.text, text: "" }, centre());
-    requestEdit(id);
+    const id = store.addNode({ type: "text", ...NEW_NODE.text, text: "" }, centre());
+    board.gestures.requestEdit(id);
     select(id);
   };
   const addGroup = (): void => {
     // around what is selected, or an empty frame to drag nodes into
     const selected = flow.getNodes().flatMap((node) => (node.selected ? [node.id] : []));
     const id =
-      addGroupAround(store, selected, "Group") ??
-      addNode(store, { type: "group", ...NEW_NODE.group, text: "Group" }, centre());
+      store.addGroupAround(selected, "Group") ??
+      store.addNode({ type: "group", ...NEW_NODE.group, text: "Group" }, centre());
     select(id);
   };
   const addModel = (file: string): void =>
-    select(addNode(store, { type: "model", ...NEW_NODE.model, file }, centre()));
+    select(store.addNode({ type: "model", ...NEW_NODE.model, file }, centre()));
   const addImages = async (files: readonly File[]): Promise<void> => {
-    const [last] = (await importImages(board, files, centre())).slice(-1);
+    const [last] = (await new ImageImport(board).run(files, centre())).slice(-1);
     if (last !== undefined) select(last);
   };
   const removeSelection = (): void =>
@@ -226,7 +220,7 @@ const AddActions = memo(function AddActions() {
           Text
         </button>
         {/* where the host stores no new file, an image comes into the repository another way first */}
-        {imagesOf(host).store !== undefined ? (
+        {HostPorts.of(host).images().store !== undefined ? (
           <button
             type="button"
             title={`Add an image (${limit})`}
@@ -259,25 +253,7 @@ const AddActions = memo(function AddActions() {
           <Group aria-hidden />
           Group
         </button>
-        <select
-          className="board-toolbar__models"
-          value=""
-          title="Add a model of the repository"
-          aria-label="Add a model of the repository"
-          onChange={(event) => addModel(event.currentTarget.value)}
-        >
-          <option value="" disabled>
-            Model…
-          </option>
-          {models.map((path) => {
-            const { title, kind } = describeModel(host, path);
-            return (
-              <option key={path} value={path}>
-                {title} ({kind ?? "model"})
-              </option>
-            );
-          })}
-        </select>
+        <ModelPicker host={host} models={models} onAdd={addModel} />
       </div>
       <button
         type="button"
@@ -289,33 +265,67 @@ const AddActions = memo(function AddActions() {
       >
         <Trash2 aria-hidden />
       </button>
-      {shown.length > 0 ? (
-        <div className="board-notices">
-          {shown.map((notice) => (
-            <div
-              key={notice.id}
-              className="board-notice"
-              data-kind={notice.kind}
-              role={notice.kind === "refused" ? "alert" : "status"}
-            >
-              {notice.kind === "refused" ? (
-                <CircleAlert aria-hidden />
-              ) : (
-                <CircleCheck aria-hidden />
-              )}
-              <span>{notice.text}</span>
-              <button
-                type="button"
-                title="Dismiss"
-                aria-label="Dismiss"
-                onClick={() => notices.dismiss(notice.id)}
-              >
-                <X aria-hidden />
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <NoticeList shown={shown} />
     </>
   );
 });
+
+/** the add actions' picker of the repository's models */
+function ModelPicker({
+  host,
+  models,
+  onAdd,
+}: {
+  host: BoardHost;
+  models: readonly string[];
+  onAdd: (file: string) => void;
+}) {
+  return (
+    <select
+      className="board-toolbar__models"
+      value=""
+      title="Add a model of the repository"
+      aria-label="Add a model of the repository"
+      onChange={(event) => onAdd(event.currentTarget.value)}
+    >
+      <option value="" disabled>
+        Model…
+      </option>
+      {models.map((path) => {
+        const { title, kind } = HostPorts.of(host).describeModel(path);
+        return (
+          <option key={path} value={path}>
+            {title} ({kind ?? "model"})
+          </option>
+        );
+      })}
+    </select>
+  );
+}
+
+/** the add actions' notices: what became of an image, until it is dismissed */
+function NoticeList({ shown }: { shown: ReturnType<typeof notices.getSnapshot> }) {
+  return shown.length > 0 ? (
+    <div className="board-notices">
+      {shown.map((notice) => (
+        <div
+          key={notice.id}
+          className="board-notice"
+          data-kind={notice.kind}
+          role={notice.kind === "refused" ? "alert" : "status"}
+        >
+          {notice.kind === "refused" ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            title="Dismiss"
+            aria-label="Dismiss"
+            onClick={() => notices.dismiss(notice.id)}
+          >
+            <X aria-hidden />
+          </button>
+        </div>
+      ))}
+    </div>
+  ) : null;
+}

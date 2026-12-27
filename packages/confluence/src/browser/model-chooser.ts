@@ -153,7 +153,7 @@ export class ModelChooser {
     this.#status.textContent = "Creating…";
     try {
       const { models, spaceId, notation, onChoose } = this.#options;
-      await onChoose(await models.create(spaceId, title, notation.exampleText));
+      await onChoose(await models.create(spaceId, title, notation.newModelText(title)));
     } catch (error) {
       this.#status.textContent = `Couldn't create it. ${String(error)}`;
     }

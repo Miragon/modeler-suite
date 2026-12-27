@@ -8,7 +8,6 @@ import {
   COLORS,
   FONT,
   COMPONENT_RADIUS,
-  COMPONENT_INNER_RADIUS,
   ANCHOR_ICON_SIZE,
   ATTITUDE_COLORS,
   ATTITUDE_TITLES,
@@ -19,45 +18,29 @@ import {
   PIPELINE_ANCHOR_SIZE,
 } from "./styles.js";
 import { LUCIDE } from "./lucide.js";
-import { drawIcon, ICON_FAST_FORWARD, ICON_FAST_REWIND, ICON_PERSON } from "./icons.js";
+import { MaterialIcon, ICON_FAST_FORWARD, ICON_FAST_REWIND, ICON_PERSON } from "./icons.js";
+import { ShapeLabels } from "./label-layout.js";
+import { SvgMarks } from "./SvgMarks.js";
 import {
-  LABEL_LINE_HEIGHT,
-  LABEL_METHOD_LINE_SHIFT,
-  anchorLabelPlacement,
-  componentLabelPlacement,
-  firstLineBaseline,
-  lastLineBaseline,
-  movementDeltaX as movementDeltaXOf,
-  movementLabelPlacement,
-  nameLineGrowth,
-  nameLines,
-  type LabelPlacement,
-  type LineGrowth,
-} from "./label-layout.js";
+  ComponentDrawing,
+  LABEL_HANDLE_CLASS,
+  LABEL_ROLE_ATTRIBUTE,
+  NAME_LABEL_CLASS,
+} from "./ComponentDrawing.js";
+import { ConnectionDrawing } from "./ConnectionDrawing.js";
 import {
   isWardleyConnection,
   isWardleyShape,
   type WardleyConnection,
   type WardleyShape,
-} from "../model/di-types.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
+} from "../model/index.js";
+import type EvolutionGrid from "./EvolutionGrid.js";
 import type { Injector } from "didi";
-import { connectionAnchorOf } from "../layout/index.js";
 
 /** BaseRenderer default is 1000; 1500 wins the render.shape/render.connection event. */
 const WARDLEY_RENDER_PRIORITY = 1500;
 
-/** Primary name text of a node (contract shared with other modules and consumers' CSS). */
-export const NAME_LABEL_CLASS = "wardley-name-label";
-/** Groups every evolve visual so tools (e.g. the context pad) can tell the node from its movement. */
-export const MOVEMENT_CLASS = "wardley-movement";
-/** Labels the user may drag to set an OWM `label [dx, dy]` offset (see the label-drag module). */
-export const LABEL_HANDLE_CLASS = "wardley-label-handle";
-/** Which offset a dragged label writes: the node's own `labelOffset` or its evolve's. */
-export const LABEL_ROLE_ATTRIBUTE = "data-label-role";
 const ATTITUDE_TITLE_CLEARANCE = 6;
-
-type Attrs = Record<string, string | number>;
 
 /**
  * The part of `wardleyLinkOpener` the link mark asks, named here so drawing depends on no editing
@@ -127,53 +110,7 @@ export default class WardleyRenderer extends BaseRenderer {
   }
 
   override drawConnection(visuals: SVGElement, element: ConnectionLike): SVGElement {
-    const conn = element as unknown as WardleyConnection;
-    const isFlow = conn.wardleyType === "flow";
-    const color = isFlow ? COLORS.flow : COLORS.dependency;
-    const [start, end] = endpoints(conn);
-
-    const path = svgAttr(svgCreate("polyline"), {
-      points: `${start.x},${start.y} ${end.x},${end.y}`,
-      fill: "none",
-      stroke: color,
-      "stroke-width": isFlow ? 2.5 : 1.5,
-      "stroke-linecap": "round",
-    });
-    svgAppend(visuals, path);
-
-    // Canon: dependencies are plain lines WITHOUT an arrowhead (direction follows from the value
-    // chain, concept doc §8.3); only flow links carry arrowheads (bidirectional: on both ends).
-    if (isFlow) {
-      svgAppend(visuals, connectionArrow(start, end, color, 11, 5));
-      if (conn.bidirectional) {
-        svgAppend(visuals, connectionArrow(end, start, color, 11, 5));
-      }
-    }
-    const mx = (start.x + end.x) / 2;
-    const my = (start.y + end.y) / 2;
-    if (isFlow && conn.flowValue) {
-      svgAppend(
-        visuals,
-        label(conn.flowValue, mx, my - 5, {
-          "text-anchor": "middle",
-          "font-size": 11,
-          fill: COLORS.flow,
-        }),
-      );
-    }
-    // Link annotation (`; …`) at the midpoint (a bit lower if a flow value is also present).
-    if (conn.linkLabel) {
-      svgAppend(
-        visuals,
-        label(conn.linkLabel, mx, my + (conn.flowValue ? 12 : -4), {
-          "text-anchor": "middle",
-          "font-size": 11,
-          "font-style": "italic",
-          fill: COLORS.axisText,
-        }),
-      );
-    }
-    return path;
+    return new ConnectionDrawing(element as unknown as WardleyConnection).draw(visuals);
   }
 
   override getShapePath(shape: ShapeLike): string {
@@ -188,151 +125,44 @@ export default class WardleyRenderer extends BaseRenderer {
   }
 
   private drawComponent(visuals: SVGElement, shape: WardleyShape): SVGElement {
-    const cx = shape.width / 2;
-    const cy = shape.height / 2;
-    const dec = shape.decorators;
-    const movementDeltaX = movementDeltaXOf(shape, this.grid);
-
-    if (movementDeltaX !== undefined) this.drawMovement(visuals, shape, cx, cy, movementDeltaX);
-    if (dec?.inertia) drawInertiaMarker(visuals, cx, cy);
-
-    // User-picked element color tints stroke and label (default: ink-on-paper look).
-    const tint = shape.color ?? COLORS.stroke;
-    const ring = circle(cx, cy, COMPONENT_RADIUS, {
-      fill: COLORS.componentFill,
-      stroke: tint,
-      "stroke-width": 2,
-    });
-    svgAppend(visuals, ring);
-
-    // "evolving" = double ring (echoing the BPMN intermediate event).
-    if (shape.movement) {
-      svgAppend(
-        visuals,
-        circle(cx, cy, COMPONENT_INNER_RADIUS, { fill: "none", stroke: tint, "stroke-width": 1.5 }),
-      );
-    }
-
-    drawComponentSymbols(visuals, cx, cy, tint, dec);
+    const drawing = new ComponentDrawing(visuals, shape);
+    const labels = new ShapeLabels(shape);
+    const movementDeltaX = labels.movementDeltaX(this.grid);
+    if (movementDeltaX !== undefined) drawing.movement(movementDeltaX);
+    if (shape.decorators?.inertia) drawing.inertiaMarker();
+    const ring = drawing.rings();
     const corner = COMPONENT_RADIUS * Math.SQRT1_2;
-    this.drawLinkBadge(visuals, shape, cx - corner, cy + corner);
-    drawComponentLabel(
-      visuals,
-      shape,
-      cx,
-      cy,
-      componentLabelPlacement(shape, movementDeltaX),
-      nameLineGrowth(shape, this.elementRegistry),
+    this.drawLinkBadge(visuals, shape, shape.width / 2 - corner, shape.height / 2 + corner);
+    drawing.label(
+      labels.componentPlacement(movementDeltaX),
+      labels.nameLineGrowth(this.elementRegistry),
     );
     return ring;
-  }
-
-  /** Planned evolution (canon: DASHED red line with arrow, target label in red). */
-  private drawMovement(
-    visuals: SVGElement,
-    shape: WardleyShape,
-    cx: number,
-    cy: number,
-    movementDeltaX: number,
-  ): void {
-    const mv = shape.movement;
-    if (!mv) return;
-    const group = svgAttr(svgCreate("g"), { class: MOVEMENT_CLASS });
-    svgAppend(visuals, group);
-    const tx = cx + movementDeltaX;
-    // End the arrowhead BEFORE the target circle's edge — otherwise the circle hides it entirely.
-    const dir = Math.sign(movementDeltaX) || 1;
-    const tipX = tx - dir * (COMPONENT_RADIUS + 2);
-    // Paper-coloured knock-out: a pipeline's dashed top edge runs through its anchor component's
-    // centre line, and two interleaved dash patterns read as one broken line.
-    svgAppend(
-      group,
-      line(cx, cy, tipX, cy, {
-        stroke: COLORS.plotBackground,
-        "stroke-width": 4,
-        "stroke-linecap": "butt",
-        class: "wardley-movement-underlay",
-      }),
-    );
-    svgAppend(
-      group,
-      line(cx, cy, tipX, cy, {
-        stroke: COLORS.movement,
-        "stroke-width": 1.5,
-        "stroke-dasharray": "6 4",
-      }),
-    );
-    svgAppend(group, connectionArrow({ x: cx, y: cy }, { x: tipX, y: cy }, COLORS.movement));
-    // Target circle = direct drag handle: marked by class so the evolve module can intercept a
-    // mousedown on it and let the target be moved by dragging (see WardleyEvolveDragging).
-    svgAppend(
-      group,
-      circle(tx, cy, COMPONENT_RADIUS, {
-        fill: COLORS.paper,
-        stroke: COLORS.movement,
-        "stroke-width": 2,
-        class: "wardley-evolve-handle",
-      }),
-    );
-    // Target label (evolve Old->New) or the component's name — canonically red at the target circle.
-    const placement = movementLabelPlacement(mv.labelOffset, movementDeltaX);
-    const targetName = mv.newLabel ?? shape.wardleyLabel;
-    svgAppend(
-      group,
-      label(
-        targetName,
-        cx + placement.x,
-        cy + placement.y,
-        {
-          "font-weight": "500",
-          fill: COLORS.movement,
-          "text-anchor": placement.anchor,
-          class: `wardley-movement-label ${LABEL_HANDLE_CLASS}`,
-          [LABEL_ROLE_ATTRIBUTE]: "movement",
-        },
-        true,
-        "centered",
-      ),
-    );
-    if (mv.method) {
-      const lastLineY = lastLineBaseline(
-        cy + placement.y,
-        nameLines(targetName).length,
-        "centered",
-      );
-      svgAppend(
-        group,
-        label(mv.method, cx + placement.x, lastLineY + LABEL_METHOD_LINE_SHIFT, {
-          "font-size": 10.5,
-          fill: COLORS.movement,
-          "text-anchor": placement.anchor,
-        }),
-      );
-    }
   }
 
   private drawAnchor(visuals: SVGElement, shape: WardleyShape): SVGElement {
     const cx = shape.width / 2;
     const cy = shape.height / 2;
-    const icon = drawIcon(ICON_PERSON, cx, cy, ANCHOR_ICON_SIZE, shape.color ?? COLORS.ink);
+    const icon = new MaterialIcon(ICON_PERSON).draw(
+      { x: cx, y: cy },
+      ANCHOR_ICON_SIZE,
+      shape.color ?? COLORS.ink,
+    );
     svgAppend(visuals, icon);
-    const placement = anchorLabelPlacement(shape);
-    svgAppend(
-      visuals,
-      label(
-        shape.wardleyLabel,
-        cx + placement.x,
-        cy + placement.y,
-        {
+    const placement = new ShapeLabels(shape).anchorPlacement();
+    new SvgMarks(visuals).label(
+      shape.wardleyLabel,
+      { x: cx + placement.x, y: cy + placement.y },
+      {
+        attrs: {
           "text-anchor": placement.anchor,
           "font-weight": "700",
           class: `${NAME_LABEL_CLASS} ${LABEL_HANDLE_CLASS}`,
           [LABEL_ROLE_ATTRIBUTE]: "name",
           ...(shape.color ? { fill: shape.color } : {}),
         },
-        true,
-        nameLineGrowth(shape, this.elementRegistry),
-      ),
+        growth: new ShapeLabels(shape).nameLineGrowth(this.elementRegistry),
+      },
     );
     return icon;
   }
@@ -375,20 +205,17 @@ export default class WardleyRenderer extends BaseRenderer {
           "stroke-width": 2,
         }),
       );
-      svgAppend(
-        visuals,
-        label(
-          shape.wardleyLabel,
-          width / 2 + half + 6,
-          -4,
-          {
+      new SvgMarks(visuals).label(
+        shape.wardleyLabel,
+        { x: width / 2 + half + 6, y: -4 },
+        {
+          attrs: {
             "font-weight": "500",
             class: NAME_LABEL_CLASS,
             ...(tint ? { fill: tint } : {}),
           },
-          true,
-          nameLineGrowth(shape, this.elementRegistry),
-        ),
+          growth: new ShapeLabels(shape).nameLineGrowth(this.elementRegistry),
+        },
       );
     }
     return box;
@@ -408,10 +235,10 @@ export default class WardleyRenderer extends BaseRenderer {
       // Colored notes are slightly bolder -> feedback (good/bad) stands out.
       ...(color ? { "font-weight": "600" } : {}),
     };
+    const marks = new SvgMarks(visuals);
     let first: SVGElement | undefined;
     lines.forEach((line, i) => {
-      const el = label(line, cx, y0 + i * NOTE_LINE_HEIGHT, attrs);
-      svgAppend(visuals, el);
+      const el = marks.label(line, { x: cx, y: y0 + i * NOTE_LINE_HEIGHT }, { attrs });
       if (!first) first = el;
     });
     return first ?? svgCreate("text");
@@ -439,19 +266,17 @@ export default class WardleyRenderer extends BaseRenderer {
     const plotTop = this.grid.toCanvas({ visibility: 1, evolution: 0 }).y;
     const titleAbove = shape.y - ATTITUDE_TITLE_CLEARANCE - FONT.label >= plotTop;
     // Regions are unlabelled as in OWM: the title is always the canonical kind name.
-    svgAppend(
-      visuals,
-      label(
-        ATTITUDE_TITLES[kind] ?? kind,
-        titleAbove ? 4 : 10,
-        titleAbove ? -ATTITUDE_TITLE_CLEARANCE : 18,
-        {
+    new SvgMarks(visuals).label(
+      ATTITUDE_TITLES[kind] ?? kind,
+      { x: titleAbove ? 4 : 10, y: titleAbove ? -ATTITUDE_TITLE_CLEARANCE : 18 },
+      {
+        attrs: {
           fill: stroke,
           "font-weight": "700",
           "letter-spacing": "0.04em",
           class: "wardley-attitude-title",
         },
-      ),
+      },
     );
     return box;
   }
@@ -459,33 +284,24 @@ export default class WardleyRenderer extends BaseRenderer {
   private drawAnnotation(visuals: SVGElement, shape: WardleyShape): SVGElement {
     const cx = shape.width / 2;
     const cy = shape.height / 2;
-    const marker = circle(cx, cy, 10, {
+    const marker = new SvgMarks(visuals).circle({ x: cx, y: cy }, 10, {
       fill: COLORS.annotationFill,
       stroke: shape.color ?? COLORS.stroke,
       "stroke-width": 1.25,
     });
-    svgAppend(visuals, marker);
-    svgAppend(
-      visuals,
-      label(
-        String(shape.annotationNumber ?? ""),
-        cx,
-        cy + 4,
-        { "text-anchor": "middle", "font-size": 11, "font-weight": "700" },
-        false,
-      ),
+    new SvgMarks(visuals).label(
+      String(shape.annotationNumber ?? ""),
+      { x: cx, y: cy + 4 },
+      { attrs: { "text-anchor": "middle", "font-size": 11, "font-weight": "700" }, halo: false },
     );
     if (shape.wardleyLabel) {
-      svgAppend(
-        visuals,
-        label(
-          shape.wardleyLabel,
-          cx + 15,
-          cy + 4,
-          { "font-size": 12, fill: COLORS.noteText, class: NAME_LABEL_CLASS },
-          true,
-          nameLineGrowth(shape, this.elementRegistry),
-        ),
+      new SvgMarks(visuals).label(
+        shape.wardleyLabel,
+        { x: cx + 15, y: cy + 4 },
+        {
+          attrs: { "font-size": 12, fill: COLORS.noteText, class: NAME_LABEL_CLASS },
+          growth: new ShapeLabels(shape).nameLineGrowth(this.elementRegistry),
+        },
       );
     }
     return marker;
@@ -496,25 +312,20 @@ export default class WardleyRenderer extends BaseRenderer {
     const cy = shape.height / 2;
     const accelerate = shape.acceleratorDirection !== "deaccelerate";
     // Real arrow symbol (OWM canon: a clearly visible market force, not a text glyph).
-    const sym = drawIcon(
-      accelerate ? ICON_FAST_FORWARD : ICON_FAST_REWIND,
-      cx,
-      cy,
+    const sym = new MaterialIcon(accelerate ? ICON_FAST_FORWARD : ICON_FAST_REWIND).draw(
+      { x: cx, y: cy },
       24,
       shape.color ?? (accelerate ? COLORS.accelerator : COLORS.deaccelerator),
     );
     svgAppend(visuals, sym);
     if (shape.wardleyLabel) {
-      svgAppend(
-        visuals,
-        label(
-          shape.wardleyLabel,
-          cx + 15,
-          cy + 5,
-          { "font-size": 12, class: NAME_LABEL_CLASS },
-          true,
-          nameLineGrowth(shape, this.elementRegistry),
-        ),
+      new SvgMarks(visuals).label(
+        shape.wardleyLabel,
+        { x: cx + 15, y: cy + 5 },
+        {
+          attrs: { "font-size": 12, class: NAME_LABEL_CLASS },
+          growth: new ShapeLabels(shape).nameLineGrowth(this.elementRegistry),
+        },
       );
     }
     return sym;
@@ -549,20 +360,17 @@ export default class WardleyRenderer extends BaseRenderer {
         "stroke-width": 1,
       }),
     );
-    svgAppend(
-      visuals,
-      label(
-        shape.wardleyLabel,
-        cx + r + 6,
-        cy - 6,
-        {
+    new SvgMarks(visuals).label(
+      shape.wardleyLabel,
+      { x: cx + r + 6, y: cy - 6 },
+      {
+        attrs: {
           "font-weight": "500",
           class: NAME_LABEL_CLASS,
           ...(shape.color ? { fill: shape.color } : {}),
         },
-        true,
-        nameLineGrowth(shape, this.elementRegistry),
-      ),
+        growth: new ShapeLabels(shape).nameLineGrowth(this.elementRegistry),
+      },
     );
     this.drawLinkBadge(visuals, shape, cx - r + 1, cy + r - 1);
     return outer;
@@ -592,193 +400,4 @@ export default class WardleyRenderer extends BaseRenderer {
     svgAppend(badge, icon);
     svgAppend(visuals, badge);
   }
-}
-
-function drawInertiaMarker(visuals: SVGElement, cx: number, cy: number): void {
-  const bx = cx + COMPONENT_RADIUS + 3;
-  svgAppend(
-    visuals,
-    line(bx, cy - 13, bx, cy + 13, {
-      stroke: COLORS.inertia,
-      "stroke-width": 3,
-      "stroke-linecap": "round",
-    }),
-  );
-}
-
-/** Canon symbols: market = three dots in a triangle, ecosystem = dotted outer ring. */
-function drawComponentSymbols(
-  visuals: SVGElement,
-  cx: number,
-  cy: number,
-  tint: string,
-  dec: WardleyShape["decorators"],
-): void {
-  if (dec?.ecosystem) {
-    svgAppend(
-      visuals,
-      circle(cx, cy, COMPONENT_RADIUS + 3.5, {
-        fill: "none",
-        stroke: tint,
-        "stroke-width": 1.25,
-        "stroke-dasharray": "1.5 3",
-        "stroke-linecap": "round",
-      }),
-    );
-  }
-  if (dec?.market) {
-    for (const [mx, my] of [
-      [0, -3.8],
-      [-3.4, 2.4],
-      [3.4, 2.4],
-    ] as const) {
-      svgAppend(visuals, circle(cx + mx, cy + my, 1.7, { fill: tint }));
-    }
-  }
-}
-
-/**
- * Name label (honoring the OWM `label [dx, dy]` offset) plus the optional sourcing method below it.
- * Sourcing stays a subtle text label — deliberately no marker box (product decision: calm canvas).
- */
-function drawComponentLabel(
-  visuals: SVGElement,
-  shape: WardleyShape,
-  cx: number,
-  cy: number,
-  placement: LabelPlacement,
-  growth: LineGrowth,
-): void {
-  const lx = cx + placement.x;
-  const ly = cy + placement.y;
-  svgAppend(
-    visuals,
-    label(
-      shape.wardleyLabel,
-      lx,
-      ly,
-      {
-        "font-weight": "500",
-        "text-anchor": placement.anchor,
-        class: `${NAME_LABEL_CLASS} ${LABEL_HANDLE_CLASS}`,
-        [LABEL_ROLE_ATTRIBUTE]: "name",
-        ...(shape.color ? { fill: shape.color } : {}),
-      },
-      true,
-      growth,
-    ),
-  );
-  const method = shape.decorators?.method;
-  if (method) {
-    const lastLineY = lastLineBaseline(ly, nameLines(shape.wardleyLabel).length, growth);
-    svgAppend(
-      visuals,
-      label(method, lx, lastLineY + LABEL_METHOD_LINE_SHIFT, {
-        "font-size": 10.5,
-        "text-anchor": placement.anchor,
-        fill: COLORS.axisText,
-      }),
-    );
-  }
-}
-
-function circle(cx: number, cy: number, r: number, attrs: Attrs): SVGElement {
-  return svgAttr(svgCreate("circle"), { cx, cy, r, "stroke-width": 1, ...attrs });
-}
-
-function line(x1: number, y1: number, x2: number, y2: number, attrs: Attrs): SVGElement {
-  return svgAttr(svgCreate("line"), { x1, y1, x2, y2, ...attrs });
-}
-
-/**
- * Text label with a paper halo (paint-order: stroke) for legibility over lines/bands.
- * `halo=false` disables the halo (e.g. for annotation numbers on a filled marker). With `growth`
- * the content is a name whose line breaks make lines of their own (one `<tspan>` each, so it
- * stays a single text for dragging and editing); `y` is the baseline of a name of one line.
- */
-function label(
-  content: string,
-  x: number,
-  y: number,
-  attrs: Attrs = {},
-  halo = true,
-  growth?: LineGrowth,
-): SVGElement {
-  const lines = growth ? nameLines(content) : [content];
-  const firstLineY = growth ? firstLineBaseline(y, lines.length, growth) : y;
-  const haloAttrs: Attrs = halo
-    ? {
-        stroke: COLORS.paper,
-        "stroke-width": 3.5,
-        "paint-order": "stroke",
-        "stroke-linejoin": "round",
-      }
-    : {};
-  const el = svgAttr(svgCreate("text"), {
-    x,
-    y: firstLineY,
-    "font-family": FONT.family,
-    "font-size": FONT.label,
-    fill: COLORS.ink,
-    ...haloAttrs,
-    ...attrs,
-  });
-  if (lines.length === 1) {
-    el.textContent = lines[0]!;
-    return el;
-  }
-  lines.forEach((line, index) => {
-    const row = svgAttr(svgCreate("tspan"), { x, y: firstLineY + index * LABEL_LINE_HEIGHT });
-    row.textContent = line;
-    svgAppend(el, row);
-  });
-  return el;
-}
-
-function connectionArrow(from: Point, to: Point, color: string, len = 10, w = 5): SVGElement {
-  const angle = Math.atan2(to.y - from.y, to.x - from.x);
-  const bx = to.x - len * Math.cos(angle);
-  const by = to.y - len * Math.sin(angle);
-  const points =
-    `${to.x},${to.y} ` +
-    `${bx - w * Math.sin(angle)},${by + w * Math.cos(angle)} ` +
-    `${bx + w * Math.sin(angle)},${by - w * Math.cos(angle)}`;
-  return svgAttr(svgCreate("polygon"), { points, fill: color });
-}
-
-/** Effective radius of a node for cropping the connection at its boundary. */
-function radiusOf(s: WardleyShape): number {
-  if (s.wardleyType === "component") return COMPONENT_RADIUS + 2;
-  if (s.wardleyType === "anchor") return ANCHOR_ICON_SIZE / 2 + 1;
-  if (s.wardleyType === "pipeline") return PIPELINE_ANCHOR_SIZE / 2 + 2;
-  return Math.min(s.width, s.height) / 2;
-}
-
-/**
- * Connection endpoints from the CURRENT node centers, cropped at their boundary
- * (BPMN look: line ends at the edge, arrowhead visible — independent of z-order, and
- * correct after moving, since recomputed on every render).
- */
-function endpoints(conn: WardleyConnection): [Point, Point] {
-  const s = conn.source as unknown as WardleyShape | undefined;
-  const t = conn.target as unknown as WardleyShape | undefined;
-  const wp = conn.waypoints;
-  if (!s || !t) {
-    const a = wp[0] ?? { x: 0, y: 0 };
-    return [a, wp[wp.length - 1] ?? a];
-  }
-  const sc = connectionAnchorOf(s);
-  const tc = connectionAnchorOf(t);
-  const dx = tc.x - sc.x;
-  const dy = tc.y - sc.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const ux = dx / dist;
-  const uy = dy / dist;
-  const sr = radiusOf(s);
-  const tr = radiusOf(t);
-  if (dist <= sr + tr + 2) return [sc, tc];
-  return [
-    { x: sc.x + ux * sr, y: sc.y + uy * sr },
-    { x: tc.x - ux * tr, y: tc.y - uy * tr },
-  ];
 }

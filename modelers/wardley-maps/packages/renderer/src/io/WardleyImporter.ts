@@ -5,12 +5,12 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Root } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import type { MapEdge, MapElement, WardleyMap } from "@miragon/wardley-schema-model";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
-import type { WardleyShape } from "../model/di-types.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { WardleyElementFactory } from "../elements/index.js";
+import type { WardleyShape } from "../model/index.js";
 import type { FreeRect } from "../free-rect/index.js";
 import { ROOT_ID, type ImportWarning, type RootBusinessObject } from "./types.js";
-import { fitViewbox } from "./fitViewbox.js";
+import { ViewboxFit } from "./fitViewbox.js";
 
 /** "Frame" types sit behind the connections (concept doc requirement: frames at the very back). */
 const FRAME_TYPES: ReadonlySet<string> = new Set(["attitude", "pipeline"]);
@@ -52,6 +52,7 @@ export default class WardleyImporter {
 
   private readonly freeRect: FreeRect | null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,
@@ -172,7 +173,7 @@ export default class WardleyImporter {
   private fitPlot(): void {
     const plot = this.grid.outerBounds();
     const insets = this.freeRect?.insets();
-    this.canvas.viewbox(fitViewbox(plot, this.canvas.getSize(), insets) ?? plot);
+    this.canvas.viewbox(new ViewboxFit(this.canvas.getSize(), insets).fit(plot) ?? plot);
   }
 
   private createShape(el: MapElement): WardleyShape | undefined {

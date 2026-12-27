@@ -7,11 +7,12 @@ This file adds what is special to this modeler.
 
 ## Architecture
 
-| Package                                           | Purpose                                                                          | DOM |
-| ------------------------------------------------- | -------------------------------------------------------------------------------- | --- |
-| [`schema-model`](packages/schema-model/README.md) | Types, the notation spec, Zod validation, migrations, deterministic JSON         | no  |
-| [`cml`](packages/cml)                             | Context Mapper CML ↔ document                                                    | no  |
-| [`renderer`](packages/renderer/README.md)         | diagram-js viewer/modeler, custom rendering, palette, context pad, import/export | yes |
+| Package                                           | Purpose                                                                              | DOM |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ | --- |
+| [`schema-model`](packages/schema-model/README.md) | Types, the notation spec, Zod validation, migrations, deterministic JSON             | no  |
+| [`cml`](packages/cml)                             | Context Mapper CML ↔ document                                                        | no  |
+| [`operations`](packages/operations/README.md)     | Edits a map with operations and reads it, for a host without a canvas; from designIQ | no  |
+| [`renderer`](packages/renderer/README.md)         | diagram-js viewer/modeler, custom rendering, palette, context pad, import/export     | yes |
 
 The renderer implements the collaborative-modeler contract of
 [`@miragon/modeler-api`](../../packages/api/README.md) and runs its conformance kit; both apps
@@ -19,8 +20,8 @@ mount the [`@miragon/modeler-shell`](../../packages/shell/README.md) chrome. The
 packages from TypeScript source (`vite.config.ts` aliases), so `build` is only needed to publish.
 Serialisation is deterministic (sorted, rounded, fixed key order) for small diffs and stable share
 URLs; everything imported is validated with Zod and migrated by `version`. The notation colours
-live in [`notation.ts`](packages/schema-model/src/notation.ts), tuned for text 4.5:1 and lines 3:1;
-a document stores only a context's own `fill` / `stroke`. `validateDocument()` checks thirteen
+live in [`notation-spec.ts`](packages/schema-model/src/notation-spec.ts), tuned for text 4.5:1 and lines 3:1;
+a document stores only a context's own `fill` / `stroke`. `ContextMap.validate()` checks thirteen
 rules: ten from Context Mapper, two advisory warnings (a core domain should not conform, a shared
 kernel should not span two teams) and at most one relationship per pair of contexts.
 
@@ -28,16 +29,17 @@ The web app's `src/main.ts` mounts the renderer's `Modeler` inside `mountShell(�
 themes: ["light"] })` and `connectDiagramJs`, with the map's parts from the renderer
 (`contextMapMenu`, `contextMapShortcuts`, `createTitleDialog`, `renderLegend`); PNG export uses
 `svgToPng` of `@miragon/modeler-shell/export`. On load a shared link (`#d=…`, LZ-compressed) wins
-over the `localStorage` autosave, which wins over the start screen. It deploys to Netlify
-([`netlify.toml`](netlify.toml)): `npm run build:webapp`, publish `apps/webapp/dist`, and no
-redirect, so an unknown path answers 404.
+over the `localStorage` autosave, which wins over the start screen. A release deploys
+its build, `apps/webapp/dist`, to Netlify
+([docs/ci-and-releases.md](../../docs/ci-and-releases.md#web-apps-on-netlify)), with no redirect, so
+an unknown path answers 404.
 
 ## Inner loop
 
 ```bash
-npm run build:shared              # once, and after changing packages/api or packages/shell
+npm run build:shared              # once, and after changing packages/api, shell or operations
 npm run context-maps test         # unit tests; the packages come from source
-npm run context-maps lint         # eslint + type-check (what the pre-commit hook runs)
+npm run context-maps lint         # oxlint + type-check (what the pre-commit hook runs)
 npm run context-maps depcruise    # module-graph check
 npm run context-maps build        # builds packages/* (only needed to publish)
 npm run context-maps dev:webapp   # web app through Portless, see below
@@ -99,6 +101,6 @@ Update `cd-tokens.generated.css`, `cd-tokens.generated.json` and `cd-canvas.css`
 
 ## Pull requests
 
-Run `lint`, `test`, `depcruise` and `build` first. The DOM-free packages are `schema-model` and
-`cml`. Commit scope `context-maps`, e.g. `feat(context-maps): add an OHS/PL integration-role
+Run `lint`, `test`, `depcruise` and `build` first. The DOM-free packages are `schema-model`,
+`cml` and `operations`. Commit scope `context-maps`, e.g. `feat(context-maps): add an OHS/PL integration-role
 decorator`.

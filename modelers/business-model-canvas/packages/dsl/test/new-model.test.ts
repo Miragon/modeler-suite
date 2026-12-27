@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEmptyDocument, titleOf } from "@miragon/business-model-canvas-schema-model";
+import { BusinessModelCanvas } from "@miragon/business-model-canvas-schema-model";
 import { newModelText, parseText, serializeText } from "../src/index.js";
 
 const PLAIN = "Miragon";
@@ -38,13 +38,13 @@ function expectSavedUnchanged(title: string): string | undefined {
   expect(document.notes).toEqual([]);
   expect(document.extras).toEqual([]);
   expect(serializeText(document)).toBe(text);
-  return titleOf(document);
+  return BusinessModelCanvas.of(document).title();
 }
 
 describe("newModelText", () => {
   it("is what serializeText writes for an empty canvas with a title", () => {
     expect(newModelText(PLAIN)).toBe("version: 1\ncanvas:\n  title: Miragon\n");
-    expect(newModelText(PLAIN)).toBe(serializeText(createEmptyDocument(PLAIN)));
+    expect(newModelText(PLAIN)).toBe(serializeText(BusinessModelCanvas.empty(PLAIN).document));
     expect(expectSavedUnchanged(PLAIN)).toBe(PLAIN);
   });
 

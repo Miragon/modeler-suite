@@ -3,9 +3,8 @@ import { chmod, mkdir, readdir, rm, stat, symlink, utimes, writeFile } from "nod
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { ProgressReportStage, download, type ProgressReport } from "@vscode/test-electron";
-import { afterAll, describe, expect, it } from "vitest";
-
+import { download, type ProgressReport, ProgressReportStage } from "@vscode/test-electron";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   fakeTestElectron,
   readInstall,
@@ -16,8 +15,9 @@ import {
   ABANDONED_REPLACE_MS,
   PRIVATE_DOWNLOAD_PREFIX,
   REPLACING_PREFIX,
-  resolveInSharedCache,
+  SharedCache,
 } from "./cache.js";
+import type * as FsPromises from "node:fs/promises";
 
 const directory = mkdtempSync(join(tmpdir(), "modeler-shell-cache-"));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -42,7 +42,7 @@ describe("resolveInSharedCache", () => {
     const cachePath = await emptyCache();
     const fake = fakeTestElectron();
 
-    const executable = await resolveInSharedCache({
+    const executable = await SharedCache.resolveInSharedCache({
       cachePath,
       download: (path) => fake.download({ cachePath: path }),
     });
@@ -64,7 +64,7 @@ describe("resolveInSharedCache", () => {
     await writeInstall(join(cachePath, "vscode-linux-x64-1.95.0"), "older version");
     const before = await identity(install);
 
-    const executable = await resolveInSharedCache({
+    const executable = await SharedCache.resolveInSharedCache({
       cachePath,
       download: (path) => fake.download({ cachePath: path }),
     });
@@ -85,7 +85,7 @@ describe("resolveInSharedCache", () => {
     const fake = fakeTestElectron({ pauseUnpacking: true });
     const lines: string[] = [];
     const resolveOnce = () =>
-      resolveInSharedCache({
+      SharedCache.resolveInSharedCache({
         cachePath,
         download: (path) => fake.download({ cachePath: path }),
         log: (line) => lines.push(line),
@@ -120,7 +120,7 @@ describe("resolveInSharedCache", () => {
     await writeInstall(join(cachePath, fake.folderName), "cut short", false);
     const lines: string[] = [];
 
-    const executable = await resolveInSharedCache({
+    const executable = await SharedCache.resolveInSharedCache({
       cachePath,
       download: (path) => fake.download({ cachePath: path }),
       log: (line) => lines.push(line),
@@ -149,7 +149,7 @@ describe("resolveInSharedCache", () => {
     const isDownloaded = new Promise<void>((done) => (downloaded = done));
     let finished = false;
 
-    const resolving = resolveInSharedCache({
+    const resolving = SharedCache.resolveInSharedCache({
       cachePath,
       download: async (path) => {
         const executable = await fake.download({ cachePath: path });
@@ -180,7 +180,7 @@ describe("resolveInSharedCache", () => {
     const longAgo = new Date(Date.now() - ABANDONED_REPLACE_MS - 60_000);
     await utimes(lock, longAgo, longAgo);
 
-    const executable = await resolveInSharedCache({
+    const executable = await SharedCache.resolveInSharedCache({
       cachePath,
       download: (path) => fake.download({ cachePath: path }),
     });
@@ -200,7 +200,10 @@ describe("resolveInSharedCache", () => {
     await writeInstall(join(cachePath, "vscode-linux-x64-1.95.0"), "older version");
 
     await expect(
-      resolveInSharedCache({ cachePath, download: (path) => fake.download({ cachePath: path }) }),
+      SharedCache.resolveInSharedCache({
+        cachePath,
+        download: (path) => fake.download({ cachePath: path }),
+      }),
     ).rejects.toThrow("Failed to download and unzip VS Code 1.96.0");
 
     expect(await readdir(cachePath)).toEqual(["vscode-linux-x64-1.95.0"]);
@@ -221,7 +224,7 @@ describe("resolveInSharedCache", () => {
     const longAgo = new Date(Date.now() - ABANDONED_DOWNLOAD_MS - 60_000);
     await utimes(killed, longAgo, longAgo);
 
-    await resolveInSharedCache({
+    await SharedCache.resolveInSharedCache({
       cachePath,
       download: (path) => fake.download({ cachePath: path }),
     });
@@ -239,7 +242,7 @@ describe("resolveInSharedCache", () => {
     const cachePaths: string[] = [];
     await chmod(cachePath, 0o555);
     try {
-      const executable = await resolveInSharedCache({
+      const executable = await SharedCache.resolveInSharedCache({
         cachePath,
         download: (path) => {
           cachePaths.push(path);
@@ -262,7 +265,7 @@ describe("resolveInSharedCache", () => {
       const fake = fakeTestElectron();
       let writableAgain: Promise<void> | undefined;
       try {
-        const executable = await resolveInSharedCache({
+        const executable = await SharedCache.resolveInSharedCache({
           cachePath,
           download: async (path) => {
             const unpacked = await fake.download({ cachePath: path });
@@ -293,7 +296,7 @@ describe("resolveInSharedCache", () => {
       const fake = fakeTestElectron();
       let locked = "";
       try {
-        const executable = await resolveInSharedCache({
+        const executable = await SharedCache.resolveInSharedCache({
           cachePath,
           download: async (path) => {
             locked = join(path, "locked");
@@ -326,7 +329,7 @@ describe("resolveInSharedCache", () => {
     const unreadable = "vscode-linux-x64-1.95.0";
     await symlink(unreadable, join(cachePath, unreadable));
 
-    const executable = await resolveInSharedCache({
+    const executable = await SharedCache.resolveInSharedCache({
       cachePath,
       download: (path) => fake.download({ cachePath: path }),
     });
@@ -340,9 +343,9 @@ describe("resolveInSharedCache", () => {
     const cachePath = await emptyCache();
     const elsewhere = join(directory, "installed", "code");
 
-    expect(await resolveInSharedCache({ cachePath, download: async () => elsewhere })).toBe(
-      elsewhere,
-    );
+    expect(
+      await SharedCache.resolveInSharedCache({ cachePath, download: async () => elsewhere }),
+    ).toBe(elsewhere);
     expect(await readdir(cachePath)).toEqual([]);
   });
 });
@@ -372,7 +375,10 @@ describe("resolveInSharedCache with @vscode/test-electron 3.1.0", () => {
     await writeInstall(join(cachePath, folderName), "earlier run");
     const stages: string[] = [];
 
-    const executable = await resolveInSharedCache({ cachePath, download: realDownload(stages) });
+    const executable = await SharedCache.resolveInSharedCache({
+      cachePath,
+      download: realDownload(stages),
+    });
 
     expect(executable).toBe(join(cachePath, folderName, "code"));
     expect(stages).toEqual([
@@ -388,7 +394,7 @@ describe("resolveInSharedCache with @vscode/test-electron 3.1.0", () => {
     const stages: string[] = [];
 
     await expect(
-      resolveInSharedCache({ cachePath, download: realDownload(stages) }),
+      SharedCache.resolveInSharedCache({ cachePath, download: realDownload(stages) }),
     ).rejects.toThrow("Failed to download and unzip VS Code 1.96.0");
 
     expect(stages).toContain(ProgressReportStage.ResolvingCDNLocation);
@@ -398,5 +404,160 @@ describe("resolveInSharedCache with @vscode/test-electron 3.1.0", () => {
       complete: false,
     });
     expect(await readdir(cachePath)).toEqual([folderName]);
+  });
+});
+
+describe("resolveInSharedCache on a file system the test controls", () => {
+  const fileSystem = {
+    heldStat: undefined as
+      { path: string; reached: () => void; release: Promise<void> } | undefined,
+    watched: undefined as string | undefined,
+    movedOutOfWatched: [] as string[],
+    symlinkError: undefined as string | undefined,
+  };
+
+  /** Holds the next `stat` of `path` once its result is read, until `release`. */
+  function holdNextStat(path: string) {
+    let reached!: () => void;
+    let release!: () => void;
+    const isReached = new Promise<void>((done) => (reached = done));
+    fileSystem.heldStat = { path, reached, release: new Promise<void>((done) => (release = done)) };
+    return { reached: isReached, release };
+  }
+
+  // A cache module of its own on the wrapped file system, so the other cases keep the real one.
+  let ControlledCache: typeof SharedCache;
+  beforeAll(async () => {
+    vi.resetModules();
+    vi.doMock("node:fs/promises", async (importOriginal) => {
+      const fs = await importOriginal<typeof FsPromises>();
+      const identityOf = async (path: string) =>
+        fs.stat(path, { bigint: true }).then(
+          (stats) => `${stats.dev}:${stats.ino}`,
+          () => undefined,
+        );
+      return {
+        ...fs,
+        stat: async (...args: Parameters<typeof fs.stat>) => {
+          const stats = await fs.stat(...args);
+          const held = fileSystem.heldStat;
+          if (held && args[0] === held.path) {
+            fileSystem.heldStat = undefined;
+            held.reached();
+            await held.release;
+          }
+          return stats;
+        },
+        rename: async (from: string, to: string) => {
+          if (from === fileSystem.watched) {
+            const identity = await identityOf(from);
+            if (identity) fileSystem.movedOutOfWatched.push(identity);
+          }
+          return fs.rename(from, to);
+        },
+        symlink: async (...args: Parameters<typeof fs.symlink>) => {
+          const code = fileSystem.symlinkError;
+          if (code) throw Object.assign(new Error(`${code}, symlink`), { code });
+          return fs.symlink(...args);
+        },
+      };
+    });
+    ({ SharedCache: ControlledCache } = await import("./cache.js"));
+  });
+
+  afterAll(() => {
+    vi.doUnmock("node:fs/promises");
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    fileSystem.heldStat = undefined;
+    fileSystem.watched = undefined;
+    fileSystem.movedOutOfWatched = [];
+    fileSystem.symlinkError = undefined;
+  });
+
+  it("never moves out the install a run put in place of a rejected one, also for a run that saw the rejected one", async () => {
+    const cachePath = await emptyCache();
+    const fake = fakeTestElectron({ pauseUnpacking: true });
+    const shared = join(cachePath, fake.folderName);
+    await writeInstall(shared, "cut short", false);
+    const rejected = await identity(shared);
+    const lines: [string[], string[]] = [[], []];
+    const resolveAs = (run: 0 | 1) =>
+      ControlledCache.resolveInSharedCache({
+        cachePath,
+        download: (path) => fake.download({ cachePath: path }),
+        log: (line) => lines[run].push(line),
+      });
+
+    const first = resolveAs(0);
+    await fake.paused(0);
+    const second = resolveAs(1);
+    await fake.paused(1);
+    fileSystem.watched = shared;
+    // The first run finds the rejected install in its way and waits right after it looked at it.
+    const firstLooked = holdNextStat(shared);
+    fake.resume(0);
+    await firstLooked.reached;
+    fake.resume(1);
+    const secondExecutable = await second;
+    const startedBySecond = await identity(shared);
+    firstLooked.release();
+    const firstExecutable = await first;
+
+    expect(fileSystem.movedOutOfWatched).toEqual([rejected]);
+    expect(await identity(shared)).toBe(startedBySecond);
+    expect(await readInstall(shared)).toEqual({ code: "B", app: "B", complete: true });
+    expect(firstExecutable).toBe(secondExecutable);
+    expect(await readdir(cachePath)).toEqual([fake.folderName]);
+    expect(lines).toEqual([
+      [`another run installed ${shared} first, this run uses that one`],
+      [`replaced ${shared}, which @vscode/test-electron did not accept`],
+    ]);
+  });
+
+  it.each(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"])(
+    "reads a cache on a file system without links (%s) as it is",
+    async (code) => {
+      const cachePath = await emptyCache();
+      const fake = fakeTestElectron();
+      await writeInstall(join(cachePath, fake.folderName), "earlier run");
+      fileSystem.symlinkError = code;
+      const cachePaths: string[] = [];
+      const lines: string[] = [];
+
+      const executable = await ControlledCache.resolveInSharedCache({
+        cachePath,
+        download: (path) => {
+          cachePaths.push(path);
+          return fake.download({ cachePath: path });
+        },
+        log: (line) => lines.push(line),
+      });
+
+      expect(executable).toBe(join(cachePath, fake.folderName, "code"));
+      expect(cachePaths).toEqual([cachePath]);
+      expect(fake.unpacked).toEqual([]);
+      expect(await readdir(cachePath)).toEqual([fake.folderName]);
+      expect(lines).toEqual([
+        `${cachePath} cannot hold links (${code}), so this run uses it directly, unprotected from runs at the same time`,
+      ]);
+    },
+  );
+
+  it("fails on any other error of a link", async () => {
+    const cachePath = await emptyCache();
+    const fake = fakeTestElectron();
+    await writeInstall(join(cachePath, fake.folderName), "earlier run");
+    fileSystem.symlinkError = "EIO";
+
+    await expect(
+      ControlledCache.resolveInSharedCache({
+        cachePath,
+        download: (path) => fake.download({ cachePath: path }),
+      }),
+    ).rejects.toThrow("EIO");
+    expect(await readdir(cachePath)).toEqual([fake.folderName]);
   });
 });

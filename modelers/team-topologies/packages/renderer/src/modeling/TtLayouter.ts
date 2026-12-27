@@ -1,9 +1,4 @@
-/**
- * Lays every annotation connector out as a straight line between the centres of
- * the annotation and its element (the association behaviour then crops it to
- * both outlines). The anchor hints from move / resize / connect are ignored on
- * purpose, so the connector never drifts off-centre.
- */
+/** A connector runs straight between the centres, ignoring anchor hints, so it never drifts. */
 
 import BaseLayouter, { type LayoutConnectionHints } from "diagram-js/lib/layout/BaseLayouter";
 import { getMid } from "diagram-js/lib/layout/LayoutUtil";

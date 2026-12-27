@@ -4,8 +4,7 @@ import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type { Root } from 'diagram-js/lib/model/Types';
 import type { DiagramDocument } from '@miragon/__NOTATION__-schema-model';
-import type NodeFactory from '../model/NodeFactory.js';
-import { isNodeShape } from '../model/di-types.js';
+import { isNodeShape, type NodeFactory } from '../model/index.js';
 import type ContentBounds from './ContentBounds.js';
 import { ROOT_ID, type RootBusinessObject } from './types.js';
 
@@ -32,6 +31,7 @@ export default class Importer {
     'config.import',
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,

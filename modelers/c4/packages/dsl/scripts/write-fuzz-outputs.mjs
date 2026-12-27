@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const FUZZ_BASES = [
+const FUZZ_BASES = [
   "big-bank-plc.dsl",
   "financial-risk-system.dsl",
   "groups.dsl",
@@ -49,7 +49,7 @@ const KINDS_BY_VIEW = {
 };
 
 /** Mulberry32: small, seeded, the same numbers in Node and in every test run. */
-export function prng(seed) {
+function prng(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -353,9 +353,9 @@ async function main() {
   const model = await import("@miragon/c4-schema-model");
   const api = {
     parseWorkspace: dsl.parseWorkspace,
-    applyEdit: dsl.applyEdit,
-    viewCatalog: model.viewCatalog,
-    viewMembers: model.viewMembers,
+    applyEdit: (document, edit, context) => dsl.C4Document.of(document).applyEdit(edit, context),
+    viewCatalog: (workspace) => model.C4Workspace.of(workspace).catalog(),
+    viewMembers: (workspace, view) => model.C4Workspace.of(workspace).members(view),
   };
   const bases = readBases(resolve(here, "..", "test", "fixtures", "structurizr"));
   mkdirSync(folder, { recursive: true });

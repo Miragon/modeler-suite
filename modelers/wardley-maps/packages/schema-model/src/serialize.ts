@@ -14,11 +14,6 @@ const COORD_PRECISION = 3;
  */
 const MAX_REPEATED_ENTRIES = 1_000_000;
 
-function round(n: number, digits = COORD_PRECISION): number {
-  const f = 10 ** digits;
-  return Math.round(n * f) / f;
-}
-
 /**
  * Validates arbitrary data against the schema plus additional cross-field invariants
  * (unique IDs, edge endpoints exist). Throws on violation.
@@ -67,27 +62,7 @@ export function parseMapJSON(json: string): WardleyMap {
  * that contains itself. A map that shares nothing has no such limit.
  */
 export function serializeMap(map: WardleyMap): string {
-  const path = new ContainerPath();
-  return stableStringify(canonicalize(map, path), path);
-}
-
-// Not localeCompare: its order follows the runtime's locale and ICU data, so two machines would
-// write the same map in different orders.
-function compareCodeUnits(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function canonicalize(map: WardleyMap, path: ContainerPath): WardleyMap {
-  const elements = [...map.elements]
-    .sort((a, b) => compareCodeUnits(a.id, b.id))
-    .map((el) => roundNumbers(el, path) as WardleyMap["elements"][number]);
-  const edges = [...map.edges].sort((a, b) => compareCodeUnits(a.id, b.id));
-  return {
-    ...map,
-    config: roundNumbers(map.config, path) as MapConfig,
-    elements,
-    edges,
-  };
+  return new MapSerializer().serialize(map);
 }
 
 /**
@@ -124,42 +99,78 @@ class ContainerPath {
   }
 }
 
-function roundNumbers<T>(value: T, path: ContainerPath): T {
-  if (typeof value === "number") return round(value) as unknown as T;
-  if (!value || typeof value !== "object") return value;
-  path.enter(value);
-  let out: unknown;
-  if (Array.isArray(value)) {
-    out = value.map((v) => roundNumbers(v, path));
-  } else {
-    const record: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      record[k] = roundNumbers(v, path);
-    }
-    out = record;
-  }
-  path.leave(value);
-  return out as T;
-}
+/**
+ * One serialization of a map: the rounded copy and the sorted copy share one `ContainerPath`, so a
+ * value that sits in several places counts at every place.
+ */
+class MapSerializer {
+  readonly #path = new ContainerPath();
 
-function stableStringify(value: unknown, path: ContainerPath): string {
-  const sortDeep = (v: unknown): unknown => {
-    if (!v || typeof v !== "object") return v;
-    path.enter(v);
+  serialize(map: WardleyMap): string {
+    return this.#stableStringify(this.#canonicalize(map));
+  }
+
+  static #round(n: number, digits = COORD_PRECISION): number {
+    const f = 10 ** digits;
+    return Math.round(n * f) / f;
+  }
+
+  // Not localeCompare: its order follows the runtime's locale and ICU data, so two machines would
+  // write the same map in different orders.
+  static #compareCodeUnits(a: string, b: string): number {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+
+  #canonicalize(map: WardleyMap): WardleyMap {
+    const elements = [...map.elements]
+      .sort((a, b) => MapSerializer.#compareCodeUnits(a.id, b.id))
+      .map((el) => this.#roundNumbers(el) as WardleyMap["elements"][number]);
+    const edges = [...map.edges].sort((a, b) => MapSerializer.#compareCodeUnits(a.id, b.id));
+    return {
+      ...map,
+      config: this.#roundNumbers(map.config) as MapConfig,
+      elements,
+      edges,
+    };
+  }
+
+  #roundNumbers<T>(value: T): T {
+    if (typeof value === "number") return MapSerializer.#round(value) as unknown as T;
+    if (!value || typeof value !== "object") return value;
+    this.#path.enter(value);
     let out: unknown;
-    if (Array.isArray(v)) {
-      out = v.map(sortDeep);
+    if (Array.isArray(value)) {
+      out = value.map((v) => this.#roundNumbers(v));
     } else {
       const record: Record<string, unknown> = {};
-      for (const key of Object.keys(v as Record<string, unknown>).sort()) {
-        record[key] = sortDeep((v as Record<string, unknown>)[key]);
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        record[k] = this.#roundNumbers(v);
       }
       out = record;
     }
-    path.leave(v);
-    return out;
-  };
-  return JSON.stringify(sortDeep(value), null, 2) + "\n";
+    this.#path.leave(value);
+    return out as T;
+  }
+
+  #stableStringify(value: unknown): string {
+    const sortDeep = (v: unknown): unknown => {
+      if (!v || typeof v !== "object") return v;
+      this.#path.enter(v);
+      let out: unknown;
+      if (Array.isArray(v)) {
+        out = v.map(sortDeep);
+      } else {
+        const record: Record<string, unknown> = {};
+        for (const key of Object.keys(v as Record<string, unknown>).sort()) {
+          record[key] = sortDeep((v as Record<string, unknown>)[key]);
+        }
+        out = record;
+      }
+      this.#path.leave(v);
+      return out;
+    };
+    return JSON.stringify(sortDeep(value), null, 2) + "\n";
+  }
 }
 
 export function createEmptyMap(title = DEFAULT_MAP_TITLE): WardleyMap {

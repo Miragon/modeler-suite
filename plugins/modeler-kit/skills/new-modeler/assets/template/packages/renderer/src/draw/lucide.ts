@@ -2,11 +2,13 @@
  * Lucide (lucide-static 1.59.0) @license ISC
  * Copyright (c) 2026 Lucide Icons and Contributors */
 
+import { LucideSvg, type LucideIconSize } from '@miragon/modeler-diagram-js';
+
 /*
  * The Lucide icons of the palette tools, copied unchanged from
  * `icon-nodes.json`. Renderers never import the modeler shell, so they cannot take its copy.
  */
-export const LUCIDE = {
+const LUCIDE = {
   'square-dashed-mouse-pointer':
     '<path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/>' +
     '<path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M5 21a2 2 0 0 1-2-2"/>' +
@@ -21,24 +23,14 @@ export const LUCIDE = {
 
 export type LucideIconName = keyof typeof LUCIDE;
 
-export interface LucideIconOptions {
-  /** Rendered width and height in px. */
-  size: number;
-  /** Stroke width on the 24 grid. */
-  strokeWidth: number;
-}
+/**
+ * A Lucide icon as inline SVG, drawn in `currentColor`. Guide §11: a palette tool at 20px and
+ * stroke 2 unless `options` say otherwise.
+ */
+export class LucideIcon {
+  constructor(private readonly name: LucideIconName) {}
 
-/** Guide §11: palette tools 20px at stroke 2; the shell draws the chrome's icons. */
-export const PALETTE_TOOL_ICON: LucideIconOptions = { size: 20, strokeWidth: 2 };
-
-export function lucideIcon(
-  name: LucideIconName,
-  options: LucideIconOptions = PALETTE_TOOL_ICON,
-): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${options.size}" height="${options.size}" ` +
-    `viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${options.strokeWidth}" ` +
-    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">` +
-    `${LUCIDE[name]}</svg>`
-  );
+  svg(options: LucideIconSize = LucideSvg.PALETTE_TOOL): string {
+    return new LucideSvg(options).of(LUCIDE[this.name]);
+  }
 }

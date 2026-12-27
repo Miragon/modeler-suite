@@ -3,7 +3,7 @@
 # rewrites the placeholders of the template's Markdown (__NAME__ becomes **NAME**).
 npx lint-staged --config package.json
 
-# Lint (ESLint and type check) only the modelers whose code or config the commit touches, and the
+# Lint (Oxlint and type check) only the modelers whose code or config the commit touches, and the
 # shared packages when they, the repository's tests or the presets change. A modeler's type check
 # reads the shared packages' built types, so a fresh checkout builds them once.
 staged=$(git diff --cached --name-only)

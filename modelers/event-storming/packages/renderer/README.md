@@ -119,7 +119,7 @@ pad's "Unify spelling" (`unify-spelling`) gives them all the selected spelling i
 ### Aggregates
 
 `eventStormingAggregates` (`NavigatedViewer` and `Modeler`) reads the aggregates through
-`groupByAggregate` of the schema model (re-exported): each named aggregate once, with its incoming
+`groupByAggregate` of `@miragon/event-storming-schema-model`: each named aggregate once, with its incoming
 commands and following events. `rows()` gives table rows (`aggregateTableRows`),
 `renderAggregateTable(body, rows, { onSelect })` draws them, and
 `showDialog({ container, openDialog })` opens them in a guide §8 dialog with the shell's

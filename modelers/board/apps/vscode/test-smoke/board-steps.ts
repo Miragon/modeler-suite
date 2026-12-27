@@ -13,7 +13,7 @@ import type { Locator, Page } from "playwright-core";
 const POLL_MS = 100;
 
 /** Polls until `met`; the failure says what was there in its place. */
-export async function until(
+async function until(
   met: () => Promise<boolean>,
   instead: () => Promise<string>,
   timeoutMs: number,

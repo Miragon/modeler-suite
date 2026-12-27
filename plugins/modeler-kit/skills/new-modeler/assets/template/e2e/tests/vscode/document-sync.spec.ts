@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { vsCodeStubSearch } from '@miragon/modeler-shell/testing';
-import {
-  EMPTY_DIAGRAM,
-  EXAMPLE_DIAGRAM,
-  withExampleInserted,
-} from '../../../apps/ide-editor/src/examples.js';
+import { VsCodeWebviewPage } from '@miragon/modeler-shell/testing';
+import { diagramNotation } from '@miragon/__NOTATION__-dsl/notation';
+
+const EXAMPLE_DIAGRAM = diagramNotation.exampleText;
+const EMPTY_DIAGRAM = diagramNotation.newModelText('New diagram');
+const { withExampleInserted } = diagramNotation;
 
 /**
  * The webview and the extension's document plumbing (`registerModelerEditor` of the shell, with the
@@ -16,12 +16,9 @@ import {
 const PAY_LINE = EXAMPLE_DIAGRAM.split('\n').indexOf('node pay "Take payment" [280, 40]');
 const PICK_LINE = EXAMPLE_DIAGRAM.split('\n').indexOf('node pick "Pick items" [520, 40]');
 
-async function openInHost(page: Page, doc?: 'empty'): Promise<void> {
-  const search = new URLSearchParams(vsCodeStubSearch({ theme: 'light' }));
-  search.set('host', '');
-  if (doc) search.set('doc', doc);
-  await page.goto(`/webview-test.html?${search.toString()}`);
-  await page.waitForFunction(() => window.webviewReady === true);
+/** The webview with the extension's document plumbing in the page, on the example or `document`. */
+function openInHost(page: Page, document?: 'empty'): Promise<void> {
+  return new VsCodeWebviewPage(page).open({ host: true, document });
 }
 
 function documentText(page: Page): Promise<string> {

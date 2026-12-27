@@ -9,8 +9,14 @@ import { fileURLToPath, URL } from "node:url";
 // and the extension's smoke test opt-in in a real VS Code via `npm run test:vscode` (it needs a
 // display, packs the VSIX and downloads VS Code once).
 const alias = {
+  "@miragon/team-topologies-renderer/theme/cd-tokens.generated.json": fileURLToPath(
+    new URL("./packages/renderer/src/theme/cd-tokens.generated.json", import.meta.url),
+  ),
   "@miragon/team-topologies-renderer": fileURLToPath(
     new URL("./packages/renderer/src/index.ts", import.meta.url),
+  ),
+  "@miragon/team-topologies-schema-model/notation": fileURLToPath(
+    new URL("./packages/schema-model/src/notation/index.ts", import.meta.url),
   ),
   "@miragon/team-topologies-schema-model": fileURLToPath(
     new URL("./packages/schema-model/src/index.ts", import.meta.url),
@@ -29,6 +35,7 @@ export default defineConfig({
           environment: "jsdom",
           include: [
             "packages/*/src/**/*.{test,spec}.{ts,tsx}",
+            "packages/schema-model/test/**/*.test.ts",
             "apps/*/src/**/*.{test,spec}.{ts,tsx}",
             "apps/*/test/**/*.{test,spec}.ts",
           ],

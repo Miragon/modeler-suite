@@ -13,5 +13,4 @@ export {
   default as EventStormingGestures,
   ARMED_TOOL_PREFIXES,
   type DragContext,
-  type GestureListener,
 } from "./EventStormingGestures.js";

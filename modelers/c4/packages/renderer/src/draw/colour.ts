@@ -1,37 +1,34 @@
+import { Colour as WcagColour } from "@miragon/modeler-diagram-js";
 import { SELF_SET_TEXT } from "./styles.js";
 
-function channels(colour: string): [number, number, number] | undefined {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
-  if (!hex?.[1]) return undefined;
-  const digits = hex[1].length === 3 ? [...hex[1]].map((digit) => digit + digit).join("") : hex[1];
-  return [0, 2, 4].map((offset) => parseInt(digits.slice(offset, offset + 2), 16)) as [
-    number,
-    number,
-    number,
-  ];
-}
+/** An opaque `#rgb` or `#rrggbb`, the hex forms a C4 style carries. */
+const OPAQUE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/** WCAG 2.1 relative luminance; undefined for a value that is no hex colour. */
-export function relativeLuminance(colour: string): number | undefined {
-  const rgb = channels(colour);
-  if (!rgb) return undefined;
-  const linear = (channel: number) => {
-    const value = channel / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
-}
+/** A colour value of a C4 style, as the author wrote it. */
+export class Colour {
+  readonly #value: string;
 
-export function contrastRatio(first: string, second: string): number | undefined {
-  const a = relativeLuminance(first);
-  const b = relativeLuminance(second);
-  if (a === undefined || b === undefined) return undefined;
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
+  constructor(value: string) {
+    this.#value = value;
+  }
 
-/** Black or white, whichever has more contrast on `fill` (guide §10.6). */
-export function readableTextOn(fill: string): string {
-  const onDark = contrastRatio(SELF_SET_TEXT.light, fill) ?? 0;
-  const onLight = contrastRatio(SELF_SET_TEXT.dark, fill) ?? Number.POSITIVE_INFINITY;
-  return onDark > onLight ? SELF_SET_TEXT.light : SELF_SET_TEXT.dark;
+  #opaqueHex(): WcagColour | undefined {
+    const trimmed = this.#value.trim();
+    return OPAQUE_HEX.test(trimmed) ? WcagColour.ofHex(trimmed) : undefined;
+  }
+
+  /** The WCAG 2.1 contrast ratio to `other`; undefined when one value is no opaque hex colour. */
+  contrastWith(other: string): number | undefined {
+    const firstColour = this.#opaqueHex();
+    const secondColour = new Colour(other).#opaqueHex();
+    return firstColour && secondColour ? firstColour.contrastWith(secondColour) : undefined;
+  }
+
+  /** Black or white, whichever has more contrast on this colour as a fill (guide §10.6). */
+  readableText(): string {
+    const onDark = new Colour(SELF_SET_TEXT.light).contrastWith(this.#value) ?? 0;
+    const onLight =
+      new Colour(SELF_SET_TEXT.dark).contrastWith(this.#value) ?? Number.POSITIVE_INFINITY;
+    return onDark > onLight ? SELF_SET_TEXT.light : SELF_SET_TEXT.dark;
+  }
 }

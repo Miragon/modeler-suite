@@ -1,9 +1,11 @@
+import { LucideSvg } from "@miragon/modeler-diagram-js";
+
 /**
  * The Lucide icons of the in-canvas chrome (context pad, note toolbar), inlined so the renderer
  * has no icon runtime dependency. Copied unchanged from lucide-static 1.59.0 (`icon-nodes.json`;
  * ISC, © Lucide Icons and Contributors).
  */
-export const LUCIDE = {
+const LUCIDE = {
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
   pencil:
@@ -35,10 +37,19 @@ export const LUCIDE = {
 
 export type LucideIconName = keyof typeof LUCIDE;
 
-/**
- * A chrome icon (guide §5.14, §11): 16px with stroke 2.5 on the 24 grid, so the stroke matches
- * the shell's chrome icons; `currentColor`, so the surrounding role decides the colour.
- */
-export function chromeIcon(name: LucideIconName): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${LUCIDE[name]}</svg>`;
+/** The Lucide icons of the in-canvas chrome as inline SVG. */
+export class ChromeIcon {
+  readonly #name: LucideIconName;
+
+  constructor(name: LucideIconName) {
+    this.#name = name;
+  }
+
+  /**
+   * A chrome icon (guide §5.14, §11): 16px with stroke 2.5 on the 24 grid, so the stroke matches
+   * the shell's chrome icons; `currentColor`, so the surrounding role decides the colour.
+   */
+  svg(): string {
+    return LucideSvg.CHROME.of(LUCIDE[this.#name]);
+  }
 }

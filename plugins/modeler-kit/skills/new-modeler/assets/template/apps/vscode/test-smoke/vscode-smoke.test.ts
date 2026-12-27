@@ -2,8 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { formatVsCodeSmoke, runVsCodeSmoke } from '@miragon/modeler-shell/testing/vscode-electron';
 import { parseText } from '@miragon/__NOTATION__-dsl';
-import { THEMES } from '@miragon/__NOTATION__-renderer/themes';
-import { EXAMPLE_DIAGRAM } from '@miragon/__NOTATION__-ide-editor/examples';
+import { diagramNotation } from '@miragon/__NOTATION__-dsl/notation';
 
 /*
  * The built extension in a real VS Code, what the stub of e2e cannot show: the webview inside VS
@@ -24,14 +23,14 @@ it('__DISPLAY_NAME__ in a real VS Code', { timeout: 600_000 }, async () => {
   const result = await runVsCodeSmoke({
     extensionPath:
       process.env.VSCODE_SMOKE_EXTENSION || fileURLToPath(new URL('..', import.meta.url)),
-    fixture: { fileName: 'order-fulfilment.__EXT__', text: EXAMPLE_DIAGRAM },
+    fixture: { fileName: 'order-fulfilment.__EXT__', text: diagramNotation.exampleText },
     parse(text) {
       const { diagnostics } = parseText(text);
       if (diagnostics.length > 0) {
         throw new Error(diagnostics.map(({ line, message }) => `${line}: ${message}`).join('; '));
       }
     },
-    themes: THEMES,
+    themes: diagramNotation.themes,
     name: '__NOTATION__',
     screenshotDir: 'test-results/vscode-smoke',
     vscodeVersion: process.env.VSCODE_VERSION || undefined,

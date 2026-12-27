@@ -2,7 +2,7 @@ import type { ModuleDeclaration } from "didi";
 import EditorActionsModule from "diagram-js/lib/features/editor-actions";
 import KeyboardModule from "diagram-js/lib/features/keyboard";
 import { navigationModule } from "../navigation/index.js";
-import CanvasKeys from "./CanvasKeys.js";
+import { CanvasKeys } from "../gestures/index.js";
 import EditorActions from "./EditorActions.js";
 import KeyboardBindings from "./KeyboardBindings.js";
 
@@ -14,5 +14,3 @@ export const keyboardModule: ModuleDeclaration = {
   diagramEditorActions: ["type", EditorActions],
   canvasKeys: ["type", CanvasKeys],
 };
-
-export type { KeyboardConfig } from "./KeyboardBindings.js";

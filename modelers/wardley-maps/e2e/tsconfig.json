@@ -7,10 +7,10 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
       "@miragon/wardley-schema-model": ["../packages/schema-model/src/index.ts"],
+      "@miragon/wardley-dsl/notation": ["../packages/dsl/src/notation/index.ts"],
+      "@miragon/wardley-renderer/shortcuts": ["../packages/renderer/src/map-menu/shortcuts.ts"],
       "@miragon/wardley-dsl": ["../packages/dsl/src/index.ts"],
-      "@miragon/wardley-transforms": ["../packages/transforms/src/index.ts"],
-      "@miragon/wardley-renderer": ["../packages/renderer/src/index.ts"],
-      "@miragon/wardley-renderer/themes": ["../packages/renderer/src/appearance/index.ts"]
+      "@miragon/wardley-renderer": ["../packages/renderer/src/index.ts"]
     }
   },
   "include": ["tests/**/*.ts", "webview/**/*.ts", "playwright.config.ts"]

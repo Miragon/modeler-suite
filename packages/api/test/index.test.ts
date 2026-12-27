@@ -40,8 +40,10 @@ describe("the package root", () => {
       "attachedHost",
       "conformanceCases",
       "mergeConformanceCases",
+      "notationConformanceCases",
       "registerConformance",
       "registerMergeConformance",
+      "registerNotationConformance",
     ]);
   });
 
@@ -49,6 +51,7 @@ describe("the package root", () => {
     expect(Object.keys(root).sort()).toEqual([
       "MODELER_API_VERSION",
       "MergeConflictError",
+      "ModelOutline",
       "apiVersionsCompatible",
       "isMergeConflict",
       "mergeItemsById",

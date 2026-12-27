@@ -1,20 +1,21 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { ShellHandle } from "@miragon/modeler-shell";
 import type { DiagramJsConnection } from "@miragon/modeler-shell/diagram-js";
+import { WebAppPage } from "@miragon/modeler-shell/testing";
 
 /**
  * Structural handle to the app's debug surface (exposed in apps/webapp/src/main.ts). We never import
  * the renderer here — only the shape we call into — so @miragon/wardley-e2e stays free of
  * @miragon/wardley-* dependencies.
  */
-export interface WardleyMapElement {
+interface WardleyMapElement {
   readonly id: string;
   readonly label: string;
   readonly elementType: string;
   readonly position: { readonly evolution: number; readonly visibility: number };
 }
 
-export interface WardleyMapEdge {
+interface WardleyMapEdge {
   readonly id: string;
   readonly edgeType: string;
   readonly from: string;
@@ -27,7 +28,7 @@ export interface WardleyMapExport {
   readonly edges: ReadonlyArray<WardleyMapEdge>;
 }
 
-export interface WardleyViewer {
+interface WardleyViewer {
   importDSL(text: string): Promise<unknown>;
   exportMap(): WardleyMapExport;
   exportDSL(): string;
@@ -35,7 +36,7 @@ export interface WardleyViewer {
 }
 
 /** The web app's parts (apps/webapp/src/main.ts), published once its first map is in place. */
-export interface WardleyApp {
+interface WardleyApp {
   readonly ready: boolean;
   readonly shell: ShellHandle;
   readonly connection: DiagramJsConnection;
@@ -54,27 +55,23 @@ interface Point {
   y: number;
 }
 
-/** Waits until the app has started: its first map (the link's, or an empty one) is in place. */
-export async function waitForViewer(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__wardleyApp?.ready === true);
-}
-
-/** The start screen's card (the shell's empty state). */
-export function startScreen(page: Page): Locator {
-  return page.locator('[data-chrome="empty-state"]');
+/** The web app's page object: its parts are `window.__wardleyApp`. */
+export function webApp(page: Page): WebAppPage {
+  return new WebAppPage(page, { appHandle: "__wardleyApp" });
 }
 
 /** Open the app and leave the start screen with an empty canvas and the working chrome. */
 export async function startNewMap(page: Page): Promise<void> {
   await page.goto("/");
-  await waitForViewer(page);
-  await startScreen(page).getByRole("button", { name: "New diagram" }).click();
+  const app = webApp(page);
+  await app.waitUntilReady();
+  await app.startNewDiagram();
   await expect(page.locator(".djs-palette")).toBeVisible();
 }
 
 /** Load the Tea Shop example from the start screen of a page that has just opened. */
 export async function openExample(page: Page): Promise<void> {
-  await startScreen(page).getByRole("button", { name: "Show example" }).click();
+  await webApp(page).startScreen().getByRole("button", { name: "Show example" }).click();
   await expect.poll(async () => (await exportMap(page)).config.title).toBe("Tea Shop");
 }
 
@@ -92,21 +89,6 @@ export async function menuEntry(page: Page, id: string): Promise<void> {
   await (await openMenu(page)).locator(`[data-menu-id="${id}"]`).click();
 }
 
-/**
- * Closes a map dialog and waits for its close event: the dialog hands the focus back to the menu
- * trigger there, in a task of its own that can run after a focus the test moves at once.
- */
-export async function closeDialog(dialog: Locator, close: () => Promise<void>): Promise<void> {
-  type Watched = HTMLElement & { closed?: Promise<void> };
-  await dialog.evaluate((element: Watched) => {
-    element.closed = new Promise<void>((resolve) =>
-      element.addEventListener("close", () => resolve(), { once: true }),
-    );
-  });
-  await close();
-  await dialog.evaluate((element: Watched) => element.closed);
-}
-
 /** The shell's canvas slot: diagram-js's container. */
 export function canvasSlot(page: Page): Locator {
   return page.locator(".cd-shell-canvas");
@@ -120,13 +102,6 @@ export function exportDSL(page: Page): Promise<string> {
 }
 export function exportSvg(page: Page): Promise<string> {
   return page.evaluate(async () => (await window.__wardleyViewer.saveSVG()).svg);
-}
-
-/** Absolute page coordinate at the given fraction of the canvas slot's bounding box. */
-async function canvasPoint(page: Page, fractionX: number, fractionY: number): Promise<Point> {
-  const box = await canvasSlot(page).boundingBox();
-  if (!box) throw new Error("the canvas slot has no bounding box");
-  return { x: box.x + box.width * fractionX, y: box.y + box.height * fractionY };
 }
 
 /** Absolute page coordinate of a point in diagram coordinates, for the current viewbox. */
@@ -200,11 +175,11 @@ async function dropAtPoint(page: Page, point: Point): Promise<void> {
 
 /** Drop a pending create/paste drag at the given canvas fraction. */
 export async function dropAt(page: Page, fractionX: number, fractionY: number): Promise<void> {
-  await dropAtPoint(page, await canvasPoint(page, fractionX, fractionY));
+  await dropAtPoint(page, await webApp(page).canvasPoint(fractionX, fractionY));
 }
 
 /** Clear the selection so exported SVG/state does not depend on what happened to be selected. */
-export async function deselectAll(page: Page): Promise<void> {
+async function deselectAll(page: Page): Promise<void> {
   await page.evaluate(() => {
     const viewer = window.__wardleyViewer as unknown as {
       get(name: string): { select(element: unknown): void };
@@ -234,7 +209,7 @@ export async function createComponentAt(
   fractionX: number,
   fractionY: number,
 ): Promise<string> {
-  return createComponentAtPoint(page, await canvasPoint(page, fractionX, fractionY));
+  return createComponentAtPoint(page, await webApp(page).canvasPoint(fractionX, fractionY));
 }
 
 /**
@@ -304,7 +279,7 @@ export async function dragShape(
   toFractionY: number,
 ): Promise<void> {
   const from = await centerOf(shapeHit(page, id));
-  const to = await canvasPoint(page, toFractionX, toFractionY);
+  const to = await webApp(page).canvasPoint(toFractionX, toFractionY);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 10 });

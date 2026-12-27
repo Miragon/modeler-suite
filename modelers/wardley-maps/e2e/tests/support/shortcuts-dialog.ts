@@ -1,10 +1,7 @@
 import type { Page } from "@playwright/test";
 import { defaultMessages } from "@miragon/modeler-shell/core";
 import type { ShortcutsDialogHooks } from "@miragon/modeler-shell/testing";
-import {
-  mapShortcuts,
-  type MapShortcutOptions,
-} from "../../../packages/renderer/src/map-menu/shortcuts.js";
+import { mapShortcuts, type MapShortcutOptions } from "@miragon/wardley-renderer/shortcuts";
 
 /** Where the page keeps its shell: the web app's handle, or the webview test page's `window.shell`. */
 export type ShellPage = "webapp" | "webview";

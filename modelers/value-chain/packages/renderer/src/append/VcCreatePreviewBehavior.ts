@@ -35,8 +35,7 @@ export default class VcCreatePreviewBehavior {
       }
       const canConnect =
         typeof context.canExecute === "object" ? context.canExecute?.connect : false;
-      // noCropping: there is no positioned target shape yet, and cropping against an
-      // undefined target would throw inside CroppingConnectionDocking.
+      // Cropping against the not yet placed target would throw.
       connectionPreview.drawPreview(context, canConnect ?? false, {
         source,
         connectionStart: getMid(source),

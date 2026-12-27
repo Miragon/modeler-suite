@@ -518,6 +518,24 @@ advisories. The merge kit's own CI runs the cases on a reference merge and check
 merge fails the cases of the laws it breaks
 ([`test/merge-cases.test.ts`](test/merge-cases.test.ts)).
 
+## The notation descriptor
+
+A host that has no canvas (Confluence, the extension side of VS Code, an agent) still needs to know a notation: what its models are called, the suffixes of its files, the themes its canvas draws in, the texts a model starts from, the merge, what its parser finds in a text and what a reader sees in it. `NotationDescriptor` is that knowledge in one object. A modeler's format package exports it from its `./notation` entry, so a host never imports the renderer for it:
+
+```ts
+import type { NotationDescriptor } from "@miragon/modeler-api";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+const notation: NotationDescriptor = eventStormingNotation;
+notation.newModelText("Checkout"); // "title Checkout\n", exactly as the DSL writes it
+notation.findings(text); // [{ code: "arrow-unknown-end", severity: "warning", line: 12, message, text }]
+notation.outline(text).markdownLines(); // ["", "## Timeline", "- Domain event: Order placed", …]
+```
+
+A `Finding` carries a stable `code` (`<subject>-<problem>`), its `severity` (an `error` leaves the text unreadable as a model, a `warning` keeps the line), the `line` counted from 1 (and, where the parser knows it, the `column`, `endLine` and `endColumn` of its range), the `message` and the `text` it is about. `ModelOutline` holds sections of lines and writes them as Markdown.
+
+`registerNotationConformance(notation, test)` of `@miragon/modeler-api/conformance` binds the descriptor's cases to a (name, fn) runner; they need no DOM and run in the format package's unit tests: the example and a new model read without a finding, a new model is written as the notation writes it (a merge with itself leaves it as it is), inserting the example keeps what the text held (its title and every outline entry, read through the model so a JSON or Structurizr text keeps it as a line format does), every finding has a code, a line and a message, and a range counted from 1, the example's outline names what it holds, a merge without a change returns the other side, the file suffixes start with a dot, and the themes start with `light` and name none twice. [`test/notation-cases.test.ts`](test/notation-cases.test.ts) runs them on a reference notation and checks that a notation breaking one law fails its case.
+
 ## The conformance kit
 
 ```ts

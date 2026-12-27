@@ -1,9 +1,6 @@
 /*
- * The diagram's entries of the chrome menu (guide §5.4), the same in every host. The types mirror
- * the menu groups of `@miragon/modeler-shell` structurally, so an app hands the result to the
- * shell as it is while the renderer never imports the shell; apps/vscode/test/menu.sync.test.ts
- * pins the mirror. The Model group's dialog edits the document, so the shell locks it on a
- * read-only canvas.
+ * The diagram's entries of the chrome menu (guide §5.4). The types mirror the shell's menu groups
+ * structurally, since the renderer never imports the shell; menu.sync.test.ts pins the mirror.
  */
 
 import {
@@ -34,7 +31,7 @@ export interface DiagramMenuDialog extends DiagramMenuItem {
   onSelect(): void;
 }
 
-export interface DiagramMenuCheckbox extends DiagramMenuItem {
+interface DiagramMenuCheckbox extends DiagramMenuItem {
   readonly kind: "checkbox";
   /** A Model entry that is view state only stays usable on a read-only canvas. */
   readonly keepEnabledWhenReadOnly?: boolean;
@@ -42,7 +39,7 @@ export interface DiagramMenuCheckbox extends DiagramMenuItem {
   onToggle(checked: boolean): void;
 }
 
-export interface DiagramMenuRadioOption {
+interface DiagramMenuRadioOption {
   readonly value: string;
   readonly label: string;
 }
@@ -75,7 +72,7 @@ export interface DiagramModelActions {
 }
 
 /** The notes panel, opened and closed from the Model group. */
-export interface DiagramNotesToggle {
+interface DiagramNotesToggle {
   isOpen(): boolean;
   toggle(): void;
 }
@@ -100,44 +97,35 @@ export const TEXT_EXPORT_LABEL = "Export as .bmc";
 /** The key the web app opens the shortcuts dialog with (`createShortcutsDialog`, `diagramMenu`). */
 export const SHORTCUTS_KEY = "?";
 
-function exportEntry(id: string, label: string, action: DiagramExport, icon?: DiagramMenuIcon) {
-  return {
-    kind: "action" as const,
+export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
+  const { exports, model, notes } = actions;
+  const exportEntry = (
+    id: string,
+    label: string,
+    action: DiagramExport,
+    icon?: DiagramMenuIcon,
+  ): DiagramMenuAction => ({
+    kind: "action",
     id,
     label,
     ...(icon ? { icon } : {}),
     ...(action.shortcut ? { shortcut: action.shortcut } : {}),
     onSelect: () => action.onSelect(),
-  };
-}
-
-function stickyColumnsEntry(model: DiagramModelActions): DiagramMenuRadio {
-  return {
+  });
+  const stickyColumns: DiagramMenuRadio = {
     kind: "radio",
     id: "sticky-columns",
     label: "Stickies side by side",
-    options: STICKY_COLUMNS.map((columns) => ({ value: String(columns), label: String(columns) })),
+    options: STICKY_COLUMNS.map((columns) => ({
+      value: String(columns),
+      label: String(columns),
+    })),
     value: () => String(model.stickyColumns()),
     onSelect: (value) => {
       const columns = Number(value);
       if (isStickyColumns(columns)) model.setStickyColumns(columns);
     },
   };
-}
-
-function notesEntry(notes: DiagramNotesToggle): DiagramMenuCheckbox {
-  return {
-    kind: "checkbox",
-    id: "notes",
-    label: "Notes",
-    keepEnabledWhenReadOnly: true,
-    checked: () => notes.isOpen(),
-    onToggle: () => notes.toggle(),
-  };
-}
-
-export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
-  const { exports, model } = actions;
   return {
     model: [
       {
@@ -146,8 +134,19 @@ export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
         label: "Canvas title…",
         onSelect: () => model.showCanvasTitle(),
       },
-      stickyColumnsEntry(model),
-      ...(actions.notes ? [notesEntry(actions.notes)] : []),
+      stickyColumns,
+      ...(notes
+        ? [
+            {
+              kind: "checkbox",
+              id: "notes",
+              label: "Notes",
+              keepEnabledWhenReadOnly: true,
+              checked: () => notes.isOpen(),
+              onToggle: () => notes.toggle(),
+            } satisfies DiagramMenuCheckbox,
+          ]
+        : []),
     ],
     export: [
       exportEntry("export-png", "Export as PNG", exports.png, "file-image"),

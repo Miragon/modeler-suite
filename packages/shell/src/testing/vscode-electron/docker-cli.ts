@@ -1,13 +1,9 @@
 #!/usr/bin/env node
 // The `modeler-shell-vscode-docker` command: the VS Code smoke test in a Linux container.
-import {
-  VSCODE_SMOKE_DOCKER_USAGE,
-  parseVsCodeSmokeDockerArguments,
-  runVsCodeSmokeInDocker,
-} from "./docker.js";
+import { DockerSmoke, runVsCodeSmokeInDocker, VSCODE_SMOKE_DOCKER_USAGE } from "./vscode-docker.js";
 
 try {
-  const parsed = parseVsCodeSmokeDockerArguments(process.argv.slice(2));
+  const parsed = DockerSmoke.parseVsCodeSmokeDockerArguments(process.argv.slice(2));
   if (parsed.help) {
     console.log(VSCODE_SMOKE_DOCKER_USAGE);
   } else {

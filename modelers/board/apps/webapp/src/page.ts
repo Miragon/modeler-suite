@@ -22,63 +22,69 @@ export interface PageInput {
   dispose(): void;
 }
 
-export function connectPage(root: HTMLElement, on: PageActions): PageInput {
-  const page = root.ownerDocument;
-  const view = page.defaultView;
+/**
+ * The page's own input: the file keys, the drop and the file picker.
+ */
+export class PageConnection implements PageInput {
+  readonly pickFile: () => void;
+  readonly dispose: () => void;
 
-  const picker = page.createElement("input");
-  picker.type = "file";
-  picker.accept = BOARD_SUFFIX;
-  picker.hidden = true;
-  picker.dataset.boardApp = "open";
-  picker.setAttribute("aria-label", "Board file");
-  picker.addEventListener("change", () => {
-    const file = picker.files?.[0];
-    // the same file can be picked again
-    picker.value = "";
-    if (file) on.openFile(file);
-  });
-  page.body.append(picker);
-  const pickFile = (): void => picker.click();
+  constructor(root: HTMLElement, on: PageActions) {
+    const page = root.ownerDocument;
+    const view = page.defaultView;
 
-  const onKey = (event: KeyboardEvent): void => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    const key = event.key.toLowerCase();
-    if ((key !== "o" && key !== "s") || event.isComposing) return;
-    // Never the browser's "Open file" or "Save page as" in their place, over a dialog either.
-    event.preventDefault();
-    if (event.repeat || page.querySelector("dialog:modal") !== null) return;
-    if (key === "o") {
-      pickFile();
-      return;
-    }
-    if (!on.canDownload()) return;
-    // A note or a label that is being typed belongs in the file: leaving the field commits it.
-    const active = page.activeElement;
-    if (active instanceof HTMLElement && isTextField(active)) active.blur();
-    on.download();
-  };
+    const picker = page.createElement("input");
+    picker.type = "file";
+    picker.accept = BOARD_SUFFIX;
+    picker.hidden = true;
+    picker.dataset.boardApp = "open";
+    picker.setAttribute("aria-label", "Board file");
+    picker.addEventListener("change", () => {
+      const file = picker.files?.[0];
+      // the same file can be picked again
+      picker.value = "";
+      if (file) on.openFile(file);
+    });
+    page.body.append(picker);
+    const pickFile = (): void => picker.click();
 
-  // The picker is the renderer's and the page cannot write into it. It can hear a person go to
-  // it, by a press or by the Tab key.
-  const onPicker = (event: Event): void => {
-    const { target } = event;
-    if (target instanceof Element && target.closest(".board-toolbar__models") !== null) {
-      on.modelPickerUsed();
-    }
-  };
+    const onKey = (event: KeyboardEvent): void => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if ((key !== "o" && key !== "s") || event.isComposing) return;
+      // Never the browser's "Open file" or "Save page as" in their place, over a dialog either.
+      event.preventDefault();
+      if (event.repeat || page.querySelector("dialog:modal") !== null) return;
+      if (key === "o") {
+        pickFile();
+        return;
+      }
+      if (!on.canDownload()) return;
+      // A note or a label that is being typed belongs in the file: leaving the field commits it.
+      const active = page.activeElement;
+      if (active instanceof HTMLElement && isTextField(active)) active.blur();
+      on.download();
+    };
 
-  // On the way down: a note that is being typed keeps its keys from whatever lies above it.
-  view?.addEventListener("keydown", onKey, true);
-  root.addEventListener("focusin", onPicker);
-  root.addEventListener("pointerdown", onPicker);
-  return {
-    pickFile,
-    dispose() {
+    // The picker is the renderer's and the page cannot write into it. It can hear a person go to
+    // it, by a press or by the Tab key.
+    const onPicker = (event: Event): void => {
+      const { target } = event;
+      if (target instanceof Element && target.closest(".board-toolbar__models") !== null) {
+        on.modelPickerUsed();
+      }
+    };
+
+    // On the way down: a note that is being typed keeps its keys from whatever lies above it.
+    view?.addEventListener("keydown", onKey, true);
+    root.addEventListener("focusin", onPicker);
+    root.addEventListener("pointerdown", onPicker);
+    this.pickFile = pickFile;
+    this.dispose = () => {
       view?.removeEventListener("keydown", onKey, true);
       root.removeEventListener("focusin", onPicker);
       root.removeEventListener("pointerdown", onPicker);
       picker.remove();
-    },
-  };
+    };
+  }
 }

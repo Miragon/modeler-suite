@@ -1,26 +1,37 @@
-const { modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
+const { layered, modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
 
 module.exports = modelerDependencyCruiserConfig(__dirname, {
-  forbidden: [
-    {
-      name: "renderer-feature-encapsulation",
-      comment:
-        "Within the renderer, a feature folder may reach into another feature only through the shared " +
-        "core (model/di-types, draw styles/icons/lucide, theme) or that feature public index.ts. New runtime " +
-        "coupling into a sibling feature internals is forbidden (type-only DI wiring is exempt).",
-      severity: "error",
-      from: { path: "^packages/renderer/src/([^/]+)/" },
-      to: {
-        path: "^packages/renderer/src/[^/]+/",
-        dependencyTypesNot: ["type-only"],
-        pathNot: [
-          "^packages/renderer/src/$1/",
-          "^packages/renderer/src/[^/]+/index\\.ts$",
-          "^packages/renderer/src/model/di-types\\.ts$",
-          "^packages/renderer/src/draw/(styles|icons|lucide|palette-icons)\\.ts$",
-          "^packages/renderer/src/theme/",
+  layers: [
+    layered(
+      "packages/renderer",
+      [
+        ["theme", "a11y", "appearance", "model", "free-rect", "read-only"],
+        "layout",
+        "draw",
+        "elements",
+        ["io", "ordering", "rules", "snapping"],
+        ["live-preview", "pan-constraint"],
+        ["interaction", "modeling"],
+        ["append", "lasso", "pipeline"],
+        "evolution-constraint",
+        [
+          "color-picker",
+          "draw-tool",
+          "evolve",
+          "label-drag",
+          "label-editing",
+          "map-resize",
+          "popup",
         ],
-      },
-    },
+        ["link-editing", "palette"],
+        "context-pad",
+        "explore",
+        "keyboard",
+        "viewer",
+        "map-menu",
+        "collaborative",
+      ],
+      { entryOnly: ["collaborative"] },
+    ),
   ],
 });

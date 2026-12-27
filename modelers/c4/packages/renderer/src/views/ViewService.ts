@@ -3,17 +3,17 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector } from "didi";
 import type { ParseResult } from "@miragon/c4-dsl";
 import type { Box, ElementId, ViewCatalog, ViewEntry, ViewKey } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import type { ImportConfig } from "../io/Importer.js";
-import type Reconciler from "../reconcile/Reconciler.js";
-import type SceneService from "../scene/SceneService.js";
+import type { DocumentStore } from "../document/index.js";
+import type { C4Engine } from "../engine/index.js";
+import type { ImportConfig } from "../io/index.js";
+import type { Reconciler } from "../reconcile/index.js";
+import type { SceneService } from "../scene/index.js";
 import {
   VIEW_CHANGED_EVENT,
   type C4Views,
   type ViewChangeCause,
   type ViewChangedEvent,
-} from "../services.js";
+} from "../model/index.js";
 
 /** Before the contract wrapper's change listeners (1000): a host reading the view sees the new one. */
 const BEFORE_HOST_LISTENERS = 1500;
@@ -68,6 +68,7 @@ export default class ViewService implements C4Views {
   private paletteFor: string | undefined;
   private destroyed = false;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly store: DocumentStore,
     private readonly engine: C4Engine,

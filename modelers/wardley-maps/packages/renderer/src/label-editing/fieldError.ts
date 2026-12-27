@@ -6,49 +6,55 @@
 export const FIELD_TO_CAPTION_GAP = 8;
 
 /**
- * A refused value in an inline editor: the field turns red and a caption under it says why. One look
- * and one accessible pattern (role=alert, aria-describedby) for every editor, also for keyboard and
- * touch users who never see a tooltip.
+ * The error line under an inline editor field: for a refused value the field turns red and a
+ * caption under it says why. One look and one accessible pattern (role=alert, aria-describedby)
+ * for every editor, also for keyboard and touch users who never see a tooltip.
  */
-export interface FieldError {
-  show(message: string): void;
-  clear(): void;
-  /** The caption while shown, for hosts that lay out further captions below it. */
-  readonly caption: HTMLElement | undefined;
-}
+export class FieldErrorCaption {
+  readonly #container: HTMLElement;
+  readonly #field: HTMLInputElement | HTMLTextAreaElement;
+  readonly #id: string;
+  readonly #place: (caption: HTMLElement) => void;
+  #caption: HTMLElement | undefined;
 
-export function createFieldError(
-  container: HTMLElement,
-  field: HTMLInputElement | HTMLTextAreaElement,
-  id: string,
-  place: (caption: HTMLElement) => void,
-): FieldError {
-  let caption: HTMLElement | undefined;
-  return {
-    get caption() {
-      return caption;
-    },
-    show(message) {
-      if (!caption) {
-        caption = document.createElement("div");
-        caption.className = "wardley-label-caption wardley-label-error";
-        caption.setAttribute("role", "alert");
-        caption.id = id;
-        container.appendChild(caption);
-        field.setAttribute("aria-describedby", id);
-      }
-      caption.textContent = message;
-      field.classList.add("wardley-label-input--error");
-      field.setAttribute("aria-invalid", "true");
-      place(caption);
-    },
-    clear() {
-      if (!caption) return;
-      caption.remove();
-      caption = undefined;
-      field.classList.remove("wardley-label-input--error");
-      field.removeAttribute("aria-invalid");
-      field.removeAttribute("aria-describedby");
-    },
-  };
+  constructor(
+    container: HTMLElement,
+    field: HTMLInputElement | HTMLTextAreaElement,
+    id: string,
+    place: (caption: HTMLElement) => void,
+  ) {
+    this.#container = container;
+    this.#field = field;
+    this.#id = id;
+    this.#place = place;
+  }
+
+  /** The caption while shown, for hosts that lay out further captions below it. */
+  get caption(): HTMLElement | undefined {
+    return this.#caption;
+  }
+
+  show(message: string): void {
+    if (!this.#caption) {
+      this.#caption = document.createElement("div");
+      this.#caption.className = "wardley-label-caption wardley-label-error";
+      this.#caption.setAttribute("role", "alert");
+      this.#caption.id = this.#id;
+      this.#container.appendChild(this.#caption);
+      this.#field.setAttribute("aria-describedby", this.#id);
+    }
+    this.#caption.textContent = message;
+    this.#field.classList.add("wardley-label-input--error");
+    this.#field.setAttribute("aria-invalid", "true");
+    this.#place(this.#caption);
+  }
+
+  clear(): void {
+    if (!this.#caption) return;
+    this.#caption.remove();
+    this.#caption = undefined;
+    this.#field.classList.remove("wardley-label-input--error");
+    this.#field.removeAttribute("aria-invalid");
+    this.#field.removeAttribute("aria-describedby");
+  }
 }

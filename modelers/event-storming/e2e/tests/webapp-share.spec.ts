@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allowClipboardWrite } from "./support/safari.js";
-import { exportDSL, openExample, waitForViewer } from "./support/viewer.js";
+import { BrowserEngine } from "@miragon/modeler-shell/testing";
+import { exportDSL, openExample, webApp } from "./support/viewer.js";
 
 /**
- * Share copies the link inside the click (apps/webapp/src/clipboard.ts) through a ClipboardItem
+ * Share copies the link inside the click (the shell's `startWebModeler`) through a ClipboardItem
  * whose value is a promise: Safari drops the user activation at the first `await`, so a plain
  * `writeText` after the link is computed would be refused there. Playwright's WebKit allows a write
  * at any time, so the spec records each clipboard call instead: which method, whether it ran while
@@ -24,8 +24,8 @@ function clipboardCalls(page: Page): Promise<ClipboardCalls> {
   );
 }
 
-test.beforeEach(async ({ page, context, browserName }) => {
-  await allowClipboardWrite(context, browserName);
+test.beforeEach(async ({ page, browserName }) => {
+  await new BrowserEngine(page, browserName).allowClipboardWrite();
   await page.addInitScript(() => {
     const calls: ClipboardCalls = [];
     (window as unknown as { __clipboardCalls: ClipboardCalls }).__clipboardCalls = calls;
@@ -85,7 +85,7 @@ test("copies the link inside the click and confirms with a toast, without an err
   context,
 }) => {
   await page.goto("/");
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
   await openExample(page);
 
   await page.locator('[data-chrome="primary"]').click();
@@ -97,6 +97,6 @@ test("copies the link inside the click and confirms with a toast, without an err
   expect(page.url()).toMatch(/\/#mz=[\w-]+$/);
   const shared = await context.newPage();
   await shared.goto(page.url());
-  await waitForViewer(shared);
+  await webApp(shared).waitUntilReady();
   expect(await exportDSL(shared)).toBe(await exportDSL(page));
 });

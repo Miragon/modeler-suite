@@ -86,9 +86,10 @@ describe("Miragon as the maker of every published listing", () => {
   const BUILT_BY_MIRAGON = `Built and maintained by [Miragon](${MIRAGON}), a consultancy for process automation and software architecture.`;
   const LOOKING_FOR_MORE = `Looking for more? See [our other tools](${MIRAGON}tools/).`;
 
+  // Every public workspace under packages/ and under each modeler's packages/: a new shared
+  // package is held to it from the day it lands.
   const publicPackageFolders = [
-    join(ROOT, "packages", "api"),
-    join(ROOT, "packages", "shell"),
+    ...readdirSync(join(ROOT, "packages")).map((folder) => join(ROOT, "packages", folder)),
     ...modelers.flatMap(({ root }) =>
       readdirSync(join(root, "packages")).map((folder) => join(root, "packages", folder)),
     ),

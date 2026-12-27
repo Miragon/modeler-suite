@@ -1,22 +1,25 @@
-/// <reference types="vite/client" />
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
 import latinUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import latinExtUrl from "@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2?url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import tokens from "../../fixtures/tokens/cd-tokens.generated.json" with { type: "json" };
 import {
-  FALLBACK_FAMILY,
-  LABEL,
   canvasInkWidth,
   expectNearer,
+  FALLBACK_FAMILY,
   fileAsDataUrl,
+  LABEL,
+  type LabelStyle,
   labelSvg,
   pixelAt,
   pngPixels,
 } from "../../test/support/png-pixels.js";
-import { GEIST_UNICODE_RANGES, svgToPng } from "./index.js";
-import { pngSize } from "./png.js";
+import { GEIST_UNICODE_RANGES, type GeistFace, pageGeistFaces, svgToPng } from "./index.js";
+import { PngRendering } from "./png.js";
+import italicFacesCss from "@fontsource-variable/geist/wght-italic.css?inline";
+import latinExtItalicUrl from "@fontsource-variable/geist/files/geist-latin-ext-wght-italic.woff2?url";
+import latinItalicUrl from "@fontsource-variable/geist/files/geist-latin-wght-italic.woff2?url";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const PLOT = tokens.hell["--cd-ui-plot"];
@@ -167,7 +170,7 @@ describe("svgToPng: loading", () => {
       callback(drawn.length === 1 ? null : new Blob(["png"], { type: "image/png" }));
     });
     expect(await (await svgToPng(svg, { background: GRUND, fonts: [] })).text()).toBe("png");
-    const smaller = pngSize({ width: 2100, height: 2000 }, 2, 2 ** 24);
+    const smaller = PngRendering.pngSize({ width: 2100, height: 2000 }, 2, 2 ** 24);
     expect(drawn).toEqual([
       [4200, 4000],
       [smaller.width, smaller.height],
@@ -263,26 +266,147 @@ describe("svgToPng: Geist", () => {
 
 describe("pngSize", () => {
   it("is the size times the scale while the canvas stays within the limit", () => {
-    expect(pngSize({ width: 1190, height: 776 }, 2, 2 ** 27)).toEqual({
+    expect(PngRendering.pngSize({ width: 1190, height: 776 }, 2, 2 ** 27)).toEqual({
       width: 2380,
       height: 1552,
     });
-    expect(pngSize({ width: 100.25, height: 50.5 }, 2, 2 ** 27)).toEqual({
+    expect(PngRendering.pngSize({ width: 100.25, height: 50.5 }, 2, 2 ** 27)).toEqual({
       width: 201,
       height: 101,
     });
   });
 
   it("lowers the scale in proportion to stay within the pixels in all and per side", () => {
-    const large = pngSize({ width: 5110, height: 5096 }, 4, 2 ** 27);
+    const large = PngRendering.pngSize({ width: 5110, height: 5096 }, 4, 2 ** 27);
     expect(large.width * large.height).toBeLessThanOrEqual(2 ** 27);
     expect(large.width / large.height).toBeCloseTo(5110 / 5096, 2);
-    const ios = pngSize({ width: 5110, height: 5096 }, 2, 2 ** 24);
+    const ios = PngRendering.pngSize({ width: 5110, height: 5096 }, 2, 2 ** 24);
     expect(ios.width * ios.height).toBeLessThanOrEqual(2 ** 24);
-    expect(pngSize({ width: 20_000, height: 300 }, 4, 2 ** 27)).toEqual({
+    expect(PngRendering.pngSize({ width: 20_000, height: 300 }, 4, 2 ** 27)).toEqual({
       width: 32_767,
       height: 491,
     });
-    expect(pngSize({ width: 0.1, height: 0.1 }, 2, 2 ** 27)).toEqual({ width: 1, height: 1 });
+    expect(PngRendering.pngSize({ width: 0.1, height: 0.1 }, 2, 2 ** 27)).toEqual({
+      width: 1,
+      height: 1,
+    });
+  });
+});
+const SCALE = 2;
+const STYLES: readonly LabelStyle[] = ["italic", "normal"];
+
+/**
+ * Latin-ext after latin, as in "svgToPng: Geist", and enough of it that the latin-ext subset of either
+ * style in the fallback moves the label: two such glyphs alone stay within expectNearer's margin.
+ * Geist Italic draws z and ź, x and the digits 1, 3 and 7 narrower than the upright Geist does, so
+ * the label tells the two styles apart, also the upright faces that the browser slants where no
+ * italic face is embedded.
+ */
+const LABEL_TEXT = "Tax zone from Łódź 1737 źźźźźźźź";
+
+type PageDrawings = Record<LabelStyle, { readonly geist: number; readonly fallback: number }>;
+
+/** The label as the page itself draws it on a canvas, in each style: in Geist and in the fallback. */
+async function pageDrawings(label: string): Promise<PageDrawings> {
+  const drawing = async (style: LabelStyle) => ({
+    geist: await canvasInkWidth(label, "'Geist Variable'", SCALE, style),
+    fallback: await canvasInkWidth(label, FALLBACK_FAMILY, SCALE, style),
+  });
+  const drawings = { italic: await drawing("italic"), normal: await drawing("normal") };
+  // a label whose drawings lie close together could not tell them apart
+  expect(
+    Math.abs(drawings.italic.geist - drawings.normal.geist),
+    `Geist Italic ${drawings.italic.geist} px, upright ${drawings.normal.geist} px`,
+  ).toBeGreaterThan(25);
+  for (const style of STYLES) {
+    const { geist, fallback } = drawings[style];
+    expect(
+      Math.abs(geist - fallback),
+      `${style}: Geist ${geist} px, fallback ${fallback} px`,
+    ).toBeGreaterThan(40);
+  }
+  return drawings;
+}
+
+/** The PNG's label is in Geist of its own style: far nearer it than the other style or the fallback. */
+async function expectGeistIn(style: LabelStyle, png: Blob, drawings: PageDrawings): Promise<void> {
+  const other = style === "italic" ? "normal" : "italic";
+  await expectNearer(png, drawings[style].geist, drawings[other].geist);
+  await expectNearer(png, drawings[style].geist, drawings[style].fallback);
+}
+
+describe("svgToPng: upright and italic Geist", () => {
+  // The Wardley Maps apps load the italic faces too, for notes and axis captions. Only these cases
+  // do, since svgToPng embeds the page's faces by default and the others keep the upright-only page
+  // of the other modelers.
+  const italicFaces = document.createElement("style");
+  beforeAll(() => {
+    italicFaces.textContent = italicFacesCss;
+    document.head.append(italicFaces);
+  });
+  afterAll(() => italicFaces.remove());
+
+  it("draws an italic label in Geist Italic and an upright one upright from the page's faces, where the upright faces alone slant the italic label", async () => {
+    const drawings = await pageDrawings(LABEL_TEXT);
+    const faces = pageGeistFaces();
+    expect(faces.map((face) => face.style)).toEqual([
+      ...Array<string>(5).fill("normal"),
+      ...Array<string>(5).fill("italic"),
+    ]);
+    const onFontFallback = vi.fn();
+    for (const style of STYLES) {
+      const png = await svgToPng(await labelSvg(LABEL_TEXT, style), {
+        background: PLOT,
+        onFontFallback,
+      });
+      await expectGeistIn(style, png, drawings);
+    }
+    expect(onFontFallback).not.toHaveBeenCalled();
+
+    const italicSvg = await labelSvg(LABEL_TEXT, "italic");
+    const uprightFaces = faces.filter((face) => face.style === "normal");
+    await expectNearer(
+      await svgToPng(italicSvg, { background: PLOT, fonts: uprightFaces }),
+      drawings.normal.geist,
+      drawings.italic.geist,
+    );
+    await expectNearer(
+      await svgToPng(italicSvg, { background: PLOT, fonts: [] }),
+      drawings.italic.fallback,
+      drawings.italic.geist,
+    );
+  });
+
+  it("draws each label in its own style from faces given as data: URLs, upright first as the Wardley Maps webview passes them", async () => {
+    const fonts: GeistFace[] = [
+      { src: await fileAsDataUrl(latinExtUrl), unicodeRange: GEIST_UNICODE_RANGES.latinExt },
+      { src: await fileAsDataUrl(latinUrl), unicodeRange: GEIST_UNICODE_RANGES.latin },
+      {
+        src: await fileAsDataUrl(latinExtItalicUrl),
+        unicodeRange: GEIST_UNICODE_RANGES.latinExt,
+        style: "italic",
+      },
+      {
+        src: await fileAsDataUrl(latinItalicUrl),
+        unicodeRange: GEIST_UNICODE_RANGES.latin,
+        style: "italic",
+      },
+    ];
+    const drawings = await pageDrawings(LABEL_TEXT);
+    const svgs = {
+      italic: await labelSvg(LABEL_TEXT, "italic"),
+      normal: await labelSvg(LABEL_TEXT, "normal"),
+    };
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new TypeError("refused by connect-src"));
+    for (const style of STYLES) {
+      await expectGeistIn(
+        style,
+        await svgToPng(svgs[style], { background: PLOT, fonts }),
+        drawings,
+      );
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

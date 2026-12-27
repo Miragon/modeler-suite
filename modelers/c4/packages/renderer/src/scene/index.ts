@@ -1,5 +1,5 @@
 import type { ModuleDeclaration } from "didi";
-import { schemaModelNotation } from "./notation.js";
+import { schemaModelNotation } from "../model/index.js";
 import SceneService from "./SceneService.js";
 
 export const sceneModule: ModuleDeclaration = {
@@ -8,6 +8,4 @@ export const sceneModule: ModuleDeclaration = {
 };
 
 export { default as SceneService } from "./SceneService.js";
-export { buildSceneWith, DRAFT_AUTO_LAYOUT, TITLE_HEIGHT, unionOf } from "./build.js";
-export { buildScene } from "./buildScene.js";
-export { schemaModelNotation, type SceneNotation } from "./notation.js";
+export { SceneBuild, DRAFT_AUTO_LAYOUT } from "./build.js";

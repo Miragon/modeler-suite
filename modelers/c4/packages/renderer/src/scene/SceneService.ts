@@ -1,12 +1,12 @@
 import type { ParseResult } from "@miragon/c4-dsl";
 import type { ViewKey } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { hashText } from "../document/hash.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import type { C4SceneService } from "../services.js";
-import { buildSceneWith } from "./build.js";
-import type { SceneNotation } from "./notation.js";
-import type { Scene } from "./types.js";
+import type { DocumentStore } from "../document/index.js";
+import { hashText } from "../document/index.js";
+import type { C4Engine } from "../engine/index.js";
+import type { C4SceneService } from "../model/index.js";
+import { SceneBuild } from "./build.js";
+import type { SceneNotation } from "../model/index.js";
+import type { Scene } from "../model/index.js";
 
 const CACHED_SCENES = 4;
 
@@ -46,7 +46,7 @@ export default class SceneService implements C4SceneService {
       this.scenes.set(key, cached);
       return cached.scene;
     }
-    const scene = buildSceneWith(parse, view, this.engine, this.notation);
+    const scene = SceneBuild.of(parse, view, this.engine, this.notation);
     this.scenes.delete(key);
     this.scenes.set(key, { parse, scene });
     while (this.scenes.size > CACHED_SCENES) {

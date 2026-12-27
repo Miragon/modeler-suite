@@ -9,7 +9,7 @@ export type {
   DiagramMenuRadio,
   DiagramModelActions,
 } from "./menu.js";
-export { commandKeyLabel, diagramShortcuts } from "./shortcuts.js";
+export { diagramShortcuts } from "./shortcuts.js";
 export type {
   DiagramShortcutsOptions,
   ShortcutGroup,
@@ -25,4 +25,3 @@ export type {
   ShortcutsDialogOptions,
   ShownShortcutsDialog,
 } from "./ShortcutsDialog.js";
-export { canvasModelActions, type CanvasModelActions } from "./modelActions.js";

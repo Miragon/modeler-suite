@@ -1,8 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
-import { delay } from "./wait.js";
+import { Poll } from "./wait.js";
 
 /** One read of the file between two `stat` calls. */
-export interface FileSample {
+interface FileSample {
   text: string;
   size: number;
   mtimeMs: number;
@@ -39,103 +39,150 @@ export type SavedTextOutcome<T> =
 const DEFAULT_INTERVAL_MS = 100;
 const DEFAULT_SETTLE_MS = 1_000;
 
-async function sampleFile(path: string): Promise<FileSample | undefined> {
-  try {
-    const before = await stat(path);
-    const bytes = await readFile(path);
-    const after = await stat(path);
-    return {
-      text: bytes.toString("utf8"),
-      size: after.size,
-      mtimeMs: after.mtimeMs,
-      consistent:
-        before.size === after.size &&
-        before.mtimeMs === after.mtimeMs &&
-        bytes.length === after.size,
-    };
-  } catch {
-    // between the removal and the creation of a file that is written by replacing it
-    return undefined;
-  }
-}
-
-function sameSample(a: FileSample | undefined, b: FileSample | undefined): a is FileSample {
-  return (
-    a !== undefined &&
-    b !== undefined &&
-    a.consistent &&
-    b.consistent &&
-    a.size === b.size &&
-    a.mtimeMs === b.mtimeMs &&
-    a.text === b.text
-  );
-}
-
 /**
- * Reads the file a save writes until it holds still, then parses it. A read counts once two reads
- * `intervalMs` apart see the same size, mtime and text, and the text differs from `previous`. A
- * text the parser rejects is read again: only when it stays unchanged for `settleMs` is it the
- * saved one.
- *
- * On its own this cannot tell a pause inside a write from its end: a write that stops for longer
- * than `intervalMs` after a part the parser accepts (a line-based DSL accepts any whole lines)
- * yields that part. A complete read needs the editor's clean state first, which
- * `readSaveOnceClean` waits for; the two reads after it are a margin for a save that reports
- * success before its write is visible.
+ * Reads the text a save wrote: one read of one file, which remembers what it saw so far.
  */
-export async function waitForSavedText<T>(
-  options: SavedTextOptions<T>,
-): Promise<SavedTextOutcome<T>> {
-  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
-  const settleMs = options.settleMs ?? DEFAULT_SETTLE_MS;
-  const started = performance.now();
-  const deadline = started + options.timeoutMs;
-  let changed = false;
-  let latest: FileSample | undefined;
-  let rejected: { text: string; error: unknown; since: number } | undefined;
-  const readSample = options.readSample ?? sampleFile;
-  for (;;) {
-    const sample = await readSample(options.file);
-    if (sample && sample.text !== options.previous) changed = true;
-    const now = performance.now();
-    if (sameSample(sample, latest) && sample.text !== options.previous) {
-      if (rejected?.text === sample.text) {
-        if (now - rejected.since >= settleMs) {
-          return {
-            status: "unparseable",
-            text: sample.text,
-            error: rejected.error,
-            unchangedMs: Math.round(now - rejected.since),
-          };
-        }
-      } else {
-        try {
-          const parsed = await options.parse(sample.text);
-          return {
-            status: "parsed",
-            text: sample.text,
-            parsed,
-            waitedMs: Math.round(performance.now() - started),
-          };
-        } catch (error) {
-          rejected = { text: sample.text, error, since: now };
-        }
-      }
+export class SavedText<T> {
+  readonly #options: SavedTextOptions<T>;
+  readonly #started = performance.now();
+  /** The file held another text than `previous` at least once. */
+  #changed = false;
+  #latest: FileSample | undefined;
+  /** The text the parser rejected last, and since when the file holds it. */
+  #rejected: { text: string; error: unknown; since: number } | undefined;
+
+  private constructor(options: SavedTextOptions<T>) {
+    this.#options = options;
+  }
+
+  private static async sampleFile(path: string): Promise<FileSample | undefined> {
+    try {
+      const before = await stat(path);
+      const bytes = await readFile(path);
+      const after = await stat(path);
+      return {
+        text: bytes.toString("utf8"),
+        size: after.size,
+        mtimeMs: after.mtimeMs,
+        consistent:
+          before.size === after.size &&
+          before.mtimeMs === after.mtimeMs &&
+          bytes.length === after.size,
+      };
+    } catch {
+      // between the removal and the creation of a file that is written by replacing it
+      return undefined;
     }
-    if (performance.now() >= deadline) {
-      if (!changed) return { status: "unchanged" };
-      if (rejected && rejected.text === sample?.text) {
-        return {
-          status: "unparseable",
-          text: rejected.text,
-          error: rejected.error,
-          unchangedMs: Math.round(now - rejected.since),
-        };
+  }
+
+  static #sameSample(a: FileSample | undefined, b: FileSample | undefined): a is FileSample {
+    return (
+      a !== undefined &&
+      b !== undefined &&
+      a.consistent &&
+      b.consistent &&
+      a.size === b.size &&
+      a.mtimeMs === b.mtimeMs &&
+      a.text === b.text
+    );
+  }
+
+  /**
+   * Reads the file a save writes until it holds still, then parses it. A read counts once two reads
+   * `intervalMs` apart see the same size, mtime and text, and the text differs from `previous`. A
+   * text the parser rejects is read again: only when it stays unchanged for `settleMs` is it the
+   * saved one.
+   *
+   * On its own this cannot tell a pause inside a write from its end: a write that stops for longer
+   * than `intervalMs` after a part the parser accepts (a line-based DSL accepts any whole lines)
+   * yields that part. A complete read needs the editor's clean state first, which
+   * `readSaveOnceClean` waits for; the two reads after it are a margin for a save that reports
+   * success before its write is visible.
+   */
+  static async waitForSavedText<T>(options: SavedTextOptions<T>): Promise<SavedTextOutcome<T>> {
+    return new SavedText(options).#read();
+  }
+
+  async #read(): Promise<SavedTextOutcome<T>> {
+    const options = this.#options;
+    const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
+    const deadline = this.#started + options.timeoutMs;
+    const readSample = options.readSample ?? SavedText.sampleFile;
+    for (;;) {
+      const sample = await readSample(options.file);
+      if (sample && sample.text !== options.previous) this.#changed = true;
+      const now = performance.now();
+      if (SavedText.#sameSample(sample, this.#latest) && sample.text !== options.previous) {
+        const outcome = await this.#settledOutcome(sample, now);
+        if (outcome) return outcome;
       }
-      return { status: "unsettled", text: sample?.text ?? latest?.text };
+      if (performance.now() >= deadline) return this.#outcomeAtDeadline(sample, now);
+      this.#latest = sample;
+      await Poll.delay(intervalMs);
     }
-    latest = sample;
-    await delay(intervalMs);
+  }
+
+  /** What a text that held still for two reads is: parsed, rejected for `settleMs`, or not yet known. */
+  async #settledOutcome(sample: FileSample, now: number): Promise<SavedTextOutcome<T> | undefined> {
+    const rejected = this.#rejected;
+    if (rejected?.text === sample.text) {
+      const settleMs = this.#options.settleMs ?? DEFAULT_SETTLE_MS;
+      if (now - rejected.since < settleMs) return undefined;
+      return {
+        status: "unparseable",
+        text: sample.text,
+        error: rejected.error,
+        unchangedMs: Math.round(now - rejected.since),
+      };
+    }
+    try {
+      const parsed = await this.#options.parse(sample.text);
+      return {
+        status: "parsed",
+        text: sample.text,
+        parsed,
+        waitedMs: Math.round(performance.now() - this.#started),
+      };
+    } catch (error) {
+      this.#rejected = { text: sample.text, error, since: now };
+      return undefined;
+    }
+  }
+
+  #outcomeAtDeadline(sample: FileSample | undefined, now: number): SavedTextOutcome<T> {
+    if (!this.#changed) return { status: "unchanged" };
+    const rejected = this.#rejected;
+    if (rejected && rejected.text === sample?.text) {
+      return {
+        status: "unparseable",
+        text: rejected.text,
+        error: rejected.error,
+        unchangedMs: Math.round(now - rejected.since),
+      };
+    }
+    return { status: "unsettled", text: sample?.text ?? this.#latest?.text };
+  }
+
+  /**
+   * After the save key: waits for the editor to turn clean, then reads the file with
+   * `waitForSavedText`. The order is what makes the read complete: VS Code truncates the file before
+   * it writes the new text and clears the dirty state only once the write has resolved. An editor
+   * that stays dirty most likely saved nothing, so the disk then gets `settleMs`, not another
+   * `timeoutMs`.
+   */
+  static async readSaveOnceClean<T>(options: SaveReadBackOptions<T>): Promise<SaveReadBack<T>> {
+    const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
+    const settleMs = options.settleMs ?? DEFAULT_SETTLE_MS;
+    const deadline = performance.now() + options.timeoutMs;
+    let clean: boolean;
+    for (;;) {
+      clean = !(await options.dirty());
+      if (clean || performance.now() >= deadline) break;
+      await Poll.delay(intervalMs);
+    }
+    const diskTimeoutMs = clean ? options.timeoutMs : settleMs;
+    const written = await SavedText.waitForSavedText({ ...options, timeoutMs: diskTimeoutMs });
+    return { clean, diskTimeoutMs, written };
   }
 }
 
@@ -150,28 +197,4 @@ export interface SaveReadBack<T> {
   /** How long the disk got: `timeoutMs` after a clean editor, `settleMs` after a dirty one. */
   diskTimeoutMs: number;
   written: SavedTextOutcome<T>;
-}
-
-/**
- * After the save key: waits for the editor to turn clean, then reads the file with
- * `waitForSavedText`. The order is what makes the read complete: VS Code truncates the file before
- * it writes the new text and clears the dirty state only once the write has resolved. An editor
- * that stays dirty most likely saved nothing, so the disk then gets `settleMs`, not another
- * `timeoutMs`.
- */
-export async function readSaveOnceClean<T>(
-  options: SaveReadBackOptions<T>,
-): Promise<SaveReadBack<T>> {
-  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
-  const settleMs = options.settleMs ?? DEFAULT_SETTLE_MS;
-  const deadline = performance.now() + options.timeoutMs;
-  let clean: boolean;
-  for (;;) {
-    clean = !(await options.dirty());
-    if (clean || performance.now() >= deadline) break;
-    await delay(intervalMs);
-  }
-  const diskTimeoutMs = clean ? options.timeoutMs : settleMs;
-  const written = await waitForSavedText({ ...options, timeoutMs: diskTimeoutMs });
-  return { clean, diskTimeoutMs, written };
 }

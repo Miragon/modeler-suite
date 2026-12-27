@@ -13,16 +13,16 @@ import {
   type ResolvedRelationshipStyle,
   type ShapeName,
 } from "@miragon/c4-schema-model";
-import { labelReach } from "../../src/text/typography.js";
+import { LabelReach } from "../../src/draw/index.js";
 import type {
   Scene,
   SceneBoundary,
   SceneElement,
   SceneGroup,
   SceneRelationship,
-} from "../../src/scene/types.js";
+} from "../../src/model/index.js";
 
-export const DEFAULT_SIZE: Readonly<Record<string, { width: number; height: number }>> = {
+const DEFAULT_SIZE: Readonly<Record<string, { width: number; height: number }>> = {
   Person: { width: 216, height: 216 },
   Hexagon: { width: 240, height: 208 },
   MobileDevicePortrait: { width: 160, height: 240 },
@@ -30,7 +30,7 @@ export const DEFAULT_SIZE: Readonly<Record<string, { width: number; height: numb
   Diamond: { width: 216, height: 216 },
 };
 
-export function elementStyle(overrides: Partial<ResolvedElementStyle> = {}): ResolvedElementStyle {
+function elementStyle(overrides: Partial<ResolvedElementStyle> = {}): ResolvedElementStyle {
   return {
     shape: "Box",
     width: undefined,
@@ -47,9 +47,7 @@ export function elementStyle(overrides: Partial<ResolvedElementStyle> = {}): Res
   };
 }
 
-export function boundaryStyle(
-  overrides: Partial<ResolvedBoundaryStyle> = {},
-): ResolvedBoundaryStyle {
+function boundaryStyle(overrides: Partial<ResolvedBoundaryStyle> = {}): ResolvedBoundaryStyle {
   return {
     fill: undefined,
     stroke: undefined,
@@ -61,7 +59,7 @@ export function boundaryStyle(
   };
 }
 
-export function relationshipStyle(
+function relationshipStyle(
   overrides: Partial<ResolvedRelationshipStyle> = {},
 ): ResolvedRelationshipStyle {
   return {
@@ -170,19 +168,7 @@ function centre(box: Box): Point {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Where the line from the centre of `box` toward `toward` leaves the box. */
-export function exitPoint(box: Box, toward: Point): Point {
-  const from = centre(box);
-  const dx = toward.x - from.x;
-  const dy = toward.y - from.y;
-  const scale = Math.min(
-    dx === 0 ? Number.POSITIVE_INFINITY : box.width / 2 / Math.abs(dx),
-    dy === 0 ? Number.POSITIVE_INFINITY : box.height / 2 / Math.abs(dy),
-  );
-  return { x: from.x + dx * scale, y: from.y + dy * scale };
-}
-
-export const LABEL_SIZE = { width: 160, height: 48 } as const;
+const LABEL_SIZE = { width: 160, height: 48 } as const;
 
 export function relationship(
   source: SceneElement,
@@ -218,15 +204,6 @@ export function relationship(
     },
     style: relationshipStyle(spec.style),
   };
-}
-
-/** The docked waypoints a relationship's connection carries (the layouter's job in the renderer). */
-export function waypointsOf(scene: Scene, item: SceneRelationship): Point[] {
-  const source = scene.boxes.get(item.sourceId)!;
-  const destination = scene.boxes.get(item.destinationId)!;
-  const first = item.route[0] ?? centre(destination);
-  const last = item.route.at(-1) ?? centre(source);
-  return [exitPoint(source, first), ...item.route, exitPoint(destination, last)];
 }
 
 function union(boxes: readonly Box[]): Box | undefined {
@@ -270,7 +247,7 @@ export function scene(spec: SceneSpec): Scene {
     ...relationships.flatMap((item) => [
       item.labelBox,
       ...(item.description.trim() !== "" || item.technology.trim() !== ""
-        ? [labelReach(item.labelBox)]
+        ? [new LabelReach(item.labelBox).box()]
         : []),
       ...item.route.map(({ x, y }) => ({ x, y, width: 0, height: 0 })),
     ]),
@@ -328,3 +305,39 @@ export const EVERY_SHAPE: readonly ShapeName[] = [
 export const LONG_DESCRIPTION =
   "Allows customers to view information about their bank accounts, and make payments, " +
   "from any device they happen to have at hand, at any time of the day or night.";
+
+/** Every part of the drawing at least once: roles and self-set colours, open paths, layers. */
+export function everyPart(): Scene {
+  const customer = element("customer", { kind: "person", at: { x: 0, y: 0 } });
+  const shop = element("shop", {
+    name: "Internet Banking System",
+    description: LONG_DESCRIPTION,
+    at: { x: 400, y: 0 },
+    drill: { target: "Containers-shop", childCount: 5 },
+  });
+  const database = element("database", {
+    kind: "container",
+    shape: "Cylinder",
+    technology: "PostgreSQL",
+    at: { x: 800, y: 0 },
+    style: c4Colours("Container"),
+    drill: { target: "Components-database", childCount: 0 },
+  });
+  const browser = element("browser", { shape: "WebBrowser", at: { x: 0, y: 400 } });
+  return scene({
+    elements: [customer, shop, database, browser],
+    boundaries: [
+      boundary("bank", { x: -40, y: -40, width: 1160, height: 700 }, { name: "Big Bank" }),
+    ],
+    groups: [group("Channels", { x: -20, y: 360, width: 320, height: 240 })],
+    relationships: [
+      relationship(customer, shop, { description: "Views account balances", technology: "HTTPS" }),
+      relationship(shop, database, {
+        description: "Reads from",
+        style: { stroke: "#1F5A96", text: "#1F5A96", line: "solid" },
+      }),
+    ],
+    title: "System Landscape diagram",
+    description: "Every part of the drawing once.",
+  });
+}

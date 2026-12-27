@@ -6,5 +6,3 @@ export const eventStormingOrderingModule: ModuleDeclaration = {
   __init__: ["eventStormingOrderingProvider"],
   eventStormingOrderingProvider: ["type", EventStormingOrderingProvider],
 };
-
-export { default as EventStormingOrderingProvider } from "./EventStormingOrderingProvider.js";

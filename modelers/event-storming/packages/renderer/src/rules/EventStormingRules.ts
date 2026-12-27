@@ -3,39 +3,15 @@ import type EventBus from "diagram-js/lib/core/EventBus";
 import {
   isAttachableSticky,
   isHostSticky,
-  isNote,
   isSticky,
   type EventStormingShape,
-} from "../model/di-types.js";
-import { NOTE_MIN_RESIZE } from "../draw/styles.js";
+  NOTE_SHAPES,
+} from "../model/index.js";
+import { NOTE_MIN_RESIZE } from "../draw/index.js";
 
 /**
- * Is there already an arrow from `source` to `target` in this SAME direction? Arrows are
- * directional — the reverse arrow (B -> A alongside A -> B) is a distinct DSL line that imports
- * and round-trips, so it must stay drawable.
- */
-function alreadyConnected(source: EventStormingShape, target: EventStormingShape): boolean {
-  return (source.outgoing ?? []).some((c) => c.target === (target as unknown));
-}
-
-/**
- * Pinning (bpmn-js boundary-event pattern): a SINGLE actor/hotspot/note dragged over a host-kind
- * sticky yields the diagram-js 'attach' verdict — the drop then sets `host` while the parent
- * stays the root. Host kinds exclude the attachable kinds, so attach chains cannot form. Notes
- * join via the shared attachable-kinds constant WITHOUT becoming connectable — the connection
- * rules gate on the eight sticky kinds, which exclude notes.
- */
-function canAttach(shapes: readonly unknown[], target: unknown): "attach" | false {
-  if (shapes.length !== 1) return false;
-  if (!isAttachableSticky(shapes[0])) return false;
-  if (!isHostSticky(target)) return false;
-  return "attach";
-}
-
-/**
- * Allowed edit operations. On success the `connection.create` rule returns the new connection's
- * attributes. Arrows connect the eight sticky kinds; notes and drawings are annotation-only and
- * never edge endpoints (they are also exempt from unique labels for the same reason).
+ * The edits allowed. Arrows connect the sticky kinds; notes and drawings are annotations, never an
+ * arrow's end. A `connection.create` that passes returns the connection's attributes.
  */
 export default class EventStormingRules extends RuleProvider {
   static override $inject = ["eventBus"];
@@ -51,33 +27,28 @@ export default class EventStormingRules extends RuleProvider {
       const { source, target } = context;
       if (!isSticky(source) || !isSticky(target)) return false;
       if (source === target) return false;
-      // Same-direction duplicate arrows are never meaningful (and indistinguishable in the
-      // DSL) — prevent them instead of silently stacking.
-      if (alreadyConnected(source, target)) return false;
+      // A second arrow in the same direction means nothing and reads the same in the DSL.
+      if (EventStormingRules.alreadyConnected(source, target)) return false;
       return { eventStormingType: "arrow" };
     });
 
-    // Moving is always allowed; dropping on a non-root target never nests (the ordering
-    // provider retargets the parent to the root) — except for the 'attach' verdict, which
-    // pins the dragged sticky to the hovered host instead.
+    // A move never nests (the ordering provider moves the parent to the root), but for `attach`.
     this.addRule(
       ["shape.move", "elements.move"],
       (context: { shapes?: unknown[]; shape?: unknown; target?: unknown }) => {
         const shapes = context.shapes ?? (context.shape ? [context.shape] : []);
-        return canAttach(shapes, context.target) || true;
+        return EventStormingRules.canAttach(shapes, context.target) || true;
       },
     );
     this.addRule("shape.create", () => true);
     // Group create (paste preview): diagram-js Create checks this rule for element arrays.
     this.addRule("elements.create", () => true);
-    // Only notes are freely resizable: stickies have fixed per-kind sizes, drawings are
-    // reshaped via their vertex handles. During a drag diagram-js re-checks with `newBounds`
-    // (already clamped to the resize.start `minDimensions`) — the explicit minimum here also
-    // keeps programmatic resizes from producing sub-minimum boxes.
+    // Only notes resize: stickies have fixed sizes, drawings their point handles. The minimum also
+    // holds for a resize from code.
     this.addRule(
       "shape.resize",
       (context: { shape?: unknown; newBounds?: { width: number; height: number } }) => {
-        if (!isNote(context.shape)) return false;
+        if (!NOTE_SHAPES.is(context.shape)) return false;
         const { newBounds } = context;
         if (!newBounds) return true;
         return (
@@ -85,5 +56,21 @@ export default class EventStormingRules extends RuleProvider {
         );
       },
     );
+  }
+
+  /** An arrow in the same direction; the reverse one is a line of its own and stays drawable. */
+  private static alreadyConnected(source: EventStormingShape, target: EventStormingShape): boolean {
+    return (source.outgoing ?? []).some((c) => c.target === (target as unknown));
+  }
+
+  /**
+   * One actor, hotspot or note over a host sticky gets diagram-js's `attach`: the drop sets `host`,
+   * the parent stays the root. Hosts and attachers are disjoint, so no chain forms.
+   */
+  private static canAttach(shapes: readonly unknown[], target: unknown): "attach" | false {
+    if (shapes.length !== 1) return false;
+    if (!isAttachableSticky(shapes[0])) return false;
+    if (!isHostSticky(target)) return false;
+    return "attach";
   }
 }

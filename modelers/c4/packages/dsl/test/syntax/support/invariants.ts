@@ -1,6 +1,5 @@
 import type { Cst, CstNode, Statement, TextRange } from "../../../src/types.js";
-import { printCst } from "../../../src/syntax/printCst.js";
-import { headLinesEnd, walkCst } from "../../../src/syntax/walk.js";
+import { printCst, CstWalk } from "../../../src/syntax/index.js";
 
 interface Line {
   readonly start: number;
@@ -52,7 +51,7 @@ function statementProblems(text: string, statement: Statement): string[] {
   if (statement.block && statement.block.open.end !== statement.head.end) {
     problems.push(`${at}: the head doesn't end with "{"`);
   }
-  const ownLines = { start: statement.range.start, end: headLinesEnd(text, statement) };
+  const ownLines = { start: statement.range.start, end: CstWalk.headLinesEnd(text, statement) };
   if (!within(statement.head, ownLines)) {
     problems.push(`${at}: head outside the lines the statement owns before its children`);
   }
@@ -68,7 +67,7 @@ function ownedRanges(text: string, node: CstNode): TextRange[] {
   if (node.kind !== "statement" || !node.block) {
     return [node.range];
   }
-  const headEnd = headLinesEnd(text, node);
+  const headEnd = CstWalk.headLinesEnd(text, node);
   const close = node.block.close.range;
   return close.end > close.start
     ? [{ start: node.range.start, end: headEnd }, close]
@@ -85,14 +84,14 @@ export function cstProblems(text: string, cst: Cst): string[] {
     problems.push("printCst of a copy of the tree differs from the text");
   }
   const lines = physicalLines(text);
-  const owners = new Array<number>(lines.length).fill(0);
+  const owners = Array.from<number>({ length: lines.length }).fill(0);
   const lineAt = new Map<number, number>();
   const lineEndingAt = new Map<number, number>();
   lines.forEach((line, index) => {
     lineAt.set(line.start, index);
     lineEndingAt.set(line.end, index);
   });
-  walkCst(cst.nodes, (node, parent) => {
+  new CstWalk(cst.nodes).walk((node, parent) => {
     if (parent && !within(node.range, parent.range)) {
       problems.push(`node at ${node.range.start} outside its parent`);
     }

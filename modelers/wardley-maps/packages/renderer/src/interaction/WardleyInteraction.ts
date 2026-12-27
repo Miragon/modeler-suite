@@ -78,7 +78,7 @@ export default class WardleyInteraction {
   ) {
     const dragging = injector.get<Dragging | null>("dragging", false);
     if (dragging) this.followDragging(dragging);
-    eventBus.on(COMMAND_START_EVENTS, ACTION_MARK_PRIORITY, () => this.handlerRuns());
+    eventBus.on([...COMMAND_START_EVENTS], ACTION_MARK_PRIORITY, () => this.handlerRuns());
     eventBus.on(HANDLER_GOES_ON_EVENTS, ACTION_MARK_PRIORITY, () => this.noteHandlerGoesOn());
     eventBus.on("diagram.destroy", () => {
       clearTimeout(this.settling);

@@ -11,7 +11,7 @@ import { commands } from "vitest/browser";
 import { SUITE_EDITORS } from "../../../src/registry.js";
 import { LOAD_MS, mountAlone } from "./board.js";
 import { exampleOf } from "./examples.js";
-import { watchPageErrors } from "./page-errors.js";
+import { watchPageErrors } from "../../../src/testing/index.js";
 
 const WAIT = { timeout: 8_000, interval: 25 };
 

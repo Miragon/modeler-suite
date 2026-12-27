@@ -1,15 +1,3 @@
-/**
- * diagram-js runtime model for the Context Maps notation.
- *
- *  - `context`      — a bounded context: a placed, resizable SHAPE (box) with a
- *                     label, optional owning team and subdomain classification.
- *  - `relationship` — a context-mapping pattern: a CONNECTION (edge) between two
- *                     contexts, carrying a pattern plus upstream/downstream roles.
- *
- * These runtime properties are the source of truth while editing; the exporter
- * rebuilds the canonical `CmDocument` from them.
- */
-
 import type { Connection, Shape } from "diagram-js/lib/model/Types";
 import type {
   DownstreamRole,
@@ -17,8 +5,6 @@ import type {
   SubdomainType,
   UpstreamRole,
 } from "@miragon/context-maps-schema-model";
-
-export type CmKind = "context" | "relationship";
 
 export interface CmContext extends Shape {
   cmKind: "context";
@@ -47,20 +33,16 @@ export interface CmRelationship extends Connection {
 
 export type CmElement = CmContext | CmRelationship;
 
-function kindOf(el: unknown): string | undefined {
-  return typeof el === "object" && el !== null
-    ? ((el as { cmKind?: unknown }).cmKind as string | undefined)
-    : undefined;
-}
-
 export function isCmElement(el: unknown): el is CmElement {
-  return typeof kindOf(el) === "string";
+  return (
+    typeof el === "object" && el !== null && typeof (el as { cmKind?: unknown }).cmKind === "string"
+  );
 }
 
 export function isCmContext(el: unknown): el is CmContext {
-  return kindOf(el) === "context";
+  return isCmElement(el) && el.cmKind === "context";
 }
 
 export function isCmRelationship(el: unknown): el is CmRelationship {
-  return kindOf(el) === "relationship";
+  return isCmElement(el) && el.cmKind === "relationship";
 }

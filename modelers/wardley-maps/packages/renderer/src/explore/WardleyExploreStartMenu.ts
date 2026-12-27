@@ -8,14 +8,14 @@ import type {
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import { focusCanvasWithoutRing, leaveKeysOnHiddenMenuToPage } from "../a11y/index.js";
-import type { WardleyShapeType } from "../model/di-types.js";
-import { keepKeysInsidePopup } from "../popup/index.js";
+import type { WardleyShapeType } from "../model/index.js";
+import { WardleyElementSettingsProvider } from "../popup/index.js";
 import { EXPLORE_CHROME_PRIORITY } from "./explore-chrome.js";
 import { EXPLORE_CHANGED, type ExploreChangedEvent } from "./WardleyExplore.js";
 import type WardleyExplore from "./WardleyExplore.js";
 
 /** The diagram-js popup menu of "Start from…", also the menu's class and `data-popup`. */
-export const EXPLORE_START_MENU = "wardley-explore-start";
+const EXPLORE_START_MENU = "wardley-explore-start";
 
 /** Screen px between the palette entry and the menu below it. */
 const MENU_OFFSET = 4;
@@ -56,7 +56,7 @@ export default class WardleyExploreStartMenu implements PopupMenuProvider {
     leaveKeysOnHiddenMenuToPage(popupMenu);
     eventBus.on("popupMenu.open", () => {
       const container = this.openContainer();
-      container?.addEventListener("keydown", keepKeysInsidePopup);
+      container?.addEventListener("keydown", WardleyElementSettingsProvider.keepKeysInsidePopup);
     });
     eventBus.on(EXPLORE_CHANGED, EXPLORE_CHROME_PRIORITY, (event: ExploreChangedEvent) => {
       if (!event.active && this.isOpen()) popupMenu.close();

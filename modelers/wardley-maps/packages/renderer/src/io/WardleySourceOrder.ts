@@ -28,24 +28,24 @@ export default class WardleySourceOrder {
 
   /** Imported elements in source order, followed by the rest in their given (creation) order. */
   sortElements<T extends Identified>(elements: readonly T[]): T[] {
-    return sortBySourceIndex(elements, this.elementIndex);
+    return WardleySourceOrder.#sortBySourceIndex(elements, this.elementIndex);
   }
 
   /** Imported edges in source order, followed by the rest in their given (creation) order. */
   sortEdges<T extends Identified>(edges: readonly T[]): T[] {
-    return sortBySourceIndex(edges, this.edgeIndex);
+    return WardleySourceOrder.#sortBySourceIndex(edges, this.edgeIndex);
   }
-}
 
-function sortBySourceIndex<T extends Identified>(
-  items: readonly T[],
-  sourceIndex: ReadonlyMap<string, number>,
-): T[] {
-  const indexOf = (item: T): number => sourceIndex.get(item.id) ?? Number.POSITIVE_INFINITY;
-  // Array.prototype.sort is stable, so items without a source index keep their relative order.
-  return [...items].sort((a, b) => {
-    const left = indexOf(a);
-    const right = indexOf(b);
-    return left === right ? 0 : left < right ? -1 : 1;
-  });
+  static #sortBySourceIndex<T extends Identified>(
+    items: readonly T[],
+    sourceIndex: ReadonlyMap<string, number>,
+  ): T[] {
+    const indexOf = (item: T): number => sourceIndex.get(item.id) ?? Number.POSITIVE_INFINITY;
+    // Array.prototype.sort is stable, so items without a source index keep their relative order.
+    return [...items].sort((a, b) => {
+      const left = indexOf(a);
+      const right = indexOf(b);
+      return left === right ? 0 : left < right ? -1 : 1;
+    });
+  }
 }

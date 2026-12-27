@@ -4,4 +4,3 @@ export {
   type InspectorOptions,
   type InspectorSlot,
 } from "./Inspector.js";
-export { shiftInto } from "./keepSelectionVisible.js";

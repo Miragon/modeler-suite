@@ -28,7 +28,7 @@ updates:
       prefix-development: "chore"
       include: "scope"
     cooldown:
-      default-days: 3
+      default-days: 7
       semver-major-days: 14
     ignore:
       # The suite's own packages are workspaces, linked and released by release-please; a
@@ -39,10 +39,6 @@ updates:
       - dependency-name: "@types/vscode"
         update-types:
           - "version-update:semver-minor"
-          - "version-update:semver-major"
-      # typescript-eslint caps its typescript peer below 6.1, so TypeScript 7 breaks `npm ci`.
-      - dependency-name: "typescript"
-        update-types:
           - "version-update:semver-major"
       # The Release notes check's parser stays on the release-please that release-please-action
       # bundles (test/release-notes/parser-version.test.ts): bump it by hand, together with the action.
@@ -101,7 +97,7 @@ updates:
       prefix-development: "chore"
       include: "scope"
     cooldown:
-      default-days: 3
+      default-days: 7
       semver-major-days: 14
     ignore:
       # @miragon/docs-starter asks for the peer mermaid ^12.0.0, so mermaid 13 breaks `npm ci`:
@@ -150,7 +146,7 @@ updates:
       prefix: "chore"
       include: "scope"
     cooldown:
-      default-days: 3
+      default-days: 7
     groups:
       github-actions:
         applies-to: version-updates

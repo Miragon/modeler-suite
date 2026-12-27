@@ -1,30 +1,14 @@
-/**
- * In-place editing via diagram-js-direct-editing (the bpmn.io mechanism):
- * double-click a context or relationship — or use the context pad's rename
- * action — and the name becomes editable directly inside the element, at the
- * spot and size it is rendered (Shift+Enter inserts a line break the renderer
- * preserves). The owning-team caption edits the same way: the pad's team
- * action (or a double-click on the caption) opens the box right over it.
- * Enter/blur commits through `cmModeling` (undoable), Escape cancels, and
- * starting a drag completes the edit. A pan or zoom keeps the box open and
- * moves it with its element. The edited text is hidden behind an element
- * marker while the box is open so nothing doubles up. Neither an import nor
- * a view change commits an open edit: an import takes it down before and
- * reopens it on the element with the same id afterwards, with the text typed
- * so far.
- */
-
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Element, ShapeLike } from "diagram-js/lib/model/Types";
-import { contextNameColour, contextTeamColour } from "../draw/contextColours.js";
-import { CONTEXT_NAME_TOP, CONTEXT_TEAM_RESERVE, FONT } from "../draw/styles.js";
-import { isCmContext, isCmElement, type CmContext, type CmElement } from "../model/di-types.js";
-import type CmModeling from "../modeling/CmModeling.js";
+import { ContextColours } from "../draw/index.js";
+import { CONTEXT_NAME_TOP, CONTEXT_TEAM_RESERVE, FONT } from "../draw/index.js";
+import { isCmContext, isCmElement, type CmContext, type CmElement } from "../model/index.js";
+import type { CmModeling } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT, type CmReadOnly } from "../read-only/index.js";
-import { isKeyOnHiddenTarget } from "../keyboard/CmKeyboard.js";
+import { EditableCaret, isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
 
 type EditMode = "name" | "team";
 
@@ -34,14 +18,13 @@ const MARKERS: Record<EditMode, string> = {
   team: "cm-direct-editing-team",
 };
 
-/** Mirrors the renderer: label wrap inset (10px each side). */
+/** The renderer's wrap inset. */
 const LABEL_INSET_X = 10;
 /** The team caption band at the bottom of the box (renderer: centre at h-12). */
 const TEAM_BAND_HEIGHT = 20;
 const TEAM_BAND_BOTTOM_GAP = 2;
 
-// The service surface of the (untyped, plain-JS) diagram-js-direct-editing
-// package — typed locally so nothing untyped leaks into the published d.ts.
+// Typed here, so nothing of the untyped package leaks into the published d.ts.
 interface DirectEditingContext {
   bounds: { x: number; y: number; width: number; height: number };
   text: string;
@@ -59,23 +42,9 @@ interface DirectEditingService {
   cancel(): void;
   complete(): void;
   getValue(): string;
-  /** The text box's parent element of the edit open right now. */
   $textbox?: HTMLElement;
   /** The text box, which binds `keyHandler` to its field on every activation. */
   _textbox?: { keyHandler: (event: KeyboardEvent) => void };
-}
-
-/**
- * The library takes every key of its box (Enter saves, Escape cancels, each one stopped), also one
- * the browser still sends to a box the host made inert or hid: such a key goes to the page instead.
- */
-function leaveKeysOnHiddenBoxToPage(directEditing: DirectEditingService): void {
-  const textbox = directEditing._textbox;
-  if (!textbox) return;
-  const handleKey = textbox.keyHandler;
-  textbox.keyHandler = (event) => {
-    if (!isKeyOnHiddenTarget(event)) handleKey(event);
-  };
 }
 
 /** An open edit taken down for an import: its element, what it edits, the text typed so far. */
@@ -96,12 +65,12 @@ export default class CmLabelEditing {
     "selection",
   ];
 
-  /** Which property the CURRENT activation edits (set right before activate). */
   private mode: EditMode = "name";
   private activeMarker?: { element: Element; marker: string };
   private suspended?: SuspendedEdit;
   private resumeTimer?: ReturnType<typeof setTimeout>;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -111,21 +80,18 @@ export default class CmLabelEditing {
     private readonly readOnly: Pick<CmReadOnly, "isReadOnly">,
     private readonly selection: Selection,
   ) {
-    // Registered as a plain object: the provider contract claims the method
-    // name `activate` for context creation, while this service keeps
-    // `activate(element)` as the public "start editing" API.
+    // A plain object: the provider's `activate` would clash with this service's own.
     directEditing.registerProvider({
       activate: (element) => this.activationContext(element),
       update: (element, newText) => this.commit(element, newText),
     });
-    leaveKeysOnHiddenBoxToPage(directEditing);
+    CmLabelEditing.#leaveKeysOnHiddenBoxToPage(directEditing);
 
     eventBus.on(
       "element.dblclick",
       (event: { element?: unknown; originalEvent?: { clientY?: number } }) => {
         const element = event.element;
         if (!isCmElement(element)) return;
-        // A double-click on the team caption band edits the team, not the name.
         this.mode =
           isCmContext(element) && element.team && this.isInTeamBand(element, event.originalEvent)
             ? "team"
@@ -134,9 +100,7 @@ export default class CmLabelEditing {
       },
     );
 
-    // Only the user's own gestures commit (Enter, blur, a drag): diagram-js cannot tell a wheel
-    // zoom from a host's setViewState or fit, and a commit there would write half-typed text into
-    // the document every peer shares.
+    // Only the user's gestures commit: a view change may be a host's, and would share half-typed text.
     eventBus.on("drag.init", () => directEditing.complete());
     eventBus.on("canvas.viewbox.changed", () => this.placeOpenEdit());
 
@@ -146,12 +110,13 @@ export default class CmLabelEditing {
       const marker = MARKERS[this.mode];
       canvas.addMarker(element as unknown as ShapeLike, marker);
       this.activeMarker = { element, marker };
-      // The box is transparent over the context's fill, so the text keeps the colour the canvas
-      // draws it in there: white on a dark fill the author set.
+      // The box is transparent, so the text keeps the canvas's colour on the author's fill.
       const textbox = directEditing.$textbox;
       if (isCmContext(element) && textbox) {
         textbox.style.color =
-          this.mode === "team" ? contextTeamColour(element) : contextNameColour(element);
+          this.mode === "team"
+            ? ContextColours.of(element).team()
+            : ContextColours.of(element).name();
       }
     });
     eventBus.on(["directEditing.complete", "directEditing.cancel"], () => {
@@ -172,11 +137,7 @@ export default class CmLabelEditing {
     });
   }
 
-  /**
-   * Takes an open edit down WITHOUT committing it, for an import that replaces the elements: a
-   * later commit (Enter, blur) would land on a removed shape and be wiped with the history.
-   * `resumeAfterImport` brings the editor back with the typed text.
-   */
+  /** Takes an open edit down without a commit, which would land on a removed shape. */
   suspend(): void {
     clearTimeout(this.resumeTimer);
     const element = this.activeMarker?.element;
@@ -190,11 +151,8 @@ export default class CmLabelEditing {
   }
 
   /**
-   * Reopens a suspended edit on the element with the same id, if the imported document still has
-   * it, and selects that element while nothing is selected, as before the import (a keyboard create
-   * leaves its context selected with the editor open). Deferred to the next task, after the host has
-   * restored its viewbox and selection around the import, so the editor opens where the element
-   * ends up.
+   * Reopens a suspended edit on the element with the same id, a task later, once the host restored
+   * its viewbox and selection, so the editor opens where the element ends up.
    */
   resumeAfterImport(): void {
     clearTimeout(this.resumeTimer);
@@ -213,7 +171,6 @@ export default class CmLabelEditing {
     return { elementId: element.id, text: this.directEditing.getValue() };
   }
 
-  /** The open box follows its element through a pan or zoom: same text, caret and focus. */
   private placeOpenEdit(): void {
     const element = this.activeMarker?.element;
     const textbox = this.directEditing.$textbox;
@@ -243,7 +200,7 @@ export default class CmLabelEditing {
     const content = this.directEditing.$textbox?.querySelector<HTMLElement>("[contenteditable]");
     if (!content) return;
     content.innerText = edit.text;
-    placeCaretAtEnd(content);
+    EditableCaret.toEnd(content);
   }
 
   /** Start in-place editing of the element's name (context pad, hosts). */
@@ -279,7 +236,6 @@ export default class CmLabelEditing {
 
     if (this.mode === "team") {
       const context = element as CmContext;
-      // Right over the caption at the box bottom, in the caption's type size.
       return {
         bounds: {
           x: bbox.x + LABEL_INSET_X * zoom,
@@ -306,18 +262,13 @@ export default class CmLabelEditing {
       fontSize: `${FONT.label * zoom}px`,
       fontWeight: 650,
       lineHeight: 1.2,
-      // In-place illusion: the element's own fill stays visible, a dashed
-      // accent frame signals the edit state (the rendered name is hidden).
       backgroundColor: "transparent",
       border: "1px dashed var(--cd-ui-interaktion)",
       textAlign: "center",
     };
 
     if (isCmContext(element)) {
-      // The renderer anchors the name at the fixed top offset below the type
-      // header — mirror that band exactly so the text does not jump. The 1px
-      // dashed border (box-sizing: border-box) pushes the text down — offset
-      // the box up by it.
+      // The renderer's name band, so the text does not jump; up by the 1px border.
       const reserve = element.team ? CONTEXT_TEAM_RESERVE * zoom : 0;
       return {
         bounds: {
@@ -331,8 +282,7 @@ export default class CmLabelEditing {
       };
     }
 
-    // Relationship: a compact box centred on the line (the canvas shows the
-    // label only in the hover tooltip, so the box needs its own paper).
+    // The canvas shows a relationship's label only on hover, so the box needs its own paper.
     const width = 160 * zoom;
     const height = 44 * zoom;
     return {
@@ -350,8 +300,7 @@ export default class CmLabelEditing {
 
   private commit(element: Element, newText: string): void {
     const value = newText.trim();
-    // DirectEditing also calls update() on pure bounds jitter — don't push a
-    // no-op command (an empty undo step) when nothing changed.
+    // update() also runs on bounds jitter: no empty undo step.
     if (this.mode === "team") {
       const context = element as unknown as CmContext;
       if (value === (context.team ?? "")) return;
@@ -361,13 +310,14 @@ export default class CmLabelEditing {
     if (value === ((element as CmElement).cmLabel ?? "")) return;
     this.modeling.updateLabel(element as CmElement, value);
   }
-}
 
-function placeCaretAtEnd(field: HTMLElement): void {
-  const range = document.createRange();
-  range.selectNodeContents(field);
-  range.collapse(false);
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
+  /** A key the browser still sends to a box the host hid goes to the page, not the library. */
+  static #leaveKeysOnHiddenBoxToPage(directEditing: DirectEditingService): void {
+    const textbox = directEditing._textbox;
+    if (!textbox) return;
+    const handleKey = textbox.keyHandler;
+    textbox.keyHandler = (event) => {
+      if (!isKeyOnHiddenTarget(event)) handleKey(event);
+    };
+  }
 }

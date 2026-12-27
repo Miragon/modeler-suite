@@ -1,7 +1,7 @@
 import { modelerSuite } from '../../../package.json';
 
 /**
- * The start screen's card, as main.ts hands it to mountShell and as the Vite config writes it into
+ * The start screen's card, as main.ts hands it to startWebModeler and as the Vite config writes it into
  * index.html before the script runs (webStartMarkup): the same texts, so the card stays in place
  * when the shell takes over. Its help line is the listing's claim.
  */

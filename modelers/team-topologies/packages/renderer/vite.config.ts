@@ -15,7 +15,10 @@ const EXTERNAL = [
   "inherits-browser",
   "path-intersection",
   "@miragon/team-topologies-schema-model",
+  /^@miragon\/team-topologies-schema-model\//,
   "@miragon/modeler-api",
+  "@miragon/modeler-diagram-js",
+  /^@miragon\/modeler-diagram-js\//,
 ];
 
 export default defineConfig({
@@ -24,9 +27,14 @@ export default defineConfig({
     sourcemap: true,
     cssCodeSplit: false,
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      // ./shortcuts: the shortcut tables alone, which a Node test loads without diagram-js or the
+      // stylesheet.
+      entry: {
+        index: resolve(__dirname, "src/index.ts"),
+        shortcuts: resolve(__dirname, "src/chrome/shortcuts.ts"),
+      },
       formats: ["es"],
-      fileName: () => "index.js",
+      fileName: (_format, entryName) => `${entryName}.js`,
       cssFileName: "team-topologies",
     },
     rollupOptions: {

@@ -16,7 +16,8 @@ import {
   type Viewport,
 } from "../diagram-js/index.js";
 import type { MenuGroups, ShellHandle, ShellOptions } from "../dom/index.js";
-import { attachIdePresence, type IdeElementsSurface, type IdePresence } from "./presence.js";
+import { attachIdePresence, type IdeElementsSurface, type IdePresence } from "./ide-presence.js";
+import { KeptSelection } from "./kept-selection.js";
 
 export interface DocumentImportContext {
   /** The first text this editor shows. */
@@ -203,108 +204,216 @@ export interface IdeEditorHandle<M extends IdeCollaborativeModeler> {
   readonly document: Promise<IdeDocument>;
 }
 
-interface DiagramElement {
-  id: string;
-}
-interface SelectionLike {
-  get(): DiagramElement[];
-  select(elements: DiagramElement[] | null): void;
-}
-interface ElementRegistryLike {
-  get(id: string): DiagramElement | undefined;
-}
 interface EventBusLike {
   on(event: string, listener: () => void): void;
 }
 
-function optionalService<T>(diagram: InjectorLike, name: string): T | undefined {
-  try {
-    return diagram.get<T>(name);
-  } catch {
-    return undefined;
-  }
-}
-
-function commandName(format: string): string {
-  return `export${format
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("")}`;
-}
-
-/** VS Code's commands: `fitView`, and an export per format on a host that saves files. */
-function editorCommands(
-  host: IdeEditorHost,
-  exportFormats: readonly string[],
-  viewport: DiagramJsConnection["viewport"],
-  runExport: (format: string) => Promise<void>,
-): Record<string, () => unknown> {
-  const commands: Record<string, () => unknown> = { fitView: () => viewport.fit() };
-  if (host.savesFiles === false) return commands;
-  for (const format of exportFormats) {
-    commands[commandName(format)] = () => runExport(format);
-  }
-  return commands;
-}
-
-/** The menu without its Export group on a host that cannot save a file. */
-function menuForHost(host: IdeEditorHost, groups: MenuGroups): MenuGroups {
-  return host.savesFiles === false ? { ...groups, export: undefined } : groups;
-}
-
-function surfaceSelection(elements: IdeElementsSurface | undefined): string[] {
-  try {
-    return elements?.selection() ?? [];
-  } catch {
-    return [];
-  }
-}
-
 /**
- * The selection across an import and a picture export. A picture export keeps the canvas ids. An
- * import keeps the element surface's ids where the modeler has one: an element created or renamed
- * on the canvas keeps its canvas id until the next import, which gives it the document's id, and
- * its old canvas id may then name another element (Wardley Maps).
+ * One modeler's editor in an IDE host: its diagram, the shell through the host, the diagram-js
+ * connection, the document sync and the exports.
  */
-function selectionKeeper(
-  modeler: IdeCollaborativeModeler,
-  presence: IdePresence,
-): {
-  selectedIds(acrossImport?: boolean): string[];
-  reselect(ids: readonly string[]): void;
-  withoutSelection<T>(task: () => Promise<T>): Promise<T>;
-} {
-  const selection = optionalService<SelectionLike>(modeler.diagram, "selection");
-  const registry = modeler.diagram.get<ElementRegistryLike>("elementRegistry");
-  const selectedIds = (acrossImport = false): string[] => {
-    const canvasIds = selection?.get().map((element) => element.id) ?? [];
-    const surfaceIds = acrossImport ? surfaceSelection(modeler.elements) : [];
-    return surfaceIds.length ? surfaceIds : canvasIds;
-  };
-  const reselect = (ids: readonly string[]): void => {
-    const elements = [
-      ...new Set(
-        ids
-          .map((id) => registry.get(id))
-          .filter((element): element is DiagramElement => element !== undefined),
-      ),
-    ];
-    if (elements.length) selection?.select(elements);
-  };
-  return {
-    selectedIds,
-    reselect,
-    withoutSelection: (task) =>
-      presence.quiet(async () => {
-        const ids = selectedIds();
-        selection?.select(null);
-        try {
-          return await task();
-        } finally {
-          reselect(ids);
-        }
-      }),
-  };
+class IdeEditor<M extends IdeCollaborativeModeler> {
+  readonly #host: IdeEditorHost;
+  readonly #definition: IdeEditorDefinition<M>;
+  readonly #modeler: M;
+  readonly #presence: IdePresence;
+  readonly #selection: KeptSelection;
+  readonly #context: IdeEditorContext<M>;
+  readonly #shell: ShellHandle;
+  readonly #connection: DiagramJsConnection;
+  readonly #document: Promise<IdeDocument>;
+  readonly #ready: Promise<void>;
+  #documentConnection: IdeDocument | undefined;
+
+  constructor(host: IdeEditorHost, definition: IdeEditorDefinition<M>, root: HTMLElement) {
+    this.#host = host;
+    this.#definition = definition;
+    const modeler = (this.#modeler = definition.createModeler({
+      additionalModules: [shellModule],
+      undoRedoKeys: host.canvasOwnsHistory,
+      fitInsets: () => this.#shell.fitInsets(),
+      freeRectCenter: () => this.#connection?.viewport.freeRectCenter(),
+    }));
+    const { diagram } = modeler;
+    diagram.get("canvas");
+    this.#presence = attachIdePresence(diagram, modeler.elements, host.presence);
+    this.#selection = new KeptSelection(diagram, modeler.elements);
+    this.#context = this.#createContext();
+    this.#shell = host.mountShell(root, {
+      themes: definition.themes,
+      canvas: diagram.container,
+      messages: { canvas: definition.name },
+      emptyHint: { onInsertExample: () => this.#documentConnection?.insertExample() },
+      ...definition.shellOptions?.(modeler, host),
+      menu: this.#menuForHost(),
+    });
+    this.#connection = connectDiagramJs(this.#shell, diagram, {
+      modeler,
+      isEmpty: () => definition.isEmpty(modeler),
+      canvasOwnsHistory: host.canvasOwnsHistory,
+    });
+    const stopPersistingView = host.state.persistView(this.#connection.viewport);
+    const eventBus = diagram.get<EventBusLike>("eventBus");
+    eventBus.on("commandStack.changed", () => this.#context.refreshMenu());
+    const stopExtras = definition.afterMount?.(this.#context);
+    eventBus.on("diagram.destroy", () => {
+      stopExtras?.();
+      stopPersistingView();
+      this.#presence.destroy();
+      this.#documentConnection?.disconnect();
+    });
+    this.#document = this.#connectDocument();
+    this.#ready = this.#document.then(async (connected) => {
+      this.#documentConnection = connected;
+      modeler.onContentChanged(connected.pushEdit);
+      await connected.ready;
+      if (connected.readOnly) this.#lock(true);
+    });
+  }
+
+  handle(): IdeEditorHandle<M> {
+    return {
+      shell: this.#shell,
+      modeler: this.#modeler,
+      connection: this.#connection,
+      ready: this.#ready,
+      document: this.#document,
+    };
+  }
+
+  static #commandName(format: string): string {
+    return `export${format
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join("")}`;
+  }
+
+  #createContext(): IdeEditorContext<M> {
+    const shell = (): ShellHandle => this.#shell;
+    const connection = (): DiagramJsConnection => this.#connection;
+    const context: IdeEditorContext<M> = {
+      host: this.#host,
+      get shell() {
+        return shell();
+      },
+      modeler: this.#modeler,
+      get connection() {
+        return connection();
+      },
+      exportAction: (format) => ({ onSelect: () => void this.#runExport(format) }),
+      refreshMenu: () => this.#shell.menu.setGroups(this.#menuForHost()),
+    };
+    return context;
+  }
+
+  /** The menu without its Export group on a host that cannot save a file. */
+  #menuForHost(): MenuGroups {
+    const groups = this.#definition.menu(this.#context);
+    return this.#host.savesFiles === false ? { ...groups, export: undefined } : groups;
+  }
+
+  /** VS Code's commands: `fitView`, and an export per format on a host that saves files. */
+  #commands(): Record<string, () => unknown> {
+    const { viewport } = this.#connection;
+    const commands: Record<string, () => unknown> = { fitView: () => viewport.fit() };
+    if (this.#host.savesFiles === false) return commands;
+    for (const format of Object.keys(this.#definition.exports)) {
+      commands[IdeEditor.#commandName(format)] = () => this.#runExport(format);
+    }
+    return commands;
+  }
+
+  #connectDocument(): Promise<IdeDocument> {
+    const definition = this.#definition;
+    const modeler = this.#modeler;
+    return this.#host.connectDocument(this.#shell, {
+      importText: (text, importContext) => this.#importText(text, importContext),
+      exportText: (reconciledText) =>
+        definition.exportText
+          ? definition.exportText(modeler, reconciledText)
+          : modeler.exportText(),
+      canWrite: () => !this.#shell.isReadOnly(),
+      commands: this.#commands(),
+      withExampleInserted: definition.withExampleInserted,
+    });
+  }
+
+  #withoutSelection<T>(task: () => Promise<T>): Promise<T> {
+    return this.#presence.quiet(() => this.#selection.hiddenDuring(task));
+  }
+
+  async #runExport(format: string): Promise<void> {
+    const exported = this.#definition.exports[format];
+    if (!exported) throw new Error(`@miragon/modeler-shell: no export "${format}"`);
+    try {
+      const produce = async (): Promise<IdeExportResult> => exported.produce(this.#modeler);
+      const result = exported.picture ? await this.#withoutSelection(produce) : await produce();
+      await this.#host.saveExport({
+        format,
+        suggestedName: exported.suggestedName,
+        mimeType: exported.mimeType,
+        data: result.data,
+        fontFallback: result.fontFallback,
+      });
+    } catch (error) {
+      console.error(`[${format}-export]`, error);
+      this.#host.notify("error", exported.failure);
+    }
+  }
+
+  #lock(readOnly: boolean, delayMs?: number): void {
+    const options = delayMs === undefined ? undefined : { delayMs };
+    this.#definition.setCanvasReadOnly(this.#modeler, readOnly, options);
+    this.#shell.setReadOnly(readOnly, options);
+    if (readOnly) this.#shell.setEmptyHint(false);
+  }
+
+  #showValid(): void {
+    const readOnly = this.#documentConnection?.readOnly === true;
+    this.#lock(readOnly);
+    this.#shell.setStatus(null);
+    this.#shell.setEmptyHint(!readOnly && this.#definition.isEmpty(this.#modeler));
+  }
+
+  #showInvalid(): void {
+    this.#lock(true, INVALID_STATUS_DELAY_MS);
+    this.#shell.setStatus(
+      { severity: "danger", text: this.#shell.messages.invalidFile(this.#definition.name) },
+      { delayMs: INVALID_STATUS_DELAY_MS },
+    );
+  }
+
+  async #importText(
+    text: string,
+    { first, reconciledText }: DocumentImportContext,
+  ): Promise<boolean> {
+    const definition = this.#definition;
+    const modeler = this.#modeler;
+    const { viewport } = this.#connection;
+    if (!first && definition.sameText(text, modeler.exportText(), reconciledText)) {
+      this.#showValid();
+      return true;
+    }
+    const keep = first ? undefined : viewport.getViewbox();
+    const selected = first ? [] : this.#selection.idsAcrossImport();
+    const wasEmpty = definition.isEmpty(modeler);
+    try {
+      await this.#presence.quiet(async () => {
+        await modeler.importText(text);
+        this.#showValid();
+        if (keep) viewport.restore(keep);
+        else if (first && this.#host.state.view) viewport.setState(this.#host.state.view);
+        this.#selection.reselect(selected);
+      });
+      viewport.afterImport();
+      definition.imported?.(this.#context, { first, wasEmpty });
+      this.#context.refreshMenu();
+      return true;
+    } catch {
+      this.#showInvalid();
+      return false;
+    }
+  }
 }
 
 /**
@@ -319,142 +428,5 @@ export function mountIdeEditor<M extends IdeCollaborativeModeler>(
   root: HTMLElement | null = document.getElementById("app"),
 ): IdeEditorHandle<M> {
   if (!root) throw new Error("@miragon/modeler-shell: the editor HTML has no #app root");
-
-  const modeler = definition.createModeler({
-    additionalModules: [shellModule],
-    undoRedoKeys: host.canvasOwnsHistory,
-    fitInsets: () => shell.fitInsets(),
-    freeRectCenter: () => connection?.viewport.freeRectCenter(),
-  });
-  const { diagram } = modeler;
-  diagram.get("canvas");
-  const presence = attachIdePresence(diagram, modeler.elements, host.presence);
-  const { selectedIds, reselect, withoutSelection } = selectionKeeper(modeler, presence);
-
-  async function runExport(format: string): Promise<void> {
-    const exported = definition.exports[format];
-    if (!exported) throw new Error(`@miragon/modeler-shell: no export "${format}"`);
-    try {
-      const produce = async (): Promise<IdeExportResult> => exported.produce(modeler);
-      const result = exported.picture ? await withoutSelection(produce) : await produce();
-      await host.saveExport({
-        format,
-        suggestedName: exported.suggestedName,
-        mimeType: exported.mimeType,
-        data: result.data,
-        fontFallback: result.fontFallback,
-      });
-    } catch (error) {
-      console.error(`[${format}-export]`, error);
-      host.notify("error", exported.failure);
-    }
-  }
-
-  let documentConnection: IdeDocument | undefined;
-  let connection: DiagramJsConnection;
-  const context: IdeEditorContext<M> = {
-    host,
-    get shell() {
-      return shell;
-    },
-    modeler,
-    get connection() {
-      return connection;
-    },
-    exportAction: (format) => ({ onSelect: () => void runExport(format) }),
-    refreshMenu: () => shell.menu.setGroups(menuForHost(host, definition.menu(context))),
-  };
-
-  const shell = host.mountShell(root, {
-    themes: definition.themes,
-    canvas: diagram.container,
-    messages: { canvas: definition.name },
-    emptyHint: { onInsertExample: () => documentConnection?.insertExample() },
-    ...definition.shellOptions?.(modeler, host),
-    menu: menuForHost(host, definition.menu(context)),
-  });
-  connection = connectDiagramJs(shell, diagram, {
-    modeler,
-    isEmpty: () => definition.isEmpty(modeler),
-    canvasOwnsHistory: host.canvasOwnsHistory,
-  });
-  const { viewport } = connection;
-  const stopPersistingView = host.state.persistView(viewport);
-
-  function lock(readOnly: boolean, delayMs?: number): void {
-    const options = delayMs === undefined ? undefined : { delayMs };
-    definition.setCanvasReadOnly(modeler, readOnly, options);
-    shell.setReadOnly(readOnly, options);
-    if (readOnly) shell.setEmptyHint(false);
-  }
-  function showValid(): void {
-    const readOnly = documentConnection?.readOnly === true;
-    lock(readOnly);
-    shell.setStatus(null);
-    shell.setEmptyHint(!readOnly && definition.isEmpty(modeler));
-  }
-  function showInvalid(): void {
-    lock(true, INVALID_STATUS_DELAY_MS);
-    shell.setStatus(
-      { severity: "danger", text: shell.messages.invalidFile(definition.name) },
-      { delayMs: INVALID_STATUS_DELAY_MS },
-    );
-  }
-
-  async function importText(
-    text: string,
-    { first, reconciledText }: DocumentImportContext,
-  ): Promise<boolean> {
-    if (!first && definition.sameText(text, modeler.exportText(), reconciledText)) {
-      showValid();
-      return true;
-    }
-    const keep = first ? undefined : viewport.getViewbox();
-    const selected = first ? [] : selectedIds(true);
-    const wasEmpty = definition.isEmpty(modeler);
-    try {
-      await presence.quiet(async () => {
-        await modeler.importText(text);
-        showValid();
-        if (keep) viewport.restore(keep);
-        else if (first && host.state.view) viewport.setState(host.state.view);
-        reselect(selected);
-      });
-      viewport.afterImport();
-      definition.imported?.(context, { first, wasEmpty });
-      context.refreshMenu();
-      return true;
-    } catch {
-      showInvalid();
-      return false;
-    }
-  }
-
-  diagram.get<EventBusLike>("eventBus").on("commandStack.changed", () => context.refreshMenu());
-  const stopExtras = definition.afterMount?.(context);
-  diagram.get<EventBusLike>("eventBus").on("diagram.destroy", () => {
-    stopExtras?.();
-    stopPersistingView();
-    presence.destroy();
-    documentConnection?.disconnect();
-  });
-
-  const commands = editorCommands(host, Object.keys(definition.exports), viewport, runExport);
-
-  const documentReady = host.connectDocument(shell, {
-    importText,
-    exportText: (reconciledText) =>
-      definition.exportText ? definition.exportText(modeler, reconciledText) : modeler.exportText(),
-    canWrite: () => !shell.isReadOnly(),
-    commands,
-    withExampleInserted: definition.withExampleInserted,
-  });
-  const ready = documentReady.then(async (connected) => {
-    documentConnection = connected;
-    modeler.onContentChanged(connected.pushEdit);
-    await connected.ready;
-    if (connected.readOnly) lock(true);
-  });
-
-  return { shell, modeler, connection, ready, document: documentReady };
+  return new IdeEditor(host, definition, root).handle();
 }

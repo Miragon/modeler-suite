@@ -1,8 +1,8 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector } from "didi";
-import { TITLE_MARKER } from "../canvas-frame/CanvasFrame.js";
-import type HostLauncher from "../context-pad/HostLauncher.js";
+import { TITLE_MARKER } from "../canvas-frame/index.js";
+import type { HostLauncher } from "../host-launcher/index.js";
 import { READ_ONLY_CHANGED_EVENT } from "../read-only/index.js";
 
 interface EditLock {
@@ -13,8 +13,7 @@ interface EditLock {
 const PAD = { x: 4, y: 3 };
 
 /**
- * The header's title is the way to edit it: a click opens "Canvas title". HTML over the frame, so
- * no export carries it; nothing under the read-only lock.
+ * A click on the header's title opens "Canvas title": HTML over the frame, so no export carries it.
  */
 export default class HeaderEditing {
   static $inject = ["canvas", "eventBus", "injector"];

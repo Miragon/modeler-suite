@@ -7,10 +7,9 @@ import ModelingModule from "diagram-js/lib/features/modeling";
 import SelectionModule from "diagram-js/lib/features/selection";
 import { cmLabelEditingModule } from "../label-editing/index.js";
 import { cmReadOnlyModule } from "../read-only/index.js";
+import { hoverTooltipTeardownModule, PaletteTooltip } from "@miragon/modeler-diagram-js";
 import CmPaletteProvider from "./CmPaletteProvider.js";
 import CmPaletteToolbar from "./CmPaletteToolbar.js";
-import CmPaletteTooltip from "./CmPaletteTooltip.js";
-import { cmPaletteHoverTooltipTeardownModule } from "./CmPaletteHoverTooltipTeardown.js";
 
 /**
  * Tool palette: lasso tool + create contexts (drag, click or Enter/Space), and for a host without
@@ -21,7 +20,7 @@ import { cmPaletteHoverTooltipTeardownModule } from "./CmPaletteHoverTooltipTear
 export const cmPaletteModule: ModuleDeclaration = {
   __depends__: [
     PaletteModule,
-    cmPaletteHoverTooltipTeardownModule,
+    hoverTooltipTeardownModule,
     CreateModule,
     ConnectModule,
     LassoToolModule,
@@ -33,8 +32,9 @@ export const cmPaletteModule: ModuleDeclaration = {
   __init__: ["cmPaletteProvider", "cmPaletteToolbar", "paletteTooltip"],
   cmPaletteProvider: ["type", CmPaletteProvider],
   cmPaletteToolbar: ["type", CmPaletteToolbar],
-  paletteTooltip: ["type", CmPaletteTooltip],
+  paletteTooltip: ["type", PaletteTooltip],
 };
 
 export { default as CmPaletteProvider } from "./CmPaletteProvider.js";
+export { CmFreeArea } from "./freeArea.js";
 export type { CmPaletteConfig } from "./CmPaletteProvider.js";

@@ -2,11 +2,10 @@ import { readFileSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
 import { parseWebListing } from '@miragon/modeler-shell/core';
 import { registerShellConformance, type ShellSkip } from '@miragon/modeler-shell/testing';
-import { THEMES } from '@miragon/__NOTATION__-renderer/themes';
-import { EXAMPLE } from '../../apps/webapp/src/example.js';
-import { linkHash } from '../../apps/webapp/src/link.js';
-import { labelEditorHooks } from './support/label-editor.js';
-import { shortcutsDialogHooks } from './support/shortcuts-dialog.js';
+import { diagramNotation } from '@miragon/__NOTATION__-dsl/notation';
+import { nodeLabelEditor } from './support/label-editor.js';
+import { diagramShortcutsDialog } from './support/shortcuts-dialog.js';
+import { openLinked, webApp } from './support/web-app.js';
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
 const listing = parseWebListing(
@@ -28,22 +27,15 @@ const listing = parseWebListing(
 const describeSkips = (skips: readonly ShellSkip[]) =>
   skips.map((skip) => `${skip.hook}: ${skip.reason}`).join('; ');
 
-/** The app started and shows a diagram (a hash-only navigation keeps the page and replaces it). */
-const showsDiagram = (page: Page) =>
-  page.waitForFunction(
-    () =>
-      window.app?.ready === true &&
-      !window.app.shell.isEmptyStateShown() &&
-      document.querySelector('.djs-shape') !== null,
-  );
+/** The example with two lines the parser cannot read: two rows in the problems list. */
+const DIAGRAM_WITH_FINDINGS = `${diagramNotation.exampleText}node broken [1, 2]\nnot a statement\n`;
 
 /** The web host's empty document: the start screen of a fresh visit, then its "New diagram". */
 async function openNewDiagram(page: Page): Promise<void> {
   await page.goto('about:blank');
   await page.goto('/');
-  await page.waitForFunction(() => window.app?.shell.isEmptyStateShown() === true);
-  await page.getByRole('button', { name: 'New diagram' }).click();
-  await page.locator('[data-chrome="empty-state"]').waitFor({ state: 'hidden' });
+  await webApp(page).waitUntilReady();
+  await webApp(page).startNewDiagram();
 }
 
 test.describe('web app: shell conformance', () => {
@@ -53,59 +45,35 @@ test.describe('web app: shell conformance', () => {
     {
       host: 'web',
       listing,
-      themes: THEMES,
+      themes: diagramNotation.themes,
       async open(page, { size, document: documentKey }) {
         await page.setViewportSize(size);
-        if (documentKey === 'empty') {
-          await openNewDiagram(page);
-          return;
-        }
-        await page.goto(`/${linkHash(EXAMPLE)}`);
-        await showsDiagram(page);
+        if (documentKey === 'empty') await openNewDiagram(page);
+        else await openLinked(page);
       },
       documents: ['empty'],
-      async destroy(page) {
-        await page.evaluate(() => window.app?.destroy());
-      },
+      destroy: (page) => webApp(page).destroy(),
       // No legend, no inspector; a failed import leaves the diagram as it was (no invalid-file
       // state); the parser's problems name lines, not elements (no row selects one).
       absent: ['legend', 'inspector', 'invalid', 'problemSelection'],
       show: {
-        async problems(page) {
-          await page.goto(
-            `/?problems${linkHash(`${EXAMPLE}node broken [1, 2]\nnot a statement\n`)}`,
-          );
-          await showsDiagram(page);
-        },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.app!.shell;
-            shell.setStatus({ severity: 'danger', text: shell.messages.invalidFile('diagram') });
-          });
-        },
+        // A link to a diagram with findings: the import the user started reports them.
+        problems: (page) => openLinked(page, DIAGRAM_WITH_FINDINGS),
+        status: (page) => webApp(page).showInvalidFileStatus('diagram'),
+        // A fresh visit: the page without a diagram in its link.
         async emptyState(page) {
           await page.goto('/');
-          await page.waitForFunction(() => window.app?.shell.isEmptyStateShown() === true);
+          await webApp(page).waitUntilReady();
         },
-        async toast(page, { status, text, actionLabel }) {
-          await page.evaluate(
-            ({ status, text, actionLabel }) => {
-              window.app!.shell.toast({
-                status,
-                text,
-                ...(actionLabel ? { action: { label: actionLabel, onSelect() {} } } : {}),
-              });
-            },
-            { status, text, actionLabel },
-          );
-        },
+        toast: (page, fixture) => webApp(page).toast(fixture),
       },
-      documentState: (page) => page.evaluate(() => window.app!.modeler.exportText()),
-      labelEditor: labelEditorHooks(),
-      shortcutsDialog: shortcutsDialogHooks('webapp'),
+      // The text Export as .__EXT__ and Share would carry.
+      documentState: (page) => page.evaluate(() => window.app!.canvas.modeler.exportText()),
+      labelEditor: nodeLabelEditor(),
+      shortcutsDialog: diagramShortcutsDialog('webapp'),
       drop: {
         // A .__EXT__ file has no MIME type the browser knows; a picture is refused while dragged.
-        accepted: { name: 'diagram.__EXT__', type: '', text: EXAMPLE },
+        accepted: { name: 'diagram.__EXT__', type: '', text: diagramNotation.exampleText },
         rejected: { name: 'picture.png', type: 'image/png', text: 'x' },
       },
     },

@@ -17,7 +17,7 @@ export interface KeyboardConfig {
   undoRedoKeys?: boolean | undefined;
 }
 
-const UNDO_REDO_ACTIONS = new Set(['undo', 'redo']);
+const UNDO_REDO_ACTIONS: ReadonlySet<string> = new Set(['undo', 'redo']);
 
 /**
  * diagram-js's bindings (copy, paste, delete, zoom, …) on the focused canvas, plus the tool keys

@@ -1,5 +1,5 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
-import { EXPLORE_MARKERS, LINK_BADGE_CLASS, PLOT } from "../draw/styles.js";
+import { EXPLORE_MARKERS, LINK_BADGE_CLASS, PLOT } from "../draw/index.js";
 
 export interface SvgBounds {
   x: number;

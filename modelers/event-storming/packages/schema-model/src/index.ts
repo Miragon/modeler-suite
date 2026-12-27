@@ -1,3 +1,9 @@
+// The board and what it can do: read in timeline order, check, change into a new board
+export { Board } from "./board.js";
+export type { MoveDelta, TimelineSpread } from "./board.js";
+export { STICKY_ELEMENT_TYPES, isStickyElementType } from "./stickies.js";
+export type { StickyElementType } from "./stickies.js";
+
 export type {
   Coordinate,
   ElementType,
@@ -24,8 +30,8 @@ export type {
   EventStormingBoard,
 } from "./types.js";
 
-// Layout helpers — empty-board framing constant and deterministic timeline order
-export { DEFAULT_BOARD_SIZE, sortByTimeline } from "./layout.js";
+// The empty board's framing
+export { DEFAULT_BOARD_SIZE } from "./layout.js";
 
 // Workshop levels — default level and the sticky kinds each level offers
 export { DEFAULT_BOARD_LEVEL, LEVEL_STICKY_KINDS } from "./levels.js";
@@ -73,7 +79,7 @@ export {
 } from "./serialize.js";
 
 // The drawable range — what loadBoard and the canvas refuse rather than import half-way
-export { LARGEST_DRAWABLE_NUMBER, UndrawableBoardError, assertDrawable } from "./drawable.js";
+export { LARGEST_DRAWABLE_NUMBER, UndrawableBoardError } from "./drawable.js";
 
 export { eventStormingBoardSchema, boardElementSchema, boardEdgeSchema } from "./schema.js";
 export type { EventStormingBoardInput } from "./schema.js";

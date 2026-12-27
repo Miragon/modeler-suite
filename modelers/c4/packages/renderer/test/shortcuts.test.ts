@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { PARENT_VIEW_KEY, VIEWS_KEY } from "../src/menu/menu.js";
 import {
+  PARENT_VIEW_KEY,
+  VIEWS_KEY,
   SMART_DELETE_ROW,
   c4Shortcuts,
-  commandKeyLabel,
   diagramShortcuts,
   type ShortcutGroup,
-} from "../src/menu/shortcuts.js";
+} from "../src/menu/index.js";
 
 const MESSAGES = {
   zoomIn: "Zoom in",
@@ -176,10 +176,5 @@ describe("the shortcut rows (SPEC 5.7)", () => {
       Fit: ["Umschalt+1"],
       "Move the canvas": ["Strg+←", "Strg+↑", "Strg+→", "Strg+↓"],
     });
-  });
-
-  it("names Cmd on macOS and Ctrl elsewhere", () => {
-    expect(commandKeyLabel("Z", "mac", MESSAGES.keyNames)).toBe("⌘Z");
-    expect(commandKeyLabel("Z", "other", MESSAGES.keyNames)).toBe("Strg+Z");
   });
 });

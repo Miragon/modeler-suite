@@ -8,3 +8,14 @@ export const cmDrawModule: ModuleDeclaration = {
 };
 
 export { default as ContextMapsRenderer } from "./ContextMapsRenderer.js";
+export { LucideIcon } from "./lucide.js";
+export {
+  contextIconSvg,
+  relationshipIconSvg,
+  roleChipSvg,
+  subdomainIconSvg,
+} from "./palette-icons.js";
+export { ContextColours } from "./contextColours.js";
+export { CONTEXT_NAME_TOP, CONTEXT_TEAM_RESERVE, FONT } from "./styles.js";
+export { EndRoleChips } from "./endRoleChips.js";
+export { ContentBounds } from "./contentBounds.js";

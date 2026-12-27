@@ -1,51 +1,47 @@
 import type { Insets, ShellMessages } from "../core/index.js";
-import { createElement } from "./element.js";
+import { ElementFactory } from "./element.js";
 import type { EmptyHintOptions } from "./types.js";
 
-export interface EmptyHint {
+/**
+ * The hint an empty canvas shows.
+ */
+export class ShellEmptyHint {
   readonly element: HTMLElement;
-  isShown(): boolean;
-  setShown(shown: boolean): void;
+
+  constructor(ownerDocument: Document, messages: ShellMessages, options: EmptyHintOptions) {
+    const elements = new ElementFactory(ownerDocument);
+    const { onInsertExample } = options;
+    const action = onInsertExample
+      ? elements.create(
+          "button",
+          { type: "button", class: "cd-shell-hint-action" },
+          messages.insertExample,
+        )
+      : undefined;
+    action?.addEventListener("click", () => onInsertExample?.());
+    this.element = elements.create(
+      "div",
+      { class: "cd-shell-hint" },
+      elements.create("p", { class: "cd-shell-hint-text" }, messages.emptyHint),
+      action,
+    );
+    this.element.hidden = true;
+  }
+
+  isShown(): boolean {
+    return !this.element.hidden;
+  }
+
+  setShown(shown: boolean): void {
+    this.element.hidden = !shown;
+  }
+
   /** Centres the hint in the free rectangle of the fit (guide §13.5). */
-  place(insets: Insets): void;
-  destroy(): void;
-}
+  place({ top, right, bottom, left }: Insets): void {
+    this.element.style.inset = `${top}px ${right}px ${bottom}px ${left}px`;
+  }
 
-export function createEmptyHint(
-  ownerDocument: Document,
-  messages: ShellMessages,
-  options: EmptyHintOptions,
-): EmptyHint {
-  const { onInsertExample } = options;
-  const action = onInsertExample
-    ? createElement(
-        ownerDocument,
-        "button",
-        { type: "button", class: "cd-shell-hint-action" },
-        messages.insertExample,
-      )
-    : undefined;
-  action?.addEventListener("click", () => onInsertExample?.());
-  const element = createElement(
-    ownerDocument,
-    "div",
-    { class: "cd-shell-hint" },
-    createElement(ownerDocument, "p", { class: "cd-shell-hint-text" }, messages.emptyHint),
-    action,
-  );
-  element.hidden = true;
-
-  return {
-    element,
-    isShown: () => !element.hidden,
-    setShown(shown) {
-      element.hidden = !shown;
-    },
-    place({ top, right, bottom, left }) {
-      element.style.inset = `${top}px ${right}px ${bottom}px ${left}px`;
-    },
-    destroy() {
-      element.remove();
-    },
-  };
+  destroy(): void {
+    this.element.remove();
+  }
 }

@@ -1,10 +1,14 @@
-export type { VsCodeSmokeContext, VsCodeSmokeFixture, VsCodeSmokeOptions } from "./driver.js";
+export type {
+  VsCodeSmokeContext,
+  VsCodeSmokeFixture,
+  VsCodeSmokeOptions,
+} from "./smoke-session.js";
 export { createFromPalette, runVsCodeSmoke } from "./driver.js";
 export type {
   VsCodeSmokeDockerOptions,
   VsCodeSmokeDockerResult,
   VsCodeSmokeDockerRunOptions,
-} from "./docker.js";
+} from "./vscode-docker.js";
 export {
   VSCODE_SMOKE_DOCKER_PACKAGES,
   VSCODE_SMOKE_DOCKER_VOLUMES,
@@ -12,7 +16,7 @@ export {
   vsCodeSmokeDockerImage,
   vsCodeSmokeDockerRunArgs,
   vsCodeSmokeDockerfile,
-} from "./docker.js";
+} from "./vscode-docker.js";
 export type {
   ExtensionManifest,
   PlatformKeys,
@@ -50,9 +54,6 @@ export type {
 } from "./result.js";
 export { VSCODE_SMOKE_STEPS, formatVsCodeSmoke, screenshotFileName } from "./result.js";
 export type { VsCodeColorTheme } from "./themes.js";
-export {
-  VSCODE_COLOR_THEMES,
-  expectedWebviewAppearance,
-  webviewBodyClasses,
-  workbenchThemeClass,
-} from "./themes.js";
+export { VSCODE_COLOR_THEMES } from "./themes.js";
+export type { ColorThemeKind } from "../vscode-theme-kind.js";
+export { VsCodeThemeKind } from "../vscode-theme-kind.js";

@@ -1,4 +1,4 @@
-import type { ArmCounters } from "../arming/arming-api.js";
+import type { ArmCounters } from "../arming/index.js";
 
 /** what a board counts about itself, for a script that measures it */
 export interface BoardCounters {

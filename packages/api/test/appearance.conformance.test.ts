@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 
 import type { Flaws } from "./reference-modeler.js";
-import { CASE, harness, kitOutcome, mounted, runCase } from "./support.js";
+import { CASE, KitRun, Reference, runCase } from "./support.js";
 
 afterEach(() => {
   document.documentElement.removeAttribute("data-cd-theme");
@@ -19,36 +19,41 @@ afterEach(() => {
 
 describe("the appearance case in a DOM", () => {
   test("the conforming reference, mounted, draws the request and not the page: nothing fails, skips or advises", async () => {
-    await expect(runCase(CASE.appearance, mounted())).resolves.toEqual({});
+    await expect(runCase(CASE.appearance, Reference.conforming().mounted())).resolves.toEqual({});
   });
 
   test("a modeler that lists dark and draws it fails nothing", async () => {
-    await expect(runCase(CASE.appearance, mounted({ listsDark: true }))).resolves.toEqual({});
+    await expect(
+      runCase(CASE.appearance, Reference.withFlaws({ listsDark: true }).mounted()),
+    ).resolves.toEqual({});
   });
 
   test("a modeler whose re-import draws one element more fails nothing, with dark listed or not", async () => {
     await expect(
-      runCase(CASE.appearance, mounted({ reimportDrawsOneMore: true })),
+      runCase(CASE.appearance, Reference.withFlaws({ reimportDrawsOneMore: true }).mounted()),
     ).resolves.toEqual({});
     await expect(
-      runCase(CASE.appearance, mounted({ listsDark: true, reimportDrawsOneMore: true })),
+      runCase(
+        CASE.appearance,
+        Reference.withFlaws({ listsDark: true, reimportDrawsOneMore: true }).mounted(),
+      ),
     ).resolves.toEqual({});
   });
 
   test("the page keeps the mode it had, also after a case that failed", async () => {
     document.documentElement.setAttribute("data-cd-theme", "light");
-    await runCase(CASE.appearance, mounted());
+    await runCase(CASE.appearance, Reference.conforming().mounted());
     expect(document.documentElement.getAttribute("data-cd-theme")).toBe("light");
     expect(document.documentElement.hasAttribute("data-cd-kontrast")).toBe(false);
     await expect(
-      runCase(CASE.appearance, mounted({ appearanceDoesNothing: true })),
+      runCase(CASE.appearance, Reference.withFlaws({ appearanceDoesNothing: true }).mounted()),
     ).rejects.toThrow();
     expect(document.documentElement.getAttribute("data-cd-theme")).toBe("light");
     expect(document.documentElement.hasAttribute("data-cd-kontrast")).toBe(false);
   });
 
   test("a create() that mounts into no attachedHost() → a skip naming attachedHost()", async () => {
-    const outcome = await runCase(CASE.appearance, harness());
+    const outcome = await runCase(CASE.appearance, Reference.conforming().harness());
     expect(outcome?.skipped).toMatch(/^create\(\) mounted the modeler into no attachedHost\(\)/);
   });
 });
@@ -86,8 +91,13 @@ describe("variants that leave the page's mode through fail exactly the appearanc
       /appearance\.themes lists "dark", but appearance\.set\(\{ theme: "dark" \}\) drew the colours of "light"/,
     ],
   ])("%s", async (_variant, flaws, message) => {
-    await expect(runCase(CASE.appearance, mounted(flaws))).rejects.toThrow(message);
-    const { failing } = await kitOutcome(mounted(flaws), "sequential");
+    await expect(runCase(CASE.appearance, Reference.withFlaws(flaws).mounted())).rejects.toThrow(
+      message,
+    );
+    const { failing } = await KitRun.of(
+      Reference.withFlaws(flaws).mounted(),
+      "sequential",
+    ).outcome();
     expect(failing).toEqual([CASE.appearance]);
   });
 });

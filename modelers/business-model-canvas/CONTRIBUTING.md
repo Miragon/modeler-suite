@@ -31,17 +31,17 @@ npm run business-model-canvas lint      # what the pre-commit hook runs
 npm run business-model-canvas dev:webapp  # http://localhost:5183
 ```
 
-`schema-model` and `dsl` are DOM-free (P1, enforced by ESLint and dependency-cruiser). Keep the
+`schema-model` and `dsl` are DOM-free (P1, enforced by Oxlint and dependency-cruiser). Keep the
 round trip lossless: a canonical `.bmc` text serializes back byte for byte, and every field the
 parser does not know comes back, after the known ones. Comments are the one thing it loses:
 the parser warns about each, and a remark belongs in a note. A new case belongs in
-`packages/dsl/test/round-trip.test.ts`.
+`packages/dsl/test/parse.test.ts`.
 
 ## Browser and e2e tests
 
 `test:browser` runs the renderer in Chromium with the `@miragon/modeler-api` conformance kit
 (`packages/renderer/test/browser/conformance.browser.test.ts`) and the canvas's own behaviour
-(`canvas.browser.test.ts`). `test:e2e` has the projects `webapp`, `webapp-webkit`,
+(one browser test per file it covers, such as `StickyBehavior.browser.test.ts`). `test:e2e` has the projects `webapp`, `webapp-webkit`,
 `vscode-webview` and `orca-editor`. Run `npx playwright install chromium webkit` once.
 
 ## VS Code and Orca smoke tests
@@ -64,7 +64,7 @@ web app.
 To update the vendored files in `packages/renderer/src/theme/`, re-copy the three files with
 `brand-assets.mjs` as the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#design-system) says. The
 tape colours (`TAPE_COLORS`) are notation colours in
-`packages/schema-model/src/notation.ts`; a change must keep `notation-contrast.test.ts` green. When
+`packages/schema-model/src/notation.ts`; a change must keep `packages/schema-model/test/notation.test.ts` and `packages/renderer/test/tape-contrast.sync.test.ts` green. When
 a dependency of the VS Code extension changes, run
 `npm run notices -w modelers/business-model-canvas/apps/vscode` and commit
 `THIRD_PARTY_NOTICES.md`.

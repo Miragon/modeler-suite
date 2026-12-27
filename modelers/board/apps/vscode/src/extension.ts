@@ -1,9 +1,9 @@
 import type * as vscode from "vscode";
 
-import { registerBoardEditor } from "./boardEditor.js";
+import { BoardEditorRegistration } from "./boardEditor.js";
 
 export function activate(context: vscode.ExtensionContext): void {
-  context.subscriptions.push(registerBoardEditor(context));
+  context.subscriptions.push(new BoardEditorRegistration(context).register());
 }
 
 export function deactivate(): void {

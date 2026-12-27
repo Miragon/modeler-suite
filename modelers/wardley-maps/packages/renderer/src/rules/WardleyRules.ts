@@ -1,24 +1,12 @@
 import RuleProvider from "diagram-js/lib/features/rules/RuleProvider";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { isWardleyShape, isPipeline, isAttitude, type WardleyShape } from "../model/di-types.js";
+import { isWardleyShape, isPipeline, type WardleyShape } from "../model/index.js";
 
 // Submaps are referenceable nodes on the parent map (OWM serializes their edges by name);
 // pipelines connect via their ■ anchor.
 const CONNECTABLE: ReadonlySet<string> = new Set(["component", "anchor", "submap", "pipeline"]);
 
 const HORIZONTAL_RESIZE_DIRECTIONS: ReadonlySet<string> = new Set(["e", "w"]);
-
-function isConnectable(el: unknown): el is WardleyShape {
-  return isWardleyShape(el) && CONNECTABLE.has(el.wardleyType);
-}
-
-/** Is there already a connection between the two shapes (in either direction)? */
-function alreadyConnected(source: WardleyShape, target: WardleyShape): boolean {
-  return (
-    (source.outgoing ?? []).some((c) => c.target === (target as unknown)) ||
-    (source.incoming ?? []).some((c) => c.source === (target as unknown))
-  );
-}
 
 /**
  * Allowed edit operations (concept doc §5.4). On success the `connection.create` rule returns
@@ -34,16 +22,17 @@ export default class WardleyRules extends RuleProvider {
 
   override init(): void {
     this.addRule("connection.start", (context: { source?: unknown }) =>
-      isConnectable(context.source),
+      WardleyRules.#isConnectable(context.source),
     );
 
     this.addRule("connection.create", (context: { source?: unknown; target?: unknown }) => {
       const { source, target } = context;
-      if (!isConnectable(source) || !isConnectable(target)) return false;
+      if (!WardleyRules.#isConnectable(source) || !WardleyRules.#isConnectable(target))
+        return false;
       if (source === target) return false;
       // Duplicate lines between the same endpoints are never meaningful (and indistinguishable
       // in the DSL) — prevent them instead of silently stacking.
-      if (alreadyConnected(source, target)) return false;
+      if (WardleyRules.#alreadyConnected(source, target)) return false;
       return { wardleyType: "dependency" };
     });
 
@@ -61,7 +50,23 @@ export default class WardleyRules extends RuleProvider {
       if (isPipeline(context.shape)) {
         return !context.direction || HORIZONTAL_RESIZE_DIRECTIONS.has(context.direction);
       }
-      return isAttitude(context.shape);
+      return WardleyRules.#isAttitude(context.shape);
     });
+  }
+
+  static #isAttitude(el: unknown): el is WardleyShape {
+    return isWardleyShape(el) && el.wardleyType === "attitude";
+  }
+
+  static #isConnectable(el: unknown): el is WardleyShape {
+    return isWardleyShape(el) && CONNECTABLE.has(el.wardleyType);
+  }
+
+  /** Is there already a connection between the two shapes (in either direction)? */
+  static #alreadyConnected(source: WardleyShape, target: WardleyShape): boolean {
+    return (
+      (source.outgoing ?? []).some((c) => c.target === (target as unknown)) ||
+      (source.incoming ?? []).some((c) => c.source === (target as unknown))
+    );
   }
 }

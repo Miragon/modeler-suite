@@ -20,26 +20,29 @@ export interface DragContext {
 export type DragVerdict =
   { state: "none" } | { state: "over" } | { state: "forbidden"; reason: DropForbiddenReason };
 
-interface AcceptEntries {
-  extensions: readonly string[];
-  mimeTypes: readonly string[];
-}
+/**
+ * An accept list read as `<input accept>` reads its tokens: trimmed, lower case, blanks dropped;
+ * "." starts an extension, "/" marks a MIME type.
+ */
+class AcceptList {
+  readonly extensions: readonly string[];
+  readonly mimeTypes: readonly string[];
 
-/** `<input accept>` tokens: trimmed, lower case, blanks dropped; "." starts an extension, "/" marks a MIME type. */
-function acceptEntries(accept: readonly string[]): AcceptEntries {
-  const entries = accept.map((entry) => entry.trim().toLowerCase()).filter((entry) => entry !== "");
-  return {
-    extensions: entries.filter((entry) => entry.startsWith(".")),
-    mimeTypes: entries.filter((entry) => !entry.startsWith(".") && entry.includes("/")),
-  };
-}
+  constructor(accept: readonly string[]) {
+    const entries = accept
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry !== "");
+    this.extensions = entries.filter((entry) => entry.startsWith("."));
+    this.mimeTypes = entries.filter((entry) => !entry.startsWith(".") && entry.includes("/"));
+  }
 
-function matchesMimeType(type: string, mimeTypes: readonly string[]): boolean {
-  const normalized = type.trim().toLowerCase();
-  if (normalized === "") return false;
-  return mimeTypes.some((entry) =>
-    entry.endsWith("/*") ? normalized.startsWith(entry.slice(0, -1)) : normalized === entry,
-  );
+  matchesMimeType(type: string): boolean {
+    const normalized = type.trim().toLowerCase();
+    if (normalized === "") return false;
+    return this.mimeTypes.some((entry) =>
+      entry.endsWith("/*") ? normalized.startsWith(entry.slice(0, -1)) : normalized === entry,
+    );
+  }
 }
 
 /**
@@ -58,10 +61,10 @@ export function dragVerdict(items: readonly DragItemLike[], context: DragContext
   if (files.length === 0) return { state: "none" };
   if (context.dialogOpen) return { state: "forbidden", reason: "dialog" };
   if (files.length > 1 && !context.multiple) return { state: "forbidden", reason: "multiple" };
-  const { mimeTypes } = acceptEntries(context.accept);
+  const acceptList = new AcceptList(context.accept);
   const foreignType = (item: DragItemLike) =>
-    item.type.trim() !== "" && !matchesMimeType(item.type, mimeTypes);
-  if (mimeTypes.length > 0 && files.every(foreignType))
+    item.type.trim() !== "" && !acceptList.matchesMimeType(item.type);
+  if (acceptList.mimeTypes.length > 0 && files.every(foreignType))
     return { state: "forbidden", reason: "type" };
   return { state: "over" };
 }
@@ -75,11 +78,11 @@ export function acceptsFile(
   file: { name: string; type: string },
   accept: readonly string[],
 ): boolean {
-  const { extensions, mimeTypes } = acceptEntries(accept);
-  if (extensions.length === 0 && mimeTypes.length === 0) return true;
+  const acceptList = new AcceptList(accept);
+  if (acceptList.extensions.length === 0 && acceptList.mimeTypes.length === 0) return true;
   const name = file.name.toLowerCase();
   return (
-    extensions.some((extension) => name.endsWith(extension)) ||
-    matchesMimeType(file.type, mimeTypes)
+    acceptList.extensions.some((extension) => name.endsWith(extension)) ||
+    acceptList.matchesMimeType(file.type)
   );
 }

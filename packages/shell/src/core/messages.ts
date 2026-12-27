@@ -167,20 +167,18 @@ export const defaultMessages: ShellMessages = {
 
 /** `defaultMessages` with `overrides` applied (`keyNames` merged key by key). */
 export function resolveMessages(overrides?: ShellMessageOverrides | undefined): ShellMessages {
+  // `{ menu: undefined }` (a spread of optional fields, a conditional override) keeps the default
+  // instead of blanking the text.
+  const definedEntries = <T extends object>(
+    partial: T,
+  ): { [Key in keyof T]?: Exclude<T[Key], undefined> } =>
+    Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined)) as {
+      [Key in keyof T]?: Exclude<T[Key], undefined>;
+    };
   const { keyNames, ...texts } = overrides ?? {};
   return {
     ...defaultMessages,
     ...definedEntries(texts),
     keyNames: { ...defaultMessages.keyNames, ...definedEntries(keyNames ?? {}) },
-  };
-}
-
-// `{ menu: undefined }` (a spread of optional fields, a conditional override) keeps the default
-// instead of blanking the text.
-function definedEntries<T extends object>(
-  partial: T,
-): { [Key in keyof T]?: Exclude<T[Key], undefined> } {
-  return Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined)) as {
-    [Key in keyof T]?: Exclude<T[Key], undefined>;
   };
 }

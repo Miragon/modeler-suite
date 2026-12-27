@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { registerNewDocumentCommand } from "@miragon/modeler-shell/vscode/extension";
-import { DIAGRAM_VIEW_TYPE, registerDiagramEditor } from "./diagramEditor.js";
-import { EMPTY_DOCUMENT, EXAMPLE_DOCUMENT } from "value-chain-ide-editor/examples";
+import { DIAGRAM_VIEW_TYPE, DiagramEditor } from "./diagramEditor.js";
+import { BLANK_DOCUMENT_NAME } from "@miragon/value-chain-schema-model";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
 
 const NEW_DIAGRAM = {
   viewType: DIAGRAM_VIEW_TYPE,
@@ -19,18 +20,16 @@ const NEW_DIAGRAM = {
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
-    registerDiagramEditor(context),
+    new DiagramEditor(context).register(),
     registerNewDocumentCommand(vscode, "valueChain.newDiagram", {
       ...NEW_DIAGRAM,
-      text: EMPTY_DOCUMENT,
+      text: valueChainNotation.newModelText(BLANK_DOCUMENT_NAME),
     }),
     registerNewDocumentCommand(vscode, "valueChain.newDiagramFromExample", {
       ...NEW_DIAGRAM,
-      text: EXAMPLE_DOCUMENT,
+      text: valueChainNotation.exampleText,
     }),
   );
 }
 
-export function deactivate(): void {
-  /* nothing to do — all resources are tied to context.subscriptions */
-}
+export function deactivate(): void {}

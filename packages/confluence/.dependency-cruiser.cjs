@@ -2,6 +2,7 @@ const {
   anyOf,
   cruiseOptions,
   modelerWorkspaceNames,
+  testCodeOnlyInTests,
 } = require("../../tooling/dependency-cruiser.cjs");
 
 /**
@@ -94,6 +95,7 @@ module.exports = {
         path: [`(^|/node_modules/)${anyOf(modelerWorkspaceNames())}(/|$)`, "(^|/)modelers/"],
       },
     },
+    testCodeOnlyInTests("^src/"),
     {
       name: "no-circular",
       comment: "No circular dependencies.",
@@ -101,6 +103,16 @@ module.exports = {
       from: {},
       to: { circular: true },
     },
+    {
+      name: "no-folder-cycle",
+      comment: "F2: the graph of folders has no cycle, not only the graph of files.",
+      severity: "error",
+      scope: "folder",
+      from: {},
+      to: { circular: true },
+    },
   ],
-  options: cruiseOptions,
+  options: {
+    ...cruiseOptions,
+  },
 };

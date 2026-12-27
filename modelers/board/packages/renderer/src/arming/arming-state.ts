@@ -2,7 +2,7 @@
  * What the parts of the arm rules at work (board-arming.ts) share: the variables of the one
  * function they were cut from, as the fields of one object.
  */
-import type { ArmingHost, ArmTransition } from "./arming-api.js";
+import type { ArmTransition } from "./arming-api.js";
 import type { Viewport } from "./types.js";
 
 export interface Move {
@@ -30,19 +30,4 @@ export interface ArmingState {
   pressHeld: boolean;
   /** the board's own element, while the guards are attached */
   boardElement: HTMLElement | null;
-}
-
-export function createArmingState(host: ArmingHost): ArmingState {
-  const { params } = host;
-  return {
-    writing: false,
-    move: null,
-    serial: 0,
-    records: [],
-    home: null,
-    arming: null,
-    urlPending: params.arm !== null && host.isModel(params.arm) && host.armedId() !== params.arm,
-    pressHeld: false,
-    boardElement: null,
-  };
 }

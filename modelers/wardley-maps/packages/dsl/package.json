@@ -1,6 +1,6 @@
 {
   "name": "@miragon/wardley-dsl",
-  "version": "0.10.0",
+  "version": "0.12.0",
   "description": "Convert between the Online Wardley Maps text format and the Wardley map model, with lossless round-trips.",
   "keywords": [
     "wardley map",
@@ -33,6 +33,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./notation": {
+      "types": "./dist/notation/index.d.ts",
+      "import": "./dist/notation/index.js",
+      "require": "./dist/notation/index.cjs"
     }
   },
   "main": "./dist/index.cjs",
@@ -45,18 +50,19 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsc -p tsconfig.build.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "@miragon/wardley-schema-model": "0.6.1"
+    "@miragon/modeler-api": "2.1.0",
+    "@miragon/wardley-schema-model": "0.7.0"
   },
   "peerDependencies": {
     "zod": "^4.6.0"
   },
   "devDependencies": {
     "tsup": "9.0.0",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "zod": "4.6.7"
   }

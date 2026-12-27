@@ -1,10 +1,10 @@
 import type { Box, ElementId, Size } from "@miragon/c4-schema-model";
-import { autoLayoutBoxes } from "./autoLayout.js";
-import { clusterTree, type ClusterTree } from "./clusters.js";
-import { EMPTY_BOUNDARY_SIZE, deriveFrames } from "./frames.js";
-import { bottom, unionOf } from "./geometry.js";
-import { placeItems, type PlacementContext, type PlacementItem } from "./placement.js";
-import { relationshipGeometry, type DrawnRelationship } from "./relationships.js";
+import { DagreLayout } from "./autoLayout.js";
+import { type ClusterTree, Clusters } from "./clusters.js";
+import { EMPTY_BOUNDARY_SIZE, Frames } from "./frames.js";
+import { Rect } from "./geometry.js";
+import { type PlacementContext, type PlacementItem, Placement } from "./placement.js";
+import { type DrawnRelationship, RelationshipRoutes } from "./relationships.js";
 import type { LayoutInput, ViewGeometry } from "./types.js";
 
 /** The size of a Box, the default shape of every kind but people (SPEC 6.2). */
@@ -17,37 +17,34 @@ const TITLE_GAP = 32;
  * input holds no text, so a rename or a new description never moves anything (SPEC 4.3).
  */
 export function layoutView(input: LayoutInput): ViewGeometry {
-  const tree = clusterTree(input.members);
-  const elements = viewElements(input);
-  const relationships = drawnRelationships(input, new Set(elements));
+  const layout = new ViewLayout(input);
+  const { tree, elements } = layout;
+  const relationships = layout.drawnRelationships(new Set(elements));
   const context: PlacementContext = { tree, relationships, vertices: input.stored.relationships };
   const boxes = new Map<string, Box>();
   const placed = new Set<ElementId>();
   for (const id of elements) {
     const stored = input.stored.elements.get(id);
     if (!stored || !Number.isFinite(stored.x) || !Number.isFinite(stored.y)) continue;
-    boxes.set(id, { x: stored.x, y: stored.y, ...sizeOf(id, input) });
+    boxes.set(id, { x: stored.x, y: stored.y, ...layout.sizeOf(id) });
     placed.add(id);
   }
   const unplaced = elements.filter((id) => !placed.has(id));
   if (placed.size === 0) {
-    laidOutAutomatically(boxes, input, tree, elements, relationships, context);
+    layout.laidOutAutomatically(boxes, relationships, context);
   } else {
-    const items = unplaced.map((id) => ({ key: id, size: sizeOf(id, input) }));
-    const leaves = leafBoundaryItems(tree, () =>
-      automaticBoxes(input, tree, elements, relationships),
-    );
-    placeItems(boxes, [...items, ...leaves], context);
+    const items = unplaced.map((id) => ({ key: id, size: layout.sizeOf(id) }));
+    const leaves = layout.leafBoundaryItems(() => layout.automaticBoxes(relationships));
+    Placement.placeItems(boxes, [...items, ...leaves], context);
   }
-  const frames = deriveFrames(tree, boxes);
+  const frames = new Frames(tree).derive(boxes);
   const elementBoxes = new Map<ElementId, Box>();
   for (const id of elements) {
     const box = boxes.get(id);
     if (box) elementBoxes.set(id, box);
   }
-  const { vertices, routes, labelBoxes } = relationshipGeometry(
+  const { vertices, routes, labelBoxes } = new RelationshipRoutes(elementBoxes).geometry(
     relationships,
-    elementBoxes,
     input.stored.relationships,
   );
   const boundaries = new Map<ElementId, Box>();
@@ -66,7 +63,10 @@ export function layoutView(input: LayoutInput): ViewGeometry {
     boundaries,
     groups,
     labelBoxes,
-    title: titleAnchor([...elementBoxes.values(), ...frameBoxes], [...labelBoxes.values()]),
+    title: ViewLayout.titleAnchor(
+      [...elementBoxes.values(), ...frameBoxes],
+      [...labelBoxes.values()],
+    ),
     mode: placed.size === 0 ? "auto" : unplaced.length === 0 ? "stored" : "mixed",
   };
 }
@@ -77,17 +77,15 @@ export function placeUnplaced(
   unplaced: readonly ElementId[],
   input: LayoutInput,
 ): Map<ElementId, Box> {
-  const tree = clusterTree(input.members);
-  const elements = viewElements(input);
-  const viewRelationships = drawnRelationships(input, new Set(elements));
-  const leaves = leafBoundaryItems(tree, () =>
-    automaticBoxes(input, tree, elements, viewRelationships),
-  );
+  const layout = new ViewLayout(input);
+  const { tree, elements } = layout;
+  const viewRelationships = layout.drawnRelationships(new Set(elements));
+  const leaves = layout.leafBoundaryItems(() => layout.automaticBoxes(viewRelationships));
   const working = new Map<string, Box>(boxes);
-  const items = unplaced.map((id) => ({ key: id, size: sizeOf(id, input) }));
-  placeItems(working, [...items, ...leaves], {
+  const items = unplaced.map((id) => ({ key: id, size: layout.sizeOf(id) }));
+  Placement.placeItems(working, [...items, ...leaves], {
     tree,
-    relationships: drawnRelationships(input, new Set([...elements, ...boxes.keys(), ...unplaced])),
+    relationships: layout.drawnRelationships(new Set([...elements, ...boxes.keys(), ...unplaced])),
     vertices: input.stored.relationships,
   });
   for (const leaf of leaves) {
@@ -96,98 +94,93 @@ export function placeUnplaced(
   return working;
 }
 
-function viewElements(input: LayoutInput): ElementId[] {
-  return [...new Set(input.members.elements)];
-}
+class ViewLayout {
+  readonly tree: ClusterTree;
+  readonly elements: readonly ElementId[];
 
-/** A failure inside dagre must not keep a view from drawing: its elements are then placed one by one. */
-function laidOutAutomatically(
-  boxes: Map<string, Box>,
-  input: LayoutInput,
-  tree: ClusterTree,
-  elements: readonly ElementId[],
-  relationships: readonly DrawnRelationship[],
-  context: PlacementContext,
-): void {
-  const laidOut = automaticBoxes(input, tree, elements, relationships);
-  if (laidOut) {
-    for (const [key, box] of laidOut) boxes.set(key, box);
-    return;
+  constructor(private readonly input: LayoutInput) {
+    this.tree = new Clusters(input.members).tree();
+    this.elements = [...new Set(input.members.elements)];
   }
-  const items = elements.map((id) => ({ key: id, size: sizeOf(id, input) }));
-  placeItems(boxes, [...items, ...leafBoundaryItems(tree, () => undefined)], context);
-}
 
-function automaticBoxes(
-  input: LayoutInput,
-  tree: ClusterTree,
-  elements: readonly ElementId[],
-  relationships: readonly DrawnRelationship[],
-): Map<string, Box> | undefined {
-  try {
-    return autoLayoutBoxes({
-      tree,
-      elements,
-      sizeOf: (id) => sizeOf(id, input),
-      edges: relationships,
-      autoLayout: input.autoLayout,
-    });
-  } catch {
-    return undefined;
+  /** A failure inside dagre must not keep a view from drawing: its elements are then placed one by one. */
+  laidOutAutomatically(
+    boxes: Map<string, Box>,
+    relationships: readonly DrawnRelationship[],
+    context: PlacementContext,
+  ): void {
+    const laidOut = this.automaticBoxes(relationships);
+    if (laidOut) {
+      for (const [key, box] of laidOut) boxes.set(key, box);
+      return;
+    }
+    const items = this.elements.map((id) => ({ key: id, size: this.sizeOf(id) }));
+    Placement.placeItems(boxes, [...items, ...this.leafBoundaryItems(() => undefined)], context);
   }
-}
 
-/**
- * An empty boundary has no stored box, so in a pinned view it keeps the place the automatic layout
- * gives it while nothing covers that place: pinning the view and moving other elements leave it
- * where it was drawn.
- */
-function leafBoundaryItems(
-  tree: ClusterTree,
-  automatic: () => ReadonlyMap<string, Box> | undefined,
-): PlacementItem[] {
-  const leaves = [...tree.clusters.values()].filter((cluster) => cluster.leaf);
-  if (leaves.length === 0) return [];
-  const laidOut = automatic();
-  return leaves.map((cluster) => ({
-    key: cluster.key,
-    size: EMPTY_BOUNDARY_SIZE,
-    preferred: laidOut?.get(cluster.key),
-  }));
-}
-
-function drawnRelationships(
-  input: LayoutInput,
-  elements: ReadonlySet<ElementId>,
-): DrawnRelationship[] {
-  const drawn: DrawnRelationship[] = [];
-  for (const key of new Set(input.members.relationships)) {
-    const ends = input.relationshipEnds.get(key);
-    if (!ends || !elements.has(ends.sourceId) || !elements.has(ends.destinationId)) continue;
-    drawn.push({ key, sourceId: ends.sourceId, destinationId: ends.destinationId });
+  automaticBoxes(relationships: readonly DrawnRelationship[]): Map<string, Box> | undefined {
+    try {
+      return new DagreLayout({
+        tree: this.tree,
+        elements: this.elements,
+        sizeOf: (id) => this.sizeOf(id),
+        edges: relationships,
+        autoLayout: this.input.autoLayout,
+      }).boxes();
+    } catch {
+      return undefined;
+    }
   }
-  return drawn;
-}
 
-function sizeOf(id: ElementId, input: LayoutInput): Size {
-  const stored = input.stored.elements.get(id);
-  const size = input.sizes.get(id) ?? {
-    width: stored?.width ?? FALLBACK_SIZE.width,
-    height: stored?.height ?? FALLBACK_SIZE.height,
-  };
-  return {
-    width: usable(size.width) ? size.width : FALLBACK_SIZE.width,
-    height: usable(size.height) ? size.height : FALLBACK_SIZE.height,
-  };
-}
+  /**
+   * An empty boundary has no stored box, so in a pinned view it keeps the place the automatic layout
+   * gives it while nothing covers that place: pinning the view and moving other elements leave it
+   * where it was drawn.
+   */
+  leafBoundaryItems(automatic: () => ReadonlyMap<string, Box> | undefined): PlacementItem[] {
+    const leaves = [...this.tree.clusters.values()].filter((cluster) => cluster.leaf);
+    if (leaves.length === 0) return [];
+    const laidOut = automatic();
+    return leaves.map((cluster) => ({
+      key: cluster.key,
+      size: EMPTY_BOUNDARY_SIZE,
+      preferred: laidOut?.get(cluster.key),
+    }));
+  }
 
-function usable(length: number): boolean {
-  return Number.isFinite(length) && length > 0;
-}
+  drawnRelationships(elements: ReadonlySet<ElementId>): DrawnRelationship[] {
+    const drawn: DrawnRelationship[] = [];
+    for (const key of new Set(this.input.members.relationships)) {
+      const ends = this.input.relationshipEnds.get(key);
+      if (!ends || !elements.has(ends.sourceId) || !elements.has(ends.destinationId)) continue;
+      drawn.push({ key, sourceId: ends.sourceId, destinationId: ends.destinationId });
+    }
+    return drawn;
+  }
 
-function titleAnchor(content: readonly Box[], labels: readonly Box[]): { x: number; y: number } {
-  const drawn = unionOf(content);
-  if (!drawn) return { x: 0, y: 0 };
-  const lowest = Math.max(bottom(drawn), ...labels.map(bottom));
-  return { x: drawn.x, y: lowest + TITLE_GAP };
+  sizeOf(id: ElementId): Size {
+    const stored = this.input.stored.elements.get(id);
+    const size = this.input.sizes.get(id) ?? {
+      width: stored?.width ?? FALLBACK_SIZE.width,
+      height: stored?.height ?? FALLBACK_SIZE.height,
+    };
+    return {
+      width: ViewLayout.#usable(size.width) ? size.width : FALLBACK_SIZE.width,
+      height: ViewLayout.#usable(size.height) ? size.height : FALLBACK_SIZE.height,
+    };
+  }
+
+  static #usable(length: number): boolean {
+    return Number.isFinite(length) && length > 0;
+  }
+
+  static titleAnchor(content: readonly Box[], labels: readonly Box[]): { x: number; y: number } {
+    const drawn = Rect.unionOf(content);
+    if (!drawn) return { x: 0, y: 0 };
+    const lowest = Math.max(
+      new Rect(drawn).bottom(),
+      ...labels.map((label) => new Rect(label).bottom()),
+    );
+    return { x: drawn.x, y: lowest + TITLE_GAP };
+  }
 }

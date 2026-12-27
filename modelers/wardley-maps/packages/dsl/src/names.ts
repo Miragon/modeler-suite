@@ -3,7 +3,7 @@
  * the parser reads them the way the serializer will write them, so a second parse yields the same
  * model.
  */
-import { rewriteOutsideFlowValues } from "./lexer.js";
+import { CommentStripper } from "./lexer.js";
 
 /** Types referenced BY THEIR NAME in the OWM DSL (edge endpoints + namespace). */
 export const NAMED_TYPES: ReadonlySet<string> = new Set([
@@ -13,78 +13,91 @@ export const NAMED_TYPES: ReadonlySet<string> = new Set([
   "submap",
 ]);
 
-function defaultName(type: string): string {
-  switch (type) {
-    case "anchor":
-      return "User";
-    case "accelerator":
-      return "Accelerator";
-    case "submap":
-      return "Submap";
-    case "pipeline":
-      return "Pipeline";
-    default:
-      return "Component";
-  }
-}
+/** How a name or a text is spelled on a DSL line, and read back. */
+export class DslText {
+  readonly #text: string;
 
-export function roundAsWritten(n: number): number {
-  return Math.round(n * 1000) / 1000;
+  constructor(text: string) {
+    this.#text = text;
+  }
+
+  static #defaultName(type: string): string {
+    switch (type) {
+      case "anchor":
+        return "User";
+      case "accelerator":
+        return "Accelerator";
+      case "submap":
+        return "Submap";
+      case "pipeline":
+        return "Pipeline";
+      default:
+        return "Component";
+    }
+  }
+
+  /**
+   * Comment markers would cut the line on the next parse, so they are written with U+2215 instead
+   * of "/". `//` directly after ":" stays: the parser reads it as part of an address (`https://`).
+   * So do markers inside a flow value `+'…'`, which the parser does not read as comments either.
+   */
+  escapeCommentMarkers(): string {
+    return CommentStripper.rewriteOutsideFlowValues(this.#text, (part) =>
+      part.replace(/\/\*/g, `${DIVISION_SLASH}*`).replace(/(?<!:)\/\//g, DIVISION_SLASH.repeat(2)),
+    );
+  }
+
+  /** The text as it is written on one DSL line: line breaks become spaces, comment markers are escaped. */
+  written(): string {
+    return new DslText(this.#text.replace(/\r?\n/g, " ")).escapeCommentMarkers();
+  }
+
+  /**
+   * Notes, annotations and names keep their line breaks as a literal `\n`, so the line-based DSL
+   * stays one line per statement. A real backslash followed by "n" cannot be told apart: it reads
+   * back as a line break.
+   */
+  lineBreaksAsWritten(): string {
+    return this.#text.replace(/\r?\n/g, "\\n");
+  }
+
+  readLineBreaks(): string {
+    return this.#text.replace(/\\n/g, "\n");
+  }
+
+  /** Note and annotation texts keep their line breaks as a literal `\n`. */
+  writtenAsNote(): string {
+    return new DslText(this.escapeCommentMarkers()).lineBreaksAsWritten();
+  }
+
+  /**
+   * The text written as a name, where a link line reads its names, so nothing in it may read as
+   * link syntax: `->` becomes `→`, a `+` that would start a flow operator (`+>`, `+<`, `+'`)
+   * becomes `＋`, and a leading `{` (which would open a pipeline block) becomes `｛`. Line breaks
+   * inside the name are written as a literal `\n`; leading and trailing ones are dropped. An empty
+   * name gets the type's default.
+   */
+  writtenAsName(elementType: string): string {
+    const name = this.#text
+      .replace(/->/g, "→")
+      .replace(/\+(?=['<>])/g, FULLWIDTH_PLUS)
+      .trim()
+      .replace(/^\{/, FULLWIDTH_LEFT_BRACE);
+    return (
+      new DslText(new DslText(name).lineBreaksAsWritten()).escapeCommentMarkers() ||
+      DslText.#defaultName(elementType)
+    );
+  }
+
+  /** A name as written, without the line breaks and spaces around it. */
+  withoutOuterLineBreaks(): string {
+    return new DslText(this.readLineBreaks().trim()).lineBreaksAsWritten();
+  }
 }
 
 const DIVISION_SLASH = "∕";
 const FULLWIDTH_PLUS = "＋";
 const FULLWIDTH_LEFT_BRACE = "｛";
-
-/**
- * Comment markers would cut the line on the next parse, so they are written with U+2215 instead
- * of "/". `//` directly after ":" stays: the parser reads it as part of an address (`https://`).
- * So do markers inside a flow value `+'…'`, which the parser does not read as comments either.
- */
-export function escapeCommentMarkers(text: string): string {
-  return rewriteOutsideFlowValues(text, (part) =>
-    part.replace(/\/\*/g, `${DIVISION_SLASH}*`).replace(/(?<!:)\/\//g, DIVISION_SLASH.repeat(2)),
-  );
-}
-
-/** A text as it is written on one DSL line: line breaks become spaces, comment markers are escaped. */
-export function writtenText(text: string): string {
-  return escapeCommentMarkers(text.replace(/\r?\n/g, " "));
-}
-
-/**
- * Notes, annotations and names keep their line breaks as a literal `\n`, so the line-based DSL
- * stays one line per statement. A real backslash followed by "n" cannot be told apart: it reads
- * back as a line break.
- */
-export function lineBreaksAsWritten(text: string): string {
-  return text.replace(/\r?\n/g, "\\n");
-}
-
-export function readLineBreaks(text: string): string {
-  return text.replace(/\\n/g, "\n");
-}
-
-/** Note and annotation texts keep their line breaks as a literal `\n`. */
-export function writtenNoteText(text: string): string {
-  return lineBreaksAsWritten(escapeCommentMarkers(text));
-}
-
-/**
- * A name is written where a link line reads its names, so nothing in it may read as link syntax:
- * `->` becomes `→`, a `+` that would start a flow operator (`+>`, `+<`, `+'`) becomes `＋`, and a
- * leading `{` (which would open a pipeline block) becomes `｛`. Line breaks inside the name are
- * written as a literal `\n`; leading and trailing ones are dropped. An empty name gets the type's
- * default.
- */
-export function writtenName(label: string, elementType: string): string {
-  const name = label
-    .replace(/->/g, "→")
-    .replace(/\+(?=['<>])/g, FULLWIDTH_PLUS)
-    .trim()
-    .replace(/^\{/, FULLWIDTH_LEFT_BRACE);
-  return escapeCommentMarkers(lineBreaksAsWritten(name)) || defaultName(elementType);
-}
 
 /** Hands out names that are unique within the DSL: a repeated name gets a suffix (`Name 2`). */
 export class UniqueNames {
@@ -102,9 +115,4 @@ export class UniqueNames {
   reserve(name: string): void {
     this.used.add(name);
   }
-}
-
-/** A name as written, without the line breaks and spaces around it. */
-export function withoutOuterLineBreaks(sourceName: string): string {
-  return lineBreaksAsWritten(readLineBreaks(sourceName).trim());
 }

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  chainOf,
-  hiddenChainCount,
-  hiddenNeighbourCount,
-  neighboursOf,
-  nodeIds,
-  visibleElementIds,
-  visibleNodeIds,
+  ExploreGraphWalk,
   type ExploreGraph,
   type ExploreGraphElement,
   type ExploreGraphLink,
@@ -58,14 +52,16 @@ const flowFromTeaToWater = teaShop.links.find((candidate) => candidate.kind === 
 
 describe("neighboursOf", () => {
   it("finds one level of dependencies and dependents", () => {
-    expect(neighboursOf(teaShop, "cup_of_tea", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(teaShop).neighboursOf("cup_of_tea", "dependencies")).toEqual([
       "cup",
       "tea",
       "hot_water",
     ]);
-    expect(neighboursOf(teaShop, "hot_water", "dependents")).toEqual(["cup_of_tea"]);
-    expect(neighboursOf(teaShop, "business", "dependents")).toEqual([]);
-    expect(neighboursOf(teaShop, "power", "dependencies")).toEqual([]);
+    expect(new ExploreGraphWalk(teaShop).neighboursOf("hot_water", "dependents")).toEqual([
+      "cup_of_tea",
+    ]);
+    expect(new ExploreGraphWalk(teaShop).neighboursOf("business", "dependents")).toEqual([]);
+    expect(new ExploreGraphWalk(teaShop).neighboursOf("power", "dependencies")).toEqual([]);
   });
 
   it("names a node once when two links join the same pair, in the order of the links", () => {
@@ -73,9 +69,9 @@ describe("neighboursOf", () => {
       elements: [node("a"), node("b"), node("c")],
       links: [needs("a", "c"), needs("a", "b"), needs("a", "c"), needs("b", "a")],
     };
-    expect(neighboursOf(graph, "a", "dependencies")).toEqual(["c", "b"]);
-    expect(neighboursOf(graph, "a", "dependents")).toEqual(["b"]);
-    expect(neighboursOf(graph, "c", "dependents")).toEqual(["a"]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("a", "dependencies")).toEqual(["c", "b"]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("a", "dependents")).toEqual(["b"]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("c", "dependents")).toEqual(["a"]);
   });
 
   it("skips a link to the node itself and ends that are no node", () => {
@@ -83,20 +79,22 @@ describe("neighboursOf", () => {
       elements: [node("a"), node("b"), { id: "note_1", kind: "commentary" }],
       links: [needs("a", "a"), needs("a", "note_1"), needs("a", "missing"), needs("a", "b")],
     };
-    expect(neighboursOf(graph, "a", "dependencies")).toEqual(["b"]);
-    expect(neighboursOf(graph, "a", "dependents")).toEqual([]);
-    expect(neighboursOf(graph, "missing", "dependents")).toEqual([]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("a", "dependencies")).toEqual(["b"]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("a", "dependents")).toEqual([]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("missing", "dependents")).toEqual([]);
   });
 
   it("does not follow flows", () => {
-    expect(neighboursOf(teaShop, "tea", "dependencies")).toEqual([]);
-    expect(neighboursOf(teaShop, "water", "dependents")).toEqual(["hot_water"]);
+    expect(new ExploreGraphWalk(teaShop).neighboursOf("tea", "dependencies")).toEqual([]);
+    expect(new ExploreGraphWalk(teaShop).neighboursOf("water", "dependents")).toEqual([
+      "hot_water",
+    ]);
   });
 });
 
 describe("chainOf", () => {
   it("follows dependencies and dependents transitively, nearest first, without the start", () => {
-    expect(chainOf(teaShop, "cup_of_tea", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(teaShop).chainOf("cup_of_tea", "dependencies")).toEqual([
       "cup",
       "tea",
       "hot_water",
@@ -104,13 +102,13 @@ describe("chainOf", () => {
       "kettle",
       "power",
     ]);
-    expect(chainOf(teaShop, "power", "dependents")).toEqual([
+    expect(new ExploreGraphWalk(teaShop).chainOf("power", "dependents")).toEqual([
       "kettle",
       "hot_water",
       "cup_of_tea",
       "business",
     ]);
-    expect(chainOf(teaShop, "business", "dependents")).toEqual([]);
+    expect(new ExploreGraphWalk(teaShop).chainOf("business", "dependents")).toEqual([]);
   });
 
   it("stops at a cycle and leaves the start out", () => {
@@ -118,14 +116,14 @@ describe("chainOf", () => {
       elements: [node("a"), node("b"), node("c"), node("d")],
       links: [needs("a", "b"), needs("b", "c"), needs("c", "a"), needs("c", "d"), needs("b", "c")],
     };
-    expect(chainOf(graph, "a", "dependencies")).toEqual(["b", "c", "d"]);
-    expect(chainOf(graph, "a", "dependents")).toEqual(["c", "b"]);
-    expect(chainOf(graph, "d", "dependents")).toEqual(["c", "b", "a"]);
+    expect(new ExploreGraphWalk(graph).chainOf("a", "dependencies")).toEqual(["b", "c", "d"]);
+    expect(new ExploreGraphWalk(graph).chainOf("a", "dependents")).toEqual(["c", "b"]);
+    expect(new ExploreGraphWalk(graph).chainOf("d", "dependents")).toEqual(["c", "b", "a"]);
   });
 
   it("does not follow flows", () => {
-    expect(chainOf(teaShop, "tea", "dependencies")).toEqual([]);
-    expect(chainOf(teaShop, "water", "dependents")).toEqual([
+    expect(new ExploreGraphWalk(teaShop).chainOf("tea", "dependencies")).toEqual([]);
+    expect(new ExploreGraphWalk(teaShop).chainOf("water", "dependents")).toEqual([
       "hot_water",
       "cup_of_tea",
       "business",
@@ -136,11 +134,21 @@ describe("chainOf", () => {
 describe("hidden counts", () => {
   it("counts the hidden nodes one level away and along the whole chain", () => {
     const visible = new Set(["cup_of_tea", "tea"]);
-    expect(hiddenNeighbourCount(teaShop, visible, "cup_of_tea", "dependencies")).toBe(2);
-    expect(hiddenNeighbourCount(teaShop, visible, "cup_of_tea", "dependents")).toBe(1);
-    expect(hiddenChainCount(teaShop, visible, "cup_of_tea", "dependencies")).toBe(5);
-    expect(hiddenChainCount(teaShop, visible, "cup_of_tea", "dependents")).toBe(1);
-    expect(hiddenNeighbourCount(teaShop, visible, "tea", "dependencies")).toBe(0);
+    expect(
+      new ExploreGraphWalk(teaShop).hiddenNeighbourCount(visible, "cup_of_tea", "dependencies"),
+    ).toBe(2);
+    expect(
+      new ExploreGraphWalk(teaShop).hiddenNeighbourCount(visible, "cup_of_tea", "dependents"),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(teaShop).hiddenChainCount(visible, "cup_of_tea", "dependencies"),
+    ).toBe(5);
+    expect(
+      new ExploreGraphWalk(teaShop).hiddenChainCount(visible, "cup_of_tea", "dependents"),
+    ).toBe(1);
+    expect(new ExploreGraphWalk(teaShop).hiddenNeighbourCount(visible, "tea", "dependencies")).toBe(
+      0,
+    );
   });
 
   it("counts a node joined by two links once", () => {
@@ -148,15 +156,19 @@ describe("hidden counts", () => {
       elements: [node("a"), node("b")],
       links: [needs("a", "b"), needs("a", "b")],
     };
-    expect(hiddenNeighbourCount(graph, new Set(["a"]), "a", "dependencies")).toBe(1);
-    expect(hiddenChainCount(graph, new Set(["a"]), "a", "dependencies")).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(new Set(["a"]), "a", "dependencies"),
+    ).toBe(1);
+    expect(new ExploreGraphWalk(graph).hiddenChainCount(new Set(["a"]), "a", "dependencies")).toBe(
+      1,
+    );
   });
 });
 
 describe("visibleElementIds", () => {
   it("shows the visible nodes and the links between them", () => {
     const visible = new Set(["cup_of_tea", "hot_water"]);
-    const shown = visibleElementIds(teaShop, visible);
+    const shown = new ExploreGraphWalk(teaShop).visibleElementIds(visible);
     const linkBetween = teaShop.links.find(
       (candidate) => candidate.from === "cup_of_tea" && candidate.to === "hot_water",
     )!;
@@ -164,19 +176,27 @@ describe("visibleElementIds", () => {
   });
 
   it("shows a flow once both of its ends show", () => {
-    expect(visibleElementIds(teaShop, new Set(["tea"])).has(flowFromTeaToWater.id)).toBe(false);
-    expect(visibleElementIds(teaShop, new Set(["tea", "water"])).has(flowFromTeaToWater.id)).toBe(
-      true,
-    );
+    expect(
+      new ExploreGraphWalk(teaShop).visibleElementIds(new Set(["tea"])).has(flowFromTeaToWater.id),
+    ).toBe(false);
+    expect(
+      new ExploreGraphWalk(teaShop)
+        .visibleElementIds(new Set(["tea", "water"]))
+        .has(flowFromTeaToWater.id),
+    ).toBe(true);
   });
 
   it("shows commentary only once every node shows", () => {
-    const allButPower = new Set(nodeIds(teaShop).filter((id) => id !== "power"));
-    const almost = visibleElementIds(teaShop, allButPower);
+    const allButPower = new Set(
+      new ExploreGraphWalk(teaShop).nodeIds().filter((id) => id !== "power"),
+    );
+    const almost = new ExploreGraphWalk(teaShop).visibleElementIds(allButPower);
     expect(almost.has("note_1")).toBe(false);
     expect(almost.has("anno_1")).toBe(false);
 
-    const all = visibleElementIds(teaShop, new Set(nodeIds(teaShop)));
+    const all = new ExploreGraphWalk(teaShop).visibleElementIds(
+      new Set(new ExploreGraphWalk(teaShop).nodeIds()),
+    );
     expect(sorted(all)).toEqual(
       sorted([
         ...teaShop.elements.map((element) => element.id),
@@ -190,11 +210,13 @@ describe("visibleElementIds", () => {
       elements: [node("a"), { id: "something_else", kind: "other" }],
       links: [],
     };
-    expect(sorted(visibleElementIds(graph, new Set(["a"])))).toEqual(["a"]);
+    expect(sorted(new ExploreGraphWalk(graph).visibleElementIds(new Set(["a"])))).toEqual(["a"]);
   });
 
   it("ignores ids in the visible set that are no node of the graph", () => {
-    const shown = visibleElementIds(teaShop, new Set(["note_1", "gone", flowFromTeaToWater.id]));
+    const shown = new ExploreGraphWalk(teaShop).visibleElementIds(
+      new Set(["note_1", "gone", flowFromTeaToWater.id]),
+    );
     expect(sorted(shown)).toEqual([]);
   });
 });
@@ -223,26 +245,30 @@ describe("pipelines", () => {
   ];
 
   it("shows the frame and every member with a visible anchor", () => {
-    const shown = visibleElementIds(graph, new Set(["cmp_kettle"]));
+    const shown = new ExploreGraphWalk(graph).visibleElementIds(new Set(["cmp_kettle"]));
     expect(sorted(shown)).toEqual(
       sorted(["cmp_kettle", "pipeline_kettle", "cmp_electric_kettle", "cmp_campfire_kettle"]),
     );
-    expect(sorted(visibleNodeIds(graph, new Set(["cmp_kettle"])))).toEqual(
+    expect(sorted(new ExploreGraphWalk(graph).visibleNodeIds(new Set(["cmp_kettle"])))).toEqual(
       sorted(["cmp_kettle", "cmp_electric_kettle", "cmp_campfire_kettle"]),
     );
   });
 
   it("shows the frame but not the anchor or the other members with a member alone", () => {
-    const shown = visibleElementIds(graph, new Set(["cmp_electric_kettle"]));
+    const shown = new ExploreGraphWalk(graph).visibleElementIds(new Set(["cmp_electric_kettle"]));
     expect(sorted(shown)).toEqual(sorted(["cmp_electric_kettle", "pipeline_kettle"]));
   });
 
   it("hides the frame while neither its anchor nor a member shows", () => {
-    expect(sorted(visibleElementIds(graph, new Set(["cmp_hot_water"])))).toEqual(["cmp_hot_water"]);
+    expect(
+      sorted(new ExploreGraphWalk(graph).visibleElementIds(new Set(["cmp_hot_water"]))),
+    ).toEqual(["cmp_hot_water"]);
   });
 
   it("shows the links of members that the anchor brought along", () => {
-    const shown = visibleElementIds(graph, new Set(["cmp_hot_water", "cmp_kettle", "cmp_power"]));
+    const shown = new ExploreGraphWalk(graph).visibleElementIds(
+      new Set(["cmp_hot_water", "cmp_kettle", "cmp_power"]),
+    );
     expect(shown.has(toAnchor.id)).toBe(true);
     expect(shown.has(fromMember.id)).toBe(true);
     expect(shown.has(toMember.id)).toBe(true);
@@ -251,33 +277,61 @@ describe("pipelines", () => {
 
   it("does not count members that the anchor brought along as hidden", () => {
     const hotWaterAlone = new Set(["cmp_hot_water"]);
-    expect(hiddenNeighbourCount(graph, hotWaterAlone, "cmp_hot_water", "dependencies")).toBe(2);
-    expect(hiddenChainCount(graph, hotWaterAlone, "cmp_hot_water", "dependencies")).toBe(4);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(
+        hotWaterAlone,
+        "cmp_hot_water",
+        "dependencies",
+      ),
+    ).toBe(2);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(hotWaterAlone, "cmp_hot_water", "dependencies"),
+    ).toBe(4);
 
     const withAnchor = new Set(["cmp_hot_water", "cmp_kettle"]);
-    expect(hiddenNeighbourCount(graph, withAnchor, "cmp_hot_water", "dependencies")).toBe(0);
-    expect(hiddenNeighbourCount(graph, withAnchor, "cmp_kettle", "dependencies")).toBe(0);
-    expect(hiddenChainCount(graph, withAnchor, "cmp_hot_water", "dependencies")).toBe(1);
-    expect(hiddenChainCount(graph, withAnchor, "cmp_kettle", "dependencies")).toBe(1);
-    expect(hiddenNeighbourCount(graph, withAnchor, "cmp_electric_kettle", "dependencies")).toBe(1);
-    expect(hiddenNeighbourCount(graph, withAnchor, "cmp_electric_kettle", "dependents")).toBe(0);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(withAnchor, "cmp_hot_water", "dependencies"),
+    ).toBe(0);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(withAnchor, "cmp_kettle", "dependencies"),
+    ).toBe(0);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(withAnchor, "cmp_hot_water", "dependencies"),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(withAnchor, "cmp_kettle", "dependencies"),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(
+        withAnchor,
+        "cmp_electric_kettle",
+        "dependencies",
+      ),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(
+        withAnchor,
+        "cmp_electric_kettle",
+        "dependents",
+      ),
+    ).toBe(0);
   });
 
   it("goes down from an anchor to its members and on to what they need", () => {
-    expect(neighboursOf(graph, "cmp_hot_water", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_hot_water", "dependencies")).toEqual([
       "cmp_kettle",
       "cmp_campfire_kettle",
     ]);
-    expect(neighboursOf(graph, "cmp_kettle", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_kettle", "dependencies")).toEqual([
       "cmp_electric_kettle",
       "cmp_campfire_kettle",
     ]);
-    expect(chainOf(graph, "cmp_kettle", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(graph).chainOf("cmp_kettle", "dependencies")).toEqual([
       "cmp_electric_kettle",
       "cmp_campfire_kettle",
       "cmp_power",
     ]);
-    expect(chainOf(graph, "cmp_hot_water", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(graph).chainOf("cmp_hot_water", "dependencies")).toEqual([
       "cmp_kettle",
       "cmp_campfire_kettle",
       "cmp_electric_kettle",
@@ -286,28 +340,50 @@ describe("pipelines", () => {
   });
 
   it("goes up from a member to its anchor and on to what needs the anchor", () => {
-    expect(neighboursOf(graph, "cmp_electric_kettle", "dependents")).toEqual(["cmp_kettle"]);
-    expect(neighboursOf(graph, "cmp_campfire_kettle", "dependents")).toEqual([
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_electric_kettle", "dependents")).toEqual([
+      "cmp_kettle",
+    ]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_campfire_kettle", "dependents")).toEqual([
       "cmp_hot_water",
       "cmp_kettle",
     ]);
-    expect(chainOf(graph, "cmp_power", "dependents")).toEqual([
+    expect(new ExploreGraphWalk(graph).chainOf("cmp_power", "dependents")).toEqual([
       "cmp_electric_kettle",
       "cmp_kettle",
       "cmp_hot_water",
     ]);
-    expect(hiddenChainCount(graph, new Set(["cmp_power"]), "cmp_power", "dependents")).toBe(3);
-    expect(neighboursOf(graph, "cmp_kettle", "dependents")).toEqual(["cmp_hot_water"]);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(
+        new Set(["cmp_power"]),
+        "cmp_power",
+        "dependents",
+      ),
+    ).toBe(3);
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_kettle", "dependents")).toEqual([
+      "cmp_hot_water",
+    ]);
   });
 
   it("counts a member as hidden only while nothing brings it along", () => {
     const memberAlone = new Set(["cmp_power", "cmp_electric_kettle"]);
-    expect(hiddenNeighbourCount(graph, memberAlone, "cmp_electric_kettle", "dependents")).toBe(1);
-    expect(hiddenChainCount(graph, memberAlone, "cmp_power", "dependents")).toBe(2);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(
+        memberAlone,
+        "cmp_electric_kettle",
+        "dependents",
+      ),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(memberAlone, "cmp_power", "dependents"),
+    ).toBe(2);
 
     const withAnchor = new Set(["cmp_power", "cmp_kettle"]);
-    expect(hiddenChainCount(graph, withAnchor, "cmp_power", "dependents")).toBe(1);
-    expect(hiddenNeighbourCount(graph, withAnchor, "cmp_kettle", "dependencies")).toBe(0);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(withAnchor, "cmp_power", "dependents"),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(withAnchor, "cmp_kettle", "dependencies"),
+    ).toBe(0);
   });
 });
 
@@ -323,48 +399,65 @@ describe("a standalone pipeline", () => {
   };
 
   it("is a node of the chain", () => {
-    expect(nodeIds(graph)).toContain("pipeline_kettle");
-    expect(neighboursOf(graph, "cmp_hot_water", "dependencies")).toEqual(["pipeline_kettle"]);
-    expect(chainOf(graph, "cmp_power", "dependents")).toEqual(["pipeline_kettle", "cmp_hot_water"]);
+    expect(new ExploreGraphWalk(graph).nodeIds()).toContain("pipeline_kettle");
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_hot_water", "dependencies")).toEqual([
+      "pipeline_kettle",
+    ]);
+    expect(new ExploreGraphWalk(graph).chainOf("cmp_power", "dependents")).toEqual([
+      "pipeline_kettle",
+      "cmp_hot_water",
+    ]);
   });
 
   it("goes down to its members and up from them, as an anchor does", () => {
-    expect(neighboursOf(graph, "pipeline_kettle", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(graph).neighboursOf("pipeline_kettle", "dependencies")).toEqual([
       "cmp_power",
       "cmp_electric_kettle",
     ]);
-    expect(chainOf(graph, "cmp_hot_water", "dependencies")).toEqual([
+    expect(new ExploreGraphWalk(graph).chainOf("cmp_hot_water", "dependencies")).toEqual([
       "pipeline_kettle",
       "cmp_power",
       "cmp_electric_kettle",
     ]);
-    expect(neighboursOf(graph, "cmp_electric_kettle", "dependents")).toEqual(["pipeline_kettle"]);
-    expect(chainOf(graph, "cmp_electric_kettle", "dependents")).toEqual([
+    expect(new ExploreGraphWalk(graph).neighboursOf("cmp_electric_kettle", "dependents")).toEqual([
+      "pipeline_kettle",
+    ]);
+    expect(new ExploreGraphWalk(graph).chainOf("cmp_electric_kettle", "dependents")).toEqual([
       "pipeline_kettle",
       "cmp_hot_water",
     ]);
     const pipelineShown = new Set(["cmp_hot_water", "pipeline_kettle"]);
-    expect(hiddenNeighbourCount(graph, pipelineShown, "pipeline_kettle", "dependencies")).toBe(1);
-    expect(hiddenChainCount(graph, pipelineShown, "cmp_hot_water", "dependencies")).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenNeighbourCount(
+        pipelineShown,
+        "pipeline_kettle",
+        "dependencies",
+      ),
+    ).toBe(1);
+    expect(
+      new ExploreGraphWalk(graph).hiddenChainCount(pipelineShown, "cmp_hot_water", "dependencies"),
+    ).toBe(1);
   });
 
   it("brings its members along as an anchor does", () => {
-    const shown = visibleElementIds(graph, new Set(["cmp_hot_water", "pipeline_kettle"]));
+    const shown = new ExploreGraphWalk(graph).visibleElementIds(
+      new Set(["cmp_hot_water", "pipeline_kettle"]),
+    );
     expect(sorted(shown)).toEqual(
       sorted(["cmp_hot_water", "pipeline_kettle", "cmp_electric_kettle", graph.links[0]!.id]),
     );
   });
 
   it("stays hidden with a member alone", () => {
-    expect(sorted(visibleElementIds(graph, new Set(["cmp_electric_kettle"])))).toEqual([
-      "cmp_electric_kettle",
-    ]);
+    expect(
+      sorted(new ExploreGraphWalk(graph).visibleElementIds(new Set(["cmp_electric_kettle"]))),
+    ).toEqual(["cmp_electric_kettle"]);
   });
 });
 
 describe("nodeIds", () => {
   it("lists the nodes in the order of the elements", () => {
-    expect(nodeIds(teaShop)).toEqual([
+    expect(new ExploreGraphWalk(teaShop).nodeIds()).toEqual([
       "business",
       "cup_of_tea",
       "cup",
@@ -393,19 +486,19 @@ describe("inputs", () => {
     const graphBefore = structuredClone(graph);
     const visibleBefore = new Set(visible);
 
-    neighboursOf(graph, "a", "dependencies").push("changed");
-    chainOf(graph, "a", "dependents").push("changed");
-    hiddenNeighbourCount(graph, visible, "a", "dependencies");
-    hiddenChainCount(graph, visible, "a", "dependents");
-    visibleNodeIds(graph, visible).add("changed");
-    visibleElementIds(graph, visible).add("changed");
-    nodeIds(graph).push("changed");
+    new ExploreGraphWalk(graph).neighboursOf("a", "dependencies").push("changed");
+    new ExploreGraphWalk(graph).chainOf("a", "dependents").push("changed");
+    new ExploreGraphWalk(graph).hiddenNeighbourCount(visible, "a", "dependencies");
+    new ExploreGraphWalk(graph).hiddenChainCount(visible, "a", "dependents");
+    new ExploreGraphWalk(graph).visibleNodeIds(visible).add("changed");
+    new ExploreGraphWalk(graph).visibleElementIds(visible).add("changed");
+    new ExploreGraphWalk(graph).nodeIds().push("changed");
 
     expect(graph).toEqual(graphBefore);
     expect(visible).toEqual(visibleBefore);
-    expect(neighboursOf(graph, "a", "dependencies")).toEqual(["b", "m"]);
-    expect(chainOf(graph, "a", "dependents")).toEqual(["b"]);
-    expect(nodeIds(graph)).toEqual(["a", "m", "b"]);
-    expect(sorted(visibleNodeIds(graph, visible))).toEqual(["a", "m"]);
+    expect(new ExploreGraphWalk(graph).neighboursOf("a", "dependencies")).toEqual(["b", "m"]);
+    expect(new ExploreGraphWalk(graph).chainOf("a", "dependents")).toEqual(["b"]);
+    expect(new ExploreGraphWalk(graph).nodeIds()).toEqual(["a", "m", "b"]);
+    expect(sorted(new ExploreGraphWalk(graph).visibleNodeIds(visible))).toEqual(["a", "m"]);
   });
 });

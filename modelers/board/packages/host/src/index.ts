@@ -9,14 +9,14 @@ export type { BindModel, EditorNotice, EditorState, ModelBinding } from "./bindi
 export { bindTextSession, type TextBinding } from "./binding/text-session.js";
 export { EDITOR_INSETS, fitBox, type FitBox } from "./embed/fit.js";
 export { releaseDiagramJs } from "./embed/release.js";
-export { embedModeler, type EmbedOptions, type EmbeddedModeler } from "./embed/embed-modeler.js";
+export { EmbeddedModeler, type EmbedOptions } from "./embed/embed-modeler.js";
 export { createEditorHandover, type EditorHandover } from "./facade/handover.js";
 export {
   CARD_NOTE,
   NO_SHOW_TEXT,
   NOT_SHOWN_TEXT,
   OPEN_LABEL,
-  openCard,
+  FileCard,
   SHOWN_TEXT,
   UNREACHED_TEXT,
   type OpenCardOptions,
