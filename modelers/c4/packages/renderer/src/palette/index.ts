@@ -6,7 +6,7 @@ import LassoToolModule from "diagram-js/lib/features/lasso-tool";
 import PaletteModule from "diagram-js/lib/features/palette";
 import { contextPadModule } from "../context-pad/index.js";
 import CreateNameEditor from "./CreateNameEditor.js";
-import { hoverTooltipTeardownModule } from "./HoverTooltipTeardown.js";
+import { hoverTooltipTeardownModule } from "@miragon/modeler-diagram-js";
 import PaletteProvider from "./PaletteProvider.js";
 
 /**
@@ -27,6 +27,3 @@ export const paletteModule: ModuleDeclaration = {
   paletteProvider: ["type", PaletteProvider],
   c4CreateNameEditor: ["type", CreateNameEditor],
 };
-
-export type { PaletteConfig } from "./PaletteProvider.js";
-export { default as CreateNameEditor } from "./CreateNameEditor.js";

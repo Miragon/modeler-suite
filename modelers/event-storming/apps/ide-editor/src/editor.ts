@@ -1,5 +1,8 @@
+// First: the schema model builds its Zod schemas on import, and a webview's CSP forbids the eval
+// Zod would probe for.
+import "./zod-jitless.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
 import {
-  EVENT_STORMING_THEMES,
   boardMenu,
   boardShortcuts,
   createCollaborativeModeler,
@@ -11,9 +14,8 @@ import {
 } from "@miragon/event-storming-renderer";
 import { openShellDialog } from "@miragon/modeler-shell";
 import type { IdeEditorContext, IdeEditorDefinition } from "@miragon/modeler-shell/ide";
-import { withExampleInserted } from "./examples.js";
-import { boardPng } from "./io.js";
-import { readTypeCaptionsVisible, writeTypeCaptionsVisible } from "./state.js";
+import { BoardPicture } from "./io.js";
+import { TypeCaptionsState } from "./state.js";
 
 interface DiagramElement {
   parent?: unknown;
@@ -22,43 +24,50 @@ interface DiagramElement {
 
 type BoardEditorContext = IdeEditorContext<CollaborativeEventStormingModeler>;
 
-const service = <T>(modeler: CollaborativeEventStormingModeler, name: string): T =>
-  modeler.diagram.get<T>(name);
+/** What the board editor reads of the diagram and offers in its menu and image exports. */
+class IdeBoardEditor {
+  readonly #modeler: CollaborativeEventStormingModeler;
 
-/** Compares two DSL texts modulo line endings and trailing whitespace, what a save changes. */
-function sameBoardText(a: string, b: string): boolean {
-  return a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
-}
+  constructor(modeler: CollaborativeEventStormingModeler) {
+    this.#modeler = modeler;
+  }
 
-function menu(context: BoardEditorContext) {
-  const { modeler, host } = context;
-  const aggregates = service<EventStormingAggregates>(modeler, "eventStormingAggregates");
-  return boardMenu({
-    levels: service<BoardLevels>(modeler, "eventStormingModeling"),
-    typeCaptions: service<TypeCaptions>(modeler, "eventStormingViewOptions"),
-    onTypeCaptionsToggled: (visible) => writeTypeCaptionsVisible(host.state, visible),
-    aggregates: {
-      hasAggregates: () => aggregates.hasAggregates(),
-      showAggregates: () =>
-        aggregates.showDialog({ container: context.shell.root, openDialog: openShellDialog }),
-    },
-    exports: {
-      png: context.exportAction("png"),
-      svg: context.exportAction("svg"),
-      transparentPng: context.exportAction("png-transparent"),
-      json: context.exportAction("json"),
-    },
-    showKeyboardShortcuts: () => context.shell.showShortcutsDialog(boardShortcuts(context.shell)),
-  });
-}
+  service<T>(name: string): T {
+    return this.#modeler.diagram.get<T>(name);
+  }
 
-async function boardPicture(
-  modeler: CollaborativeEventStormingModeler,
-  transparent: boolean,
-): Promise<{ data: Blob; fontFallback: boolean }> {
-  const { svg } = await modeler.diagram.saveSVG();
-  const { png, fontFallback } = await boardPng(svg, transparent);
-  return { data: png, fontFallback };
+  /** Compares two DSL texts modulo line endings and trailing whitespace, what a save changes. */
+  static sameBoardText(a: string, b: string): boolean {
+    return a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
+  }
+
+  static menu(context: BoardEditorContext) {
+    const editor = new IdeBoardEditor(context.modeler);
+    const aggregates = editor.service<EventStormingAggregates>("eventStormingAggregates");
+    return boardMenu({
+      levels: editor.service<BoardLevels>("eventStormingModeling"),
+      typeCaptions: editor.service<TypeCaptions>("eventStormingViewOptions"),
+      onTypeCaptionsToggled: (visible) => new TypeCaptionsState(context.host.state).write(visible),
+      aggregates: {
+        hasAggregates: () => aggregates.hasAggregates(),
+        showAggregates: () =>
+          aggregates.showDialog({ container: context.shell.root, openDialog: openShellDialog }),
+      },
+      exports: {
+        png: context.exportAction("png"),
+        svg: context.exportAction("svg"),
+        transparentPng: context.exportAction("png-transparent"),
+        json: context.exportAction("json"),
+      },
+      showKeyboardShortcuts: () => context.shell.showShortcutsDialog(boardShortcuts(context.shell)),
+    });
+  }
+
+  async boardPicture(transparent: boolean): Promise<{ data: Blob; fontFallback: boolean }> {
+    const { svg } = await this.#modeler.diagram.saveSVG();
+    const { png, fontFallback } = await new BoardPicture(svg).png(transparent);
+    return { data: png, fontFallback };
+  }
 }
 
 const PNG_EXPORT_FAILED = "Couldn't export the board as PNG. Try again, or export it as SVG.";
@@ -70,7 +79,7 @@ const PNG_EXPORT_FAILED = "Couldn't export the board as PNG. Try again, or expor
  */
 export const boardEditor: IdeEditorDefinition<CollaborativeEventStormingModeler> = {
   name: "Event Storming board",
-  themes: EVENT_STORMING_THEMES,
+  themes: eventStormingNotation.themes,
   createModeler: ({ additionalModules, undoRedoKeys, fitInsets }) =>
     createCollaborativeModeler({
       additionalModules,
@@ -78,20 +87,23 @@ export const boardEditor: IdeEditorDefinition<CollaborativeEventStormingModeler>
       freeArea: { insets: fitInsets },
     }),
   setCanvasReadOnly: (modeler, readOnly, options) =>
-    service<EventStormingReadOnly>(modeler, "eventStormingReadOnly").setReadOnly(readOnly, options),
+    new IdeBoardEditor(modeler)
+      .service<EventStormingReadOnly>("eventStormingReadOnly")
+      .setReadOnly(readOnly, options),
   isEmpty: (modeler) =>
-    !service<{ getAll(): DiagramElement[] }>(modeler, "elementRegistry")
+    !new IdeBoardEditor(modeler)
+      .service<{ getAll(): DiagramElement[] }>("elementRegistry")
       .getAll()
       .some((element) => element.parent && !element.waypoints),
-  menu,
-  sameText: sameBoardText,
+  menu: IdeBoardEditor.menu,
+  sameText: IdeBoardEditor.sameBoardText,
   exports: {
     png: {
       suggestedName: "board.png",
       mimeType: "image/png",
       failure: PNG_EXPORT_FAILED,
       picture: true,
-      produce: (modeler) => boardPicture(modeler, false),
+      produce: (modeler) => new IdeBoardEditor(modeler).boardPicture(false),
     },
     svg: {
       suggestedName: "board.svg",
@@ -105,7 +117,7 @@ export const boardEditor: IdeEditorDefinition<CollaborativeEventStormingModeler>
       mimeType: "image/png",
       failure: PNG_EXPORT_FAILED,
       picture: true,
-      produce: (modeler) => boardPicture(modeler, true),
+      produce: (modeler) => new IdeBoardEditor(modeler).boardPicture(true),
     },
     json: {
       suggestedName: "board.json",
@@ -114,10 +126,12 @@ export const boardEditor: IdeEditorDefinition<CollaborativeEventStormingModeler>
       produce: (modeler) => ({ data: JSON.stringify(modeler.diagram.exportMap(), null, 2) }),
     },
   },
-  withExampleInserted,
+  withExampleInserted: eventStormingNotation.withExampleInserted,
   afterMount({ modeler, host }) {
-    if (readTypeCaptionsVisible(host.state) === false) {
-      service<TypeCaptions>(modeler, "eventStormingViewOptions").setTypeCaptionsVisible(false);
+    if (new TypeCaptionsState(host.state).read() === false) {
+      new IdeBoardEditor(modeler)
+        .service<TypeCaptions>("eventStormingViewOptions")
+        .setTypeCaptionsVisible(false);
     }
   },
 };

@@ -3,11 +3,7 @@ import ModelingModule from "diagram-js/lib/features/modeling";
 import TtModeling from "./TtModeling.js";
 import TtLayouter from "./TtLayouter.js";
 
-/**
- * High-level Team Topologies mutations + registration of the command handlers.
- * Depends on the diagram-js modeling module so our `layouter` replaces its
- * default one.
- */
+/** The modeling and its command handlers, after diagram-js's, so the `layouter` replaces its own. */
 export const ttModelingModule: ModuleDeclaration = {
   __depends__: [ModelingModule],
   __init__: ["ttModeling"],

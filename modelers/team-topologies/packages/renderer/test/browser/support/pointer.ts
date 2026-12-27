@@ -91,6 +91,39 @@ export class Pointer {
       new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }),
     );
   }
+
+  /**
+   * Holds a gesture on the online-shop sample the way a user does: a move of `team_checkout` past
+   * the drag threshold, a palette create with its preview over the canvas, or the same create with
+   * the pointer still over the palette.
+   */
+  holdGesture(kind: GestureKind): HeldGesture {
+    const diagram = this.diagram;
+    const container = diagram.get<Canvas>("canvas").getContainer();
+    if (kind === "move") {
+      const start = middle(shape(diagram, "team_checkout"));
+      const end = { x: start.x + 60, y: start.y + 30 };
+      this.press(this.graphics("team_checkout"), start);
+      this.enter();
+      this.moveTo({ x: start.x + 20, y: start.y + 10 });
+      this.moveTo(end);
+      return { drop: () => this.releaseAt(end), cancel: () => this.escape() };
+    }
+    if (kind === "create") {
+      const end = { x: 1120, y: 120 };
+      this.clickOn(paletteEntry(container, "team.platform"));
+      this.enter();
+      this.moveTo({ x: end.x - 40, y: end.y });
+      this.moveTo(end);
+      return { drop: () => this.releaseAt(end), cancel: () => this.escape() };
+    }
+    const entry = paletteEntry(container, "team.stream-aligned");
+    entry.dispatchEvent(
+      new DragEvent("dragstart", { bubbles: true, cancelable: true, ...centreOf(entry) }),
+    );
+    this.moveOver(entry, { dx: 12, dy: 8 });
+    return { drop: () => this.releaseOver(entry), cancel: () => this.escape() };
+  }
 }
 
 export function centreOf(target: Element): { clientX: number; clientY: number } {
@@ -129,37 +162,4 @@ export interface HeldGesture {
   drop(): void;
   /** Escape. */
   cancel(): void;
-}
-
-/**
- * Holds a gesture on the online-shop sample the way a user does: a move of `team_checkout` past
- * the drag threshold, a palette create with its preview over the canvas, or the same create with
- * the pointer still over the palette.
- */
-export function holdGesture(diagram: Modeler, kind: GestureKind): HeldGesture {
-  const pointer = new Pointer(diagram);
-  const container = diagram.get<Canvas>("canvas").getContainer();
-  if (kind === "move") {
-    const start = middle(shape(diagram, "team_checkout"));
-    const end = { x: start.x + 60, y: start.y + 30 };
-    pointer.press(pointer.graphics("team_checkout"), start);
-    pointer.enter();
-    pointer.moveTo({ x: start.x + 20, y: start.y + 10 });
-    pointer.moveTo(end);
-    return { drop: () => pointer.releaseAt(end), cancel: () => pointer.escape() };
-  }
-  if (kind === "create") {
-    const end = { x: 1120, y: 120 };
-    pointer.clickOn(paletteEntry(container, "team.platform"));
-    pointer.enter();
-    pointer.moveTo({ x: end.x - 40, y: end.y });
-    pointer.moveTo(end);
-    return { drop: () => pointer.releaseAt(end), cancel: () => pointer.escape() };
-  }
-  const entry = paletteEntry(container, "team.stream-aligned");
-  entry.dispatchEvent(
-    new DragEvent("dragstart", { bubbles: true, cancelable: true, ...centreOf(entry) }),
-  );
-  pointer.moveOver(entry, { dx: 12, dy: 8 });
-  return { drop: () => pointer.releaseOver(entry), cancel: () => pointer.escape() };
 }

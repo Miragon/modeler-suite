@@ -11,6 +11,7 @@
     "directory": "apps/vscode"
   },
   "bugs": "https://github.com/Miragon/__REPO__/issues",
+  "qna": "https://github.com/Miragon/__REPO__/issues",
   "homepage": "https://github.com/Miragon/__REPO__/tree/main/apps/vscode#readme",
   "license": "MIT",
   "engines": {
@@ -21,6 +22,11 @@
     "Other"
   ],
   "main": "./dist/extension.cjs",
+  "exports": {
+    "./webview": "./src/webview/main.ts",
+    "./editor-options": "./src/diagramEditorOptions.ts",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "activationEvents": [
     "onCustomEditor:__NOTATION__.editor"
@@ -178,19 +184,19 @@
     "@miragon/__NOTATION__-ide-editor": "0.0.0",
     "@miragon/__NOTATION__-renderer": "0.0.0",
     "@miragon/__NOTATION__-schema-model": "0.0.0",
-    "@miragon/modeler-shell": "0.17.0",
+    "@miragon/modeler-shell": "0.19.0",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/vscode": "1.96.0",
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "ovsx": "1.4.0",
+    "ovsx": "1.5.0",
     "playwright-core": "1.65.2",
     "typescript": "6.0.3"
   }

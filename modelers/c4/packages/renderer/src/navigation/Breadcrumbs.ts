@@ -1,18 +1,18 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import type DocumentStore from "../document/DocumentStore.js";
-import { TEXT_RELAYOUT_EVENT } from "../draw/FontRelayout.js";
-import { CHEVRON_RIGHT_NODES, LUCIDE_STROKE_WIDTH } from "../draw/lucide.js";
-import { TEXT_REBASED_EVENT, VIEW_CHANGED_EVENT, type C4Views } from "../services.js";
-import { fitCrumbs, type CrumbWidths } from "./breadcrumbFit.js";
-import { breadcrumbPath, crumbText, type Crumb } from "./breadcrumbPath.js";
+import type { DocumentStore } from "../document/index.js";
+import { TEXT_RELAYOUT_EVENT } from "../draw/index.js";
+import { CHEVRON_RIGHT_NODES, LUCIDE_STROKE_WIDTH } from "../draw/index.js";
+import { TEXT_REBASED_EVENT, VIEW_CHANGED_EVENT, type C4Views } from "../model/index.js";
+import { BreadcrumbFit, type CrumbWidths } from "./breadcrumbFit.js";
+import { BreadcrumbPath, type Crumb } from "./breadcrumbPath.js";
 import "./breadcrumbs.css";
 
 export const BREADCRUMBS_CLASS = "c4-breadcrumbs";
 /** The landmark's name (WAI-ARIA's breadcrumb pattern). */
-export const BREADCRUMBS_LABEL = "Breadcrumb";
+const BREADCRUMBS_LABEL = "Breadcrumb";
 /** Beside the view shown while it is a draft: the words of the views dialog. */
-export const DRAFT_NOTE = "Not in the file yet";
+const DRAFT_NOTE = "Not in the file yet";
 
 /** An import, a view switch, and every edit and its undo: a rename or a written draft. */
 const UPDATE_EVENTS = [
@@ -79,10 +79,8 @@ export default class Breadcrumbs {
 
   /** The crumbs of the view shown, the current one last. */
   path(): Crumb[] {
-    return breadcrumbPath(
-      this.views.catalog(),
+    return new BreadcrumbPath(this.views.catalog(), this.store.current().parse.workspace).to(
       this.views.active(),
-      this.store.current().parse.workspace,
     );
   }
 
@@ -116,7 +114,7 @@ export default class Breadcrumbs {
   }
 
   /**
-   * Off the islands, then as wide as the room left: a path too wide gives way by `fitCrumbs`,
+   * Off the islands, then as wide as the room left: a path too wide gives way by `BreadcrumbFit`,
    * the names of the views above first, so the view shown stays whole the longest.
    */
   private layout(): void {
@@ -153,7 +151,7 @@ export default class Breadcrumbs {
     const available = space.width - BAR_PADDING;
     // The note is the first to give way: it shows only while every name and level stays whole.
     const noteWidth = note ? widthOf(note) + NOTE_PADDING : 0;
-    const whole = (fitted: ReturnType<typeof fitCrumbs>) =>
+    const whole = (fitted: ReturnType<BreadcrumbFit["within"]>) =>
       fitted?.every(
         (part, index) =>
           part.name >= widths[index]!.name - SUBPIXEL &&
@@ -169,26 +167,28 @@ export default class Breadcrumbs {
       return trailing.getBoundingClientRect().width + TRAILING_GAP;
     };
     let reserve = trailingWidth(false);
-    let fit = covered ? undefined : fitCrumbs(withNote, available - reserve, NAME_MIN);
+    let fit = covered
+      ? undefined
+      : new BreadcrumbFit(withNote, NAME_MIN).within(available - reserve);
     if (note && !covered && !whole(fit)) {
       note.hidden = true;
-      fit = fitCrumbs(widths, available - reserve, NAME_MIN);
+      fit = new BreadcrumbFit(widths, NAME_MIN).within(available - reserve);
     }
     if (trailing && !covered && !whole(fit)) {
       reserve = trailingWidth(true);
-      fit = fitCrumbs(widths, available - reserve, NAME_MIN);
+      fit = new BreadcrumbFit(widths, NAME_MIN).within(available - reserve);
     }
     let trailingCovered = false;
     if (trailing && !covered && !fit) {
       trailingCovered = true;
       reserve = 0;
-      fit = fitCrumbs(widths, available, NAME_MIN);
+      fit = new BreadcrumbFit(widths, NAME_MIN).within(available);
     }
     if (!fit) covered = true;
     if (reserve > 0) this.element.style.maxWidth = `${Math.floor(space.width - reserve)}px`;
     items.forEach((item, index) => {
-      limit(item.name, fit?.[index]?.name, widths[index]!.name);
-      limit(item.level, fit?.[index]?.level, widths[index]!.level);
+      Breadcrumbs.limit(item.name, fit?.[index]?.name, widths[index]!.name);
+      Breadcrumbs.limit(item.level, fit?.[index]?.level, widths[index]!.level);
     });
     this.element.toggleAttribute("data-covered", covered);
     if (trailing) this.placeTrailing(trailing, covered || trailingCovered);
@@ -207,7 +207,7 @@ export default class Breadcrumbs {
     const ownerDocument = this.element.ownerDocument;
     const item = ownerDocument.createElement("li");
     item.className = `${BREADCRUMBS_CLASS}-item`;
-    if (separated) item.append(separator(ownerDocument));
+    if (separated) item.append(Breadcrumbs.separator(ownerDocument));
     const label = ownerDocument.createElement(crumb.current ? "span" : "button");
     if (label instanceof HTMLButtonElement) {
       label.type = "button";
@@ -225,7 +225,7 @@ export default class Breadcrumbs {
       const level = ownerDocument.createElement("span");
       level.className = `${BREADCRUMBS_CLASS}-level`;
       // The space is part of the text, so the crumb reads and is named "Shop containers".
-      level.textContent = crumbText(crumb).slice(crumb.name.length);
+      level.textContent = BreadcrumbPath.crumbText(crumb).slice(crumb.name.length);
       label.append(level);
     }
     item.append(label);
@@ -270,38 +270,51 @@ export default class Breadcrumbs {
     this.element.remove();
     this.trailing = undefined;
   }
-}
 
-/** Below its whole width a part is cut there; a whole part keeps no limit. */
-function limit(span: HTMLElement | null, width: number | undefined, whole: number): void {
-  if (!span) return;
-  if (width === undefined || width >= whole - SUBPIXEL) span.style.removeProperty("max-width");
-  else span.style.maxWidth = `${Math.max(0, Math.floor(width))}px`;
-}
+  /** Below its whole width a part is cut there; a whole part keeps no limit. */
+  private static limit(span: HTMLElement | null, width: number | undefined, whole: number): void {
+    if (!span) return;
+    if (width === undefined || width >= whole - SUBPIXEL) span.style.removeProperty("max-width");
+    else span.style.maxWidth = `${Math.max(0, Math.floor(width))}px`;
+  }
 
-function separator(ownerDocument: Document): SVGSVGElement {
-  const svg = ownerDocument.createElementNS(SVG_NAMESPACE, "svg");
-  for (const [name, value] of Object.entries({
-    class: `${BREADCRUMBS_CLASS}-separator`,
-    width: String(SEPARATOR_SIZE),
-    height: String(SEPARATOR_SIZE),
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": String(LUCIDE_STROKE_WIDTH),
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-    "aria-hidden": "true",
-    focusable: "false",
-  })) {
-    svg.setAttribute(name, value);
+  private static separator(ownerDocument: Document): SVGSVGElement {
+    const svg = ownerDocument.createElementNS(SVG_NAMESPACE, "svg");
+    for (const [name, value] of Object.entries({
+      class: `${BREADCRUMBS_CLASS}-separator`,
+      width: String(SEPARATOR_SIZE),
+      height: String(SEPARATOR_SIZE),
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": String(LUCIDE_STROKE_WIDTH),
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+      focusable: "false",
+    })) {
+      svg.setAttribute(name, value);
+    }
+    for (const [tag, attributes] of CHEVRON_RIGHT_NODES) {
+      const node = ownerDocument.createElementNS(SVG_NAMESPACE, tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      svg.append(node);
+    }
+    return svg;
   }
-  for (const [tag, attributes] of CHEVRON_RIGHT_NODES) {
-    const node = ownerDocument.createElementNS(SVG_NAMESPACE, tag);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    svg.append(node);
+
+  static isShown(element: Element): boolean {
+    if (typeof element.checkVisibility === "function") {
+      return element.checkVisibility({ visibilityProperty: true });
+    }
+    const style = getComputedStyle(element);
+    return style.display !== "none" && style.visibility !== "hidden";
   }
-  return svg;
+
+  static tokenPx(style: CSSStyleDeclaration, token: string, fallback: number): number {
+    const value = Number.parseFloat(style.getPropertyValue(token));
+    return Number.isFinite(value) ? value : fallback;
+  }
 }
 
 interface Space {
@@ -341,13 +354,13 @@ class ChromeClearance {
     const own = this.element.getBoundingClientRect();
     const bounds = this.container.getBoundingClientRect();
     const tokens = getComputedStyle(this.element);
-    const margin = tokenPx(tokens, "--cd-shell-rand", 12);
-    const gap = tokenPx(tokens, "--cd-shell-luecke", 8);
+    const margin = Breadcrumbs.tokenPx(tokens, "--cd-shell-rand", 12);
+    const gap = Breadcrumbs.tokenPx(tokens, "--cd-shell-luecke", 8);
     const free = bounds.right - margin;
     let end = free;
     let blocked = false;
     for (const island of this.islands()) {
-      if (!isShown(island)) continue;
+      if (!Breadcrumbs.isShown(island)) continue;
       const box = island.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       if (box.bottom <= own.top || box.top >= own.bottom || box.right <= own.left) continue;
@@ -394,17 +407,4 @@ class ChromeClearance {
       (island) => !this.element.contains(island),
     );
   }
-}
-
-function isShown(element: Element): boolean {
-  if (typeof element.checkVisibility === "function") {
-    return element.checkVisibility({ visibilityProperty: true });
-  }
-  const style = getComputedStyle(element);
-  return style.display !== "none" && style.visibility !== "hidden";
-}
-
-function tokenPx(style: CSSStyleDeclaration, token: string, fallback: number): number {
-  const value = Number.parseFloat(style.getPropertyValue(token));
-  return Number.isFinite(value) ? value : fallback;
 }

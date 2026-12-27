@@ -9,12 +9,12 @@ import type Selection from "diagram-js/lib/features/selection/Selection";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
-import type EventStormingCopyPaste from "../modeling/EventStormingCopyPaste.js";
-import type EventStormingElementFactory from "../model/EventStormingElementFactory.js";
-import type EventStormingReadOnly from "../read-only/EventStormingReadOnly.js";
-import { STICKY_STYLES } from "../draw/styles.js";
-import { isEventStormingConnection, isEventStormingShape } from "../model/di-types.js";
-import { isUnhandledKey, targetsCanvas } from "./key-scope.js";
+import type { EventStormingCopyPaste } from "../modeling/index.js";
+import type { EventStormingElementFactory } from "../elements/index.js";
+import type { EventStormingReadOnly } from "../read-only/index.js";
+import { STICKY_STYLES } from "../draw/index.js";
+import { isEventStormingConnection, isEventStormingShape } from "../model/index.js";
+import { isUnhandledKey, targetsCanvas } from "@miragon/modeler-diagram-js";
 
 /** Arrow-key nudge in diagram px (Shift = coarse). */
 const NUDGE_STEP = 2;
@@ -30,37 +30,14 @@ const ARROW_DELTAS: Record<string, { x: number; y: number }> = {
 interface BoardKey {
   readsTheBoard: boolean;
   /**
-   * The lasso and the creates at the pointer (E, C and a paste) start a gesture there, which would
-   * take the press meant for the next point of a line the draw tool holds, or end with the release
-   * of a drawing's point drag.
+   * The lasso and the creates at the pointer (E, C, paste), which would take a press meant
+   * elsewhere.
    */
   startsAGesture: boolean;
-  /**
-   * The nudge and the duplicate act on the selection, which during a drawing's point drag is that
-   * drawing: the release writes back every point as the press found it, over a nudge, and a
-   * duplicate would select the copy under the drag.
-   */
+  /** The nudge and the duplicate, which during a drawing's point drag would act on that drawing. */
   nudgesOrDuplicates: boolean;
   handle(): void;
 }
-
-const reading = (handle: () => void): BoardKey => ({
-  readsTheBoard: true,
-  startsAGesture: false,
-  nudgesOrDuplicates: false,
-  handle,
-});
-const editing = (handle: () => void): BoardKey => ({
-  readsTheBoard: false,
-  startsAGesture: false,
-  nudgesOrDuplicates: false,
-  handle,
-});
-const startingAGesture = (boardKey: BoardKey): BoardKey => ({ ...boardKey, startsAGesture: true });
-const nudgingOrDuplicating = (boardKey: BoardKey): BoardKey => ({
-  ...boardKey,
-  nudgesOrDuplicates: true,
-});
 
 /** What the keyboard reads of `EventStormingDrawTool`, which imports the key scope from here. */
 interface DrawToolLine {
@@ -81,14 +58,11 @@ export interface EventStormingKeyboardConfig {
 }
 
 /**
- * Minimal keyboard binding: undo/redo, select all, delete, copy/paste/duplicate, arrow-key nudge
- * of the selection, plus the single-key tools E (domain event), C (command) and L (lasso).
- * Deliberately a DOM listener (no diagram-js keyboard-service binding needed) that acts only while
- * the canvas has the focus, as diagram-js 15's own keyboard does. Under the read-only lock only
- * select all, copy and the lasso stay. While the draw tool holds a line in progress, the keys that
- * start a gesture at the pointer (L, E, C and paste) do nothing, and Enter and Escape are the
- * tool's. While a point of a drawing is dragged, these keys, the arrow keys and duplicate do
- * nothing; Escape is the drag's, and Delete, undo and redo run a command, which ends the drag.
+ * The board's keys: undo/redo, select all, delete, copy, paste, duplicate, nudge, and E, C and L
+ * for an event, a command and the lasso. A DOM listener that acts only while the canvas has the
+ * focus, as diagram-js 15's keyboard does. Under the read-only lock only select all, copy and the
+ * lasso stay. A line the draw tool holds and a drawing's point drag take the keys that would start
+ * a gesture or act on the drawing, without acting.
  */
 export default class EventStormingKeyboard {
   static $inject = [
@@ -108,153 +82,192 @@ export default class EventStormingKeyboard {
     "injector",
   ];
 
+  private readonly undoRedoKeys: boolean;
+
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     config: EventStormingKeyboardConfig | undefined,
-    canvas: Canvas,
-    commandStack: CommandStack,
-    selection: Selection,
-    modeling: Modeling,
-    copyPaste: EventStormingCopyPaste,
-    factory: EventStormingElementFactory,
-    create: Create,
-    mouse: Mouse,
-    lassoTool: LassoTool,
+    private readonly canvas: Canvas,
+    private readonly commandStack: CommandStack,
+    private readonly selection: Selection,
+    private readonly modeling: Modeling,
+    private readonly copyPaste: EventStormingCopyPaste,
+    private readonly factory: EventStormingElementFactory,
+    private readonly create: Create,
+    private readonly mouse: Mouse,
+    private readonly lassoTool: LassoTool,
     eventBus: EventBus,
-    elementRegistry?: ElementRegistry,
-    readOnly?: Pick<EventStormingReadOnly, "isReadOnly">,
-    injector?: Pick<Injector, "get">,
+    private readonly elementRegistry?: ElementRegistry,
+    private readonly readOnly?: Pick<EventStormingReadOnly, "isReadOnly">,
+    private readonly injector?: Pick<Injector, "get">,
   ) {
-    const undoRedoKeys = config?.undoRedoKeys ?? true;
-
-    // Looked up, not injected: the keyboard module also runs on a diagram without the draw tool.
-    const drawTool = () => injector?.get<DrawToolLine | null>("eventStormingDrawTool", false);
-    const drawingHandles = () =>
-      injector?.get<DrawingPointDrag | null>("eventStormingDrawingHandles", false);
-
+    this.undoRedoKeys = config?.undoRedoKeys ?? true;
     // On the document, after every listener closer to the target, so a key one of them handled
-    // stays theirs. The label editor's field, the palette and the context pad sit in the container
-    // next to the <svg>, so the board ignores their keys.
-    const onKeydown = (e: KeyboardEvent) => {
-      if (!isUnhandledKey(e) || !targetsCanvas(e, canvas)) return;
-      const boardKey = boardKeyOf(e);
-      if (!boardKey) return;
-      // A line in progress owns the presses on the canvas (#243): a lasso or a create started next
-      // to it would take the press meant for its next point. Taken without acting, so a host sees
-      // the board's key as it does while no line is drawn.
-      if (boardKey.startsAGesture && drawTool()?.holdsLine()) {
-        e.preventDefault();
-        return;
-      }
-      // A point drag owns its drawing and the release (#375); its keys are taken the same way.
-      if (
-        (boardKey.startsAGesture || boardKey.nudgesOrDuplicates) &&
-        drawingHandles()?.isDraggingPoint()
-      ) {
-        e.preventDefault();
-        return;
-      }
-      if (!boardKey.readsTheBoard && readOnly?.isReadOnly()) return;
-      boardKey.handle();
-    };
-
-    /**
-     * The board's own key for `e`, `undefined` for one it leaves alone. The keys that read the board
-     * (select all, copy, lasso) stay under the read-only lock.
-     */
-    const boardKeyOf = (e: KeyboardEvent): BoardKey | undefined => {
-      const cmd = e.ctrlKey || e.metaKey;
-      const key = e.key.toLowerCase();
-      const isUndo = cmd && key === "z" && !e.shiftKey;
-      const isRedo = (cmd && key === "z" && e.shiftKey) || (cmd && key === "y");
-
-      if (cmd && key === "a" && !e.shiftKey && !e.altKey) {
-        return reading(() => {
-          e.preventDefault();
-          const all = (elementRegistry?.getAll() ?? []).filter(
-            (element) => isEventStormingShape(element) || isEventStormingConnection(element),
-          );
-          selection.select(all as Element[]);
-        });
-      }
-      if (cmd && key === "c") {
-        return reading(() => {
-          if (copyPaste.copy()) e.preventDefault();
-        });
-      }
-      if (!cmd && !e.altKey && key === "l") {
-        return startingAGesture(
-          reading(() => {
-            e.preventDefault();
-            const lastMove = mouse.getLastMoveEvent();
-            lassoTool.activateSelection((lastMove ?? e) as MouseEvent, !!lastMove);
-          }),
-        );
-      }
-      if (isUndo || isRedo) {
-        if (!undoRedoKeys) return undefined;
-        return editing(() => {
-          e.preventDefault();
-          if (isUndo) commandStack.undo();
-          else commandStack.redo();
-        });
-      }
-      if (cmd && key === "v") {
-        return startingAGesture(
-          editing(() => {
-            if (copyPaste.paste()) e.preventDefault();
-          }),
-        );
-      }
-      if (cmd && key === "d") {
-        return nudgingOrDuplicating(
-          editing(() => {
-            e.preventDefault();
-            copyPaste.duplicate();
-          }),
-        );
-      }
-      if (key === "delete" || key === "backspace") {
-        return editing(() => {
-          const sel = selection.get() as Element[];
-          if (sel.length) {
-            e.preventDefault();
-            modeling.removeElements(sel);
-          }
-        });
-      }
-      if (!cmd && !e.altKey && (key === "e" || key === "c")) {
-        // Quick create: the new sticky attaches to the cursor (like palette create).
-        return startingAGesture(
-          editing(() => {
-            const lastMove = mouse.getLastMoveEvent();
-            if (lastMove) {
-              e.preventDefault();
-              const shape =
-                key === "e"
-                  ? factory.createNew("event", STICKY_STYLES.event.label)
-                  : factory.createNew("command", STICKY_STYLES.command.label);
-              create.start(lastMove, shape as unknown as Element);
-            }
-          }),
-        );
-      }
-      if (key in ARROW_DELTAS && !cmd) {
-        return nudgingOrDuplicating(
-          editing(() => {
-            const sel = selection.get() as Element[];
-            if (sel.length) {
-              e.preventDefault();
-              const step = e.shiftKey ? NUDGE_STEP_COARSE : NUDGE_STEP;
-              const d = ARROW_DELTAS[key]!;
-              modeling.moveElements(sel, { x: d.x * step, y: d.y * step });
-            }
-          }),
-        );
-      }
-      return undefined;
-    };
-
+    // stays theirs; the keys of the label editor, the palette and the context pad are not the
+    // board's.
+    const onKeydown = (e: KeyboardEvent) => this.onKeydown(e);
     document.addEventListener("keydown", onKeydown);
     eventBus.on("diagram.destroy", () => document.removeEventListener("keydown", onKeydown));
+  }
+
+  private onKeydown(e: KeyboardEvent): void {
+    if (!isUnhandledKey(e) || !targetsCanvas(e, this.canvas)) return;
+    const boardKey = this.boardKeyOf(e);
+    if (!boardKey) return;
+    // A line in progress owns the presses on the canvas (#243); the key is taken without acting, so
+    // a host sees it as while no line is drawn.
+    if (boardKey.startsAGesture && this.drawTool()?.holdsLine()) {
+      e.preventDefault();
+      return;
+    }
+    // A point drag owns its drawing and the release (#375); its keys are taken the same way.
+    if (
+      (boardKey.startsAGesture || boardKey.nudgesOrDuplicates) &&
+      this.drawingHandles()?.isDraggingPoint()
+    ) {
+      e.preventDefault();
+      return;
+    }
+    if (!boardKey.readsTheBoard && this.readOnly?.isReadOnly()) return;
+    boardKey.handle();
+  }
+
+  // Looked up, not injected: the keyboard module also runs on a diagram without the draw tool.
+  private drawTool(): DrawToolLine | null | undefined {
+    return this.injector?.get<DrawToolLine | null>("eventStormingDrawTool", false);
+  }
+
+  private drawingHandles(): DrawingPointDrag | null | undefined {
+    return this.injector?.get<DrawingPointDrag | null>("eventStormingDrawingHandles", false);
+  }
+
+  /** The board's own key for `e`, `undefined` for one it leaves alone. */
+  private boardKeyOf(e: KeyboardEvent): BoardKey | undefined {
+    const cmd = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    return this.readingKeyOf(e, cmd, key) ?? this.editingKeyOf(e, cmd, key);
+  }
+
+  private readingKeyOf(e: KeyboardEvent, cmd: boolean, key: string): BoardKey | undefined {
+    if (cmd && key === "a" && !e.shiftKey && !e.altKey) {
+      return EventStormingKeyboard.reading(() => {
+        e.preventDefault();
+        const all = (this.elementRegistry?.getAll() ?? []).filter(
+          (element) => isEventStormingShape(element) || isEventStormingConnection(element),
+        );
+        this.selection.select(all as Element[]);
+      });
+    }
+    if (cmd && key === "c") {
+      return EventStormingKeyboard.reading(() => {
+        if (this.copyPaste.copy()) e.preventDefault();
+      });
+    }
+    if (!cmd && !e.altKey && key === "l") {
+      return EventStormingKeyboard.startingAGesture(
+        EventStormingKeyboard.reading(() => {
+          e.preventDefault();
+          const lastMove = this.mouse.getLastMoveEvent();
+          this.lassoTool.activateSelection((lastMove ?? e) as MouseEvent, !!lastMove);
+        }),
+      );
+    }
+    return undefined;
+  }
+
+  private editingKeyOf(e: KeyboardEvent, cmd: boolean, key: string): BoardKey | undefined {
+    const isUndo = cmd && key === "z" && !e.shiftKey;
+    const isRedo = (cmd && key === "z" && e.shiftKey) || (cmd && key === "y");
+    if (isUndo || isRedo) {
+      if (!this.undoRedoKeys) return undefined;
+      return EventStormingKeyboard.editing(() => {
+        e.preventDefault();
+        if (isUndo) this.commandStack.undo();
+        else this.commandStack.redo();
+      });
+    }
+    if (cmd && key === "v") {
+      return EventStormingKeyboard.startingAGesture(
+        EventStormingKeyboard.editing(() => {
+          if (this.copyPaste.paste()) e.preventDefault();
+        }),
+      );
+    }
+    if (cmd && key === "d") {
+      return EventStormingKeyboard.nudgingOrDuplicating(
+        EventStormingKeyboard.editing(() => {
+          e.preventDefault();
+          this.copyPaste.duplicate();
+        }),
+      );
+    }
+    if (key === "delete" || key === "backspace") {
+      return EventStormingKeyboard.editing(() => {
+        const sel = this.selection.get() as Element[];
+        if (sel.length) {
+          e.preventDefault();
+          this.modeling.removeElements(sel);
+        }
+      });
+    }
+    if (!cmd && !e.altKey && (key === "e" || key === "c")) {
+      return EventStormingKeyboard.startingAGesture(
+        EventStormingKeyboard.editing(() =>
+          this.createAtPointer(e, key === "e" ? "event" : "command"),
+        ),
+      );
+    }
+    if (key in ARROW_DELTAS && !cmd) {
+      return EventStormingKeyboard.nudgingOrDuplicating(
+        EventStormingKeyboard.editing(() => this.nudge(e, ARROW_DELTAS[key]!)),
+      );
+    }
+    return undefined;
+  }
+
+  /** Quick create: the new sticky attaches to the cursor, as a create from the palette does. */
+  private createAtPointer(e: KeyboardEvent, kind: "event" | "command"): void {
+    const lastMove = this.mouse.getLastMoveEvent();
+    if (!lastMove) return;
+    e.preventDefault();
+    const shape = this.factory.createNew(kind, STICKY_STYLES[kind].label);
+    this.create.start(lastMove, shape as unknown as Element);
+  }
+
+  private nudge(e: KeyboardEvent, direction: { x: number; y: number }): void {
+    const sel = this.selection.get() as Element[];
+    if (!sel.length) return;
+    e.preventDefault();
+    const step = e.shiftKey ? NUDGE_STEP_COARSE : NUDGE_STEP;
+    this.modeling.moveElements(sel, { x: direction.x * step, y: direction.y * step });
+  }
+
+  private static reading(handle: () => void): BoardKey {
+    return {
+      readsTheBoard: true,
+      startsAGesture: false,
+      nudgesOrDuplicates: false,
+      handle,
+    };
+  }
+
+  private static editing(handle: () => void): BoardKey {
+    return {
+      readsTheBoard: false,
+      startsAGesture: false,
+      nudgesOrDuplicates: false,
+      handle,
+    };
+  }
+
+  private static startingAGesture(boardKey: BoardKey): BoardKey {
+    return { ...boardKey, startsAGesture: true };
+  }
+
+  private static nudgingOrDuplicating(boardKey: BoardKey): BoardKey {
+    return {
+      ...boardKey,
+      nudgesOrDuplicates: true,
+    };
   }
 }

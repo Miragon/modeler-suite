@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { openOrcaEditor, orcaTab } from "./support/orca.js";
+import { orcaEditor } from "./support/orca.js";
 
 /**
  * The Orca editor's document sync against the stub's tab, which follows the rules of Orca's own
@@ -43,7 +43,7 @@ test.describe("Orca editor: document sync", () => {
   test("an agent's write to the clean tab reaches the canvas, and undo cannot revert it", async ({
     page,
   }) => {
-    await openOrcaEditor(page, { text: MAP });
+    await orcaEditor(page).open({ text: MAP });
     await page.evaluate(
       (text) => window.__modelerShellOrcaStub!.replace(text),
       withAgentComponent(MAP),
@@ -59,35 +59,35 @@ test.describe("Orca editor: document sync", () => {
   test("a canvas edit goes to Orca's tab, a save writes it, and Cmd/Ctrl+Z on the canvas undoes it", async ({
     page,
   }) => {
-    await openOrcaEditor(page, { text: MAP });
+    await orcaEditor(page).open({ text: MAP });
     const movedCart = await moveCartOnCanvas(page);
-    const tab = await orcaTab(page);
+    const tab = await orcaEditor(page).tab();
     expect(tab.text).toContain(movedCart);
     expect(tab.dirty).toBe(true);
     await page.evaluate(() => window.__modelerShellOrcaStub!.save());
-    expect((await orcaTab(page)).disk).toContain(movedCart);
+    expect((await orcaEditor(page).tab()).disk).toContain(movedCart);
 
     await page
       .locator(".cd-shell-canvas svg")
       .first()
       .click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(async () => (await orcaTab(page)).text).toContain(CART_AT_START);
+    await expect.poll(async () => (await orcaEditor(page).tab()).text).toContain(CART_AT_START);
   });
 
   test("an agent's write under unsaved edits is merged with them, without the banner", async ({
     page,
   }) => {
-    await openOrcaEditor(page, { text: MAP });
+    await orcaEditor(page).open({ text: MAP });
     const movedCart = await moveCartOnCanvas(page);
-    await orcaTab(page);
+    await orcaEditor(page).tab();
     await page.evaluate(
       (text) => window.__modelerShellOrcaStub!.diskWriteWhileDirty(text),
       withAgentComponent(MAP),
     );
     await expect.poll(() => canvasText(page)).toContain(AGENT_COMPONENT);
     expect(await canvasText(page)).toContain(movedCart);
-    const tab = await orcaTab(page);
+    const tab = await orcaEditor(page).tab();
     expect(tab.banner).toBe(false);
     expect(tab.dirty).toBe(true);
     expect(tab.text).toContain(AGENT_COMPONENT);
@@ -97,15 +97,15 @@ test.describe("Orca editor: document sync", () => {
   test("a write that changes what the user changed keeps the draft and leaves the choice to Orca's banner", async ({
     page,
   }) => {
-    await openOrcaEditor(page, { text: MAP });
+    await orcaEditor(page).open({ text: MAP });
     const movedCart = await moveCartOnCanvas(page);
-    await orcaTab(page);
+    await orcaEditor(page).tab();
     const agentCart = "component Cart [0.45, 0.35]";
     await page.evaluate(
       (text) => window.__modelerShellOrcaStub!.diskWriteWhileDirty(text),
       MAP.replace(CART_AT_START, agentCart),
     );
-    await expect.poll(async () => (await orcaTab(page)).banner).toBe(true);
+    await expect.poll(async () => (await orcaEditor(page).tab()).banner).toBe(true);
     expect(await canvasText(page)).toContain(movedCart);
 
     await page.evaluate(() => window.__modelerShellOrcaStub!.reload());

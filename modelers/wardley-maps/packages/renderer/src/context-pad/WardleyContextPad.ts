@@ -43,7 +43,7 @@ export default class WardleyContextPad extends ContextPad {
       const base = ContextPad.prototype as unknown as ContextPadInternals;
       return base._getTargetBounds.call(this, target);
     }
-    const nodeBounds = union(nodeRects);
+    const nodeBounds = WardleyContextPad.#union(nodeRects);
     const padReach =
       nodeBounds.right + this.padWidth() + PAD_MARGIN * this.internals()._canvas.zoom();
     const movementRects = elements.flatMap((element) => this.visualRects(element, "movement"));
@@ -51,7 +51,9 @@ export default class WardleyContextPad extends ContextPad {
     const movementUnderPad = elements
       .flatMap((element) => this.movementTargetRects(element))
       .some((rect) => rect.right > nodeBounds.right && rect.left < padReach);
-    return movementUnderPad ? union([...nodeRects, ...movementRects]) : nodeBounds;
+    return movementUnderPad
+      ? WardleyContextPad.#union([...nodeRects, ...movementRects])
+      : nodeBounds;
   }
 
   private internals(): ContextPadInternals {
@@ -87,12 +89,12 @@ export default class WardleyContextPad extends ContextPad {
       .map((child) => child.getBoundingClientRect())
       .filter((rect) => rect.width > 0 || rect.height > 0);
   }
-}
 
-function union(rects: DOMRect[]): TargetBounds {
-  const left = Math.min(...rects.map((rect) => rect.left));
-  const top = Math.min(...rects.map((rect) => rect.top));
-  const right = Math.max(...rects.map((rect) => rect.right));
-  const bottom = Math.max(...rects.map((rect) => rect.bottom));
-  return { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top };
+  static #union(rects: DOMRect[]): TargetBounds {
+    const left = Math.min(...rects.map((rect) => rect.left));
+    const top = Math.min(...rects.map((rect) => rect.top));
+    const right = Math.max(...rects.map((rect) => rect.right));
+    const bottom = Math.max(...rects.map((rect) => rect.bottom));
+    return { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top };
+  }
 }

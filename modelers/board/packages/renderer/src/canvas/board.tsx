@@ -35,16 +35,20 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import { inArmedEditor } from "../arming/armed-editor.js";
-import { NodeHandles, useBoard, useDerivedEdges } from "../flow/board-flow.js";
-import type { BoardFlowEdge, BoardFlowNode } from "../flow/flow-types.js";
-import { clientPoint } from "../geometry.js";
+import { ArmedEditor } from "../arming/index.js";
+import { ArrowEdge, DerivedEdge } from "../edges/index.js";
+import { NodeHandles, useBoard, useDerivedEdges } from "../flow/index.js";
+import { GroupNode, ImageNode, ModelNode, TextNode } from "../nodes/index.js";
 import {
+  type BoardContextValue,
+  type BoardFlowEdge,
+  type BoardFlowNode,
   BoardProvider,
   type BoardRuntime,
   Slot,
   useBoardContext,
-} from "../runtime/board-context.js";
+} from "../runtime/index.js";
+import { boardScreen } from "../screen/index.js";
 import { useCanvasKeys } from "./canvas-keys.js";
 import { useClickOwnership } from "./click-ownership.js";
 
@@ -54,24 +58,6 @@ type EdgeComponent = ComponentType<EdgeProps<BoardFlowEdge>>;
 type NodeFunction = (props: NodeProps<BoardFlowNode>) => ReactNode;
 type EdgeFunction = (props: EdgeProps<BoardFlowEdge>) => ReactNode;
 
-const ModelNode = lazy(() =>
-  import("../nodes/model-node.js").then((module) => ({ default: module.ModelNode })),
-);
-const TextNode = lazy(() =>
-  import("../nodes/text-node.js").then((module) => ({ default: module.TextNode })),
-);
-const ImageNode = lazy(() =>
-  import("../nodes/image-node.js").then((module) => ({ default: module.ImageNode })),
-);
-const GroupNode = lazy(() =>
-  import("../nodes/group-node.js").then((module) => ({ default: module.GroupNode })),
-);
-const ArrowEdge = lazy(() =>
-  import("../edges/arrow-edge.js").then((module) => ({ default: module.ArrowEdge })),
-);
-const DerivedEdge = lazy(() =>
-  import("../edges/derived-edge.js").then((module) => ({ default: module.DerivedEdge })),
-);
 const Toolbar = lazy(() => import("./toolbar.js").then((module) => ({ default: module.Toolbar })));
 const BoardGestures = lazy(() =>
   import("./board-gestures.js").then((module) => ({ default: module.BoardGestures })),
@@ -80,51 +66,66 @@ const BoardPresenceLayer = lazy(() =>
   import("./board-presence.js").then((module) => ({ default: module.BoardPresenceLayer })),
 );
 
-function nodeSlot(name: string, Content: NodeComponent, model = false): NodeFunction {
-  return function NodeSlot(props) {
-    const { surfaceFailed } = useBoardContext();
-    return (
-      <>
-        {/* Here and not in the lazily loaded content: React Flow measures a node's handles when its
-            wrapper mounts, and handles that came later would not be found by any arrow (error008) */}
-        <NodeHandles />
-        {/* a model node whose frame failed will never register a surface: it counts as failed, not as pending */}
-        <Slot
-          name={`${name} ${props.id}`}
-          onError={model ? () => surfaceFailed(props.id) : undefined}
-        >
+/**
+ * What the canvas hands React Flow: the slots around its node and arrow components, the check of
+ * a new connection and the selector of the board's element.
+ */
+class FlowParts {
+  constructor(private readonly name: string) {}
+
+  nodeSlot(Content: NodeComponent, model = false): NodeFunction {
+    const { name } = this;
+    return function NodeSlot(props) {
+      const { surfaceFailed } = useBoardContext();
+      return (
+        <>
+          {/* Here and not in the lazily loaded content: React Flow measures a node's handles when its
+              wrapper mounts, and handles that came later would not be found by any arrow (error008) */}
+          <NodeHandles />
+          {/* a model node whose frame failed will never register a surface: it counts as failed, not as pending */}
+          <Slot
+            name={`${name} ${props.id}`}
+            onError={model ? () => surfaceFailed(props.id) : undefined}
+          >
+            <Content {...props} />
+          </Slot>
+        </>
+      );
+    };
+  }
+
+  edgeSlot(Content: EdgeComponent): EdgeFunction {
+    const { name } = this;
+    return function EdgeSlot(props) {
+      return (
+        <Slot name={`${name} ${props.id}`} silent>
           <Content {...props} />
         </Slot>
-      </>
-    );
-  };
-}
+      );
+    };
+  }
 
-function edgeSlot(name: string, Content: EdgeComponent): EdgeFunction {
-  return function EdgeSlot(props) {
-    return (
-      <Slot name={`${name} ${props.id}`} silent>
-        <Content {...props} />
-      </Slot>
-    );
-  };
+  /** React Flow's own connect would draw an arrow from a node to itself, between two of its handles */
+  static joinsTwoNodes(connection: Parameters<IsValidConnection<BoardFlowEdge>>[0]): boolean {
+    return connection.source !== connection.target;
+  }
+
+  static selectBoardElement(state: ReactFlowState): HTMLDivElement | null {
+    return state.domNode;
+  }
 }
 
 // module level: a new nodeTypes object or component identity per render would remount every node
 const nodeTypes: NodeTypes = {
-  model: nodeSlot("model node", ModelNode, true),
-  text: nodeSlot("text node", TextNode),
-  image: nodeSlot("image node", ImageNode),
-  group: nodeSlot("group node", GroupNode),
+  model: new FlowParts("model node").nodeSlot(ModelNode, true),
+  text: new FlowParts("text node").nodeSlot(TextNode),
+  image: new FlowParts("image node").nodeSlot(ImageNode),
+  group: new FlowParts("group node").nodeSlot(GroupNode),
 };
 const edgeTypes: EdgeTypes = {
-  arrow: edgeSlot("arrow", ArrowEdge),
-  derived: edgeSlot("derived arrow", DerivedEdge),
+  arrow: new FlowParts("arrow").edgeSlot(ArrowEdge),
+  derived: new FlowParts("derived arrow").edgeSlot(DerivedEdge),
 };
-
-/** React Flow's own connect would draw an arrow from a node to itself, between two of its handles */
-const joinsTwoNodes: IsValidConnection<BoardFlowEdge> = (connection) =>
-  connection.source !== connection.target;
 
 /** as soon as React Flow's instance is there: the bench installs its hooks, a host gets the instance */
 function HooksBridge() {
@@ -141,19 +142,17 @@ function HooksBridge() {
   return null;
 }
 
-const selectBoardElement = (state: ReactFlowState): HTMLDivElement | null => state.domNode;
-
 /** the arm rules' listeners on the board's own element (board-arming.ts), as soon as React Flow has it */
 function ArmGuards() {
   const { arming } = useBoardContext();
-  const element = useStore(selectBoardElement);
+  const element = useStore(FlowParts.selectBoardElement);
   useEffect(() => (element ? arming.attach(element) : undefined), [arming, element]);
   return null;
 }
 
 function Canvas() {
   const board = useBoardContext();
-  const { arm, counters, host, params, store, subscribeViewport } = board;
+  const { arm, host, params, store } = board;
   const armedId = useSyncExternalStore(board.subscribeArmed, board.armedId);
   const flow = useBoard(store, armedId);
   const derived = useDerivedEdges(host, flow.view);
@@ -165,53 +164,13 @@ function Canvas() {
 
   const ownKeys = board.inputScope === "board";
   const reactFlow = useReactFlow<BoardFlowNode, BoardFlowEdge>();
-  const boardElement = useStore(selectBoardElement);
+  const boardElement = useStore(FlowParts.selectBoardElement);
   useCanvasKeys(board, flowStore, reactFlow, boardElement);
 
-  const { onNodesChange: applyNodes, onEdgesChange: applyEdges } = flow;
-  const onNodesChange = useCallback<OnNodesChange<BoardFlowNode>>(
-    (raised) => {
-      const changes = duringForeignClick()
-        ? raised.filter((change) => change.type !== "select")
-        : raised;
-      if (changes.length === 0) return;
-      counters.nodeChanges += changes.length;
-      // A resize tick is committed at once. Measured in Chromium: left to React's batching, a
-      // NodeResizer drag raises "ResizeObserver loop completed with undelivered notifications" as
-      // window error events (3 to 5 for 6 pointer moves, on every node type), which land in
-      // hooks.log(); committed synchronously, none. Presumably the size of one tick reached the DOM
-      // while React Flow's ResizeObserver was delivering the tick before (not looked into further).
-      // The resizer's drag handler is a native listener, so no React lifecycle is running here.
-      if (changes.some((change) => change.type === "dimensions" && change.resizing === true)) {
-        flushSync(() => applyNodes(changes));
-      } else applyNodes(changes);
-    },
-    [counters, applyNodes, duringForeignClick],
-  );
-  const onEdgesChange = useCallback<OnEdgesChange<BoardFlowEdge>>(
-    (raised) => {
-      const changes = duringForeignClick()
-        ? raised.filter((change) => change.type !== "select")
-        : raised;
-      if (changes.length === 0) return;
-      counters.edgeChanges += changes.length;
-      applyEdges(changes);
-    },
-    [counters, applyEdges, duringForeignClick],
-  );
-  useEffect(
-    () => subscribeViewport(() => void counters.viewportChanges++),
-    [subscribeViewport, counters],
-  );
-  // an embedded board tells its host what is selected: nodes and stored arrows (a derived arrow is no element)
-  const { onSelection } = board;
-  const onSelectionChange = useCallback<OnSelectionChangeFunc<BoardFlowNode, BoardFlowEdge>>(
-    ({ nodes: selectedNodes, edges: selectedEdges }) =>
-      onSelection?.([
-        ...selectedNodes.map((node) => node.id),
-        ...selectedEdges.flatMap((edge) => (edge.data?.element ? [edge.id] : [])),
-      ]),
-    [onSelection],
+  const { onNodesChange, onEdgesChange, onSelectionChange, onSelection } = useCanvasChanges(
+    board,
+    flow,
+    duringForeignClick,
   );
 
   return (
@@ -224,7 +183,7 @@ function Canvas() {
       onEdgesChange={onEdgesChange}
       onNodeDragStop={flow.onNodeDragStop}
       onConnect={flow.onConnect}
-      isValidConnection={joinsTwoNodes}
+      isValidConnection={FlowParts.joinsTwoNodes}
       onDelete={flow.onDelete}
       onBeforeDelete={onBeforeDelete}
       {...(onSelection ? { onSelectionChange } : {})}
@@ -239,8 +198,11 @@ function Canvas() {
       // editor a double-click is the editor's (a label, a cell) and arms nothing
       onNodeDoubleClick={(event, node) => {
         // the pointer is the anchor of the arm rule's zoom, in true screen px (native-geometry.ts)
-        if (!inArmedEditor(event.target)) {
-          void arm(node.id, { source: "pointer", point: clientPoint(event.nativeEvent) });
+        if (!new ArmedEditor(event.target).holds()) {
+          void arm(node.id, {
+            source: "pointer",
+            point: boardScreen.clientPoint(event.nativeEvent),
+          });
         }
       }}
       onPaneClick={(event) => {
@@ -288,6 +250,66 @@ function Canvas() {
       <HooksBridge />
     </ReactFlow>
   );
+}
+
+/** what the canvas does with React Flow's changes and selection, as a hook of `Canvas` */
+function useCanvasChanges(
+  board: BoardContextValue,
+  flow: ReturnType<typeof useBoard>,
+  duringForeignClick: () => boolean,
+): {
+  onNodesChange: OnNodesChange<BoardFlowNode>;
+  onEdgesChange: OnEdgesChange<BoardFlowEdge>;
+  onSelectionChange: OnSelectionChangeFunc<BoardFlowNode, BoardFlowEdge>;
+  onSelection: BoardContextValue["onSelection"];
+} {
+  const { counters, subscribeViewport } = board;
+  const { onNodesChange: applyNodes, onEdgesChange: applyEdges } = flow;
+  const onNodesChange = useCallback<OnNodesChange<BoardFlowNode>>(
+    (raised) => {
+      const changes = duringForeignClick()
+        ? raised.filter((change) => change.type !== "select")
+        : raised;
+      if (changes.length === 0) return;
+      counters.nodeChanges += changes.length;
+      // A resize tick is committed at once. Measured in Chromium: left to React's batching, a
+      // NodeResizer drag raises "ResizeObserver loop completed with undelivered notifications" as
+      // window error events (3 to 5 for 6 pointer moves, on every node type), which land in
+      // hooks.log(); committed synchronously, none. Presumably the size of one tick reached the DOM
+      // while React Flow's ResizeObserver was delivering the tick before (not looked into further).
+      // The resizer's drag handler is a native listener, so no React lifecycle is running here.
+      if (changes.some((change) => change.type === "dimensions" && change.resizing === true)) {
+        flushSync(() => applyNodes(changes));
+      } else applyNodes(changes);
+    },
+    [counters, applyNodes, duringForeignClick],
+  );
+  const onEdgesChange = useCallback<OnEdgesChange<BoardFlowEdge>>(
+    (raised) => {
+      const changes = duringForeignClick()
+        ? raised.filter((change) => change.type !== "select")
+        : raised;
+      if (changes.length === 0) return;
+      counters.edgeChanges += changes.length;
+      applyEdges(changes);
+    },
+    [counters, applyEdges, duringForeignClick],
+  );
+  useEffect(
+    () => subscribeViewport(() => void counters.viewportChanges++),
+    [subscribeViewport, counters],
+  );
+  // an embedded board tells its host what is selected: nodes and stored arrows (a derived arrow is no element)
+  const { onSelection } = board;
+  const onSelectionChange = useCallback<OnSelectionChangeFunc<BoardFlowNode, BoardFlowEdge>>(
+    ({ nodes: selectedNodes, edges: selectedEdges }) =>
+      onSelection?.([
+        ...selectedNodes.map((node) => node.id),
+        ...selectedEdges.flatMap((edge) => (edge.data?.element ? [edge.id] : [])),
+      ]),
+    [onSelection],
+  );
+  return { onNodesChange, onEdgesChange, onSelectionChange, onSelection };
 }
 
 export function Board({ runtime }: { runtime: BoardRuntime }) {

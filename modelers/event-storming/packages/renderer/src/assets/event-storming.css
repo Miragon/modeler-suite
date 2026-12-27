@@ -195,7 +195,7 @@
   background: var(--cd-ui-linie);
 }
 
-/* Palette tooltip (palette/EventStormingPaletteTooltip.ts), guide §5.6: opaque, with the name and a
+/* Palette tooltip (the kit's PaletteTooltip, @miragon/modeler-diagram-js), guide §5.6: opaque, with the name and a
    shortcut chip in diagram-js's 6px flex gap. It hangs 8px below the island, centred on its entry
    and shifted to keep 12px from the container's sides (the stock right-hand placement would cover
    the next entry of the horizontal bar), at most min(280px, 100% - 24px) wide, placed in the canvas

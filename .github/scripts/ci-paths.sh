@@ -2,7 +2,8 @@
 # The path decisions of CI, so a change runs the jobs it can break and no more:
 #   ci-paths.sh affected   which modelers a change reaches (and which of them have an Orca plugin),
 #                          and whether it reaches the shared packages, the new-modeler template, the
-#                          docs site and the Confluence app
+#                          docs site, the Confluence app and the operations packages, and which
+#                          modelers' web apps it changes, for their previews
 #   ci-paths.sh modelers   every modeler and every modeler with an Orca plugin (the weekly smokes)
 # Each writes key=value lines to $GITHUB_OUTPUT. The event comes from EVENT_NAME and the base commit
 # from PULL_REQUEST_BASE_SHA or PUSH_BEFORE_SHA. Whenever there is nothing to compare with, or a
@@ -118,9 +119,11 @@ reaches_template() {
 # from source, and its tests read their example files and the suffixes their VS Code extensions
 # open. A change to one of those runs the board's jobs too, or it could break them on main unseen.
 # The modeler's folder is cut off first: a `*` in a case pattern crosses a slash, so
-# `modelers/*/example/*` would take a modeler's docs/example/ as well.
+# `modelers/*/example/*` would take a modeler's docs/example/ as well. A modeler's operations package
+# is in no app, the board's included (apps/editors/build/aliases.mjs).
 reaches_board() {
   case "${1#modelers/*/}" in
+    packages/operations/*) return 1 ;;
     packages/* | example/* | apps/vscode/package.json) ;;
     *) return 1 ;;
   esac
@@ -128,7 +131,8 @@ reaches_board() {
 
 # The Confluence app (extensions/confluence) bundles every notation's apps/confluence, which mounts
 # that modeler's IDE editor on its packages: a change to one of those runs its job. The modeler's
-# folder is cut off as in reaches_board; a modeler without apps/confluence is in no notation list.
+# folder is cut off as in reaches_board, and its operations package is left out as there; a modeler
+# without apps/confluence is in no notation list.
 reaches_confluence() {
   local rest modeler
   case "$1" in
@@ -140,18 +144,61 @@ reaches_confluence() {
   modeler=${rest%%/*}
   case "${rest#*/}" in
     apps/confluence/*) ;;
+    packages/operations/*) return 1 ;;
     packages/* | apps/ide-editor/*) [[ -f "modelers/$modeler/apps/confluence/package.json" ]] || return 1 ;;
     *) return 1 ;;
   esac
 }
 
+# The operations packages' tests run on Windows too (job operations-windows): the kit in
+# packages/operations, and each modeler's packages/operations as it lands. A modeler's run on its
+# schema model's sources, in a project of its Vitest config, so those start the job as well. The
+# modeler's folder is cut off as in reaches_board.
+reaches_operations() {
+  local modeler
+  case "$1" in
+    packages/operations/*) return 0 ;;
+    modelers/*/*) ;;
+    *) return 1 ;;
+  esac
+  modeler=${1#modelers/}
+  modeler=${modeler%%/*}
+  case "${1#modelers/*/}" in
+    packages/operations/*) ;;
+    packages/schema-model/* | vitest.config.ts) [[ -f "modelers/$modeler/packages/operations/package.json" ]] || return 1 ;;
+    *) return 1 ;;
+  esac
+}
+
+# A modeler with a netlify.toml has its web app deployed.
+with_deployed_webapp() {
+  local modeler
+  while IFS= read -r modeler; do
+    if [[ -f "modelers/$modeler/netlify.toml" ]]; then echo "$modeler"; fi
+  done <<< "$1"
+}
+
+# The modelers whose web app a changed path is part of, for the previews of a pull request: a
+# modeler's own folder but its prose and its operations package, or a shared package every web app
+# bundles. CI, the root's files and the docs run checks and preview nothing.
+webapps_changed_by() {
+  case "$1" in
+    packages/api/* | packages/shell/* | packages/diagram-js/*) all_modelers ;;
+    modelers/*/*)
+      case "${1#modelers/*/}" in packages/operations/*) return 0 ;; esac
+      case "$2" in "modeler "*) echo "${2#modeler }" ;; esac
+      ;;
+  esac
+}
+
 affected() {
-  local changed reach path all
-  local everything=false template=false docs=false confluence=false modelers=""
+  local changed reach path all webapps=""
+  local everything=false template=false docs=false confluence=false operations=false modelers=""
   all=$(all_modelers)
   changed=$(mktemp)
   if ! changed_paths "$changed"; then
     everything=true
+    webapps=$all
   else
     while IFS= read -r -d '' path; do
       reach=$(classify "$path")
@@ -159,7 +206,9 @@ affected() {
       if reaches_template "$path"; then template=true; fi
       if reaches_board "$path"; then modelers+="board"$'\n'; fi
       if reaches_confluence "$path"; then confluence=true; fi
+      if reaches_operations "$path"; then operations=true; fi
       if [[ "$path" == docs/* ]]; then docs=true; fi
+      webapps+=$(webapps_changed_by "$path" "$reach")$'\n'
       case "$reach" in
         all) everything=true ;;
         "modeler "*) modelers+="${reach#modeler }"$'\n' ;;
@@ -170,16 +219,20 @@ affected() {
     template=true
     docs=true
     confluence=true
+    operations=true
     modelers=$all
   fi
   modelers=$(printf '%s' "$modelers" | sort -u | sed '/^$/d')
-  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' ')"
+  webapps=$(with_deployed_webapp "$(printf '%s' "$webapps" | sort -u | sed '/^$/d')")
+  echo "Shared jobs: $everything. Template job: $template. Docs: $docs. Confluence: $confluence. Operations: $operations. Modelers: $(printf '%s' "${modelers:-none}" | tr '\n' ' '). Web apps: $(printf '%s' "${webapps:-none}" | tr '\n' ' ')"
   output shared "$everything"
   output template "$template"
   output docs "$docs"
   output confluence "$confluence"
+  output operations "$operations"
   output modelers "$(lines_to_json "$modelers")"
   output orca-modelers "$(lines_to_json "$(with_orca_plugin "$modelers")")"
+  output webapps "$(lines_to_json "$webapps")"
 }
 
 case "${1:-}" in

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MapElement, WardleyMap } from "@miragon/wardley-schema-model";
 import { parseDSL, serializeDSL } from "@miragon/wardley-dsl";
-import { trackSourceText } from "../src/source-text.js";
+import { SourceText } from "../src/source-text.js";
 
 const SOURCE = `title Platform
 // --- Users ---
@@ -48,7 +48,8 @@ function fakeViewer() {
 describe("trackSourceText", () => {
   it("returns the imported text unchanged and patches only edited lines", () => {
     const viewer = fakeViewer();
-    const currentText = trackSourceText(viewer);
+    const sourceText = new SourceText(viewer);
+    const currentText = () => sourceText.text();
     viewer.importDSL(SOURCE);
     expect(currentText()).toBe(SOURCE);
 
@@ -60,7 +61,8 @@ describe("trackSourceText", () => {
 
   it("writes canonically for a map that did not come from text", () => {
     const viewer = fakeViewer();
-    const currentText = trackSourceText(viewer);
+    const sourceText = new SourceText(viewer);
+    const currentText = () => sourceText.text();
     viewer.importDSL(SOURCE);
     const json = parseDSL("title From JSON\ncomponent A [0.5, 0.5]");
     viewer.importMap(json);

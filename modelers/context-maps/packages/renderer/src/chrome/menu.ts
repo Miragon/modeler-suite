@@ -1,9 +1,4 @@
-/*
- * The context map's entries of the chrome menu (guide §5.4), the same in every host. The types
- * mirror the menu groups of `@miragon/modeler-shell` structurally, so an app hands the result to
- * the shell as it is while the renderer never imports the shell. The Model group's "Legend"
- * checkbox is the shell's own, added with its legend.
- */
+/* The types mirror the shell's menu groups structurally, as the renderer never imports the shell. */
 
 /** The icons the guide gives these entries (guide §5.14, the shell's common set). */
 export type MapMenuIcon = "file-image" | "file-code-corner" | "keyboard";
@@ -61,43 +56,57 @@ export interface MapMenuActions {
 /** The map's native file in the Export group and in the shortcuts dialog. */
 export const JSON_EXPORT_LABEL = "Export as JSON";
 
-function exportEntry(
-  id: string,
-  label: string,
-  action: MapExport,
-  icon?: MapMenuIcon,
-): MapMenuAction {
-  return {
-    kind: "action",
-    id,
-    label,
-    ...(icon ? { icon } : {}),
-    ...(action.shortcut ? { shortcut: action.shortcut } : {}),
-    onSelect: () => action.onSelect(),
-  };
-}
-
 /** The menu groups of the context map (guide §5.4): Model, Export with PNG first, Help. */
 export function contextMapMenu(actions: MapMenuActions): MapMenu {
-  const { editTitle } = actions;
-  return {
-    model: editTitle
-      ? [{ kind: "dialog", id: "map-title", label: "Map title…", onSelect: () => editTitle() }]
-      : [],
-    export: [
-      exportEntry("export-png", "Export as PNG", actions.exports.png, "file-image"),
-      exportEntry("export-svg", "Export as SVG", actions.exports.svg, "file-code-corner"),
-      exportEntry("export-json", JSON_EXPORT_LABEL, actions.exports.json),
-      exportEntry("export-cml", "Export as CML", actions.exports.cml),
-    ],
-    help: [
-      {
-        kind: "dialog",
-        id: "keyboard-shortcuts",
-        label: "Keyboard shortcuts…",
-        icon: "keyboard",
-        onSelect: () => actions.showKeyboardShortcuts(),
-      },
-    ],
-  };
+  return new ContextMapMenu(actions).groups();
+}
+
+class ContextMapMenu {
+  readonly #actions: MapMenuActions;
+
+  constructor(actions: MapMenuActions) {
+    this.#actions = actions;
+  }
+
+  #exportEntry(
+    id: string,
+    label: string,
+    format: keyof MapExports,
+    icon?: MapMenuIcon,
+  ): MapMenuAction {
+    const action = this.#actions.exports[format];
+    return {
+      kind: "action",
+      id,
+      label,
+      ...(icon ? { icon } : {}),
+      ...(action.shortcut ? { shortcut: action.shortcut } : {}),
+      onSelect: () => action.onSelect(),
+    };
+  }
+
+  groups(): MapMenu {
+    const actions = this.#actions;
+    const { editTitle } = actions;
+    return {
+      model: editTitle
+        ? [{ kind: "dialog", id: "map-title", label: "Map title…", onSelect: () => editTitle() }]
+        : [],
+      export: [
+        this.#exportEntry("export-png", "Export as PNG", "png", "file-image"),
+        this.#exportEntry("export-svg", "Export as SVG", "svg", "file-code-corner"),
+        this.#exportEntry("export-json", JSON_EXPORT_LABEL, "json"),
+        this.#exportEntry("export-cml", "Export as CML", "cml"),
+      ],
+      help: [
+        {
+          kind: "dialog",
+          id: "keyboard-shortcuts",
+          label: "Keyboard shortcuts…",
+          icon: "keyboard",
+          onSelect: () => actions.showKeyboardShortcuts(),
+        },
+      ],
+    };
+  }
 }

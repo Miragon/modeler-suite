@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allowClipboardWrite } from "./support/safari.js";
+import { BrowserEngine } from "@miragon/modeler-shell/testing";
 import { exportText, openApp, openExample, startScreen, waitForApp } from "./support/webapp.js";
 
 /**
@@ -24,8 +24,8 @@ function clipboardCalls(page: Page): Promise<ClipboardCalls> {
   );
 }
 
-test.beforeEach(async ({ page, context, browserName }) => {
-  await allowClipboardWrite(context, browserName);
+test.beforeEach(async ({ page, browserName }) => {
+  await new BrowserEngine(page, browserName).allowClipboardWrite();
   await page.addInitScript(() => {
     const calls: ClipboardCalls = [];
     (window as unknown as { __clipboardCalls: ClipboardCalls }).__clipboardCalls = calls;

@@ -316,14 +316,18 @@ describe("mountIdeEditor: presence", () => {
 
   /**
    * A diagram whose elements carry a canvas id and a document id: an element created on the canvas
-   * keeps its canvas id until the next import, which registers it under the document's id.
+   * keeps its canvas id until the next import, which registers it under the document's id. The
+   * element surface reports no arrow, as in Event Storming, Value Chain and Wardley Maps.
    */
   function presenceDiagram() {
     const registered = new Map<string, Shape>();
     const documentIdOf = new Map<string, string>();
     let selected: Shape[] = [];
     const listeners = new Set<(ids: string[]) => void>();
-    const surfaceIds = (): string[] => selected.map(({ id }) => documentIdOf.get(id) ?? id);
+    const surfaceIds = (): string[] =>
+      selected
+        .filter(({ id }) => !id.startsWith("arrow"))
+        .map(({ id }) => documentIdOf.get(id) ?? id);
     const selection = {
       get: () => [...selected],
       select(shapes: Shape[] | null) {
@@ -417,6 +421,22 @@ describe("mountIdeEditor: presence", () => {
       expect(registered.has("c")).toBe(true);
     });
     expect(selection.get().map(({ id }) => id)).toEqual(["c"]);
+    expect(published).toHaveLength(before);
+  });
+
+  it("reselects after an import what the surface does not report, such as an arrow", async () => {
+    const { selection, register, registered, editor, published } = await mounted();
+    const arrow = register("arrow_1");
+    selection.select([registered.get("a")!, arrow]);
+    const before = published.length;
+    expect(published.at(-1)).toEqual({ selection: ["a"] });
+
+    window.postMessage({ type: "update", text: "a b arrow_1\n" }, "*");
+    await vi.waitFor(async () => {
+      await (await editor.document).imported();
+      expect(registered.get("arrow_1")).not.toBe(arrow);
+    });
+    expect(selection.get().map(({ id }) => id)).toEqual(["a", "arrow_1"]);
     expect(published).toHaveLength(before);
   });
 

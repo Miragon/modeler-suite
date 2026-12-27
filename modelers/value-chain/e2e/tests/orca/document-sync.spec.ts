@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { openOrcaEditor, orcaTab } from "./support/orca.js";
+import { OrcaPage } from "@miragon/modeler-shell/testing";
 
 /**
  * The Orca editor's document sync against the stub's tab, which follows the rules of Orca's own
- * session: an agent's write under unsaved edits is merged with them by `mergeValueChainText`, a
+ * session: an agent's write under unsaved edits is merged with them by the merge of `valueChainNotation`, a
  * conflicting one leaves the user's draft and Orca's banner.
  */
 const DIAGRAM = readFileSync(
@@ -38,16 +38,16 @@ test.describe("Orca editor: document sync", () => {
   test("an agent's write under unsaved edits is merged with them, without the banner", async ({
     page,
   }) => {
-    await openOrcaEditor(page, { text: DIAGRAM });
+    await new OrcaPage(page).open({ text: DIAGRAM });
     await removeOnCanvas(page, "step_pick");
-    await orcaTab(page);
+    await new OrcaPage(page).tab();
     await page.evaluate(
       (text) => window.__modelerShellOrcaStub!.diskWriteWhileDirty(text),
       withStep(DIAGRAM, "step_agent", "Written by an agent"),
     );
     await expect.poll(() => canvasText(page)).toContain("Written by an agent");
     expect(await canvasText(page)).not.toContain('"Pick"');
-    const tab = await orcaTab(page);
+    const tab = await new OrcaPage(page).tab();
     expect(tab.banner).toBe(false);
     expect(tab.text).toContain("Written by an agent");
   });
@@ -55,14 +55,14 @@ test.describe("Orca editor: document sync", () => {
   test("a write that changes what the user removed leaves the choice to Orca's banner", async ({
     page,
   }) => {
-    await openOrcaEditor(page, { text: DIAGRAM });
+    await new OrcaPage(page).open({ text: DIAGRAM });
     await removeOnCanvas(page, "step_pick");
-    await orcaTab(page);
+    await new OrcaPage(page).tab();
     await page.evaluate(
       (text) => window.__modelerShellOrcaStub!.diskWriteWhileDirty(text),
       DIAGRAM.replace('"name": "Pick"', '"name": "Pick items"'),
     );
-    await expect.poll(async () => (await orcaTab(page)).banner).toBe(true);
+    await expect.poll(async () => (await new OrcaPage(page).tab()).banner).toBe(true);
     expect(await canvasText(page)).not.toContain('"Pick');
   });
 });

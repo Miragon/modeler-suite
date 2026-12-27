@@ -6,4 +6,5 @@ export const drawModule: ModuleDeclaration = {
   nodeRenderer: ['type', NodeRenderer],
 };
 
+export { ICONS } from './icons.js';
 export { COLORS, FONT } from './styles.js';

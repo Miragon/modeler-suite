@@ -9,18 +9,30 @@ import {
   resetVsCodeHost,
   saveDocument,
   vscodeHost,
-} from "./vscodeHost.test-support.js";
+} from "./__mocks__/vscode.js";
 
-vi.mock("vscode", async () => (await import("./vscodeHost.test-support.js")).vscodeModule);
-vi.mock("./exportImage.js", () => ({ exportImage: vi.fn(() => Promise.resolve(undefined)) }));
+vi.mock("vscode", async () => (await import("./__mocks__/vscode.js")).vscodeModule);
+const savedExports = vi.hoisted((): unknown[][] => []);
+vi.mock("./exportImage.js", () => ({
+  ImageExport: class {
+    constructor(private readonly sourceUri: unknown) {}
 
-const { exportImage } = await import("./exportImage.js");
-const { FLUSH_TIMEOUT_MS, INSERT_EXAMPLE_FAILED, registerDiagramEditor } =
+    save(message: unknown): Promise<undefined> {
+      savedExports.push([this.sourceUri, message]);
+      return Promise.resolve(undefined);
+    }
+  },
+}));
+
+const { FLUSH_TIMEOUT_MS, INSERT_EXAMPLE_FAILED, TopologyDiagramEditor } =
   await import("./diagramEditor.js");
 const { DIAGRAM_VIEW_TYPE } = await import("./diagramEditorOptions.js");
-const { EMPTY_MAP, EXAMPLE_MAP, withExampleInserted } =
-  await import("team-topologies-ide-editor/examples");
-const { documentProblems } = await import("./problems.js");
+const { teamTopologiesNotation } = await import("@miragon/team-topologies-schema-model/notation");
+const { NotationDiagnostics } = await import("@miragon/modeler-shell/vscode/extension");
+const { vscodeModule } = await import("./__mocks__/vscode.js");
+const EMPTY_MAP = teamTopologiesNotation.newModelText("New team topology");
+const EXAMPLE_MAP = teamTopologiesNotation.exampleText;
+const { withExampleInserted } = teamTopologiesNotation;
 
 const RENAMED = EXAMPLE_MAP.replace('"label": "Checkout & Payments"', '"label": "Payments"');
 const DANGLING = EXAMPLE_MAP.replace(
@@ -29,27 +41,34 @@ const DANGLING = EXAMPLE_MAP.replace(
 );
 const BROKEN = EXAMPLE_MAP.replace('"type": "platform",', '"type": "platform"');
 
-/** The extension's DiagnosticCollection, as far as the editor writes it. */
-function diagnosticCollection(): {
-  collection: vscode.DiagnosticCollection;
-  entries: Map<string, readonly vscode.Diagnostic[]>;
-} {
+/** The extension's diagnostics on a collection that records what the editor writes. */
+function diagnosticCollection() {
   const entries = new Map<string, readonly vscode.Diagnostic[]>();
   const collection = {
     set: (uri: vscode.Uri, diagnostics: readonly vscode.Diagnostic[]) =>
       entries.set(uri.toString(), diagnostics),
     delete: (uri: vscode.Uri) => entries.delete(uri.toString()),
+    dispose: () => entries.clear(),
   };
-  return { collection: collection as unknown as vscode.DiagnosticCollection, entries };
+  const vscodeWithCollection = {
+    ...vscodeModule,
+    languages: { createDiagnosticCollection: () => collection },
+  };
+  const diagnostics = new NotationDiagnostics<vscode.Uri, vscode.Range, vscode.Diagnostic>(
+    vscodeWithCollection as never,
+    teamTopologiesNotation,
+    "team-topologies",
+  );
+  return { diagnostics, entries };
 }
 
 function registerForTest() {
   const host = vscodeHost();
   const problems = diagnosticCollection();
-  registerDiagramEditor(
+  new TopologyDiagramEditor(
     { extensionUri: host.extensionUri as unknown as vscode.Uri },
-    problems.collection,
-  );
+    problems.diagnostics,
+  ).register();
   async function open(text: string, path = "/checkout.tt") {
     const document = openTextDocument(path, text);
     const panel = await host.openCustomEditor(DIAGRAM_VIEW_TYPE, document);
@@ -64,7 +83,7 @@ function posted(panel: StubWebviewPanel, type: string): unknown[] {
 }
 
 function countsOf(text: string): { type: "problems"; count: number; errors: number } {
-  const problems = documentProblems(text);
+  const problems = teamTopologiesNotation.findings(text);
   return {
     type: "problems",
     count: problems.length,
@@ -76,7 +95,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 
 beforeEach(() => {
   resetVsCodeHost();
-  vi.mocked(exportImage).mockClear();
+  savedExports.length = 0;
 });
 
 afterEach(() => {
@@ -149,7 +168,7 @@ describe("the diagram editor on the shell's document plumbing", () => {
     await panel.receive({ type: "export", format: "png", data: "iVBO", fontFallback: true });
     await panel.receive({ type: "export", format: "svg", data: "<svg/>" });
 
-    expect(vi.mocked(exportImage).mock.calls).toEqual([
+    expect(savedExports).toEqual([
       [document.uri, { type: "export", format: "png", data: "iVBO", fontFallback: true }],
       [document.uri, { type: "export", format: "svg", data: "<svg/>" }],
     ]);

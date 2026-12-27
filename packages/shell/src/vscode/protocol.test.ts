@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import * as extension from "./extension/index.js";
+import { ShellAppearance, type Appearance } from "../core/index.js";
 import {
   APPEARANCE_MESSAGE_TYPE,
   PRESENCE_PEERS_MESSAGE_TYPE,
   PRESENCE_PUBLISH_MESSAGE_TYPE,
-  appearanceMessage,
   isAppearanceMessage,
   isTypedMessage,
+  type AppearanceMessage,
 } from "./protocol.js";
 import * as webview from "./webview/index.js";
 
-describe("appearanceMessage", () => {
+/** The message the theme bridge posts. */
+function appearanceMessage(appearance: Appearance): AppearanceMessage {
+  return { type: APPEARANCE_MESSAGE_TYPE, appearance: ShellAppearance.of(appearance).plain() };
+}
+describe("the appearance message", () => {
   it("wraps the appearance under the shell's message type", () => {
     expect(APPEARANCE_MESSAGE_TYPE).toBe("modelerShell.appearance");
     expect(appearanceMessage({ theme: "dark", kontrast: "hoch" })).toEqual({
@@ -64,7 +69,6 @@ describe("isAppearanceMessage", () => {
 describe("shared protocol", () => {
   it("is the same in the extension and the webview entry", () => {
     expect(extension.APPEARANCE_MESSAGE_TYPE).toBe(webview.APPEARANCE_MESSAGE_TYPE);
-    expect(extension.appearanceMessage).toBe(webview.appearanceMessage);
     expect(extension.isAppearanceMessage).toBe(webview.isAppearanceMessage);
     expect(extension.PRESENCE_PEERS_MESSAGE_TYPE).toBe(webview.PRESENCE_PEERS_MESSAGE_TYPE);
     expect(extension.PRESENCE_PUBLISH_MESSAGE_TYPE).toBe(webview.PRESENCE_PUBLISH_MESSAGE_TYPE);

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { THEMES } from "@miragon/c4-renderer/themes";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 import { EXAMPLE, EXAMPLE_DEFAULT_VIEW, EXAMPLE_WITH_PROBLEMS } from "./support/documents.js";
 import { labelEditorHooks } from "./support/label-editor.js";
 import { shortcutsDialogHooks } from "./support/shortcuts-dialog.js";
@@ -62,7 +62,7 @@ test.describe("web app: shell conformance", () => {
     {
       host: "web",
       listing,
-      themes: THEMES,
+      themes: c4Notation.themes,
       async open(page, { size, document: documentKey }) {
         await forgetStorageOnEveryVisit(page);
         await page.setViewportSize(size);

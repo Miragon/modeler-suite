@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { ViewKey } from "@miragon/c4-schema-model";
-import { linkHash } from "../../../apps/webapp/src/link.js";
+import { linkHash } from "./link.js";
 import type { Point } from "./canvas.js";
 import { EXAMPLE } from "./documents.js";
 

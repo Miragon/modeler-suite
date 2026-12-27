@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseDocument, parseDocumentText } from "./schema";
-import { serializeDocument, serializeDocumentText } from "./serialize";
-import { SAMPLE_DOCUMENT } from "./sample";
+import { parseDocument, parseDocumentText } from "./schema.js";
+import { serializeDocument, serializeDocumentText } from "./serialize.js";
+import { SAMPLE_DOCUMENT } from "./sample.js";
 
 const FOREIGN_TEXT = `{
   "version": 1,

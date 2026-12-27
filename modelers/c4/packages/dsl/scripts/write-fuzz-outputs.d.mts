@@ -15,9 +15,7 @@ export interface FuzzStep {
   readonly outcome: EditOutcome;
 }
 
-export const FUZZ_BASES: readonly string[];
 export const ACCEPTANCE_SEEDS: number;
-export function prng(seed: number): () => number;
 export function runFuzzSequence(
   seed: number,
   api: FuzzApi,

@@ -14,10 +14,9 @@ import {
   VSCODE_COLOR_THEMES,
   type VsCodeSmokeContext,
 } from "@miragon/modeler-shell/testing/vscode-electron";
-import { parseDocument, type TtDocument } from "@miragon/team-topologies-schema-model";
+import { Topology, type TtDocument } from "@miragon/team-topologies-schema-model";
 import { expect, it } from "vitest";
-import { documentProblems } from "../src/problems.js";
-import { TEAM_TOPOLOGIES_THEMES } from "../../../packages/renderer/src/theme/themes.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,15 +32,13 @@ const keepVsCodeProfile = process.env.VSCODE_SMOKE_KEEP === "1";
 
 /** The check the Problems view runs: valid JSON, a valid diagram, no dropped connector. */
 function parseTeamTopology(text: string): TtDocument {
-  const problems = documentProblems(text);
+  const problems = teamTopologiesNotation.findings(text);
   if (problems.length > 0) {
     throw new Error(
       problems.map((problem) => `${problem.severity}: ${problem.message}`).join("; "),
     );
   }
-  const result = parseDocument(JSON.parse(text));
-  if (!result.ok) throw new Error(result.error);
-  return result.document;
+  return Topology.parse(text).document;
 }
 
 /**
@@ -215,7 +212,7 @@ it(
         edit: typeInInspectorThenCreateTeam,
         // the first team, its name and the second team: three edits of the document
         undoSteps: 3,
-        themes: TEAM_TOPOLOGIES_THEMES,
+        themes: teamTopologiesNotation.themes,
         name: "team-topologies",
         screenshotDir,
         vscodeVersion: requestedVsCodeVersion,

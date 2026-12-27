@@ -42,28 +42,15 @@ export type GestureListener = (active: boolean) => void;
 /**
  * What the user holds on the canvas, and the action that changes the board (modeler-api 1.5).
  *
- * A gesture runs from the moment diagram-js activates a drag (a move, resize, connect or lasso
- * past the threshold, or at once for a create, an append, a paste and the connect of the context
- * pad, also while its preview is still off the canvas) until it has ended or was cancelled, and
- * while a drawing's point drag moves. A palette tool that only waits for its next press is no
- * gesture, and neither is a pan: diagram-js's `MoveCanvas` pans outside the dragging service.
+ * A gesture runs while a drag diagram-js activated runs (a move, resize, connect or lasso past the
+ * threshold; a create, append or paste at once) and while a drawing's point drag moves. An armed
+ * palette tool and a pan (`MoveCanvas`, outside the dragging service) are none.
  *
- * A user action runs from the start of a command (`commandStack.execute`, or `revert` for an
- * undo: a keyboard create, a label commit, also one a press makes, a delete, an undo, a redo)
- * until the handler that ran it has returned, while diagram-js activates a drag (from its
- * `drag.start` until `Dragging.move` has returned), during a drop (from diagram-js's `drag.end`
- * until `drag.ended` or `drag.canceled`, a drawing's point drop while its command applies), and
- * for as long as a step it scheduled holds it (`holdAction`: the kind chooser or the label editor
- * that opens after an append). An import called meanwhile, from a host's change or selection
- * listener, waits for `actionEnded()`, so no step of the action finds the board replaced (#248,
- * #305, #336).
- *
- * A drag runs its `drag.init` before diagram-js activates it. An import or a clear called from a
- * listener of that init (a host that imports from the change listener of the label editor that
- * commits there) asks for `refuseStart()`, and the drag ends before it activates. One called while
- * the drag activates (from a selection listener: the activation clears the selection) asks for
- * `endOnceActivated()`, and the drag ends as cancelled at the activation's last step, its first
- * move.
+ * A user action runs from the start of a command until the handler that ran it has returned, while
+ * diagram-js activates a drag, during a drop, and while a step it scheduled holds it
+ * (`holdAction`). An import called meanwhile waits for `actionEnded()`, so no step of the action
+ * finds the board replaced (#248, #305, #336). One called inside a drag's `drag.init` asks for
+ * `refuseStart()`, one called while the drag activates for `endOnceActivated()`.
  */
 export default class EventStormingGestures {
   static $inject = ["eventBus", "dragging"];
@@ -157,7 +144,6 @@ export default class EventStormingGestures {
     });
   }
 
-  /** Whether the user holds a gesture right now. */
   isActive(): boolean {
     return this.reported;
   }
@@ -199,16 +185,10 @@ export default class EventStormingGestures {
   }
 
   /**
-   * Runs `teardown` (the modeler's destroy) at once, or, while the handler of the user's input goes
-   * on with the board, once that handler has returned. A host may destroy the modeler from any
-   * listener, and these handlers read the canvas after one: diagram-js's `Dragging.move` clears
-   * the selection after a drag's start and reads the drag again (#346), a drop's command runs
-   * inside `Dragging.end`, whose `SelectionBehavior` then selects the new sticky and whose cleanup
-   * reads the canvas, a cancel cleans the drag up after the listeners of its `drag.cleanup` (#380),
-   * and a keyboard create selects its sticky and opens its editor (#373). A drawing's point drag
-   * reads the canvas after it reported its start or end in the same way. The rest of the handler
-   * runs on the live board, which the teardown then takes down, together with a drag that still
-   * runs.
+   * Runs `teardown` (the modeler's destroy) at once or, while the handler of the user's input goes
+   * on with the board, once it has returned: diagram-js reads the canvas after a drag's start
+   * (#346), a drop and a cancel (#380), a keyboard create after its command (#373), and a drawing's
+   * point drag after its start or end. The teardown then takes down a drag that still runs.
    */
   tearDownAfterHandler(teardown: () => void): void {
     if (this.handlerGoesOn) queueMicrotask(teardown);

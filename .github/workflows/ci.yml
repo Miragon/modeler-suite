@@ -22,9 +22,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Which modelers, and whether the shared packages, the new-modeler template and the docs site a
-  # change reaches (.github/scripts/ci-paths.sh). A path filter on the trigger is no way out: ci-ok has to report
-  # on every run.
+  # Which modelers, and whether the shared packages, the new-modeler template, the docs site, the
+  # Confluence app and the operations packages a change reaches (.github/scripts/ci-paths.sh). A
+  # path filter on the trigger is no way out: ci-ok has to report on every run.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -33,8 +33,10 @@ jobs:
       template: ${{ steps.paths.outputs.template }}
       docs: ${{ steps.paths.outputs.docs }}
       confluence: ${{ steps.paths.outputs.confluence }}
+      operations: ${{ steps.paths.outputs.operations }}
       modelers: ${{ steps.paths.outputs.modelers }}
       orca-modelers: ${{ steps.paths.outputs.orca-modelers }}
+      webapps: ${{ steps.paths.outputs.webapps }}
       playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,7 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Scans every package.json below the root: the shared packages, all workspaces of every
       # modeler and the modeler-kit template.
-      - uses: miragon/pin-npm-dependencies@3f7f02fa2454cdd2cdb65df19b081c0d77d301a5 # v1.2.2
+      - uses: Miragon/actions/pin-npm-dependencies@55d8928074c014e92dc1446023b7e00a6da3e7e5 # v1.1.0
       # The browser jobs run in the image of the root's playwright pin, which carries the browsers
       # of that version only.
       - name: Check that every Playwright pin agrees with the root's
@@ -91,7 +93,7 @@ jobs:
             | select(.value != $root)
             | "\(input_filename): \(.key) \(.value), the root pins playwright \($root)"
 
-  # The lint (ESLint and type check) and unit tests of the shared packages and the repository's own
+  # The lint (Oxlint and type check) and unit tests of the shared packages and the repository's own
   # tests (test:plugin), which read files of every modeler, the docs and .github: run on every
   # change, so no path rule has to know them.
   shared-test:
@@ -109,7 +111,8 @@ jobs:
       - run: npm run package -w extensions/modeler-collection
 
   # The shell's DOM code that needs a real browser (the PNG export of ./export, the palette skin's
-  # focus across a rebuild and its armed tools), in Chromium and WebKit.
+  # focus across a rebuild and its armed tools), in Chromium and WebKit, and the diagram-js kit's
+  # commands on a drawn canvas, in Chromium.
   shared-test-browser:
     needs: changes
     if: needs.changes.outputs.shared == 'true'
@@ -136,6 +139,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     env:
       SHARD: ${{ matrix.shard }}
+      # Random test order shows tests that depend on each other. The same seed in every shard keeps
+      # the shards disjoint, and a rerun of the workflow repeats the order.
+      SHUFFLE_SEED: ${{ github.run_id }}
       # The describe in packages/shell/e2e/saboteurs.spec.ts whose saboteurs each run the whole kit,
       # about a minute apiece. A shard is a contiguous slice of the test list, so sharded with the
       # rest they all fell into one shard and filled its 20 minutes; sharded on their own, every
@@ -146,12 +152,12 @@ jobs:
       - uses: ./.github/actions/setup
       # The shell's conformance kit against its demo page (ide, web, embedded hosts) plus saboteurs.
       - id: others
-        run: npm run test:e2e -w @miragon/modeler-shell -- --shard="$SHARD/4" --grep-invert="$KIT_SABOTEURS"
+        run: npm run test:e2e -w @miragon/modeler-shell -- --shard="$SHARD/4" --shuffle="$SHUFFLE_SEED" --grep-invert="$KIT_SABOTEURS"
       # Its own output folder: Playwright empties its output folder when it starts, which would
       # delete the traces of the step above.
       - if: success() || steps.others.outcome == 'failure'
         run: >-
-          npm run test:e2e -w @miragon/modeler-shell -- --shard="$SHARD/4" --grep="$KIT_SABOTEURS"
+          npm run test:e2e -w @miragon/modeler-shell -- --shard="$SHARD/4" --shuffle="$SHUFFLE_SEED" --grep="$KIT_SABOTEURS"
           --output=test-results/saboteurs
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -159,6 +165,24 @@ jobs:
           name: playwright-traces-shell-${{ matrix.shard }}
           path: packages/shell/test-results/
           retention-days: 7
+
+  # The operations packages' tests on Windows, where designIQ local runs their engines (#755,
+  # decision 10): the kit, @miragon/modeler-operations, and each modeler's operations package, so
+  # far Context Maps' and the board's (the next one's workspace joins the step). Vitest on the
+  # sources, so nothing is built; Node is the engines floor, as in every job. The runner checks out
+  # with core.autocrlf true, and the tests hold their fixtures' bytes and canonical form as committed
+  # (LF).
+  operations-windows:
+    needs: changes
+    if: needs.changes.outputs.operations == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: npm run test -w @miragon/modeler-operations -w @miragon/context-maps-operations -w @miragon/board-operations
 
   # The per-modeler jobs run once for each modeler the change reaches. Every one builds the shared
   # packages first: the modelers resolve @miragon/modeler-api and @miragon/modeler-shell from their
@@ -184,11 +208,71 @@ jobs:
       - run: npm run "$MODELER" depcruise
       - run: npm run "$MODELER" build
       - run: npm run "$MODELER" test
-      # The production web app: e2e runs the dev server, so only this build shows what Netlify ships.
+      # The production web app: e2e runs the dev server, so only this build shows what a release deploys.
       - run: npm run "$MODELER" build:webapp
       - run: npm run check:build -w "modelers/$MODELER/apps/webapp"
+      - if: github.event_name == 'pull_request' && contains(fromJSON(needs.changes.outputs.webapps), matrix.modeler)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webapp-${{ matrix.modeler }}
+          path: modelers/${{ matrix.modeler }}/apps/webapp/dist
+          if-no-files-found: error
+          retention-days: 1
       # The VSIX as the release packs it (vscode:prepublish, .vscodeignore).
       - run: npm run "$MODELER" package:vscode
+
+  # A preview of every web app the pull request changes, from the build modeler-check has checked,
+  # and one comment that lists them. A preview is an offer: one that is missing or fails to deploy
+  # is named in the comment and fails no check. Nothing is installed here, so no code of a
+  # dependency runs beside the token. Dependabot and forks get no token, and so no preview.
+  webapp-preview:
+    needs: [changes, modeler-check]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.webapps != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    env:
+      WEBAPPS: ${{ needs.changes.outputs.webapps }}
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+      COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - id: token
+        run: echo "available=$([[ -n "$NETLIFY_AUTH_TOKEN" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      - if: steps.token.outputs.available == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.token.outputs.available == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Deploy the previews
+        if: steps.token.outputs.available == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/preview-urls"
+          for modeler in $(jq -r '.[]' <<< "$WEBAPPS"); do
+            site_id=$(jq -r --arg modeler "$modeler" '.["NETLIFY_SITE_ID_" + ($modeler | ascii_upcase | gsub("-"; "_"))] // ""' <<< "$REPOSITORY_VARIABLES")
+            dist="$RUNNER_TEMP/webapps/$modeler"
+            if gh run download "$GITHUB_RUN_ID" --name "webapp-$modeler" --dir "$dist" &&
+              url=$(.github/scripts/deploy-webapp.sh "$dist" "$site_id" "PR #$PULL_REQUEST at $COMMIT" "pr-$PULL_REQUEST"); then
+              echo "$modeler: $url"
+              echo "$url" > "$RUNNER_TEMP/preview-urls/$modeler"
+            else
+              echo "::warning::No preview of $modeler was deployed."
+            fi
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          REPOSITORY_VARIABLES: ${{ toJSON(vars) }}
+      - name: Write the one comment
+        if: steps.token.outputs.available == 'true'
+        run: node .github/scripts/webapp-preview-comment.mjs "$RUNNER_TEMP/preview-urls"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   modeler-test-browser:
     needs: changes
@@ -225,6 +309,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     env:
       MODELER: ${{ matrix.modeler }}
+      # Random test order shows tests that depend on each other; a rerun repeats the order.
+      SHUFFLE_SEED: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -234,7 +320,8 @@ jobs:
       # Some specs import web-app and extension sources in Node, which resolve the modeler's
       # packages through their built dist.
       - run: npm run "$MODELER" build
-      - run: npm run "$MODELER" test:e2e
+      # Two "--": the root alias "npm run -w <workspace>" passes its arguments on to npm itself.
+      - run: npm run "$MODELER" test:e2e -- -- --shuffle="$SHUFFLE_SEED"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -403,7 +490,7 @@ jobs:
         env:
           INSTANCE: ${{ runner.temp }}/capability-map-modeler
       - id: orca
-        uses: Miragon/orca-plugin-kit/actions/setup-orca@342bd3cace64773b2502531cd8e12c08baac61a2 # v2.1.0
+        uses: Miragon/orca-plugin-kit/actions/setup-orca@896001f2640388831ee0e22d3ff79ae147725754 # v4.0.0
         with:
           channel: ${{ matrix.orca }}
           plugin-manifest: ${{ steps.instance.outputs.directory }}/apps/orca/orca-plugin.json
@@ -432,9 +519,9 @@ jobs:
           # The full history: VitePress reads "last updated" from git.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
@@ -480,12 +567,14 @@ jobs:
       - shared-test-browser
       - shared-e2e
       - modeler-check
+      - webapp-preview
       - modeler-test-browser
       - modeler-e2e
       - template
       - template-vscode-smoke
       - template-orca-smoke
       - confluence
+      - operations-windows
       - docs
       - dependency-review
       - vscode-smoke

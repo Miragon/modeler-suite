@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConfluenceClient } from "../src/confluence/index.js";
 import { ContentType, type ConfluenceNotation } from "../src/core/index.js";
 import { PageExport } from "../src/server/index.js";
+import { testNotation } from "./notation.js";
 
 const content = (id: string, type: string, title: string) => ({
   id,
@@ -45,11 +46,7 @@ const confluence = new ConfluenceClient(async (path) => {
   };
 });
 
-const notation = {
-  moduleKey: "board",
-  name: "Board",
-  outline: () => ({ sections: [] }),
-} as unknown as ConfluenceNotation;
+const notation = testNotation();
 
 const platform = {
   contentTypeOf: (each: ConfluenceNotation) => new ContentType("app", "env", each.moduleKey),

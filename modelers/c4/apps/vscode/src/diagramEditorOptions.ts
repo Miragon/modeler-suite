@@ -1,6 +1,5 @@
 import type { ModelerEditorOptions } from "@miragon/modeler-shell/vscode/extension";
-import { THEMES } from "@miragon/c4-renderer/themes";
-import { withExampleInserted } from "./examples.js";
+import { c4Notation } from "@miragon/c4-dsl/notation";
 
 /** The editor of `.c4` files, which open in it by default. */
 export const DIAGRAM_VIEW_TYPE = "c4.editor";
@@ -22,12 +21,21 @@ export function diagramViewTypeFor(path: string): string {
 }
 
 /**
+ * "Insert example" of the empty-file hint: the text with the example, or nothing where the
+ * workspace holds more than the skeleton New writes and the example cannot go into it.
+ */
+export function insertedExample(text: string): string | undefined {
+  const inserted = c4Notation.withExampleInserted(text);
+  return inserted === text ? undefined : inserted;
+}
+
+/**
  * The diagram editor's options that need no `vscode` at runtime, so the e2e test page registers
  * the same document plumbing against the shell's stand-in for VS Code.
  */
-export const DIAGRAM_EDITOR_OPTIONS = {
+export const DIAGRAM_EDITOR_OPTIONS = Object.freeze({
   viewType: DIAGRAM_VIEW_TYPE,
   title: "C4 Modeler",
-  themes: THEMES,
-  insertExample: withExampleInserted,
-} satisfies ModelerEditorOptions;
+  themes: c4Notation.themes,
+  insertExample: insertedExample,
+} satisfies ModelerEditorOptions);

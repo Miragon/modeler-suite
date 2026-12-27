@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 const fromRoot = (path) => resolve(dirname(fileURLToPath(import.meta.url)), '../..', path);
 
 export const alias = {
-  '@miragon/__NOTATION__-renderer/themes': fromRoot('packages/renderer/src/themes.ts'),
   '@miragon/__NOTATION__-renderer': fromRoot('packages/renderer/src/index.ts'),
   '@miragon/__NOTATION__-schema-model': fromRoot('packages/schema-model/src/index.ts'),
+  // Before the package's own name: an alias of a name also catches its subpaths.
+  '@miragon/__NOTATION__-dsl/notation': fromRoot('packages/dsl/src/notation/index.ts'),
   '@miragon/__NOTATION__-dsl': fromRoot('packages/dsl/src/index.ts'),
 };
 

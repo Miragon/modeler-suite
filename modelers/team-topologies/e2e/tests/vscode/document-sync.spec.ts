@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  EMPTY_MAP,
-  EXAMPLE_MAP,
-  withExampleInserted,
-} from "../../../apps/ide-editor/src/examples.js";
-import { openWebview } from "./support/webview.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+import { webview } from "./support/webview.js";
+
+const EMPTY_DIAGRAM = teamTopologiesNotation.newModelText("New team topology");
+const EXAMPLE_MAP = teamTopologiesNotation.exampleText;
+const { withExampleInserted } = teamTopologiesNotation;
 
 /**
  * The webview and the extension's document plumbing (`registerModelerEditor` of the shell, with the
@@ -60,7 +60,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a rename in the inspector rewrites only the team's label line, whose echo is not imported", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await webview(page).open({ host: true });
     await renameInInspector(page, "team_checkout", "Payments");
 
     await expect.poll(() => documentText(page)).not.toBe(EXAMPLE_MAP);
@@ -77,7 +77,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("a change in the text editor reaches the canvas and writes nothing back", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await webview(page).open({ host: true });
     await page.evaluate(
       (text) => {
         const { host, document } = window.vscodeHost!;
@@ -93,7 +93,7 @@ test.describe("VS Code webview: the document both ways", () => {
   test("undo and redo in VS Code take the canvas back and forth, one canvas change per step", async ({
     page,
   }) => {
-    await openWebview(page, { host: true });
+    await webview(page).open({ host: true });
     await removeOnCanvas(page, "team_fraud");
     await removeOnCanvas(page, "team_discovery");
     expect(await appliedEdits(page)).toBe(2);
@@ -112,7 +112,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("a canvas change the document refuses is taken back on the canvas", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await webview(page).open({ host: true });
     await page.evaluate(() => {
       window.vscodeHost!.document.readOnly = true;
     });
@@ -126,7 +126,7 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("the pill counts the problems of the document as it changes", async ({ page }) => {
-    await openWebview(page, { host: true });
+    await webview(page).open({ host: true });
     const pill = page.locator('[data-chrome="problems"]');
     await expect(pill).toBeHidden();
 
@@ -149,16 +149,16 @@ test.describe("VS Code webview: the document both ways", () => {
   });
 
   test("Insert example is one edit the canvas imports, and one undo step", async ({ page }) => {
-    await openWebview(page, { host: true, doc: "empty" });
+    await webview(page).open({ host: true, document: "empty" });
     await page.getByRole("button", { name: "Insert example" }).click();
 
     await expect(shape(page, "team_checkout")).toBeAttached();
     await expect(page.getByRole("button", { name: "Insert example" })).toBeHidden();
-    expect(await documentText(page)).toBe(withExampleInserted(EMPTY_MAP));
+    expect(await documentText(page)).toBe(withExampleInserted(EMPTY_DIAGRAM));
     expect(await appliedEdits(page)).toBe(1);
 
     expect(await undo(page)).toBe(true);
     await expect(page.getByRole("button", { name: "Insert example" })).toBeVisible();
-    expect(await documentText(page)).toBe(EMPTY_MAP);
+    expect(await documentText(page)).toBe(EMPTY_DIAGRAM);
   });
 });

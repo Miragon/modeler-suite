@@ -8,11 +8,16 @@ import {
   clear as svgClear,
   create as svgCreate,
 } from "tiny-svg";
-import { STICKY_GAP, stickyRectAt, type Point } from "@miragon/business-model-canvas-schema-model";
-import { COLORS } from "../draw/styles.js";
-import { NO_DOCUMENT, documentOf } from "../io/documentOf.js";
-import { isStickyShape } from "../model/di-types.js";
-import { placementAt } from "../modeling/placement.js";
+import {
+  BusinessModelCanvas,
+  STICKY_GAP,
+  stickyRectAt,
+  type Point,
+} from "@miragon/business-model-canvas-schema-model";
+import { COLORS } from "../draw/index.js";
+import { NO_DOCUMENT, RootDocument } from "../model/index.js";
+import { isStickyShape } from "../model/index.js";
+import { StickyPlacement } from "../modeling/index.js";
 
 const FEEDBACK_LAYER = "bmc-drop-feedback";
 const ABOVE_ELEMENTS = 100;
@@ -61,8 +66,10 @@ export default class InsertionFeedback {
   }
 
   private show(placedIds: string[], point: Point): void {
-    const document = documentOf(this.elementRegistry) ?? NO_DOCUMENT;
-    const { block, slot: index } = placementAt(document, placedIds, point);
+    const canvas = BusinessModelCanvas.of(
+      new RootDocument(this.elementRegistry).read() ?? NO_DOCUMENT,
+    );
+    const { block, slot: index } = new StickyPlacement(canvas).at(placedIds, point);
     const layer = this.layer();
     svgClear(layer);
     svgAppend(

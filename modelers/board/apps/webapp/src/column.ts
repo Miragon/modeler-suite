@@ -33,48 +33,54 @@ export interface ColumnPage {
   readonly saveKey: string;
 }
 
-export function webColumn(
-  kind: Session["kind"],
-  startScreen: boolean,
-  page: ColumnPage,
-  on: ColumnActions,
-): WebColumn {
-  return {
-    file: {
-      newDiagram: { onSelect: on.newBoard },
-      open: { onSelect: on.pickFile, shortcut: page.openKey },
-      showExample: { onSelect: on.showExample },
-    },
-    legal: { links: [{ label: "GitHub", href: REPOSITORY_URL }] },
-    emptyState: {
-      ...START_SCREEN,
-      komet: page.komet,
-      onNewDiagram: on.startBoard,
-      onShowExample: on.showExample,
-    },
-    model:
-      kind === "example"
-        ? [
-            {
-              kind: "action",
-              id: "reset-example",
-              label: RESET_LABEL,
-              // The way out of a board that takes no input must not be locked with it.
-              keepEnabledWhenReadOnly: true,
-              onSelect: on.resetExample,
-            },
-          ]
-        : [],
-    export: [
-      {
-        kind: "action",
-        id: "export-board",
-        label: BOARD_EXPORT_LABEL,
-        shortcut: page.saveKey,
-        onSelect: on.download,
+/**
+ * The column the web app's documents stand in.
+ */
+export class WebColumns {
+  constructor(
+    private readonly page: ColumnPage,
+    private readonly on: ColumnActions,
+  ) {}
+
+  create(kind: Session["kind"], startScreen: boolean): WebColumn {
+    const { page, on } = this;
+    return {
+      file: {
+        newDiagram: { onSelect: on.newBoard },
+        open: { onSelect: on.pickFile, shortcut: page.openKey },
+        showExample: { onSelect: on.showExample },
       },
-    ],
-    emptyHint: kind === "board" ? BOARD_HINT : undefined,
-    startScreen,
-  };
+      legal: { links: [{ label: "GitHub", href: REPOSITORY_URL }] },
+      emptyState: {
+        ...START_SCREEN,
+        komet: page.komet,
+        onNewDiagram: on.startBoard,
+        onShowExample: on.showExample,
+      },
+      model:
+        kind === "example"
+          ? [
+              {
+                kind: "action",
+                id: "reset-example",
+                label: RESET_LABEL,
+                // The way out of a board that takes no input must not be locked with it.
+                keepEnabledWhenReadOnly: true,
+                onSelect: on.resetExample,
+              },
+            ]
+          : [],
+      export: [
+        {
+          kind: "action",
+          id: "export-board",
+          label: BOARD_EXPORT_LABEL,
+          shortcut: page.saveKey,
+          onSelect: on.download,
+        },
+      ],
+      emptyHint: kind === "board" ? BOARD_HINT : undefined,
+      startScreen,
+    };
+  }
 }

@@ -1,13 +1,3 @@
-/**
- * The tool palette: the lasso tool first, then the three subdomain types of bounded context.
- * Relationships are drawn via the context pad's connect arrow, not from the palette. A pointer
- * drags or clicks a context onto the canvas; Enter or Space on an entry (a click without a
- * pointer, `detail === 0`, as the Miragon modeler shell and `CmPaletteToolbar` send it) places it
- * in the centre of the free rectangle instead, selected and with its name editor open (guide
- * §5.5). Such a click on the armed lasso puts it down, as on any pressed toggle button (guide
- * §5.5). A pointer on any entry hands the focus to the canvas, also without the shell (guide §5.8).
- */
-
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
@@ -26,20 +16,20 @@ import type { Element, Shape } from "diagram-js/lib/model/Types";
 import type { Point } from "diagram-js/lib/util/Types";
 import type { FreeArea } from "@miragon/modeler-api";
 import { ALL_SUBDOMAIN_SPECS } from "@miragon/context-maps-schema-model";
-import { contextIconSvg } from "../draw/palette-icons.js";
-import { toolIcon } from "../draw/lucide.js";
-import type CmLabelEditing from "../label-editing/CmLabelEditing.js";
-import type CmElementFactory from "../model/CmElementFactory.js";
-import { isCmContext, type CmContext } from "../model/di-types.js";
+import { contextIconSvg } from "../draw/index.js";
+import { LucideIcon } from "../draw/index.js";
+import type { CmLabelEditing } from "../label-editing/index.js";
+import type { CmElementFactory } from "../model/index.js";
+import { isCmContext, type CmContext } from "../model/index.js";
 import type { CmReadOnly } from "../read-only/index.js";
-import { handFocusToCanvas, isKeyboardClick } from "../keyboard/canvasFocus.js";
-import { freeAreaInsets } from "./freeArea.js";
+import { isKeyboardClick } from "@miragon/modeler-diagram-js";
+import { CanvasFocus } from "../keyboard/index.js";
+import { CmFreeArea } from "./freeArea.js";
 
 /** diagram-js highlights tools only inside the group named exactly `tools`. */
 const GROUP_TOOLS = "tools";
 const GROUP_CONTEXTS = "cm-1-contexts";
 
-/** The lasso's tool name in diagram-js's tool manager, and the drag that holds it armed. */
 const LASSO_TOOL = "lasso";
 const LASSO_SELECTION = "lasso.selection";
 
@@ -56,16 +46,11 @@ export interface CmPaletteConfig {
   freeArea?: FreeArea | undefined;
 }
 
-function entryHtml(icon: string, draggable: boolean): string {
-  const drag = draggable ? ` draggable="true"` : "";
-  return `<div class="entry cm-palette-entry"${drag}>${icon}</div>`;
-}
-
-/** "Supporting Subdomain" → "Supporting subdomain": tooltips are in sentence case (guide §5.6). */
-function sentenceCase(label: string): string {
-  return label.charAt(0) + label.slice(1).toLowerCase();
-}
-
+/**
+ * The tool palette: the lasso, then the three subdomain types. Enter or Space on an entry (a click
+ * with `detail === 0`) places the context in the free rectangle's centre with its name editor open
+ * (guide §5.5); a pointer hands the focus to the canvas (guide §5.8).
+ */
 export default class CmPaletteProvider implements PaletteProvider {
   static $inject = [
     "palette",
@@ -84,6 +69,7 @@ export default class CmPaletteProvider implements PaletteProvider {
     "toolManager",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     palette: Palette,
     private readonly create: Create,
@@ -100,8 +86,7 @@ export default class CmPaletteProvider implements PaletteProvider {
     private readonly dragging: Dragging,
     toolManager: ToolManager,
   ) {
-    // diagram-js releases a tool when its drag ends, but on a cancel only once the pointer has moved
-    // the drag, so a lasso that only waited, put down by Escape or from its entry, stayed pressed.
+    // diagram-js releases a tool on a cancel only after the pointer moved, so a waiting lasso stayed pressed.
     eventBus.on(`${LASSO_SELECTION}.cleanup`, () => {
       if (toolManager.isActive(LASSO_TOOL)) toolManager.setActive(null);
     });
@@ -111,12 +96,14 @@ export default class CmPaletteProvider implements PaletteProvider {
   getPaletteEntries(): PaletteEntries {
     const entries: PaletteEntries = {};
 
-    // Entry keys must end in `-tool` ("lasso-tool" ↔ tool "lasso") for diagram-js'
-    // tool-manager highlight to find them; Esc cancels any tool.
+    // The tool manager's highlight finds only keys ending in `-tool`.
     entries["lasso-tool"] = {
       group: GROUP_TOOLS,
       title: "Lasso",
-      html: entryHtml(toolIcon("square-dashed-mouse-pointer"), false),
+      html: CmPaletteProvider.#entryHtml(
+        new LucideIcon("square-dashed-mouse-pointer").tool(),
+        false,
+      ),
       action: {
         click: (event: Event) => {
           // A pointer's press has already ended the waiting drag, so its click arms the lasso again.
@@ -125,7 +112,7 @@ export default class CmPaletteProvider implements PaletteProvider {
             return;
           }
           this.lassoTool.activateSelection(event as MouseEvent);
-          handFocusToCanvas(this.canvas, event);
+          new CanvasFocus(this.canvas).afterEntry(event);
         },
       },
     };
@@ -138,12 +125,12 @@ export default class CmPaletteProvider implements PaletteProvider {
           return;
         }
         this.create.start(event as MouseEvent, shape as unknown as Element);
-        handFocusToCanvas(this.canvas, event);
+        new CanvasFocus(this.canvas).afterEntry(event);
       };
       entries[`context.${spec.type}`] = {
         group: GROUP_CONTEXTS,
-        title: sentenceCase(spec.label),
-        html: entryHtml(contextIconSvg(spec.type), true),
+        title: CmPaletteProvider.#sentenceCase(spec.label),
+        html: CmPaletteProvider.#entryHtml(contextIconSvg(spec.type), true),
         action: { dragstart: start, click: start },
       };
     }
@@ -151,11 +138,7 @@ export default class CmPaletteProvider implements PaletteProvider {
     return entries;
   }
 
-  /**
-   * Enter or Space on a creating entry (guide §5.5): a create that follows the pointer never ends
-   * without one, so the context goes straight to the centre of the free rectangle (24px down-right
-   * while that spot is taken), selected, with the canvas focused and its name editor open.
-   */
+  /** A create that follows the pointer never ends without one, so the key places it at once. */
   private placeInFreeRect(shape: CmContext): void {
     if (this.readOnly.isReadOnly()) return;
     const named = this.config?.freeArea?.center?.();
@@ -184,15 +167,17 @@ export default class CmPaletteProvider implements PaletteProvider {
     this.labelEditing.activate(created as unknown as CmContext);
   }
 
-  /** The centre of the container minus the host's chrome, in diagram coordinates. */
   private freeAreaCentre(): Point {
-    const viewbox = this.canvas.viewbox();
-    const insets = freeAreaInsets(this.config?.freeArea);
-    const freeWidth = Math.max(0, viewbox.outer.width - insets.left - insets.right);
-    const freeHeight = Math.max(0, viewbox.outer.height - insets.top - insets.bottom);
-    return {
-      x: viewbox.x + (insets.left + freeWidth / 2) / viewbox.scale,
-      y: viewbox.y + (insets.top + freeHeight / 2) / viewbox.scale,
-    };
+    return new CmFreeArea(this.config?.freeArea).centre(this.canvas);
+  }
+
+  static #entryHtml(icon: string, draggable: boolean): string {
+    const drag = draggable ? ` draggable="true"` : "";
+    return `<div class="entry cm-palette-entry"${drag}>${icon}</div>`;
+  }
+
+  /** "Supporting Subdomain" → "Supporting subdomain": tooltips are in sentence case (guide §5.6). */
+  static #sentenceCase(label: string): string {
+    return label.charAt(0) + label.slice(1).toLowerCase();
   }
 }

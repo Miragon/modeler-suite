@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { LUCIDE, chromeIcon, type LucideIconName } from "../src/draw/lucide.js";
+import { CHROME_ICONS, LUCIDE, type LucideIconName } from "../src/draw/lucide.js";
 
 type IconNode = [tag: string, attributes: Record<string, string>];
 
@@ -46,7 +46,7 @@ function movePathStart(nodes: IconNode[], deltaX: number, deltaY: number): IconN
 describe("chrome icons", () => {
   it("draws every Lucide icon at 16px with stroke 2.5 in currentColor and no fill", () => {
     for (const name of Object.keys(LUCIDE) as LucideIconName[]) {
-      const markup = chromeIcon(name);
+      const markup = CHROME_ICONS[name];
       expect(markup, name).toMatch(/^<svg [^>]*width="16" height="16" viewBox="0 0 24 24"/);
       expect(markup, name).toContain('fill="none" stroke="currentColor" stroke-width="2.5"');
       expect(markup, name).toContain('stroke-linecap="round" stroke-linejoin="round"');

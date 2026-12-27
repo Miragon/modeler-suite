@@ -1,5 +1,5 @@
 import type { Diagnostic, DiagnosticCode, ElementId } from "@miragon/c4-schema-model";
-import { LineIndex, normalisedAnchor } from "../syntax/index.js";
+import { LineIndex, SyntaxDiagnostics } from "../syntax/index.js";
 import type { TextRange } from "../types.js";
 
 /**
@@ -14,6 +14,10 @@ export interface PendingDiagnostic {
   readonly range: TextRange;
   readonly anchor: () => string;
   readonly elementId?: (() => ElementId | undefined) | undefined;
+}
+
+interface NoteSeverity {
+  readonly severity: "warning" | "info";
 }
 
 export class Reporter {
@@ -31,30 +35,17 @@ export class Reporter {
   }
 
   /** What Structurizr 6.2.4 refuses but the canvas shows safely (SPEC 3.8). */
-  incompatible(
-    code: DiagnosticCode,
-    message: string,
-    range: TextRange,
-    anchor: () => string,
-    elementId?: () => ElementId | undefined,
-  ): void {
-    this.add({ code, severity: "error", rejects: false, message, range, anchor, elementId });
+  incompatible(diagnostic: Omit<PendingDiagnostic, "severity" | "rejects">): void {
+    this.add({ ...diagnostic, severity: "error", rejects: false });
   }
 
-  note(
-    code: DiagnosticCode,
-    severity: "warning" | "info",
-    message: string,
-    range: TextRange,
-    anchor: () => string,
-    elementId?: () => ElementId | undefined,
-  ): void {
-    this.add({ code, severity, rejects: false, message, range, anchor, elementId });
+  note(diagnostic: Omit<PendingDiagnostic, "severity" | "rejects"> & NoteSeverity): void {
+    this.add({ ...diagnostic, rejects: false });
   }
 
   /** The first line of `range`, whitespace runs collapsed: a statement's identity without its position. */
   statementText(range: TextRange): string {
-    return normalisedAnchor(this.text, range);
+    return new SyntaxDiagnostics(this.text).anchor(range);
   }
 
   finish(lines: LineIndex = new LineIndex(this.text)): Diagnostic[] {

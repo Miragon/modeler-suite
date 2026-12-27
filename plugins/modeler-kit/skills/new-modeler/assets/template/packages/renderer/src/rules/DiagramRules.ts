@@ -1,6 +1,6 @@
 import RuleProvider from 'diagram-js/lib/features/rules/RuleProvider';
 import type { Element } from 'diagram-js/lib/model/Types';
-import { isNodeShape } from '../model/di-types.js';
+import { isNodeShape } from '../model/index.js';
 
 /** Nodes live directly on the root, move freely and keep their size. */
 export default class DiagramRules extends RuleProvider {

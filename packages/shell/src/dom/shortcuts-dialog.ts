@@ -6,13 +6,8 @@ import {
   type ShortcutGroup,
   type ShownShortcutGroup,
 } from "../core/index.js";
-import {
-  openOwnedShellDialog,
-  uniqueDialogId,
-  type OwnedShellDialog,
-  type ShellDialog,
-} from "./dialog.js";
-import { createElement } from "./element.js";
+import { OwnedDialog, type OwnedShellDialog, type ShellDialog } from "./dialog.js";
+import { ElementFactory } from "./element.js";
 
 export interface ShortcutsDialogOptions {
   /** Where the dialog lives (see `ShellDialogOptions.container`). */
@@ -25,69 +20,73 @@ export interface ShortcutsDialogOptions {
   focusFallback?: (() => void) | undefined;
 }
 
-function shortcutTable(
-  ownerDocument: Document,
-  group: ShownShortcutGroup,
-  headingId: string,
-): HTMLElement {
-  const table = createElement(ownerDocument, "table", {
-    class: "cd-shell-shortcuts-table",
-    "aria-labelledby": headingId,
-  });
-  const rows = table.createTBody();
-  for (const row of group.rows) {
-    const line = rows.insertRow();
-    if (isChromeShortcutRow(row)) line.setAttribute("data-chrome-key", row.chromeKey);
-    const keys = createElement(ownerDocument, "td", { class: "cd-shell-shortcuts-keys" });
-    for (const key of row.keys) {
-      keys.append(createElement(ownerDocument, "kbd", { class: "cd-shell-kbd" }, key));
+/**
+ * The dialog that lists the keyboard shortcuts.
+ */
+export class ShellShortcutsDialog {
+  constructor(
+    private readonly groups: readonly ShownShortcutGroup[],
+    private readonly messages: Pick<ShellMessages, "shortcutsTitle" | "close">,
+  ) {}
+
+  static #shortcutTable(
+    elements: ElementFactory,
+    group: ShownShortcutGroup,
+    headingId: string,
+  ): HTMLElement {
+    const table = elements.create("table", {
+      class: "cd-shell-shortcuts-table",
+      "aria-labelledby": headingId,
+    });
+    const rows = table.createTBody();
+    for (const row of group.rows) {
+      const line = rows.insertRow();
+      if (isChromeShortcutRow(row)) line.setAttribute("data-chrome-key", row.chromeKey);
+      const keys = elements.create("td", {
+        class: "cd-shell-shortcuts-keys",
+      });
+      for (const key of row.keys) {
+        keys.append(elements.create("kbd", { class: "cd-shell-kbd" }, key));
+      }
+      line.append(
+        elements.create("th", { class: "cd-shell-shortcuts-action", scope: "row" }, row.action),
+        keys,
+      );
     }
-    line.append(
-      createElement(
-        ownerDocument,
-        "th",
-        { class: "cd-shell-shortcuts-action", scope: "row" },
-        row.action,
-      ),
-      keys,
+    return elements.create(
+      "section",
+      { class: "cd-shell-shortcuts-group" },
+      elements.create("h3", { class: "cd-shell-shortcuts-title", id: headingId }, group.title),
+      table,
     );
   }
-  return createElement(
-    ownerDocument,
-    "section",
-    { class: "cd-shell-shortcuts-group" },
-    createElement(
-      ownerDocument,
-      "h3",
-      { class: "cd-shell-shortcuts-title", id: headingId },
-      group.title,
-    ),
-    table,
-  );
-}
 
-/** The shortcuts dialog with `groups` as they are; the shell's handle adds the chrome's keys first. */
-export function openShortcutsDialog(
-  groups: readonly ShownShortcutGroup[],
-  messages: Pick<ShellMessages, "shortcutsTitle" | "close">,
-  options: Omit<ShortcutsDialogOptions, "messages">,
-): OwnedShellDialog {
-  return openOwnedShellDialog({
-    container: options.container,
-    title: messages.shortcutsTitle,
-    closeLabel: messages.close,
-    className: "cd-shell-shortcuts",
-    lang: options.lang,
-    focusFallback: options.focusFallback,
-    render(body) {
-      const ownerDocument = body.ownerDocument;
-      body.append(
-        ...groups
-          .filter((group) => group.rows.length > 0)
-          .map((group) => shortcutTable(ownerDocument, group, uniqueDialogId("shortcuts-group"))),
-      );
-    },
-  });
+  /** The shortcuts dialog with the groups as they are; the shell's handle adds the chrome's keys first. */
+  open(options: Omit<ShortcutsDialogOptions, "messages">): OwnedShellDialog {
+    const groups = this.groups;
+    return OwnedDialog.open({
+      container: options.container,
+      title: this.messages.shortcutsTitle,
+      closeLabel: this.messages.close,
+      className: "cd-shell-shortcuts",
+      lang: options.lang,
+      focusFallback: options.focusFallback,
+      render(body) {
+        const elements = new ElementFactory(body.ownerDocument);
+        body.append(
+          ...groups
+            .filter((group) => group.rows.length > 0)
+            .map((group) =>
+              ShellShortcutsDialog.#shortcutTable(
+                elements,
+                group,
+                OwnedDialog.uniqueId("shortcuts-group"),
+              ),
+            ),
+        );
+      },
+    });
+  }
 }
 
 /**
@@ -102,6 +101,9 @@ export function showShortcutsDialog(
   groups: readonly ShortcutGroup[],
   options: ShortcutsDialogOptions,
 ): ShellDialog {
-  const { isOpen, close } = openShortcutsDialog(groups, resolveMessages(options.messages), options);
+  const { isOpen, close } = new ShellShortcutsDialog(
+    groups,
+    resolveMessages(options.messages),
+  ).open(options);
   return { isOpen, close };
 }

@@ -18,14 +18,14 @@ first (`npm run c4 build`).
   diff byte by byte, and run the edit acceptance again.
 
   ```sh
-  UPDATE_GOLDENS=1 npx vitest run --project=unit packages/dsl/test/edit/golden.test.ts
+  UPDATE_GOLDENS=1 npx vitest run --project=unit packages/dsl/test/edit/place.test.ts
   ```
 
-- `edit/fuzz.test.ts` runs 2 000 seeded edit sequences on Big Bank and five vendored fixtures
+- The edit fuzz of `edit/document.test.ts` runs 2 000 seeded edit sequences on Big Bank and five vendored fixtures
   (`scripts/write-fuzz-outputs.mjs` holds the generator): no edit takes the `verification-failed`
   path, every result imports, the edits and their inverse are exact, and every element an edit
   did not target keeps its id, kind and parent.
-- `edit/acceptance.test.ts` checks `fixtures/snapshots/edit-acceptance.json`: every golden
+- The edit acceptance of `edit/document.test.ts` checks `fixtures/snapshots/edit-acceptance.json`: every golden
   after-file is listed with its current SHA-256 and accepted by Structurizr 6.2.4, and every
   recorded fuzz seed still produces the text whose hash is recorded.
 

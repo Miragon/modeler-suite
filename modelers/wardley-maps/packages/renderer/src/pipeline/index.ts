@@ -8,11 +8,4 @@ export const pipelineGroupModule: ModuleDeclaration = {
 };
 
 export { default as PipelineGroupBehavior, DROP_TARGET_MARKER } from "./PipelineGroupBehavior.js";
-export {
-  anchorComponentOf,
-  centerOf,
-  membersOf,
-  pipelineAnchoredBy,
-  pipelineAt,
-  pipelineFollowers,
-} from "./pipelineMembership.js";
+export { PipelineMembership } from "./pipelineMembership.js";

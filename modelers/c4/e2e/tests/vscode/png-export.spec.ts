@@ -11,7 +11,7 @@ import { EMBEDDED_GEIST, recordSvgImages, recordedSvgImages } from "../support/s
 const BASE64_PNG_SIGNATURE = "iVBORw0KGgo";
 
 async function openWebview(page: Page): Promise<void> {
-  await page.goto(`/webview-test.html?${vsCodeStubSearch({ theme: "light" })}`);
+  await page.goto(`/webview-test.html?${vsCodeStubSearch({ requested: { theme: "light" } })}`);
   await page.waitForFunction(() => window.webviewReady === true);
 }
 

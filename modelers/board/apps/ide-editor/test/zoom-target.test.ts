@@ -1,13 +1,11 @@
+import type { Viewport } from "@miragon/board-renderer";
 import { describe, expect, it } from "vitest";
 import { fitViewbox, ZOOM_MAX, ZOOM_MIN } from "@miragon/modeler-shell/core";
 import {
   BOARD_MIN_ZOOM,
-  boardZoomTarget,
+  BoardView,
+  BoardZoom,
   fittedView,
-  stepOnRaster,
-  viewOf,
-  zoomedAbout,
-  type BoardView,
   type ViewedBoard,
 } from "../src/zoom-target.js";
 
@@ -24,14 +22,14 @@ interface Bounds {
 }
 
 /** A board as far as the view code calls it, holding its zoom in the board's range. */
-function fakeBoard(start: BoardView, content?: Bounds) {
+function fakeBoard(start: Viewport, content?: Bounds) {
   let view = start;
   let bounds = content;
-  const sets: BoardView[] = [];
+  const sets: Viewport[] = [];
   const board: ViewedBoard = {
     getViewState: () => ({ ...view }),
     setViewState(state) {
-      const next = state as BoardView;
+      const next = state as Viewport;
       view = { ...next, zoom: Math.min(4, Math.max(BOARD_MIN_ZOOM, next.zoom)) };
       sets.push(view);
     },
@@ -50,7 +48,7 @@ function targetOn(fake: ReturnType<typeof fakeBoard>, size = SIZE) {
   const contentListeners = new Set<() => void>();
   const focused: Array<FocusOptions | undefined> = [];
   const pane = { focus: (options?: FocusOptions) => void focused.push(options) };
-  const target = boardZoomTarget({
+  const target = new BoardZoom({
     modeler: fake.board,
     slot: {
       clientWidth: size.width,
@@ -72,34 +70,34 @@ function targetOn(fake: ReturnType<typeof fakeBoard>, size = SIZE) {
 }
 
 /** the board point that a view shows at a point of the box */
-const shownAt = (view: BoardView, x: number, y: number): { x: number; y: number } => ({
+const shownAt = (view: Viewport, x: number, y: number): { x: number; y: number } => ({
   x: (x - view.x) / view.zoom,
   y: (y - view.y) / view.zoom,
 });
 
 describe("the shell's zoom raster", () => {
   it("steps from 100 % to 135 % and back", () => {
-    expect(percent(stepOnRaster(1, 1))).toBe(135);
-    expect(stepOnRaster(stepOnRaster(1, 1), -1)).toBeCloseTo(1, 12);
+    expect(percent(BoardZoom.stepOnRaster(1, 1))).toBe(135);
+    expect(BoardZoom.stepOnRaster(BoardZoom.stepOnRaster(1, 1), -1)).toBeCloseTo(1, 12);
   });
 
   it("is laid through 100 % and ends at the shell's limits", () => {
     const up: number[] = [];
-    for (let zoom = ZOOM_MIN; up.length < 20; zoom = stepOnRaster(zoom, 1)) {
+    for (let zoom = ZOOM_MIN; up.length < 20; zoom = BoardZoom.stepOnRaster(zoom, 1)) {
       up.push(percent(zoom));
       if (zoom === ZOOM_MAX) break;
     }
     expect(up).toEqual([20, 30, 41, 55, 74, 100, 135, 182, 246, 331, 400]);
-    expect(stepOnRaster(ZOOM_MAX, 1)).toBe(ZOOM_MAX);
-    expect(stepOnRaster(ZOOM_MIN, -1)).toBe(ZOOM_MIN);
+    expect(BoardZoom.stepOnRaster(ZOOM_MAX, 1)).toBe(ZOOM_MAX);
+    expect(BoardZoom.stepOnRaster(ZOOM_MIN, -1)).toBe(ZOOM_MIN);
   });
 
   it("takes a zoom between two steps to the step beside the nearest one", () => {
     // what a fit or a wheel left: 99 % counts as 100 %, 120 % as 135 %
-    expect(percent(stepOnRaster(0.99, 1))).toBe(135);
-    expect(percent(stepOnRaster(0.99, -1))).toBe(74);
-    expect(percent(stepOnRaster(1.2, 1))).toBe(182);
-    expect(percent(stepOnRaster(1.2, -1))).toBe(100);
+    expect(percent(BoardZoom.stepOnRaster(0.99, 1))).toBe(135);
+    expect(percent(BoardZoom.stepOnRaster(0.99, -1))).toBe(74);
+    expect(percent(BoardZoom.stepOnRaster(1.2, 1))).toBe(182);
+    expect(percent(BoardZoom.stepOnRaster(1.2, -1))).toBe(100);
   });
 });
 
@@ -231,19 +229,38 @@ describe("the board as the shell's zoom target", () => {
 
 describe("a board's view state", () => {
   it("is read as three numbers, and as the origin at 100 % where the board has none", () => {
-    expect(viewOf({ getViewState: () => ({ x: 3, y: -4, zoom: 0.5, extra: true }) })).toEqual({
+    expect(
+      BoardView.ofBoard({ getViewState: () => ({ x: 3, y: -4, zoom: 0.5, extra: true }) }),
+    ).toEqual({
       x: 3,
       y: -4,
       zoom: 0.5,
     });
     for (const none of [undefined, null, "view", { x: 1, y: 2 }, { x: 1, y: 2, zoom: 0 }]) {
-      expect(viewOf({ getViewState: () => none })).toEqual({ x: 0, y: 0, zoom: 1 });
+      expect(BoardView.ofBoard({ getViewState: () => none })).toEqual({ x: 0, y: 0, zoom: 1 });
     }
+  });
+
+  it("is made of finite numbers and a zoom above 0 only", () => {
+    for (const numbers of [
+      { x: Number.NaN, y: 0, zoom: 1 },
+      { x: 0, y: Number.POSITIVE_INFINITY, zoom: 1 },
+      { x: 0, y: 0, zoom: 0 },
+      { x: 0, y: 0, zoom: -1 },
+    ]) {
+      expect(() => BoardView.of(numbers)).toThrow("not a board view");
+      expect(BoardView.parse(numbers)).toBeUndefined();
+    }
+    expect(BoardView.parse({ x: 1, y: 2, zoom: 0.5, extra: true })).toEqual({
+      x: 1,
+      y: 2,
+      zoom: 0.5,
+    });
   });
 
   it("keeps the point in the middle of the box through a change of zoom", () => {
     const view = { x: 100, y: -50, zoom: 0.5 };
-    const zoomed = zoomedAbout(view, 2, SIZE);
+    const zoomed = BoardView.of(view).zoomedAbout(2, SIZE);
     expect(zoomed.zoom).toBe(2);
     expect(shownAt(zoomed, 640, 400)).toEqual(shownAt(view, 640, 400));
   });

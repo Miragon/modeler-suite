@@ -6,5 +6,3 @@ export const elementSnappingModule: ModuleDeclaration = {
   __init__: ["elementSnapping"],
   elementSnapping: ["type", ElementSnapping],
 };
-
-export { default as ElementSnapping } from "./ElementSnapping.js";

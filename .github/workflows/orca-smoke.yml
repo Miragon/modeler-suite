@@ -45,7 +45,7 @@ jobs:
       - run: npm run build:shared
 
       - id: orca
-        uses: Miragon/orca-plugin-kit/actions/setup-orca@342bd3cace64773b2502531cd8e12c08baac61a2 # v2.1.0
+        uses: Miragon/orca-plugin-kit/actions/setup-orca@896001f2640388831ee0e22d3ff79ae147725754 # v4.0.0
         with:
           channel: ${{ matrix.orca }}
           plugin-manifest: modelers/${{ matrix.modeler }}/apps/orca/orca-plugin.json

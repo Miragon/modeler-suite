@@ -7,9 +7,9 @@ import {
   type StubbedVsCodeApi,
   type StubWebviewPanel,
 } from "@miragon/modeler-shell/testing/vscode-stub";
-import { BOARD_VIEW_TYPE, boardEditorOptions } from "../../apps/vscode/src/boardEditorOptions.js";
-import { boardProblem } from "../../apps/vscode/src/problems.js";
-import { EXAMPLE } from "../../apps/webapp/src/example.js";
+import { BOARD_VIEW_TYPE, boardEditorOptions } from "board-modeler/board-editor-options";
+import { boardProblem } from "board-modeler/problems";
+import { EXAMPLE } from "@miragon/board-webapp/example";
 import { WEBVIEW_STATE_KEY } from "./kept-state.js";
 
 /**
@@ -128,7 +128,7 @@ window.acquireVsCodeApi = (): StubbedVsCodeApi => {
     },
   };
 };
-const { webview } = await import("../../apps/vscode/src/webview/main.js");
+const { webview } = await import("board-modeler/webview");
 
 // The tests drive the webview through these; the shipped bundle publishes nothing on window.
 window.webview = webview;

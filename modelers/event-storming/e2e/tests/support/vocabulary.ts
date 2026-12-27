@@ -15,7 +15,7 @@ export const VOCABULARY_BOARD = [
   "event Payment Received [980, 480] (id event_payment_received)",
 ].join("\n");
 
-export const VARIANT_IDS = ["agg_order", "agg_order_lower", "agg_orders"];
+export const VARIANT_IDS: readonly string[] = ["agg_order", "agg_order_lower", "agg_orders"];
 
 export function labelField(page: Page): Locator {
   return page.locator("textarea.event-storming-label-textarea");

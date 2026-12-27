@@ -22,18 +22,16 @@ import type {
   StaticViewType,
   ViewKey,
 } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import { hashText } from "../document/hash.js";
-import type { C4Engine } from "../engine/C4Engine.js";
-import { relationshipCanvasId } from "../reconcile/Reconciler.js";
-import type SceneService from "../scene/SceneService.js";
+import type { DocumentStore } from "../document/index.js";
+import { hashText } from "../document/index.js";
+import type { C4Engine } from "../engine/index.js";
+import type { SceneService } from "../scene/index.js";
 import {
   c4ReferenceOf,
   isBoundaryShape,
   isElementShape,
   isRelationshipConnection,
-  type Scene,
-} from "../scene/types.js";
+} from "../model/index.js";
 import {
   DELETE_DONE_EVENT,
   EDIT_NOTICE_EVENT,
@@ -43,19 +41,20 @@ import {
   type EditNoticeEvent,
   type EditRefusedEvent,
   type LayoutAppliedEvent,
-} from "../services.js";
-import type ViewService from "../views/ViewService.js";
+} from "../model/index.js";
+import type { ViewService } from "../views/index.js";
 import DocumentChangeHandler, {
   DOCUMENT_CHANGE,
   type DocumentChangeContext,
 } from "./DocumentChangeHandler.js";
-import { centreOnSourceAxis, reachesNothingNew } from "./appendPlace.js";
-import { framedClosure } from "./closure.js";
-import { deleteSummary } from "./deleteSummary.js";
+import { DryRunPlaces } from "./appendPlace.js";
+import { FramedClosure } from "./closure.js";
+import { DeleteSummary } from "./deleteSummary.js";
 import { C4UnsupportedOperationError } from "./errors.js";
-import { centreOf, samePoints, verticesOutside, withoutFanBend } from "./geometry.js";
-import { relationshipLevelNotice } from "./levelNotice.js";
-import { refusedEvent } from "./refusalLevel.js";
+import { Waypoints } from "../geometry/index.js";
+import { RelationshipLevelNotice } from "./levelNotice.js";
+import { RefusedEvent } from "../model/index.js";
+import { relationshipCanvasId } from "../model/index.js";
 
 export const READ_ONLY_MESSAGE = "This diagram is read-only. Fix the file to edit it.";
 
@@ -72,12 +71,6 @@ type Refusal = Extract<EditOutcome, { ok: false }>;
 
 const RANDOM_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 const RANDOM_LENGTH = 4;
-
-/** Four characters of `[0-9a-z]` for a fresh identifier (SPEC 3.3). */
-function randomSuffix(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_LENGTH));
-  return Array.from(bytes, (byte) => RANDOM_ALPHABET[byte % RANDOM_ALPHABET.length]).join("");
-}
 
 type ModelingConstructor = new (
   eventBus: EventBus,
@@ -103,6 +96,8 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
   /** The notice about a relationship drawn above containers comes once per modeler. */
   private levelNoticeShown = false;
 
+  readonly #places: DryRunPlaces;
+
   constructor(
     private readonly bus: EventBus,
     elementFactory: ElementFactory,
@@ -110,9 +105,9 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     private readonly injector: Injector,
   ) {
     super(bus, elementFactory, commands);
+    this.#places = new DryRunPlaces(injector, () => this.editContext());
   }
 
-  /** Called by diagram-js's Modeling on `diagram.init`. */
   getHandlers(): Record<string, unknown> {
     return { [DOCUMENT_CHANGE]: DocumentChangeHandler };
   }
@@ -206,12 +201,14 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
       (end): end is Shape => !!end && "width" in end,
     );
     const scene = this.scenes().current();
-    const inner = withoutFanBend(
-      verticesOutside(newWaypoints.slice(1, -1), ends),
-      scene.relationships.find((relationship) => relationship.canvasKey === connection.c4.key),
-    );
+    const inner = new Waypoints(newWaypoints.slice(1, -1))
+      .outside(ends)
+      .withoutFanBend(
+        scene.relationships.find((relationship) => relationship.canvasKey === connection.c4.key),
+      )
+      .toPoints();
     const stored = scene.vertices.get(connection.c4.key) ?? [];
-    if (samePoints(inner, stored)) return;
+    if (new Waypoints(inner).equals(stored)) return;
     this.change({
       type: "setLayout",
       boxes: new Map(),
@@ -229,14 +226,14 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     if (!outcome.ok || outcome.text === before.text) return;
     this.bus.fire(
       DELETE_DONE_EVENT,
-      deleteSummary({
+      new DeleteSummary({
         view: outcome.view,
         before: before.workspace,
         after: outcome.document.workspace,
         idChanges: outcome.idChanges,
         ids,
         relationships,
-      }),
+      }).event(),
     );
   }
 
@@ -248,7 +245,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     this.removeElements([connection]);
   }
 
-  /** The scene lays every relationship out. */
+  // The scene lays every relationship out, so diagram-js's layouter must not.
   layoutConnection(): void {
     return undefined;
   }
@@ -338,11 +335,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     return this.change({ type: "updateRelationship", key, fields });
   }
 
-  /**
-   * What the move brings into the view (the other end, in a container view) is pinned where the
-   * view first draws it (a dry run of the same edit), as Add existing element pins what it adds:
-   * a place `placeUnplaced` picks depends on the graph, and the next relationship would move it.
-   */
+  /** What the move brings into the view (the other end) is pinned, as `includeInView` pins. */
   moveRelationshipEnd(
     key: RelationshipKey,
     end: "source" | "destination",
@@ -354,7 +347,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
       end,
       to,
     };
-    const boxes = this.boxesOfArrivals(edit);
+    const boxes = this.#places.boxesOfArrivals(edit);
     return this.change(boxes && boxes.size > 0 ? { ...edit, boxes } : edit);
   }
 
@@ -376,28 +369,20 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     return this.change({ type: "deleteFromModel", ids, relationships });
   }
 
-  /**
-   * The added elements are pinned where the view first draws them (a dry run of the same edit),
-   * since a place `placeUnplaced` picks depends on the graph and the next relationship would move
-   * it.
-   */
+  /** The added elements are pinned where the view first draws them (`DryRunPlaces`). */
   includeInView(ids: readonly ElementId[]): EditOutcome | undefined {
-    const boxes = this.boxesOnceIncluded(ids);
+    const boxes = this.#places.boxesOnceIncluded(ids);
     return this.change({ type: "includeInView", ids, ...(boxes ? { boxes } : {}) });
   }
 
-  /**
-   * The context pad's append: an element of `kind` and a relationship from `sourceId` to it, one
-   * edit and one undo step. It is pinned where the view places an element connected to the source
-   * (a dry run of the same edit), beside the source and clear of what is drawn.
-   */
+  /** The context pad's append: an element and a relationship from `sourceId` to it, one edit. */
   appendElement(
     sourceId: ElementId,
     kind: CreatableKind,
     tags?: readonly string[],
   ): EditOutcome | undefined {
     const edit = this.appendEdit(sourceId, kind, tags);
-    const center = this.centreOnceAppended(edit);
+    const center = this.#places.centreOnceAppended(edit);
     return this.change(center ? { ...edit, center } : edit);
   }
 
@@ -466,7 +451,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
       afterHash,
       viewBefore: state.view,
       viewAfter: outcome.view,
-      viewCause: viewCauseOf(edit, state.view, outcome.view),
+      viewCause: C4Modeling.viewCauseOf(edit, state.view, outcome.view),
       freshBefore: state.fresh,
       freshAfter: outcome.fresh,
       idChanges: outcome.idChanges,
@@ -485,8 +470,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
    */
   private noticeLevelOnce(outcome: Extract<EditOutcome, { ok: true }>): void {
     if (this.levelNoticeShown) return;
-    const message = relationshipLevelNotice(
-      outcome.document.workspace,
+    const message = new RelationshipLevelNotice(outcome.document.workspace).of(
       outcome.view,
       outcome.created.relationships,
     );
@@ -506,7 +490,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
       fresh: state.fresh,
       identifiers:
         this.injector.get<C4ModelingConfig>("config.c4Modeling", false)?.identifiers ?? "readable",
-      random: randomSuffix,
+      random: C4Modeling.randomSuffix,
     };
   }
 
@@ -525,73 +509,11 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     };
   }
 
-  /**
-   * The middle of the box the view draws an unplaced append at, on the source's axis unless that
-   * would grow a frame over something it does not hold; undefined when refused.
-   */
-  private centreOnceAppended(edit: Extract<C4Edit, { type: "createElement" }>): Point | undefined {
-    const placed = this.appendDryRun(edit);
-    if (!placed) return undefined;
-    const centre = centreOf(placed.box);
-    const source =
-      edit.connectFrom === undefined ? undefined : placed.scene.boxes.get(edit.connectFrom);
-    const onAxis = source && centreOnSourceAxis(placed.box, source);
-    if (!onAxis) return centre;
-    const lined = this.appendDryRun({ ...edit, center: onAxis });
-    const keepsFrames =
-      lined !== undefined && reachesNothingNew(placed.scene, lined.scene, [placed.id, lined.id]);
-    return keepsFrames ? onAxis : centre;
-  }
-
-  private appendDryRun(
-    edit: Extract<C4Edit, { type: "createElement" }>,
-  ): { readonly id: ElementId; readonly box: Box; readonly scene: Scene } | undefined {
-    if (this.injector.get<EditLock>("readOnly", false)?.isReadOnly()) return undefined;
-    const state = this.store().current();
-    const dryRun = this.engine().applyEdit(state.parse, edit, this.editContext());
-    if (!dryRun.ok) return undefined;
-    const id = dryRun.created.elements[0];
-    if (id === undefined) return undefined;
-    const scene = this.scenes().ofParse(dryRun.document, dryRun.view);
-    const box = scene.boxes.get(id);
-    return box && { id, box, scene };
-  }
-
-  /** Where the view draws what an edit brings into it; undefined when the edit is refused. */
-  private boxesOfArrivals(edit: C4Edit): Map<ElementId, Box> | undefined {
-    if (this.injector.get<EditLock>("readOnly", false)?.isReadOnly()) return undefined;
-    const state = this.store().current();
-    const dryRun = this.engine().applyEdit(state.parse, edit, this.editContext());
-    if (!dryRun.ok) return undefined;
-    const shown = this.scenes().current().boxes;
-    const boxes = new Map<ElementId, Box>();
-    for (const [id, box] of this.scenes().ofParse(dryRun.document, dryRun.view).boxes) {
-      if (!shown.has(id)) boxes.set(id, box);
-    }
-    return boxes;
-  }
-
-  /** Where the view draws `ids` once they are in it; undefined when the edit is refused. */
-  private boxesOnceIncluded(ids: readonly ElementId[]): Map<ElementId, Box> | undefined {
-    if (this.injector.get<EditLock>("readOnly", false)?.isReadOnly()) return undefined;
-    const state = this.store().current();
-    const dryRun = this.engine().applyEdit(
-      state.parse,
-      { type: "includeInView", ids },
-      this.editContext(),
-    );
-    if (!dryRun.ok) return undefined;
-    const drawn = this.scenes().ofParse(dryRun.document, dryRun.view).boxes;
-    const boxes = new Map<ElementId, Box>();
-    for (const id of ids) {
-      const box = drawn.get(id);
-      if (box) boxes.set(id, box);
-    }
-    return boxes;
-  }
-
   private refuse(refusal: Refusal): Refusal {
-    const event: EditRefusedEvent = refusedEvent(refusal.reason as EditRefusal, refusal.message);
+    const event: EditRefusedEvent = new RefusedEvent(
+      refusal.reason as EditRefusal,
+      refusal.message,
+    );
     this.bus.fire(EDIT_REFUSED_EVENT, event);
     return refusal;
   }
@@ -608,7 +530,7 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
     if (boundaries.length > 0) {
       const state = this.store().current();
       const members = this.engine().members(state.parse.workspace, this.views().active());
-      for (const id of framedClosure(members, boundaries).elements) {
+      for (const id of new FramedClosure(members, boundaries).elements) {
         const member = this.registry().get(id);
         if (isElementShape(member)) moved.set(id, member);
       }
@@ -635,15 +557,21 @@ export default class C4Modeling extends ModelingBase implements C4ModelingMethod
   private registry(): ElementRegistry {
     return this.injector.get<ElementRegistry>("elementRegistry");
   }
-}
 
-function viewCauseOf(
-  edit: C4Edit,
-  before: ViewKey,
-  after: ViewKey,
-): DocumentChangeContext["viewCause"] {
-  if (before === after) return undefined;
-  if (edit.type === "createView") return "user";
-  if (edit.type === "renameIdentifier" || edit.type === "updateElement") return "rekey";
-  return "removed";
+  /** Four characters of `[0-9a-z]` for a fresh identifier (SPEC 3.3). */
+  private static randomSuffix(): string {
+    const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_LENGTH));
+    return Array.from(bytes, (byte) => RANDOM_ALPHABET[byte % RANDOM_ALPHABET.length]).join("");
+  }
+
+  private static viewCauseOf(
+    edit: C4Edit,
+    before: ViewKey,
+    after: ViewKey,
+  ): DocumentChangeContext["viewCause"] {
+    if (before === after) return undefined;
+    if (edit.type === "createView") return "user";
+    if (edit.type === "renameIdentifier" || edit.type === "updateElement") return "rekey";
+    return "removed";
+  }
 }

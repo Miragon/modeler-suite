@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { newModelText } from "./new-model";
-import { parseDocument } from "./schema";
-import { serializeDocument } from "./serialize";
+import { teamTopologiesNotation } from "./notation/index.js";
+import { DocumentParser } from "./schema.js";
+import { Topology } from "./topology.js";
 
 const PLAIN = "Online shop";
 const UNICODE = "Teeladen 🍵 Straße · 東京 · مقهى";
@@ -29,28 +29,28 @@ function expectedText(title: string): string {
 }
 
 function expectSavedUnchanged(title: string): string {
-  const text = newModelText(title);
-  const result = parseDocument(JSON.parse(text));
+  const text = teamTopologiesNotation.newModelText(title);
+  const result = new DocumentParser(JSON.parse(text)).result();
   if (!result.ok) throw new Error(result.error);
-  expect(serializeDocument(result.document)).toBe(text);
+  expect(Topology.of(result.document).text()).toBe(text);
   expect(result.document).toMatchObject({ nodes: [], interactions: [], flows: [] });
   return result.document.title;
 }
 
 describe("newModelText", () => {
   it("is what serializeDocument writes for an empty document", () => {
-    expect(newModelText(PLAIN)).toBe(expectedText(PLAIN));
+    expect(teamTopologiesNotation.newModelText(PLAIN)).toBe(expectedText(PLAIN));
     expect(expectSavedUnchanged(PLAIN)).toBe(PLAIN);
   });
 
   it("keeps a title in any script", () => {
-    expect(newModelText(UNICODE)).toBe(expectedText(UNICODE));
+    expect(teamTopologiesNotation.newModelText(UNICODE)).toBe(expectedText(UNICODE));
     expect(expectSavedUnchanged(UNICODE)).toBe(UNICODE);
   });
 
   it("writes an empty title as an empty title", () => {
-    expect(newModelText("")).toBe(expectedText(""));
-    expect(newModelText(" \n\t ")).toBe(expectedText(""));
+    expect(teamTopologiesNotation.newModelText("")).toBe(expectedText(""));
+    expect(teamTopologiesNotation.newModelText(" \n\t ")).toBe(expectedText(""));
     expect(expectSavedUnchanged("")).toBe("");
   });
 
@@ -58,7 +58,7 @@ describe("newModelText", () => {
     "makes %s one line that a save writes back unchanged",
     (_name, title) => {
       expect(expectSavedUnchanged(title)).toBe(asOneLine(title));
-      expect(newModelText(title)).toBe(expectedText(asOneLine(title)));
+      expect(teamTopologiesNotation.newModelText(title)).toBe(expectedText(asOneLine(title)));
     },
   );
 });

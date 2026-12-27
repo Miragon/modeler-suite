@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { webColumn, type ColumnActions } from "../src/column.js";
+import { type ColumnActions, WebColumns } from "../src/column.js";
 
 const PAGE = { komet: "/mark.svg", openKey: "Ctrl+O", saveKey: "Ctrl+S" };
 
@@ -29,7 +29,7 @@ interface Entry {
 describe("the shell's web column for a board", () => {
   test("has the File group's three entries, each on its action, and Open with its key", () => {
     const on = actions();
-    const { file } = webColumn("board", false, PAGE, on);
+    const { file } = new WebColumns(PAGE, on).create("board", false);
 
     expect(Object.keys(file).sort()).toEqual(["newDiagram", "open", "showExample"]);
     expect(file.open?.shortcut).toBe("Ctrl+O");
@@ -43,7 +43,7 @@ describe("the shell's web column for a board", () => {
 
   test("downloads the board from the Export group, under the key the page binds", () => {
     const on = actions();
-    const entries = webColumn("board", false, PAGE, on).export as readonly Entry[];
+    const entries = new WebColumns(PAGE, on).create("board", false).export as readonly Entry[];
 
     expect(entries.map(({ kind, id, label, shortcut }) => ({ kind, id, label, shortcut }))).toEqual(
       [{ kind: "action", id: "export-board", label: "Export as .board", shortcut: "Ctrl+S" }],
@@ -53,7 +53,7 @@ describe("the shell's web column for a board", () => {
   });
 
   test("links the modeler's folder in the legal line", () => {
-    expect(webColumn("board", false, PAGE, actions()).legal.links).toEqual([
+    expect(new WebColumns(PAGE, actions()).create("board", false).legal.links).toEqual([
       {
         label: "GitHub",
         href: "https://github.com/Miragon/modeler-suite/tree/main/modelers/board",
@@ -63,7 +63,7 @@ describe("the shell's web column for a board", () => {
 
   test("names the app on the start screen, with the page's mark and no third button", () => {
     const on = actions();
-    const { emptyState } = webColumn("board", true, PAGE, on);
+    const { emptyState } = new WebColumns(PAGE, on).create("board", true);
 
     expect(emptyState.title).toBe("Modeler Board");
     expect(emptyState.text).toBe("A canvas of your repository's own files.");
@@ -78,15 +78,15 @@ describe("the shell's web column for a board", () => {
   });
 
   test("says whether the page starts on the start screen", () => {
-    expect(webColumn("board", true, PAGE, actions()).startScreen).toBe(true);
-    expect(webColumn("example", false, PAGE, actions()).startScreen).toBe(false);
+    expect(new WebColumns(PAGE, actions()).create("board", true).startScreen).toBe(true);
+    expect(new WebColumns(PAGE, actions()).create("example", false).startScreen).toBe(false);
   });
 });
 
 describe("what differs between the example and a board without a repository", () => {
   test("the example can be reset from the Model group, and keeps the editor's own hint", () => {
     const on = actions();
-    const column = webColumn("example", false, PAGE, on);
+    const column = new WebColumns(PAGE, on).create("example", false);
     const entries = column.model as readonly Entry[];
 
     expect(entries.map(({ kind, id, label }) => ({ kind, id, label }))).toEqual([
@@ -100,7 +100,7 @@ describe("what differs between the example and a board without a repository", ()
   });
 
   test("a board has nothing to reset, and a hint that names no model", () => {
-    const column = webColumn("board", false, PAGE, actions());
+    const column = new WebColumns(PAGE, actions()).create("board", false);
 
     expect(column.model).toEqual([]);
     expect(column.emptyHint).toBe("Add a note or a group from the toolbar to start.");

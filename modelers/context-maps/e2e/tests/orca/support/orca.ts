@@ -1,22 +1,20 @@
-import { execFile } from "node:child_process";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import type { Page } from "@playwright/test";
 
-import type { OpenContext } from "@miragon/modeler-shell/testing";
-import { openOrcaEditorBundle } from "@miragon/modeler-shell/testing/orca-editor-bundle";
+import { OrcaPage } from "@miragon/modeler-shell/testing";
+import { ShippedOrcaEditor } from "@miragon/modeler-shell/testing/orca-editor-bundle";
 import type { OrcaEditorStub } from "@miragon/modeler-shell/testing/orca-stub";
-import { EXAMPLE_MAP } from "../../../../apps/ide-editor/src/examples.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+
+const EXAMPLE_MAP = contextMapsNotation.exampleText;
 
 /*
- * The Orca test page (e2e/webview/orca-test.html) runs apps/orca/src/main.ts inside the shell's
- * Orca stub and publishes the editor's parts on window for the tests.
+ * The Orca test page (e2e/webview/orca-test.html, the shell's OrcaEditorTestPage) runs the Orca
+ * editor inside the shell's Orca stub and publishes the editor's parts on window for the tests.
  */
 declare global {
   interface Window {
     __modelerShellOrcaStub?: OrcaEditorStub;
-    editorReady?: boolean;
   }
 }
 
@@ -30,13 +28,13 @@ export interface OpenOrcaOptions {
 
 /** Opens the editor as Orca would and resolves once its first import has settled. */
 export async function openOrcaEditor(page: Page, options: OpenOrcaOptions = {}): Promise<void> {
-  await page.setViewportSize(options.size ?? { width: 1280, height: 900 });
-  const search = new URLSearchParams({ theme: options.theme ?? "light" });
-  if (options.map) search.set("map", options.map);
-  if (options.text !== undefined) search.set("text", options.text);
-  if (options.readOnly) search.set("readOnly", "");
-  await page.goto(`/orca-test.html?${search.toString()}`);
-  await page.waitForFunction(() => window.editorReady === true);
+  await new OrcaPage(page).open({
+    size: options.size,
+    theme: options.theme,
+    document: options.map,
+    text: options.text,
+    readOnly: options.readOnly,
+  });
 }
 
 /** What the stub knows of Orca's tab after the session sent what it held back. */
@@ -57,23 +55,12 @@ export async function orcaTab(
 }
 
 const appsOrca = fileURLToPath(new URL("../../../../apps/orca", import.meta.url));
-let pluginBuild: Promise<unknown> | undefined;
-
 /**
  * The built plugin as Orca's isolated frame loads it, for the shell kit's `csp` case: apps/orca
  * built once per worker, its editor under Orca's frame policy with the shell's Orca stub.
  */
-export async function openShippedOrcaEditor(
-  page: Page,
-  { size, requested }: OpenContext,
-): Promise<void> {
-  pluginBuild ??= promisify(execFile)(process.execPath, ["build.mjs"], { cwd: appsOrca });
-  await pluginBuild;
-  await page.setViewportSize(size);
-  await openOrcaEditorBundle(page, {
-    plugin: join(appsOrca, "plugin"),
-    text: EXAMPLE_MAP,
-    colorScheme: requested.theme,
-  });
-  await page.locator(".cd-shell-canvas .djs-shape").first().waitFor();
-}
+export const shippedOrcaEditor = new ShippedOrcaEditor({
+  app: appsOrca,
+  build: ["build.mjs"],
+  text: EXAMPLE_MAP,
+});

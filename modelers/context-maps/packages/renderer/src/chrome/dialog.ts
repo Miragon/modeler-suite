@@ -1,4 +1,5 @@
-import { chromeIcon } from "../draw/lucide.js";
+import { ChromeElement } from "@miragon/modeler-diagram-js";
+import { LucideIcon } from "../draw/index.js";
 
 /** What a dialog needs of the chrome around the map; a `@miragon/modeler-shell` handle fits. */
 export interface DialogChrome {
@@ -29,45 +30,60 @@ export interface ChromeDialogSpec {
   afterOpen?(): void;
 }
 
-export function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const created = document.createElement(tag);
-  created.className = className;
-  if (text !== undefined) created.textContent = text;
-  return created;
-}
-
-function header(chrome: DialogChrome, spec: ChromeDialogSpec, onClose: () => void): HTMLElement {
-  const head = element("header", "cm-dialog-header");
-  const title = element("h3", "cm-dialog-title", spec.title);
-  title.id = spec.titleId;
-  const close = element("button", "cm-dialog-close");
-  close.type = "button";
-  close.setAttribute("aria-label", chrome.messages.close);
-  close.innerHTML = chromeIcon("x");
-  close.addEventListener("click", onClose);
-  head.append(title, close);
-  return head;
-}
-
 /**
- * A dialog of the map's chrome (guide §8, "Modeler dialogs" of the shell's API): a native modal
- * <dialog> inside the chrome's root, so the browser keeps the focus inside it and closes it on
- * Escape. Built on the first open and kept (closed) afterwards; `destroy()` removes it. The host
- * calls it with the diagram's teardown, since the chrome removes only what it added itself.
+ * A native modal <dialog> in the chrome's root (guide §8), built on the first open. The host calls
+ * `destroy()` with the diagram's teardown: the chrome removes only what it added itself.
  */
-export function createChromeDialog(chrome: DialogChrome, spec: ChromeDialogSpec): ChromeDialog {
-  let dialog: HTMLDialogElement | undefined;
+export class ModalChromeDialog implements ChromeDialog {
+  readonly #chrome: DialogChrome;
+  readonly #spec: ChromeDialogSpec;
+  #dialog: HTMLDialogElement | undefined;
 
-  function build(): HTMLDialogElement {
-    const created = element("dialog", `cm-dialog ${spec.className}`);
-    created.setAttribute("aria-labelledby", spec.titleId);
+  constructor(chrome: DialogChrome, spec: ChromeDialogSpec) {
+    this.#chrome = chrome;
+    this.#spec = spec;
+  }
+
+  // Own properties, not methods: a host may take the dialog's functions apart from it.
+  readonly open = (): void => {
+    this.#dialog ??= this.#build();
+    if (this.#dialog.open) return;
+    this.#spec.beforeOpen?.();
+    this.#dialog.showModal();
+    this.#spec.afterOpen?.();
+  };
+
+  readonly close = (): void => {
+    this.#dialog?.close();
+  };
+
+  readonly isOpen = (): boolean => this.#dialog?.open === true;
+
+  readonly destroy = (): void => {
+    this.#dialog?.remove();
+    this.#dialog = undefined;
+  };
+
+  #header(onClose: () => void): HTMLElement {
+    const head = ChromeElement.of("header", "cm-dialog-header");
+    const title = ChromeElement.of("h3", "cm-dialog-title", this.#spec.title);
+    title.id = this.#spec.titleId;
+    const close = ChromeElement.of("button", "cm-dialog-close");
+    close.type = "button";
+    close.setAttribute("aria-label", this.#chrome.messages.close);
+    close.innerHTML = new LucideIcon("x").chrome();
+    close.addEventListener("click", onClose);
+    head.append(title, close);
+    return head;
+  }
+
+  #build(): HTMLDialogElement {
+    const chrome = this.#chrome;
+    const created = ChromeElement.of("dialog", `cm-dialog ${this.#spec.className}`);
+    created.setAttribute("aria-labelledby", this.#spec.titleId);
     const close = (): void => created.close();
-    const panel = element("div", "cm-dialog-panel");
-    panel.append(header(chrome, spec, close), ...spec.content(close));
+    const panel = ChromeElement.of("div", "cm-dialog-panel");
+    panel.append(this.#header(close), ...this.#spec.content(close));
     created.append(panel);
     // A click on the backdrop targets the <dialog> itself; the panel covers all of its own box.
     created.addEventListener("click", (event) => {
@@ -79,22 +95,4 @@ export function createChromeDialog(chrome: DialogChrome, spec: ChromeDialogSpec)
     chrome.root.append(created);
     return created;
   }
-
-  return {
-    open() {
-      dialog ??= build();
-      if (dialog.open) return;
-      spec.beforeOpen?.();
-      dialog.showModal();
-      spec.afterOpen?.();
-    },
-    close() {
-      dialog?.close();
-    },
-    isOpen: () => dialog?.open === true,
-    destroy() {
-      dialog?.remove();
-      dialog = undefined;
-    },
-  };
 }

@@ -1,9 +1,4 @@
-/**
- * Rebuilds a canonical `TtDocument` from the diagram-js runtime model. Position
- * and size truth are the live `x/y/width/height`; editable fields (label, type,
- * mode, colours) are read from the runtime properties. An annotation's
- * `attachedTo` comes from its association connection.
- */
+/** The canonical `TtDocument` of the canvas; an annotation's `attachedTo` comes from its connector. */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
@@ -31,8 +26,8 @@ import {
   isTtInteraction,
   isTtTeam,
   type TtAnnotation,
-} from "../model/di-types.js";
-import { ROOT_ID, type RootBusinessObject } from "./types.js";
+} from "../model/index.js";
+import { ROOT_ID, type RootBusinessObject } from "../model/index.js";
 
 export default class TtExporter {
   static $inject = ["elementRegistry", "canvas"];
@@ -111,7 +106,7 @@ export default class TtExporter {
           ),
         );
       } else if (isTtAnnotation(el)) {
-        const attachedTo = attachedElementId(el);
+        const attachedTo = TtExporter.attachedElementId(el);
         annotations.push(
           withForeignFields(
             {
@@ -141,12 +136,12 @@ export default class TtExporter {
       DOCUMENT_FIELDS,
     );
   }
-}
 
-function attachedElementId(annotation: TtAnnotation): string | undefined {
-  const connections = [...annotation.outgoing, ...annotation.incoming];
-  const association = connections.find(isTtAssociation);
-  if (!association) return undefined;
-  const other = association.source === annotation ? association.target : association.source;
-  return other?.id;
+  private static attachedElementId(annotation: TtAnnotation): string | undefined {
+    const connections = [...annotation.outgoing, ...annotation.incoming];
+    const association = connections.find(isTtAssociation);
+    if (!association) return undefined;
+    const other = association.source === annotation ? association.target : association.source;
+    return other?.id;
+  }
 }

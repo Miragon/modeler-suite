@@ -12,7 +12,7 @@ export interface WebviewPageOptions {
 
 /** The VS Code webview test page, once its first import settled. */
 export async function openWebview(page: Page, options: WebviewPageOptions = {}): Promise<void> {
-  const search = new URLSearchParams(vsCodeStubSearch({ theme: "light" }));
+  const search = new URLSearchParams(vsCodeStubSearch({ requested: { theme: "light" } }));
   if (options.host) search.set("host", "");
   if (options.doc) search.set("doc", options.doc);
   if (options.state !== undefined) search.set("state", JSON.stringify(options.state));
@@ -72,7 +72,3 @@ export const undo = (page: Page) =>
   page.evaluate(() => window.vscodeHost!.host.undo(window.vscodeHost!.document));
 export const redo = (page: Page) =>
   page.evaluate(() => window.vscodeHost!.host.redo(window.vscodeHost!.document));
-
-export function activeView(page: Page): Promise<string | undefined> {
-  return page.evaluate(() => window.modeler!.getViewState()?.view);
-}

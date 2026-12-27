@@ -1,4 +1,4 @@
-import type { ViewDefinition, Workspace } from "../../src/types.js";
+import type { ModelElement, Relationship, ViewDefinition, Workspace } from "../../src/types.js";
 import {
   component,
   container,
@@ -17,7 +17,7 @@ import {
  * - banking with containers web, api (components signin, accounts) and db
  * - mainframe with container core; email; loner (unconnected)
  */
-export const BANK_ELEMENTS = [
+export const BANK_ELEMENTS: readonly ModelElement[] = [
   person("customer", { name: "Customer" }),
   person("staff", { name: "Bank Staff", group: "Bank" }),
   system("banking", { name: "Internet Banking", group: "Bank" }),
@@ -41,7 +41,7 @@ export const BANK_ELEMENTS = [
   custom("orphan", { name: "Orphan" }),
 ];
 
-export const BANK_RELATIONSHIPS = [
+export const BANK_RELATIONSHIPS: readonly Relationship[] = [
   relationship("customer", "banking.web", { identifier: "uses", description: "Uses" }),
   relationship("banking.web", "banking.api.signin", { description: "Calls" }),
   relationship("banking.api.accounts", "mainframe", { description: "Reads", tags: ["Sync"] }),

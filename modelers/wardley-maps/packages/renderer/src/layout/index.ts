@@ -6,4 +6,4 @@ export const wardleyLayoutModule: ModuleDeclaration = {
   layouter: ["type", WardleyLayouter],
 };
 
-export { default as WardleyLayouter, connectionAnchorOf } from "./WardleyLayouter.js";
+export { default as WardleyLayouter } from "./WardleyLayouter.js";

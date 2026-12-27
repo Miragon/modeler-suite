@@ -1,7 +1,6 @@
 import type { EditorModule } from "@miragon/board-host";
 import "@miragon/bpmn-modeler/styles.css";
-import { createCollaborativeModeler } from "../bpmn/collaborative-bpmn.js";
-import { bpmnTextRules } from "../bpmn/text-rules.js";
+import { createCollaborativeModeler, bpmnTextRules } from "../bpmn/index.js";
 
 export const create: EditorModule["create"] = (options) => createCollaborativeModeler(options);
 

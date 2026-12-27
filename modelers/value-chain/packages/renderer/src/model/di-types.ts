@@ -7,11 +7,7 @@ import type {
 
 export type VcShapeType = "step" | "orgUnit";
 
-/**
- * Runtime model: diagram-js elements carry the editable domain truth as flat properties
- * (`vcType`, `vcLabel`, `color`, `link`). The `businessObject` is only an import-time
- * snapshot used as fallback for fields the UI cannot edit.
- */
+/** The editable truth as flat properties; `businessObject` is only the import's snapshot. */
 export interface VcShape extends Shape {
   vcType: VcShapeType;
   vcLabel: string;
@@ -25,29 +21,29 @@ export interface VcConnection extends Connection {
   businessObject?: ChainConnection;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 export function isVcShape(element: unknown): element is VcShape {
-  return isObject(element) && (element["vcType"] === "step" || element["vcType"] === "orgUnit");
+  if (typeof element !== "object" || element === null) return false;
+  const type: unknown = Reflect.get(element, "vcType");
+  return type === "step" || type === "orgUnit";
 }
 
 export function isStep(element: unknown): element is VcShape & { vcType: "step" } {
-  return isObject(element) && element["vcType"] === "step";
+  return (
+    typeof element === "object" && element !== null && Reflect.get(element, "vcType") === "step"
+  );
 }
 
 export function isOrgUnit(element: unknown): element is VcShape & { vcType: "orgUnit" } {
-  return isObject(element) && element["vcType"] === "orgUnit";
+  return (
+    typeof element === "object" && element !== null && Reflect.get(element, "vcType") === "orgUnit"
+  );
 }
 
 export function isVcConnection(element: unknown): element is VcConnection {
+  if (typeof element !== "object" || element === null) return false;
+  const type: unknown = Reflect.get(element, "vcType");
   return (
-    isObject(element) &&
-    (element["vcType"] === "sequence" ||
-      element["vcType"] === "hierarchy" ||
-      element["vcType"] === "assignment") &&
-    "waypoints" in element
+    (type === "sequence" || type === "hierarchy" || type === "assignment") && "waypoints" in element
   );
 }
 

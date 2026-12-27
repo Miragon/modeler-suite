@@ -1,16 +1,3 @@
-/**
- * Runtime validation for the context-map document model using Zod, plus the
- * strategic-DDD semantic rules adopted from Context Mapper.
- *
- * Two layers:
- *  - {@link parseDocument} does STRUCTURAL validation (shapes, enums, geometry).
- *    Anything entering the app from outside (files, share URLs, localStorage,
- *    CML import) goes through it so malformed data can never corrupt state.
- *  - {@link validateDocument} does SEMANTIC validation (the 13 relationship
- *    rules). It never blocks loading — the editor shows the findings so an
- *    imperfect (e.g. imported) map can still be opened and fixed.
- */
-
 import { z } from "zod";
 import {
   DOCUMENT_VERSION,
@@ -18,10 +5,9 @@ import {
   RELATIONSHIP_PATTERNS,
   SUBDOMAIN_TYPES,
   UPSTREAM_ROLES,
-  isSymmetricPattern,
-} from "./types";
-import type { CmDocument, Relationship } from "./types";
-import { CONTEXT_KEYS, DOCUMENT_KEYS, RELATIONSHIP_KEYS, foreignFields } from "./foreign";
+} from "./types.js";
+import type { CmDocument } from "./types.js";
+import { CONTEXT_KEYS, DOCUMENT_KEYS, RELATIONSHIP_KEYS, foreignFields } from "./foreign.js";
 
 /**
  * The largest coordinate or size a document may hold, in canvas px. A map a million pixels across
@@ -58,15 +44,10 @@ export function reservedIdProblem(id: string): string | undefined {
   return undefined;
 }
 
-/** Whether `id` cannot name a context or relationship (see {@link reservedIdProblem}). */
-export function isReservedId(id: string): boolean {
-  return reservedIdProblem(id) !== undefined;
-}
-
 const elementIdSchema = z
   .string()
   .min(1)
-  .refine((id) => !isReservedId(id), {
+  .refine((id) => !DocumentParser.isReservedId(id), {
     error: (issue) => reservedIdProblem(String(issue.input)),
   });
 
@@ -120,30 +101,39 @@ export const documentSchema = z.object({
   relationships: z.array(relationshipSchema),
 });
 
+/**
+ * The kinds of reasons a text is no context map, as hosts switch on them (`<subject>-<problem>`,
+ * CONTRIBUTING.md#finding-codes). A code stays; its message may be reworded.
+ */
+export const PARSE_ISSUE_CODES = [
+  "json-unreadable",
+  "document-unreadable",
+  "version-unknown",
+  "value-missing",
+  "value-unreadable",
+  "value-outside-limits",
+  "id-reserved",
+  "id-duplicate",
+  "nesting-outside-limits",
+] as const;
+
+export type ParseIssueCode = (typeof PARSE_ISSUE_CODES)[number];
+
 /** One reason a document is invalid, at the path of the offending value (`[]` = the whole text). */
 export interface ParseIssue {
-  path: ReadonlyArray<string | number>;
-  message: string;
+  readonly code: ParseIssueCode;
+  readonly path: ReadonlyArray<string | number>;
+  readonly message: string;
 }
 
 export type ParseResult =
-  | { ok: true; document: CmDocument }
+  | { readonly ok: true; readonly document: CmDocument }
   | {
-      ok: false;
-      error: string;
+      readonly ok: false;
+      readonly error: string;
       /** Where the document is invalid; `parseDocument` and `parseDocumentText` always set it. */
-      issues?: ParseIssue[];
+      readonly issues?: readonly ParseIssue[];
     };
-
-function failure(issues: ParseIssue[]): ParseResult {
-  return {
-    ok: false,
-    error: issues
-      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
-      .join("; "),
-    issues,
-  };
-}
 
 /**
  * Validates and (if necessary) migrates unknown data into a {@link CmDocument}.
@@ -152,39 +142,7 @@ function failure(issues: ParseIssue[]): ParseResult {
  * contexts and its relationships (see `foreign.ts`), so a save writes them back.
  */
 export function parseDocument(input: unknown): ParseResult {
-  if (Array.isArray(input))
-    return failure([{ path: [], message: "expected an object, got a list" }]);
-  const newer = newerVersionOf(input);
-  if (newer !== undefined) {
-    return failure([
-      {
-        path: ["version"],
-        message: `${newer} is newer than this modeler reads (${DOCUMENT_VERSION}); update the modeler to open this file`,
-      },
-    ]);
-  }
-  const migrated = migrate(input);
-  const result = documentSchema.safeParse(migrated);
-  const shapeIssues: ParseIssue[] = result.success
-    ? []
-    : result.error.issues.map((issue) => ({
-        path: issue.path.filter(
-          (segment): segment is string | number => typeof segment !== "symbol",
-        ),
-        message: issue.message,
-      }));
-  // Checked next to the shape, not after it: a fix of the shape would otherwise bring up the
-  // repeat as a new error, one round later.
-  const sections = sectionsInFileOrder(migrated);
-  const issues = inDocumentOrder(
-    [...shapeIssues, ...repeatedIdIssues(migrated, sections), ...nestingIssues(migrated)],
-    sections,
-  );
-  if (!result.success || issues.length > 0) return failure(issues);
-  return {
-    ok: true,
-    document: keepForeignFields(result.data as CmDocument, migrated as Record<string, unknown>),
-  };
+  return new DocumentParser(input).parse();
 }
 
 /**
@@ -192,371 +150,280 @@ export function parseDocument(input: unknown): ParseResult {
  * editor just created); anything that is not JSON fails with the parser's message.
  */
 export function parseDocumentText(text: string): ParseResult {
-  const json = text.replace(/^\uFEFF/, "");
-  if (json.trim() === "") return parseDocument({});
-  let value: unknown;
-  try {
-    value = JSON.parse(json);
-  } catch (error) {
-    return failure([
-      {
-        path: [],
-        message: `not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-      },
-    ]);
-  }
-  return parseDocument(value);
+  return DocumentParser.parseText(text);
 }
 
-/**
- * The top-level keys in the order the file writes them. A hand-written file may list its
- * relationships before its contexts; "before" and "document order" then follow the file, so an
- * editor marks the copy the author wrote second.
- */
-function sectionsInFileOrder(input: unknown): readonly string[] {
-  return input !== null && typeof input === "object" ? Object.keys(input) : [];
-}
-
-/**
- * Each id that a context or relationship written before it already uses, at the path of the
- * repeat. The canvas keeps one element per id, so such a file cannot be drawn. Read from the raw
- * input, so a repeat is found while other values are still invalid; ids that are no non-empty
- * string or reserved carry an issue of their own.
- */
-function repeatedIdIssues(input: unknown, sections: readonly string[]): ParseIssue[] {
-  if (input == null || typeof input !== "object") return [];
-  const seen = new Set<string>();
-  const issues: ParseIssue[] = [];
-  const lists = sections.filter((key) => key === "contexts" || key === "relationships");
-  for (const list of lists) {
-    const entries = (input as Record<string, unknown>)[list];
-    if (!Array.isArray(entries)) continue;
-    entries.forEach((entry: unknown, index) => {
-      const id = idOf(entry);
-      if (id === undefined || isReservedId(id)) return;
-      if (seen.has(id)) {
-        issues.push({
-          path: [list, index, "id"],
-          message: `duplicate id "${id}"; ids must be unique across contexts and relationships`,
-        });
-      }
-      seen.add(id);
-    });
-  }
-  return issues;
-}
-
-/**
- * At most this many nesting issues per document. Each carries a path of {@link MAX_NESTING_DEPTH}
- * keys, so one wide container beyond the limit would otherwise give millions of them and an error
- * text longer than a string may be.
- */
+/** One wide container beyond the depth limit would otherwise give an error text too long for a string. */
 const MAX_NESTING_ISSUES = 100;
 
-interface OpenContainer {
-  readonly container: object;
-  readonly keys: readonly string[] | undefined;
-  readonly size: number;
-  next: number;
-  readonly keyInParent: string | number | undefined;
-}
+/** An object or array the nesting walk is inside of. */
+class OpenContainer {
+  readonly #keys: readonly string[] | undefined;
+  readonly #size: number;
+  #next = 0;
 
-/**
- * Each object or array at the first level beyond {@link MAX_NESTING_DEPTH}, in document order, up
- * to {@link MAX_NESTING_ISSUES}. Walked with an explicit stack, because the files it guards against
- * are the ones that overflow a recursive walk. The stack holds only the containers the walk is
- * inside of, never their entries, so a wide container costs no more memory than a narrow one.
- */
-function nestingIssues(input: unknown): ParseIssue[] {
-  const issues: ParseIssue[] = [];
-  if (!isContainer(input)) return issues;
-  // A caller in JavaScript may put one container in several places, or inside itself: walking it
-  // again at a level no deeper than before finds nothing new, and would grow exponentially.
-  const deepestWalk = new WeakMap<object, number>();
-  const open: OpenContainer[] = [];
-  const enter = (container: object, keyInParent?: string | number): void => {
-    deepestWalk.set(container, open.length);
-    const keys = Array.isArray(container) ? undefined : Object.keys(container);
-    const size = keys?.length ?? (container as unknown[]).length;
-    open.push({ container, keys, size, next: 0, keyInParent });
-  };
-  enter(input);
-  while (open.length > 0 && issues.length < MAX_NESTING_ISSUES) {
-    const current = open[open.length - 1]!;
-    if (current.next === current.size) {
-      open.pop();
-      continue;
-    }
-    const index = current.next++;
-    const key = current.keys === undefined ? index : current.keys[index]!;
-    const entry: unknown = (current.container as Record<string | number, unknown>)[key];
-    if (!isContainer(entry)) continue;
-    if (open.length >= MAX_NESTING_DEPTH) {
-      issues.push({
-        path: [...open.flatMap(({ keyInParent }) => keyInParent ?? []), key],
-        message: `objects and arrays may nest at most ${MAX_NESTING_DEPTH} levels deep`,
-      });
-      continue;
-    }
-    if ((deepestWalk.get(entry) ?? -1) >= open.length) continue;
-    enter(entry, key);
+  constructor(
+    readonly container: object,
+    readonly keyInParent: string | number | undefined,
+  ) {
+    this.#keys = Array.isArray(container) ? undefined : Object.keys(container);
+    this.#size = this.#keys?.length ?? (container as unknown[]).length;
   }
-  return issues;
+
+  nextKey(): string | number | undefined {
+    if (this.#next === this.#size) return undefined;
+    const index = this.#next++;
+    return this.#keys === undefined ? index : this.#keys[index]!;
+  }
 }
 
-function isContainer(value: unknown): value is object {
-  return typeof value === "object" && value !== null;
-}
+/** Reads unknown data, or a file's text, into a document, each issue in document order. */
+class DocumentParser {
+  readonly #input: unknown;
 
-function idOf(entry: unknown): string | undefined {
-  if (entry === null || typeof entry !== "object") return undefined;
-  const { id } = entry as { id?: unknown };
-  return typeof id === "string" && id !== "" ? id : undefined;
-}
+  constructor(input: unknown) {
+    this.#input = input;
+  }
 
-/** The issues in file order, by section and then by element (a stable sort). */
-function inDocumentOrder(issues: ParseIssue[], sections: readonly string[]): ParseIssue[] {
-  const section = ({ path }: ParseIssue): number => {
-    const index = typeof path[0] === "string" ? sections.indexOf(path[0]) : -1;
-    return index === -1 ? sections.length : index;
-  };
-  const element = ({ path }: ParseIssue): number => (typeof path[1] === "number" ? path[1] : -1);
-  return issues.sort((a, b) => section(a) - section(b) || element(a) - element(b));
-}
+  static isReservedId(id: string): boolean {
+    return reservedIdProblem(id) !== undefined;
+  }
 
-/**
- * The version of a document written by a newer modeler. Reading it as version 1 would rewrite it
- * as version 1 on the next save, dropping whatever the newer version means.
- */
-function newerVersionOf(input: unknown): number | undefined {
-  if (input == null || typeof input !== "object") return undefined;
-  const version = (input as { version?: unknown }).version;
-  return typeof version === "number" && version > DOCUMENT_VERSION ? version : undefined;
-}
+  static #valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
+    return path.reduce<unknown>(
+      (value, key) =>
+        value !== null && typeof value === "object"
+          ? (value as Record<PropertyKey, unknown>)[key]
+          : undefined,
+      input,
+    );
+  }
 
-/**
- * Forward-migrates older/foreign document shapes to the current version. v1 is
- * the first version, so this mostly normalises loosely-shaped input (e.g. from
- * a hand-written file) into the expected container shape.
- */
-function migrate(input: unknown): unknown {
-  if (input == null || typeof input !== "object") return input;
-  const doc = input as Record<string, unknown>;
-  const next: Record<string, unknown> = { ...doc };
-  next.version = DOCUMENT_VERSION;
-  if (typeof next.title !== "string") next.title = "Untitled context map";
-  if (!Array.isArray(next.contexts)) next.contexts = [];
-  if (!Array.isArray(next.relationships)) next.relationships = [];
-  return next;
-}
+  static #shapeIssueCode(issue: z.core.$ZodIssue, input: unknown): ParseIssueCode {
+    if (issue.path.length === 0) return "document-unreadable";
+    if (issue.code === "custom") return "id-reserved";
+    if (issue.code === "too_big" || issue.code === "too_small") return "value-outside-limits";
+    if (issue.code === "invalid_type" && DocumentParser.#valueAt(input, issue.path) === undefined) {
+      return "value-missing";
+    }
+    return "value-unreadable";
+  }
 
-/** The parsed (known) fields of `known`, followed by the foreign fields of its `source`. */
-function appendForeignFields<T extends object>(
-  known: T,
-  source: unknown,
-  knownKeys: readonly string[],
-): T {
-  if (source === null || typeof source !== "object") return known;
-  const foreign = Object.entries(foreignFields(source, knownKeys));
-  return foreign.length === 0
-    ? known
-    : (Object.fromEntries([...Object.entries(known), ...foreign]) as T);
-}
+  static #failure(issues: ParseIssue[]): ParseResult {
+    return {
+      ok: false,
+      error: issues
+        .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+        .join("; "),
+      issues,
+    };
+  }
 
-function keepForeignFields(parsed: CmDocument, source: Record<string, unknown>): CmDocument {
-  const contexts = source.contexts as unknown[];
-  const relationships = source.relationships as unknown[];
-  return appendForeignFields(
-    {
-      ...parsed,
-      contexts: parsed.contexts.map((context, index) =>
-        appendForeignFields(context, contexts[index], CONTEXT_KEYS),
+  parse(): ParseResult {
+    const input = this.#input;
+    if (Array.isArray(input))
+      return DocumentParser.#failure([
+        { code: "document-unreadable", path: [], message: "expected an object, got a list" },
+      ]);
+    const newer = DocumentParser.#newerVersionOf(input);
+    if (newer !== undefined) {
+      return DocumentParser.#failure([
+        {
+          code: "version-unknown",
+          path: ["version"],
+          message: `${newer} is newer than this modeler reads (${DOCUMENT_VERSION}); update the modeler to open this file`,
+        },
+      ]);
+    }
+    const migrated = DocumentParser.#migrate(input);
+    const result = documentSchema.safeParse(migrated);
+    const shapeIssues: ParseIssue[] = result.success
+      ? []
+      : result.error.issues.map((issue) => ({
+          code: DocumentParser.#shapeIssueCode(issue, migrated),
+          path: issue.path.filter(
+            (segment): segment is string | number => typeof segment !== "symbol",
+          ),
+          message: issue.message,
+        }));
+    // Next to the shape, so a fix of the shape does not bring up the repeat one round later.
+    const sections = DocumentParser.#sectionsInFileOrder(migrated);
+    const issues = DocumentParser.#inDocumentOrder(
+      [
+        ...shapeIssues,
+        ...DocumentParser.#repeatedIdIssues(migrated, sections),
+        ...DocumentParser.#nestingIssues(migrated),
+      ],
+      sections,
+    );
+    if (!result.success || issues.length > 0) return DocumentParser.#failure(issues);
+    return {
+      ok: true,
+      document: DocumentParser.#keepForeignFields(
+        result.data as CmDocument,
+        migrated as Record<string, unknown>,
       ),
-      relationships: parsed.relationships.map((relationship, index) =>
-        appendForeignFields(relationship, relationships[index], RELATIONSHIP_KEYS),
-      ),
-    },
-    source,
-    DOCUMENT_KEYS,
-  );
-}
+    };
+  }
 
-/** A semantic finding on the map, tied to a specific relationship where relevant. */
-export interface SemanticFinding {
-  /** Rule identifier, e.g. "protect-or-conform". */
-  rule: string;
-  /** Human-readable explanation for the inspector. */
-  message: string;
-  /** The offending relationship id, if the finding is relationship-scoped. */
-  relationshipId?: string;
+  static parseText(text: string): ParseResult {
+    const json = text.replace(/^\uFEFF/, "");
+    if (json.trim() === "") return parseDocument({});
+    let value: unknown;
+    try {
+      value = JSON.parse(json);
+    } catch (error) {
+      return DocumentParser.#failure([
+        {
+          code: "json-unreadable",
+          path: [],
+          message: `not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        },
+      ]);
+    }
+    return parseDocument(value);
+  }
+
+  /** A hand-written file may list relationships first: the order follows the file. */
+  static #sectionsInFileOrder(input: unknown): readonly string[] {
+    return input !== null && typeof input === "object" ? Object.keys(input) : [];
+  }
+
   /**
-   * Which end of the relationship the finding points at (e.g. an ACL issue is
-   * a downstream concern), so canvas markers can sit next to the actual
-   * problem. Absent for findings about the relationship as a whole.
+   * The canvas keeps one element per id, so a repeated id cannot be drawn. Read from the raw input,
+   * so a repeat shows while other values are still invalid.
    */
-  side?: "upstream" | "downstream";
-}
-
-export interface ValidationReport {
-  errors: SemanticFinding[];
-  warnings: SemanticFinding[];
-}
-
-/**
- * Applies the 13 strategic-DDD semantic rules (rules 1-10 adopted from Context
- * Mapper, rules 11-12 from Kaiser's "Architecture for Flow", rule 13 keeps the
- * map unambiguous) to a structurally-valid document. Hard violations are
- * `errors`; soft/advisory violations are `warnings`. Never throws and never
- * blocks loading.
- */
-export function validateDocument(doc: CmDocument): ValidationReport {
-  const errors: SemanticFinding[] = [];
-  const warnings: SemanticFinding[] = [];
-  const contextById = new Map(doc.contexts.map((c) => [c.id, c]));
-  const contextIds = new Set(contextById.keys());
-
-  // Rule 10 — unique ids across contexts and relationships.
-  const seen = new Set<string>();
-  for (const c of doc.contexts) {
-    if (seen.has(c.id)) errors.push({ rule: "unique-ids", message: `Duplicate id "${c.id}".` });
-    seen.add(c.id);
-  }
-  for (const r of doc.relationships) {
-    if (seen.has(r.id))
-      errors.push({ rule: "unique-ids", message: `Duplicate id "${r.id}".`, relationshipId: r.id });
-    seen.add(r.id);
-  }
-
-  // Rule 13 — at most one relationship per pair of contexts (either direction);
-  // overlapping duplicate lines are visually indistinguishable and ambiguous.
-  const seenPairs = new Map<string, Relationship>();
-  for (const r of doc.relationships) {
-    if (r.from === r.to) continue;
-    const pair = [r.from, r.to].sort().join("\u0000");
-    const first = seenPairs.get(pair);
-    if (first)
-      errors.push({
-        rule: "one-relationship-per-pair",
-        message: `More than one relationship between "${contextById.get(r.from)?.label ?? r.from}" and "${contextById.get(r.to)?.label ?? r.to}"; keep only one.`,
-        relationshipId: r.id,
-      });
-    else seenPairs.set(pair, r);
-  }
-
-  for (const r of doc.relationships) {
-    const up = r.upstreamRoles ?? [];
-    const down = r.downstreamRoles ?? [];
-    const symmetric = isSymmetricPattern(r.pattern);
-
-    // Rule 8 — both endpoints must be contexts on the map.
-    if (!contextIds.has(r.from))
-      errors.push({
-        rule: "endpoints-on-map",
-        message: `References unknown context "${r.from}".`,
-        relationshipId: r.id,
-      });
-    if (!contextIds.has(r.to))
-      errors.push({
-        rule: "endpoints-on-map",
-        message: `References unknown context "${r.to}".`,
-        relationshipId: r.id,
-      });
-
-    // Rule 9 — no self-relationship.
-    if (r.from === r.to)
-      errors.push({
-        rule: "no-self-relationship",
-        message: `Connects a context to itself.`,
-        relationshipId: r.id,
-      });
-
-    // Rules 1 & 2 — role placement (guards malformed imports).
-    for (const role of up)
-      if (!UPSTREAM_ROLES.includes(role))
-        errors.push({
-          rule: "upstream-roles",
-          message: `"${role}" is not a valid upstream role (OHS, PL).`,
-          relationshipId: r.id,
-          side: "upstream",
-        });
-    for (const role of down)
-      if (!DOWNSTREAM_ROLES.includes(role))
-        errors.push({
-          rule: "downstream-roles",
-          message: `"${role}" is not a valid downstream role (ACL, CF).`,
-          relationshipId: r.id,
-          side: "downstream",
-        });
-
-    // Rule 4 — symmetric relationships carry no integration roles.
-    if (symmetric && (up.length > 0 || down.length > 0))
-      errors.push({
-        rule: "symmetric-integrity",
-        message: `A symmetric ${r.pattern} relationship must not carry OHS/PL/ACL/CF roles.`,
-        relationshipId: r.id,
-      });
-
-    // Rule 3 — protect OR conform, not both.
-    if (down.includes("ACL") && down.includes("CF"))
-      errors.push({
-        rule: "protect-or-conform",
-        message: `ACL and CF are combined; choose one.`,
-        relationshipId: r.id,
-        side: "downstream",
-      });
-
-    // Rules 5, 6, 7 — customer-supplier constraints.
-    if (r.pattern === "customer-supplier") {
-      if (down.includes("CF"))
-        errors.push({
-          rule: "customer-vs-conformist",
-          message: `Conformist (CF) is not applicable in a customer-supplier relationship; a customer can negotiate.`,
-          relationshipId: r.id,
-          side: "downstream",
-        });
-      if (up.includes("OHS"))
-        errors.push({
-          rule: "generic-vs-custom-service",
-          message: `Open Host Service (OHS) is not applicable in a customer-supplier relationship; OHS is one-size-fits-all.`,
-          relationshipId: r.id,
-          side: "upstream",
-        });
-      if (down.includes("ACL"))
-        warnings.push({
-          rule: "protect-or-cooperate",
-          message: `An ACL in a customer-supplier relationship may be unnecessary; the supplier should align with the customer.`,
-          relationshipId: r.id,
-          side: "downstream",
-        });
-    }
-
-    // Rule 11 — a core domain should not conform to another context's model;
-    // protect the differentiating model with an ACL instead.
-    const downstreamContext = contextById.get(r.to);
-    if (!symmetric && down.includes("CF") && downstreamContext?.subdomainType === "core") {
-      const upstreamContext = contextById.get(r.from);
-      warnings.push({
-        rule: "protect-the-core",
-        message: `Core domain "${downstreamContext.label}" conforms (CF) to "${upstreamContext?.label ?? r.from}"; protect the core with an ACL instead.`,
-        relationshipId: r.id,
-        side: "downstream",
+  static #repeatedIdIssues(input: unknown, sections: readonly string[]): ParseIssue[] {
+    if (input == null || typeof input !== "object") return [];
+    const seen = new Set<string>();
+    const issues: ParseIssue[] = [];
+    const lists = sections.filter((key) => key === "contexts" || key === "relationships");
+    for (const list of lists) {
+      const entries = (input as Record<string, unknown>)[list];
+      if (!Array.isArray(entries)) continue;
+      entries.forEach((entry: unknown, index) => {
+        const id = DocumentParser.#idOf(entry);
+        if (id === undefined || DocumentParser.isReservedId(id)) return;
+        if (seen.has(id)) {
+          issues.push({
+            code: "id-duplicate",
+            path: [list, index, "id"],
+            message: `duplicate id "${id}"; ids must be unique across contexts and relationships`,
+          });
+        }
+        seen.add(id);
       });
     }
+    return issues;
+  }
 
-    // Rule 12 — a shared kernel between different teams couples their delivery
-    // and demands constant coordination; keep it within one team or decouple.
-    if (r.pattern === "shared-kernel") {
-      const fromTeam = contextById.get(r.from)?.team?.trim();
-      const toTeam = contextById.get(r.to)?.team?.trim();
-      if (fromTeam && toTeam && fromTeam !== toTeam) {
-        warnings.push({
-          rule: "shared-kernel-team-coupling",
-          message: `A shared kernel across two teams (${fromTeam}, ${toTeam}) couples them tightly; consider a partnership or an upstream-downstream relationship.`,
-          relationshipId: r.id,
-        });
+  /**
+   * An explicit stack, as the files this guards against overflow a recursive walk. It holds only the
+   * containers the walk is inside of, so a wide container costs no more memory than a narrow one.
+   */
+  static #nestingIssues(input: unknown): ParseIssue[] {
+    const issues: ParseIssue[] = [];
+    if (!DocumentParser.#isContainer(input)) return issues;
+    // One container may sit in several places or inside itself: a second walk would grow exponentially.
+    const deepestWalk = new WeakMap<object, number>();
+    const open: OpenContainer[] = [];
+    const enter = (container: object, keyInParent?: string | number): void => {
+      deepestWalk.set(container, open.length);
+      open.push(new OpenContainer(container, keyInParent));
+    };
+    enter(input);
+    while (open.length > 0 && issues.length < MAX_NESTING_ISSUES) {
+      const current = open[open.length - 1]!;
+      const key = current.nextKey();
+      if (key === undefined) {
+        open.pop();
+        continue;
       }
+      const entry: unknown = (current.container as Record<string | number, unknown>)[key];
+      if (!DocumentParser.#isContainer(entry)) continue;
+      if (open.length >= MAX_NESTING_DEPTH) {
+        issues.push({
+          code: "nesting-outside-limits",
+          path: [...open.flatMap(({ keyInParent }) => keyInParent ?? []), key],
+          message: `objects and arrays may nest at most ${MAX_NESTING_DEPTH} levels deep`,
+        });
+        continue;
+      }
+      if ((deepestWalk.get(entry) ?? -1) >= open.length) continue;
+      enter(entry, key);
     }
+    return issues;
   }
 
-  return { errors, warnings };
+  static #isContainer(value: unknown): value is object {
+    return typeof value === "object" && value !== null;
+  }
+
+  static #idOf(entry: unknown): string | undefined {
+    if (entry === null || typeof entry !== "object") return undefined;
+    const { id } = entry as { id?: unknown };
+    return typeof id === "string" && id !== "" ? id : undefined;
+  }
+
+  static #inDocumentOrder(issues: ParseIssue[], sections: readonly string[]): ParseIssue[] {
+    const section = ({ path }: ParseIssue): number => {
+      const index = typeof path[0] === "string" ? sections.indexOf(path[0]) : -1;
+      return index === -1 ? sections.length : index;
+    };
+    const element = ({ path }: ParseIssue): number => (typeof path[1] === "number" ? path[1] : -1);
+    return issues.sort((a, b) => section(a) - section(b) || element(a) - element(b));
+  }
+
+  /** Read as version 1, a newer document would be saved as version 1, losing what it means. */
+  static #newerVersionOf(input: unknown): number | undefined {
+    if (input == null || typeof input !== "object") return undefined;
+    const version = (input as { version?: unknown }).version;
+    return typeof version === "number" && version > DOCUMENT_VERSION ? version : undefined;
+  }
+
+  /** v1 is the first version, so this only fills in a loosely written file's containers. */
+  static #migrate(input: unknown): unknown {
+    if (input == null || typeof input !== "object") return input;
+    const doc = input as Record<string, unknown>;
+    const next: Record<string, unknown> = { ...doc };
+    next.version = DOCUMENT_VERSION;
+    if (typeof next.title !== "string") next.title = "Untitled context map";
+    if (!Array.isArray(next.contexts)) next.contexts = [];
+    if (!Array.isArray(next.relationships)) next.relationships = [];
+    return next;
+  }
+
+  static #appendForeignFields<T extends object>(
+    known: T,
+    source: unknown,
+    knownKeys: readonly string[],
+  ): T {
+    if (source === null || typeof source !== "object") return known;
+    const foreign = Object.entries(foreignFields(source, knownKeys));
+    return foreign.length === 0
+      ? known
+      : (Object.fromEntries([...Object.entries(known), ...foreign]) as T);
+  }
+
+  static #keepForeignFields(parsed: CmDocument, source: Record<string, unknown>): CmDocument {
+    const contexts = source.contexts as unknown[];
+    const relationships = source.relationships as unknown[];
+    return DocumentParser.#appendForeignFields(
+      {
+        ...parsed,
+        contexts: parsed.contexts.map((context, index) =>
+          DocumentParser.#appendForeignFields(context, contexts[index], CONTEXT_KEYS),
+        ),
+        relationships: parsed.relationships.map((relationship, index) =>
+          DocumentParser.#appendForeignFields(
+            relationship,
+            relationships[index],
+            RELATIONSHIP_KEYS,
+          ),
+        ),
+      },
+      source,
+      DOCUMENT_KEYS,
+    );
+  }
 }

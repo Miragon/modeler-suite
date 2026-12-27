@@ -1,35 +1,30 @@
 import type CommandStack from "diagram-js/lib/command/CommandStack";
-import type { Element } from "diagram-js/lib/model/Types";
 import type { ConnectionType } from "@miragon/value-chain-schema-model";
-import UpdatePropertiesHandler from "./cmd/UpdatePropertiesHandler.js";
-import type { VcConnection, VcShape } from "../model/di-types.js";
+import { PropertyCommands } from "@miragon/modeler-diagram-js";
+import type { VcConnection, VcShape } from "../model/index.js";
 
-const UPDATE_PROPERTIES = "element.updateProperties";
-
-/** High-level undoable domain mutations; everything funnels through one command. */
+/** The changes of value chain elements, one command and one method per intent. */
 export default class VcModeling {
   static $inject = ["commandStack"];
 
-  constructor(private readonly commandStack: CommandStack) {
-    commandStack.registerHandler(UPDATE_PROPERTIES, UpdatePropertiesHandler);
-  }
+  readonly #properties: PropertyCommands;
 
-  updateProperties(element: Element, properties: Record<string, unknown>): void {
-    this.commandStack.execute(UPDATE_PROPERTIES, { element, properties });
+  constructor(commandStack: CommandStack) {
+    this.#properties = new PropertyCommands(commandStack);
   }
 
   updateLabel(element: VcShape, label: string): void {
     if (label === element.vcLabel) {
       return;
     }
-    this.updateProperties(element, { vcLabel: label });
+    this.#properties.set(element, { vcLabel: label });
   }
 
   setColor(element: VcShape, color: string | undefined): void {
     if (color === element.color) {
       return;
     }
-    this.updateProperties(element, { color });
+    this.#properties.set(element, { color });
   }
 
   /** Re-routing happens in the same undo step via VcConnectionTypeBehavior. */
@@ -37,6 +32,6 @@ export default class VcModeling {
     if (type === connection.vcType) {
       return;
     }
-    this.updateProperties(connection, { vcType: type });
+    this.#properties.set(connection, { vcType: type });
   }
 }

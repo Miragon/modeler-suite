@@ -1,5 +1,5 @@
-import type CanvasModeling from "../modeling/CanvasModeling.js";
-import { dialogForm, labelled, textField, type ChromeDialog, type DialogChrome } from "./form.js";
+import type { CanvasModeling } from "../modeling/index.js";
+import { DialogForm, type ChromeDialog, type DialogChrome } from "./form.js";
 
 /** "Canvas title…": the one field of the canvas, applied as one undo step. */
 export function openCanvasTitleDialog(
@@ -13,10 +13,11 @@ export function openCanvasTitleDialog(
     className: "bmc-title-dialog",
     ...(chrome.focusFallback ? { focusFallback: chrome.focusFallback } : {}),
     render(body) {
-      const title = textField(modeling.title());
+      const form = new DialogForm(close);
+      const title = form.textField(modeling.title());
       title.autofocus = true;
       body.append(
-        dialogForm([labelled("Title", title)], close, () => modeling.setTitle(title.value)),
+        form.element([form.labelled("Title", title)], () => modeling.setTitle(title.value)),
       );
     },
   });

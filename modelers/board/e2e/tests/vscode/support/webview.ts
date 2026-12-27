@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { WEBVIEW_STATE_KEY } from "../../../webview/kept-state.js";
 
-export { dragFile, panePoint, SHIFT, type FileDrag } from "../../support/input.js";
+export { dragFile, panePoint, SHIFT } from "../../support/input.js";
 
 /**
  * The webview test page as a test drives it: `webview/webview-test.html`, which runs the

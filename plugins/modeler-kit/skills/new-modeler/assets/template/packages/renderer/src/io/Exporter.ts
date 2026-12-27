@@ -4,7 +4,7 @@ import {
   type DiagramDocument,
   type DiagramNode,
 } from '@miragon/__NOTATION__-schema-model';
-import { isNodeShape, type NodeShape } from '../model/di-types.js';
+import { isNodeShape, type NodeShape } from '../model/index.js';
 import { ROOT_ID, type RootBusinessObject } from './types.js';
 
 /**

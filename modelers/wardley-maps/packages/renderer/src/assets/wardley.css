@@ -187,7 +187,7 @@
 }
 /* diagram-js forces the colour of `highlighted-entry` with !important, and the class goes stale
    after a rebuild of the entries; the armed tool is the entry with aria-pressed="true"
-   (palette/WardleyPaletteArmedTool.ts), a ring and never a full fill (guide §5.5). */
+   (the kit's PaletteToolbar), a ring and never a full fill (guide §5.5). */
 .djs-palette.wardley-palette:where(:not([data-chrome="palette"])) .entry.highlighted-entry {
   color: var(--cd-ui-text) !important;
 }
@@ -231,7 +231,7 @@
   -webkit-user-select: none;
   user-select: none;
 }
-/* palette/WardleyPaletteTooltip.ts hangs it 8px below the island at its entry's centre, in the
+/* The kit's PaletteTooltip hangs it 8px below the island at its entry's centre, in the
    canvas container's coordinates and at least 12px from its sides, with a placement diagram-js's
    sheet has no rule for: a copy of that sheet a host loads later would win a tie with a `--right`
    rule here and put the tooltip back over the next tools. The doubled class outweighs that sheet's

@@ -1,18 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ICONS, type ShellIconName } from "@miragon/modeler-shell";
 import { fitViewbox, sameView } from "@miragon/modeler-shell/core";
-import { EMPTY_DOCUMENT, EXAMPLE_DOCUMENT } from "../../../apps/ide-editor/src/examples.js";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+import { VsCodeWebviewPage, type PostedMessage } from "@miragon/modeler-shell/testing";
 import { PNG_GROUND, pixelOf } from "../support/png.js";
-import {
-  LIGHT,
-  WIDE,
-  countOf,
-  openShippedWebview,
-  openWebview,
-  postFromHost,
-  postedMessages,
-  waitForPosted,
-} from "./support/webview.js";
+import { shippedWebview } from "./support/webview.js";
+
+const EMPTY_DOCUMENT = valueChainNotation.newModelText("New value chain");
+const EXAMPLE_DOCUMENT = valueChainNotation.exampleText;
 
 /**
  * The webview's side of the protocol with the extension host and the chrome it configures in the
@@ -21,11 +16,8 @@ import {
  * shell guarantees itself is covered by shell-conformance.spec.ts.
  */
 
-async function openMenu(page: Page): Promise<Locator> {
-  await page.locator('[data-chrome="menu"]').click();
-  const dropdown = page.locator('.cd-shell-menu[role="menu"]');
-  await expect(dropdown).toBeVisible();
-  return dropdown;
+function countOf(messages: readonly PostedMessage[], type: string): number {
+  return messages.filter((message) => message.type === type).length;
 }
 
 /** The icon of a menu entry as Lucide nodes, to compare with the shell's `ICONS`. */
@@ -75,8 +67,8 @@ function zoom(page: Page): Promise<number> {
 
 test.describe("VS Code webview: protocol and chrome", () => {
   test("posts ready exactly once and no edit for an import", async ({ page }) => {
-    await openWebview(page);
-    const messages = await postedMessages(page);
+    await new VsCodeWebviewPage(page).open();
+    const messages = await new VsCodeWebviewPage(page).posted();
     expect(countOf(messages, "ready")).toBe(1);
     expect(countOf(messages, "edit")).toBe(0);
   });
@@ -84,8 +76,8 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the menu holds Export (PNG before SVG) and Help, with the common icons", async ({
     page,
   }) => {
-    await openWebview(page);
-    const dropdown = await openMenu(page);
+    await new VsCodeWebviewPage(page).open();
+    const dropdown = await new VsCodeWebviewPage(page).openMenu();
 
     const layout = await dropdown.evaluate((menu) =>
       [...menu.children].map((child) =>
@@ -107,7 +99,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   });
 
   test("the palette names its tools and keys, Lasso first", async ({ page }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     const entries = page.locator('[data-chrome="palette"] .entry');
     const facts = await entries.evaluateAll((elements) =>
       elements.map((element) => [
@@ -129,11 +121,11 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("Enter on Step creates one step in the free canvas, posts it and opens its label", async ({
     page,
   }) => {
-    await openWebview(page, { diagram: "empty" });
+    await new VsCodeWebviewPage(page).open({ document: "empty" });
     await page.locator('[data-chrome="palette"] [data-action="create.step"]').focus();
     await page.keyboard.press("Enter");
 
-    const edit = await waitForPosted(page, "edit");
+    const edit = await new VsCodeWebviewPage(page).waitForPosted("edit");
     const document = JSON.parse(edit["text"] as string) as {
       elements: Array<{ id: string; elementType: string }>;
     };
@@ -145,26 +137,26 @@ test.describe("VS Code webview: protocol and chrome", () => {
   });
 
   test("a label typed on the canvas becomes one edit of the document", async ({ page }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.locator('.djs-shape[data-element-id="step-service"]').dblclick();
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("After-sales");
     await page.keyboard.press("Enter");
 
-    const edit = await waitForPosted(page, "edit");
+    const edit = await new VsCodeWebviewPage(page).waitForPosted("edit");
     expect(edit["text"]).toContain('"name": "After-sales"');
-    expect(countOf(await postedMessages(page), "edit")).toBe(1);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "edit")).toBe(1);
   });
 
   test("undo on the canvas belongs to the VS Code document, not to the canvas", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     const shape = page.locator('.djs-shape[data-element-id="step-service"]');
     await shape.click();
     await page.keyboard.press("Delete");
-    await waitForPosted(page, "edit");
-    const editsBefore = countOf(await postedMessages(page), "edit");
+    await new VsCodeWebviewPage(page).waitForPosted("edit");
+    const editsBefore = countOf(await new VsCodeWebviewPage(page).posted(), "edit");
     expect(await shapeIds(page)).not.toContain("step-service");
 
     await page.locator('.cd-shell-canvas svg[role="application"]').focus();
@@ -173,13 +165,13 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await page.waitForTimeout(300);
 
     expect(await shapeIds(page)).not.toContain("step-service");
-    expect(countOf(await postedMessages(page), "edit")).toBe(editsBefore);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "edit")).toBe(editsBefore);
   });
 
   test("Delete right after a pointer on the pad's relation switch removes the relation", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     const hasRelation = () =>
       page.evaluate(() =>
         Boolean(
@@ -192,7 +184,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
       diagram.get<{ select(element: unknown): void }>("selection").select(relation);
     });
     await page.locator('.djs-context-pad.open [data-action="toggle-type"]').click();
-    await waitForPosted(page, "edit");
+    await new VsCodeWebviewPage(page).waitForPosted("edit");
 
     await page.keyboard.press("Delete");
     await expect.poll(hasRelation).toBe(false);
@@ -201,7 +193,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("Cmd/Ctrl+A on the canvas selects every element and never reaches VS Code", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.evaluate(() => {
       (window as unknown as { selectAllSeen: boolean[] }).selectAllSeen = [];
       window.addEventListener("keydown", (event) => {
@@ -225,7 +217,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
     page,
   }) => {
     // Narrower than the example, so the fit scales it down and a margin of its own would show.
-    await openWebview(page, { size: { width: 720, height: 700 } });
+    await new VsCodeWebviewPage(page).open({ size: { width: 720, height: 700 } });
 
     const fit = await page.evaluate(() => {
       const canvas = window.modeler!.diagram.get<{
@@ -249,7 +241,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("an update of the same diagram in another layout keeps view and selection", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.locator('.djs-shape[data-element-id="step-testing"]').click();
     await page.locator('[data-zoom="in"]').click();
     const before = await page.evaluate(() => window.connection!.viewport.getViewbox());
@@ -258,7 +250,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
       /\n/g,
       "\r\n",
     );
-    await postFromHost(page, { type: "update", text: reformatted });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: reformatted });
     await page.waitForTimeout(200);
 
     expect(await selectedIds(page)).toEqual(["step-testing"]);
@@ -268,34 +260,34 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("an external change re-imports, keeping the view and the selection that still exists", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.locator('.djs-shape[data-element-id="step-testing"]').click();
     const before = await page.evaluate(() => window.connection!.viewport.getViewbox());
 
     const changed = EXAMPLE_DOCUMENT.replace('"name": "Testing"', '"name": "Quality"');
-    await postFromHost(page, { type: "update", text: changed });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: changed });
     await expect(page.locator('.djs-shape[data-element-id="step-testing"]')).toContainText(
       "Quality",
     );
 
     expect(await selectedIds(page)).toEqual(["step-testing"]);
     expect(await page.evaluate(() => window.connection!.viewport.getViewbox())).toEqual(before);
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "edit")).toBe(0);
   });
 
   test("an empty file opens at 100% with the hint, and Insert example asks the host", async ({
     page,
   }) => {
-    await openWebview(page, { diagram: "empty" });
+    await new VsCodeWebviewPage(page).open({ document: "empty" });
     expect(await zoom(page)).toBe(1);
     const hint = page.locator(".cd-shell-hint");
     await expect(hint).toBeVisible();
 
     await hint.getByRole("button", { name: "Insert example" }).click();
-    await waitForPosted(page, "insertExample");
+    await new VsCodeWebviewPage(page).waitForPosted("insertExample");
 
     // The host writes the example and sends it back as an update; the canvas fits it.
-    await postFromHost(page, { type: "update", text: EXAMPLE_DOCUMENT });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: EXAMPLE_DOCUMENT });
     await expect(page.locator('.djs-shape[data-element-id="step-operations"]')).toBeVisible();
     await expect(hint).toBeHidden();
   });
@@ -303,17 +295,20 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("a blank file opens as an empty diagram and is written only on the first edit", async ({
     page,
   }) => {
-    await openWebview(page, { diagram: "blank" });
+    await new VsCodeWebviewPage(page).open({ document: "blank" });
     expect(await shapeIds(page)).toEqual([]);
     await expect(page.locator(".cd-shell-hint")).toBeVisible();
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "edit")).toBe(0);
   });
 
   test("an invalid file locks the canvas with a status box until the text is valid again", async ({
     page,
   }) => {
-    await openWebview(page);
-    await postFromHost(page, { type: "update", text: '{ "schemaVersion": 1, ' });
+    await new VsCodeWebviewPage(page).open();
+    await new VsCodeWebviewPage(page).postFromHost({
+      type: "update",
+      text: '{ "schemaVersion": 1, ',
+    });
     const status = page.locator('[data-chrome="status"]');
     await expect(status).toBeVisible();
     await expect(status).toHaveAttribute("role", "alert");
@@ -328,9 +323,9 @@ test.describe("VS Code webview: protocol and chrome", () => {
     await shape.dblclick();
     await expect(page.locator(".djs-direct-editing-parent")).toBeHidden();
     expect(await shapeIds(page)).toContain("step-service");
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "edit")).toBe(0);
 
-    await postFromHost(page, { type: "update", text: EXAMPLE_DOCUMENT });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: EXAMPLE_DOCUMENT });
     await expect(status).toBeHidden();
     await expect(page.locator(".cd-shell")).not.toHaveAttribute("data-readonly", "");
   });
@@ -338,57 +333,60 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("an invalid file at the start shows no Insert example over its empty canvas", async ({
     page,
   }) => {
-    await openWebview(page, { diagram: "invalid" });
+    await new VsCodeWebviewPage(page).open({ document: "invalid" });
     await expect(page.locator('[data-chrome="status"]')).toBeVisible();
     await expect(page.locator(".cd-shell-hint")).toBeHidden();
   });
 
   test("an empty file that turns invalid and back gets its hint back", async ({ page }) => {
-    await openWebview(page, { diagram: "empty" });
+    await new VsCodeWebviewPage(page).open({ document: "empty" });
     const hint = page.locator(".cd-shell-hint");
     await expect(hint).toBeVisible();
 
-    await postFromHost(page, { type: "update", text: '{ "schemaVersion": 1, ' });
+    await new VsCodeWebviewPage(page).postFromHost({
+      type: "update",
+      text: '{ "schemaVersion": 1, ',
+    });
     await expect(hint).toBeHidden();
-    await postFromHost(page, { type: "update", text: EMPTY_DOCUMENT });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "update", text: EMPTY_DOCUMENT });
     await expect(hint).toBeVisible();
     await expect(page.locator('[data-chrome="status"]')).toBeHidden();
   });
 
   test("the problems pill shows the host’s count and opens the Problems view", async ({ page }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     const pill = page.locator('[data-chrome="problems"]');
     await expect(pill).toBeHidden();
 
-    await postFromHost(page, { type: "problems", count: 2, errors: 2 });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "problems", count: 2, errors: 2 });
     await expect(pill).toBeVisible();
     await expect(pill).toHaveAttribute("aria-label", "2 problems, 2 errors");
     await pill.click();
-    await waitForPosted(page, "showProblems");
+    await new VsCodeWebviewPage(page).waitForPosted("showProblems");
 
-    await postFromHost(page, { type: "problems", count: 0, errors: 0 });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "problems", count: 0, errors: 0 });
     await expect(pill).toBeHidden();
   });
 
   test("the Command Palette commands run the menu’s handlers", async ({ page }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.locator('[data-zoom="in"]').click();
     await page.locator('[data-zoom="in"]').click();
     const zoomed = await zoom(page);
 
-    await postFromHost(page, { type: "command", name: "fitView" });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "command", name: "fitView" });
     await expect.poll(() => zoom(page)).toBeLessThan(zoomed);
 
-    await postFromHost(page, { type: "command", name: "exportSvg" });
-    const svg = await waitForPosted(page, "export");
+    await new VsCodeWebviewPage(page).postFromHost({ type: "command", name: "exportSvg" });
+    const svg = await new VsCodeWebviewPage(page).waitForPosted("export");
     expect(svg).toMatchObject({ format: "svg" });
     expect(svg["data"]).toContain("Operations");
     expect(svg["data"]).not.toMatch(/ (tabindex|role|aria-label)=/);
 
-    await postFromHost(page, { type: "command", name: "exportPng" });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "command", name: "exportPng" });
     await expect
       .poll(async () =>
-        (await postedMessages(page)).some(
+        (await new VsCodeWebviewPage(page).posted()).some(
           (message) => message.type === "export" && message["format"] === "png",
         ),
       )
@@ -398,8 +396,8 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the keyboard shortcuts dialog is the shell's: it opens from Help and closes on Escape", async ({
     page,
   }) => {
-    await openWebview(page);
-    const dropdown = await openMenu(page);
+    await new VsCodeWebviewPage(page).open();
+    const dropdown = await new VsCodeWebviewPage(page).openMenu();
     await dropdown.locator('[data-menu-id="keyboard-shortcuts"]').click();
 
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
@@ -427,7 +425,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the keyboard shortcuts dialog opens from the keyboard and Close hands the focus back", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.locator('[data-chrome="menu"]').focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("End");
@@ -445,10 +443,10 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("the PNG export lies on the canvas ground, #F9F7F7, with no font fallback (guide §10.7)", async ({
     page,
   }) => {
-    await openWebview(page);
-    await postFromHost(page, { type: "command", name: "exportPng" });
+    await new VsCodeWebviewPage(page).open();
+    await new VsCodeWebviewPage(page).postFromHost({ type: "command", name: "exportPng" });
 
-    const exported = await waitForPosted(page, "export");
+    const exported = await new VsCodeWebviewPage(page).waitForPosted("export");
     expect(exported).toMatchObject({ format: "png" });
     expect(exported).not.toHaveProperty("fontFallback");
     const png = Buffer.from(exported["data"] as string, "base64");
@@ -457,10 +455,13 @@ test.describe("VS Code webview: protocol and chrome", () => {
 
   test("the shipped bundle exports a PNG under its content security policy", async ({ page }) => {
     test.setTimeout(90_000);
-    await openShippedWebview(page, { size: WIDE, requested: LIGHT });
-    await postFromHost(page, { type: "command", name: "exportPng" });
+    await shippedWebview.open(page, {
+      size: { width: 1280, height: 900 },
+      requested: { theme: "light" },
+    });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "command", name: "exportPng" });
 
-    const exported = await waitForPosted(page, "export");
+    const exported = await new VsCodeWebviewPage(page).waitForPosted("export");
     expect(exported).not.toHaveProperty("fontFallback");
     const png = Buffer.from(exported["data"] as string, "base64");
     expect(await pixelOf(page, png)).toEqual(PNG_GROUND);
@@ -471,23 +472,23 @@ test.describe("VS Code webview: protocol and chrome", () => {
   test("a PNG the browser cannot draw is reported with the app's own text, not the error's", async ({
     page,
   }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.evaluate(() => {
       HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
     });
-    await postFromHost(page, { type: "command", name: "exportPng" });
+    await new VsCodeWebviewPage(page).postFromHost({ type: "command", name: "exportPng" });
 
-    const error = await waitForPosted(page, "error");
+    const error = await new VsCodeWebviewPage(page).waitForPosted("error");
     expect(error["message"]).toBe(
       "Couldn't export the diagram as PNG. Try again, or export it as SVG.",
     );
-    expect(countOf(await postedMessages(page), "export")).toBe(0);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "export")).toBe(0);
   });
 
   test("the shortcuts dialog draws its high-contrast edge under VS Code high contrast", async ({
     page,
   }) => {
-    await openWebview(page, { requested: { theme: "dark", kontrast: "hoch" } });
+    await new VsCodeWebviewPage(page).open({ requested: { theme: "dark", kontrast: "hoch" } });
     await expect(page.locator("html")).toHaveAttribute("data-cd-theme", "light");
     await expect(page.locator("html")).toHaveAttribute("data-cd-kontrast", "hoch");
     await page.locator('[data-chrome="menu"]').focus();
@@ -514,7 +515,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   });
 
   test("a dark VS Code theme keeps the diagram and its chrome light", async ({ page }) => {
-    await openWebview(page, { requested: { theme: "dark" } });
+    await new VsCodeWebviewPage(page).open({ requested: { theme: "dark" } });
     await expect(page.locator("html")).toHaveAttribute("data-cd-theme", "light");
     const paper = await page.evaluate(
       () => getComputedStyle(document.querySelector(".cd-shell-canvas")!).backgroundColor,
@@ -527,7 +528,7 @@ test.describe("VS Code webview: protocol and chrome", () => {
   });
 
   test("stores the view in the webview state, for a reload of the window", async ({ page }) => {
-    await openWebview(page);
+    await new VsCodeWebviewPage(page).open();
     await page.locator('[data-zoom="in"]').click();
 
     await expect
@@ -549,8 +550,8 @@ test.describe("VS Code webview: empty documents", () => {
   test("the empty diagram of New Empty Value Chain Diagram imports without edits", async ({
     page,
   }) => {
-    await openWebview(page, { diagram: "empty" });
+    await new VsCodeWebviewPage(page).open({ document: "empty" });
     expect(await page.evaluate(() => window.modeler!.exportText())).toBe(EMPTY_DOCUMENT);
-    expect(countOf(await postedMessages(page), "edit")).toBe(0);
+    expect(countOf(await new VsCodeWebviewPage(page).posted(), "edit")).toBe(0);
   });
 });

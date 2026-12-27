@@ -22,28 +22,152 @@
 import { useStoreApi } from "@xyflow/react";
 import { useCallback, useLayoutEffect, useRef } from "react";
 
-import type { EmbeddedEditor, EmbeddedEditorContext } from "../host/types.js";
-import { useBoardContext } from "../runtime/board-context.js";
-import type { SurfaceProps } from "../runtime/surface.js";
-import { callEditor, contained, type OverlayRuntime, placeHost } from "./place-host.js";
+import type { EmbeddedEditor, EmbeddedEditorContext } from "../host/index.js";
+import { useBoardContext, type SurfaceProps } from "../runtime/index.js";
+import { Guarded, HostPlace, type OverlayRuntime } from "./place-host.js";
 
 export type { OverlayRuntime };
 
-const nextFrame = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve()));
-
 /**
- * What a host's `open` resolved to is whatever the host returned. An editor has a `ready` to wait
- * for and the two calls the board makes on every editor.
+ * One editor of the surface, from the element it fills to the host's answer: the variables of the
+ * surface's mount effect, as fields. A new path of the model is a new mount.
  */
-function isEditor(answer: unknown): answer is EmbeddedEditor {
-  if (typeof answer !== "object" || answer === null) return false;
-  const { ready, release, destroy } = answer as Partial<Record<keyof EmbeddedEditor, unknown>>;
-  return (
-    typeof (ready as { then?: unknown } | null | undefined)?.then === "function" &&
-    typeof release === "function" &&
-    typeof destroy === "function"
-  );
+class EditorMount {
+  readonly element: HTMLDivElement;
+  readonly current: OverlayRuntime;
+  readonly ready: Promise<void>;
+  readonly #armedListeners = new Set<(armed: boolean) => void>();
+  readonly #guarded: Guarded;
+  #cancelled = false;
+  #settleReady!: () => void;
+  #failReady!: (error: unknown) => void;
+
+  constructor(
+    parent: HTMLDivElement,
+    private readonly parts: {
+      readonly nodeId: string;
+      readonly file: string;
+      readonly latest: { readonly armed: boolean; readonly width: number; readonly height: number };
+      readonly store: { relocate(id: string, file: string): void };
+      readonly log: (line: string) => void;
+    },
+  ) {
+    const { nodeId, latest, log } = parts;
+    this.#guarded = new Guarded(log);
+    const element = document.createElement("div");
+    element.className = "board-engine";
+    element.dataset.strategy = "overlay";
+    element.dataset.armed = String(latest.armed);
+    element.dataset.layout = "preview";
+    parent.appendChild(element);
+    this.element = element;
+
+    const armedListeners = this.#armedListeners;
+    const current: OverlayRuntime = {
+      nodeId,
+      strategy: "overlay",
+      host: element,
+      home: parent,
+      editor: null,
+      armed: latest.armed,
+      zoom: 1,
+      width: latest.width,
+      height: latest.height,
+      placed: null,
+      armedChanged: () => {
+        for (const listener of [...armedListeners]) {
+          this.#guarded.run(`${nodeId}: an onArmedChange listener`, () => listener(current.armed));
+        }
+      },
+    };
+    this.current = current;
+    this.ready = new Promise<void>((resolve, reject) => {
+      this.#settleReady = resolve;
+      this.#failReady = reject;
+    });
+  }
+
+  /** what the host's editor is handed: its element, the arming, and the way to follow a rename */
+  context(): EmbeddedEditorContext {
+    const { nodeId, file, store } = this.parts;
+    const { element, current } = this;
+    const armedListeners = this.#armedListeners;
+    return {
+      nodeId,
+      path: file,
+      element,
+      armed: () => current.armed,
+      onArmedChange: (listener) => {
+        armedListeners.add(listener);
+        return () => void armedListeners.delete(listener);
+      },
+      // The model was renamed or moved: the board names it by its path, so the node follows. The new
+      // `file` comes back as this component's prop, and the editor is mounted anew on it. Every
+      // client that has the board open writes the same value
+      relocate: (to) => {
+        if (!this.#cancelled) store.relocate(nodeId, to);
+      },
+    };
+  }
+
+  whenInteractive(): Promise<void> {
+    return this.ready.then(EditorMount.#nextFrame, () => undefined);
+  }
+
+  /** the host's answer: an editor, placed and focused while armed, or a failure in the element */
+  dealWith(
+    opened: Promise<EmbeddedEditor | undefined>,
+    place: (current: OverlayRuntime) => void,
+  ): Promise<void> {
+    const { nodeId, file } = this.parts;
+    const { element, current } = this;
+    const failed = (error: unknown): void => {
+      if (this.#cancelled) return;
+      element.classList.add("board-engine--failed");
+      element.textContent = error instanceof Error ? error.message : String(error);
+      this.#failReady(error);
+    };
+    return opened.then((editor) => {
+      if (editor === undefined) {
+        failed(new Error(`${file} cannot be shown here`));
+        return;
+      }
+      if (!EditorMount.isEditor(editor)) {
+        failed(new Error(`${file}: the host returned no editor`));
+        return;
+      }
+      if (this.#cancelled) {
+        this.#guarded.editorCall(editor, "destroy", nodeId);
+        return;
+      }
+      current.editor = editor;
+      place(current);
+      if (current.armed) this.#guarded.editorCall(editor, "focus", nodeId);
+      editor.ready.then(this.#settleReady, this.#failReady);
+    }, failed);
+  }
+
+  cancel(): void {
+    this.#cancelled = true;
+  }
+
+  static #nextFrame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  /**
+   * What a host's `open` resolved to is whatever the host returned. An editor has a `ready` to wait
+   * for and the two calls the board makes on every editor.
+   */
+  static isEditor(answer: unknown): answer is EmbeddedEditor {
+    if (typeof answer !== "object" || answer === null) return false;
+    const { ready, release, destroy } = answer as Partial<Record<keyof EmbeddedEditor, unknown>>;
+    return (
+      typeof (ready as { then?: unknown } | null | undefined)?.then === "function" &&
+      typeof release === "function" &&
+      typeof destroy === "function"
+    );
+  }
 }
 
 /**
@@ -75,64 +199,18 @@ export function OverlaySurface({ nodeId, file, armed, width, height }: SurfacePr
   const leaving = useLeaving();
 
   const place = useCallback(
-    (current: OverlayRuntime): void => placeHost(current, overlayLayer(), flow, nodeId, log),
+    (current: OverlayRuntime): void => new HostPlace(flow, nodeId, log).at(current, overlayLayer()),
     [flow, nodeId, overlayLayer, log],
   );
 
   useLayoutEffect(() => {
     const parent = slot.current;
     if (!parent) return;
-    const element = document.createElement("div");
-    element.className = "board-engine";
-    element.dataset.strategy = "overlay";
-    element.dataset.armed = String(latest.current.armed);
-    element.dataset.layout = "preview";
-    parent.appendChild(element);
-
-    const armedListeners = new Set<(armed: boolean) => void>();
-    const current: OverlayRuntime = {
-      nodeId,
-      strategy: "overlay",
-      host: element,
-      home: parent,
-      editor: null,
-      armed: latest.current.armed,
-      zoom: 1,
-      width: latest.current.width,
-      height: latest.current.height,
-      placed: null,
-      armedChanged: () => {
-        for (const listener of [...armedListeners]) {
-          contained(log, `${nodeId}: an onArmedChange listener`, () => listener(current.armed));
-        }
-      },
-    };
+    const mount = new EditorMount(parent, { nodeId, file, latest: latest.current, store, log });
+    const { element, current, ready } = mount;
     runtime.current = current;
 
-    let cancelled = false;
-    let settleReady!: () => void;
-    let failReady!: (error: unknown) => void;
-    const ready = new Promise<void>((resolve, reject) => {
-      settleReady = resolve;
-      failReady = reject;
-    });
-    const context: EmbeddedEditorContext = {
-      nodeId,
-      path: file,
-      element,
-      armed: () => current.armed,
-      onArmedChange: (listener) => {
-        armedListeners.add(listener);
-        return () => void armedListeners.delete(listener);
-      },
-      // The model was renamed or moved: the board names it by its path, so the node follows. The new
-      // `file` comes back as this component's prop, and the editor is mounted anew on it. Every
-      // client that has the board open writes the same value
-      relocate: (to) => {
-        // nobody's gesture, so not on the history: an undo would send the node to a path that is gone
-        if (!cancelled) store.amend((tx) => tx.update(nodeId, { file: to }));
-      },
-    };
+    const context = mount.context();
     // the board is gone only once this answer was dealt with, also one that comes after the node went
     const answered = askEditor();
     let opened: Promise<EmbeddedEditor | undefined>;
@@ -147,43 +225,21 @@ export function OverlaySurface({ nodeId, file, armed, width, height }: SurfacePr
       get engine() {
         return current;
       },
-      whenInteractive: () => ready.then(nextFrame, () => undefined),
+      whenInteractive: () => mount.whenInteractive(),
     });
 
-    const failed = (error: unknown): void => {
-      if (cancelled) return;
-      element.classList.add("board-engine--failed");
-      element.textContent = error instanceof Error ? error.message : String(error);
-      failReady(error);
-    };
-    const dealtWith = opened.then((editor) => {
-      if (editor === undefined) {
-        failed(new Error(`${file} cannot be shown here`));
-        return;
-      }
-      if (!isEditor(editor)) {
-        failed(new Error(`${file}: the host returned no editor`));
-        return;
-      }
-      if (cancelled) {
-        callEditor(editor, "destroy", nodeId, log);
-        return;
-      }
-      current.editor = editor;
-      place(current);
-      if (current.armed) callEditor(editor, "focus", nodeId, log);
-      editor.ready.then(settleReady, failReady);
-    }, failed);
+    const dealtWith = mount.dealWith(opened, place);
     // what the answer's handling throws stays unhandled, as it was before the count
     void dealtWith.finally(answered);
 
     return () => {
-      cancelled = true;
+      mount.cancel();
       unregister();
       // The node or the whole board goes while its model is edited: the editor ends what is open
       // first, still armed and still in the layer, as before any other end of the editing
-      if (leaving() && current.armed) callEditor(current.editor, "release", nodeId, log);
-      callEditor(current.editor, "destroy", nodeId, log);
+      if (leaving() && current.armed)
+        new Guarded(log).editorCall(current.editor, "release", nodeId);
+      new Guarded(log).editorCall(current.editor, "destroy", nodeId);
       element.remove();
       runtime.current = null;
     };
@@ -196,7 +252,7 @@ export function OverlaySurface({ nodeId, file, armed, width, height }: SurfacePr
     current.height = height;
     if (armed !== current.armed) {
       // while the editor still shows its chrome and has the focus: the sheet hides both with the flag
-      if (!armed) callEditor(current.editor, "release", nodeId, log);
+      if (!armed) new Guarded(log).editorCall(current.editor, "release", nodeId);
       current.armed = armed;
       current.host.dataset.armed = String(armed);
       current.armedChanged();

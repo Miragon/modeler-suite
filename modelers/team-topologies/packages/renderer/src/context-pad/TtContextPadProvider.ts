@@ -1,20 +1,8 @@
 /**
- * Context-pad actions. Teams, interactions and flows: rename, add an attached
- * annotation, delete. Annotations: edit text, connect to an element, delete. An
- * annotation connector: delete. A multi-selection: delete all.
- *
- * Entries are focusable buttons; Enter or Space runs their keyboard action.
- * Connecting has none, because it is a pointer gesture that needs a drop target,
- * so Tab skips it. "Add annotation" on the element attaches one by keyboard.
- *
- * The canvas keys act only while the canvas has the focus. Entries that open the
- * label editor leave the focus to it; connect and delete hand it to the canvas,
- * which a pointer press would otherwise leave on the entry or, once the entry
- * goes, on `<body>`. diagram-js rebuilds the pad whenever its element changes,
- * e.g. on an undo, and closes it when the element goes or the lock comes on: a
- * focused entry then moves to the same entry of the new pad, or to the canvas.
- *
- * Every entry changes the diagram, so under the read-only lock there is no context pad at all.
+ * The context pad. Connecting is a pointer gesture, so Tab skips it; "Add annotation" attaches one by
+ * keyboard. Connect and delete hand the focus to the canvas; when diagram-js rebuilds the pad, a
+ * focused entry moves to the same entry of the new pad, or to the canvas. Under the read-only lock
+ * there is no pad.
  */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
@@ -36,33 +24,23 @@ import {
   isTtFlow,
   isTtInteraction,
   type TtElement,
-} from "../model/di-types.js";
-import type TtLabelEditing from "../label-editing/TtLabelEditing.js";
-import type TtModeling from "../modeling/TtModeling.js";
+} from "../model/index.js";
+import type { TtLabelEditing } from "../label-editing/index.js";
+import type { TtModeling } from "../modeling/index.js";
 import { READ_ONLY_CHANGED_EVENT, type TtReadOnly } from "../read-only/index.js";
-import { handFocusToCanvas, watchDroppedFocus } from "../keyboard/canvasFocus.js";
-import { isKeyOnHiddenTarget } from "../keyboard/TtKeyboard.js";
+import { isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
+import { CanvasFocus } from "../keyboard/index.js";
 import {
   ICON_LINK,
   ICON_MESSAGE_SQUARE_PLUS,
   ICON_PENCIL,
   ICON_TRASH,
-  iconMarkup,
+  IconMarkup,
   type IconNode,
-} from "../draw/icons.js";
+} from "../draw/index.js";
 
 const ENTRY_SELECTOR = ".djs-context-pad .entry[data-action]";
 const PAD_PARENT_SELECTOR = ":scope > .djs-context-pad-parent";
-
-function cpHtml(icon: IconNode, title: string, focusable = true): string {
-  return `<div class="entry tt-cp-entry" role="button" tabindex="${focusable ? 0 : -1}" aria-label="${title}">${iconMarkup(icon)}</div>`;
-}
-
-function editTitle(element: TtElement): string {
-  if (isTtAnnotation(element)) return "Edit text";
-  if (isTtInteraction(element) || isTtFlow(element)) return "Edit label";
-  return "Rename";
-}
 
 export default class TtContextPadProvider implements ContextPadProvider {
   static $inject = [
@@ -79,6 +57,7 @@ export default class TtContextPadProvider implements ContextPadProvider {
 
   private readonly readOnly: TtReadOnly | null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly contextPad: ContextPad,
     private readonly modeling: Modeling,
@@ -100,7 +79,7 @@ export default class TtContextPadProvider implements ContextPadProvider {
     container.addEventListener("keydown", (keyboardEvent) => this.onEntryKeyDown(keyboardEvent));
     const padParent = container.querySelector<HTMLElement>(PAD_PARENT_SELECTOR);
     if (padParent) {
-      const stopWatching = watchDroppedFocus(padParent, (lost) =>
+      const stopWatching = new CanvasFocus(canvas).watchDropped(padParent, (lost) =>
         this.focusSameEntryOrCanvas(lost.closest(ENTRY_SELECTOR)?.getAttribute("data-action")),
       );
       eventBus.on("diagram.destroy", stopWatching);
@@ -116,14 +95,14 @@ export default class TtContextPadProvider implements ContextPadProvider {
     if (isTtAnnotation(element)) {
       const startConnect = (event: Event) => {
         this.connect.start(event as MouseEvent, element);
-        handFocusToCanvas(this.canvas, event);
+        new CanvasFocus(this.canvas).handBack(event);
       };
       return {
         "edit-label": this.editEntry(element),
         connect: {
           group: "edit",
           title: "Attach to element",
-          html: cpHtml(ICON_LINK, "Attach to element", false),
+          html: TtContextPadProvider.cpHtml(ICON_LINK, "Attach to element", false),
           action: { click: startConnect },
         },
         delete: this.deleteEntry([element], "Delete"),
@@ -140,7 +119,7 @@ export default class TtContextPadProvider implements ContextPadProvider {
       "append-annotation": {
         group: "edit",
         title: "Add annotation",
-        html: cpHtml(ICON_MESSAGE_SQUARE_PLUS, "Add annotation"),
+        html: TtContextPadProvider.cpHtml(ICON_MESSAGE_SQUARE_PLUS, "Add annotation"),
         action: { click: appendAnnotation, keyboard: appendAnnotation },
       },
       delete: this.deleteEntry([element], "Delete"),
@@ -175,12 +154,12 @@ export default class TtContextPadProvider implements ContextPadProvider {
   }
 
   private editEntry(element: TtElement): ContextPadEntry {
-    const title = editTitle(element);
+    const title = TtContextPadProvider.editTitle(element);
     const activate = () => this.labelEditing.activate(element);
     return {
       group: "edit",
       title,
-      html: cpHtml(ICON_PENCIL, title),
+      html: TtContextPadProvider.cpHtml(ICON_PENCIL, title),
       action: { click: activate, keyboard: activate },
     };
   }
@@ -193,8 +172,18 @@ export default class TtContextPadProvider implements ContextPadProvider {
     return {
       group: "edit",
       title,
-      html: cpHtml(ICON_TRASH, title),
+      html: TtContextPadProvider.cpHtml(ICON_TRASH, title),
       action: { click: remove, keyboard: remove },
     };
+  }
+
+  private static cpHtml(icon: IconNode, title: string, focusable = true): string {
+    return `<div class="entry tt-cp-entry" role="button" tabindex="${focusable ? 0 : -1}" aria-label="${title}">${new IconMarkup(icon).svg()}</div>`;
+  }
+
+  private static editTitle(element: TtElement): string {
+    if (isTtAnnotation(element)) return "Edit text";
+    if (isTtInteraction(element) || isTtFlow(element)) return "Edit label";
+    return "Rename";
   }
 }

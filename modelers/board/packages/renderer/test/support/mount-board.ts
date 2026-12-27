@@ -5,13 +5,12 @@
  */
 import { attachedHost } from "@miragon/modeler-api/conformance";
 
-import { boardRuntimeOf } from "../../src/collaborative/internals.js";
 import {
   type BoardModelerOptions,
   type CollaborativeBoard,
   createCollaborativeModeler,
 } from "../../src/index.js";
-import type { BoardRuntime } from "../../src/runtime/board-context.js";
+import { boardRuntimeOf, type BoardRuntime } from "../../src/testing/index.js";
 
 export interface MountedBoard {
   readonly modeler: CollaborativeBoard;

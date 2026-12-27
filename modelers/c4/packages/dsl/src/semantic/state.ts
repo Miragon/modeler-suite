@@ -5,7 +5,6 @@ import type {
   IdentifierMode,
   ImpliedStrategy,
   MetadataSymbols,
-  Relationship,
 } from "@miragon/c4-schema-model";
 import type { RawBlock, Statement, TextRange, Token } from "../types.js";
 import type { ArchetypeBase, ArchetypeRecord, Context } from "./context.js";
@@ -21,181 +20,62 @@ import type {
   ViewRecord,
 } from "./records.js";
 import { Reporter } from "./report.js";
+import type {
+  StatementRole,
+  Values,
+  TerminologyWords,
+  PendingTerm,
+  NoRelationshipSite,
+  DynamicStepSite,
+  DiagnosticSite,
+} from "./sites.js";
 import { Constants } from "./values.js";
+import { WorkspaceHead } from "./workspaceHead.js";
 
-function namesRelationship(target: Target): boolean {
-  return (
-    target.type === "relationship" ||
-    (target.type === "deployment" && target.kind === "deploymentRelationship")
-  );
-}
-
-/** What the builder read a statement as: the edit layer finds its places by it. */
-export type StatementRole =
-  | "workspace"
-  | "workspaceName"
-  | "workspaceDescription"
-  | "model"
-  | "views"
-  | "styles"
-  | "element"
-  | "elementReopen"
-  | "relationship"
-  | "relationshipReopen"
-  | "group"
-  | "groupProperty"
-  | "description"
-  | "technology"
-  | "tags"
-  | "url"
-  | "metadata"
-  | "properties"
-  | "property"
-  | "perspectives"
-  | "archetypes"
-  | "archetype"
-  | "deploymentEnvironment"
-  | "deploymentNode"
-  | "deploymentGroup"
-  | "instance"
-  | "noRelationship"
-  | "bulk"
-  | "view"
-  | "include"
-  | "exclude"
-  | "autoLayout"
-  | "title"
-  | "default"
-  | "animation"
-  | "animationStep"
-  | "dynamicStep"
-  | "parallel"
-  | "imageContent"
-  | "elementStyle"
-  | "relationshipStyle"
-  | "styleProperty"
-  | "colourScheme"
-  | "theme"
-  | "terminology"
-  | "configuration"
-  | "constant"
-  | "identifiers"
-  | "impliedRelationships"
-  | "includeFile"
-  | "script"
-  | "plugin"
-  | "components"
-  | "docs"
-  | "opaque"
-  | "unknown";
-
-/** A statement's tokens after `${NAME}` substitution, keyword first (SPEC 3.1). */
-export interface Values {
-  readonly statement: Statement;
-  readonly tokens: readonly string[];
-  readonly assignee: string | undefined;
-  /** `tokens[0]`, or "" for a statement that is only `{`. */
-  readonly keyword: string;
-  readonly lower: string;
-  /** Per token: its raw text holds `${…}`, so a field it sets is read-only (SPEC 3.5). */
-  readonly substituted: readonly boolean[];
-}
-
-export interface WorkspaceInfo {
-  statement: Statement | undefined;
-  extendsSource: string | undefined;
-  name: string;
-  description: string;
-  nameToken: number | undefined;
-  descriptionToken: number | undefined;
-  readonly nameStatements: Statement[];
-  readonly descriptionStatements: Statement[];
-}
-
-/** A view term's operand nothing above the term defines; `checks.ts` tells a forward reference. */
-export interface PendingTerm {
-  readonly values: Values;
-  readonly context: Context;
-  readonly token: number;
-  readonly written: string;
-}
-
-/** A `-/>` statement: Structurizr removes replicated relationships between the ends' instances. */
-export interface NoRelationshipSite {
-  readonly values: Values;
-  readonly context: Context;
-  readonly source: Target | undefined;
-  readonly destination: Target | undefined;
-  readonly description: string | undefined;
-}
-
-export interface DynamicStepSite {
-  readonly view: ViewRecord;
-  readonly statement: Statement;
-  readonly elements: readonly ElementRecord[];
-  readonly relationship: RelationshipRecord | undefined;
-  /** The `<source> -> <destination>` form's description and technology, as written. */
-  readonly description?: string | undefined;
-  readonly technology?: string | undefined;
-  /** The relationship the `<source> -> <destination>` form shows, once the model is finished. */
-  resolved?: Relationship | undefined;
-}
+type BulkRelationshipField = "description" | "technology" | "tags" | "url";
 
 /** The mutable state of one build: records, register, diagnostics and the statement index. */
 export class Build {
   readonly report: Reporter;
   readonly constants = new Constants();
-  readonly statements: Statement[] = [];
-  readonly statementIndex = new Map<Statement, number>();
-  readonly parents = new Map<Statement, Statement | undefined>();
-  readonly roles = new Map<Statement, StatementRole>();
-  readonly contexts = new Map<Statement, Context>();
-  mode: IdentifierMode = "flat";
-  readonly modeChanges: { readonly offset: number; readonly mode: IdentifierMode }[] = [];
-  strategy: ImpliedStrategy = "unless-any";
-  readonly register = new Map<string, Target>();
-  readonly archetypes = new Map<ArchetypeBase, Map<string, ArchetypeRecord>>();
-  readonly elements: ElementRecord[] = [];
-  /** Kind, parent and name of every element so far: names are unique per kind and parent. */
-  readonly names = new Set<string>();
-  readonly relationships: RelationshipRecord[] = [];
-  readonly groups: GroupRecord[] = [];
-  readonly deployments: DeploymentRecord[] = [];
-  readonly views: ViewRecord[] = [];
-  readonly viewKeys = new Set<string>();
-  readonly styles: StyleRecord[] = [];
-  readonly themes: string[] = [];
-  readonly terminology: Partial<Record<string, string>> & { metadataSymbols?: MetadataSymbols } =
-    {};
-  readonly workspace: WorkspaceInfo = {
-    statement: undefined,
-    extendsSource: undefined,
-    name: "",
-    description: "",
-    nameToken: undefined,
-    descriptionToken: undefined,
-    nameStatements: [],
-    descriptionStatements: [],
-  };
-  workspaceCount = 0;
-  /** Top-level statements other than `workspace` and the directives (SPEC 3.8 rule 2). */
-  readonly outside: Values[] = [];
-  modelStatement: Statement | undefined;
-  viewsStatement: Statement | undefined;
-  stylesStatement: Statement | undefined;
-  readonly modelProperties = new Map<string, string>();
-  openWorld = false;
-  readonly opaque: OpaqueSite[] = [];
-  readonly references: ReferenceSite[] = [];
-  readonly dynamicSteps: DynamicStepSite[] = [];
-  readonly noRelationships: NoRelationshipSite[] = [];
-  /** Animation steps the builder couldn't follow (an expression it doesn't evaluate there). */
-  readonly uncheckedSteps: { readonly view: ViewRecord; readonly statement: Statement }[] = [];
-  readonly pendingTerms: PendingTerm[] = [];
-  readonly instances = new Map<ElementRecord, string[]>();
-  readonly bulkElementFields = new Set<FieldName>();
-  readonly bulkRelationshipFields = new Set<"description" | "technology" | "tags" | "url">();
-  readonly deploymentEnvironments: Statement[] = [];
+  readonly workspaceHead = new WorkspaceHead();
+  readonly #statements: Statement[] = [];
+  readonly #statementIndex: Map<Statement, number> = new Map();
+  readonly #parents: Map<Statement, Statement | undefined> = new Map();
+  readonly #roles: Map<Statement, StatementRole> = new Map();
+  readonly #contexts: Map<Statement, Context> = new Map();
+  #mode: IdentifierMode = "flat";
+  readonly #modeChanges: { readonly offset: number; readonly mode: IdentifierMode }[] = [];
+  #strategy: ImpliedStrategy = "unless-any";
+  readonly #register: Map<string, Target> = new Map();
+  readonly #archetypes: Map<ArchetypeBase, Map<string, ArchetypeRecord>> = new Map();
+  readonly #elements: ElementRecord[] = [];
+  readonly #names: Set<string> = new Set();
+  readonly #relationships: RelationshipRecord[] = [];
+  readonly #groups: GroupRecord[] = [];
+  readonly #deployments: DeploymentRecord[] = [];
+  readonly #views: ViewRecord[] = [];
+  readonly #viewKeys: Set<string> = new Set();
+  readonly #styles: StyleRecord[] = [];
+  readonly #themes: string[] = [];
+  readonly #terms: Map<string, string> = new Map();
+  #metadataSymbols: MetadataSymbols | undefined = undefined;
+  readonly #outside: Values[] = [];
+  #modelStatement: Statement | undefined = undefined;
+  #viewsStatement: Statement | undefined = undefined;
+  #stylesStatement: Statement | undefined = undefined;
+  readonly #modelProperties: Map<string, string> = new Map();
+  #openWorld: boolean = false;
+  readonly #opaque: OpaqueSite[] = [];
+  readonly #references: ReferenceSite[] = [];
+  readonly #dynamicSteps: DynamicStepSite[] = [];
+  readonly #noRelationships: NoRelationshipSite[] = [];
+  readonly #uncheckedSteps: { readonly view: ViewRecord; readonly statement: Statement }[] = [];
+  readonly #pendingTerms: PendingTerm[] = [];
+  readonly #instances: Map<ElementRecord, string[]> = new Map();
+  readonly #bulkElementFields: Set<FieldName> = new Set();
+  readonly #bulkRelationshipFields: Set<BulkRelationshipField> = new Set();
+  readonly #deploymentEnvironments: Statement[] = [];
   private anonymous = 0;
   private notEditableViewReported = false;
 
@@ -212,19 +92,286 @@ export class Build {
       "infrastructureNode",
       "relationship",
     ] as const) {
-      this.archetypes.set(base, new Map());
+      this.#archetypes.set(base, new Map());
     }
   }
 
+  get statements(): readonly Statement[] {
+    return this.#statements;
+  }
+
+  get statementIndex(): ReadonlyMap<Statement, number> {
+    return this.#statementIndex;
+  }
+
+  get parents(): ReadonlyMap<Statement, Statement | undefined> {
+    return this.#parents;
+  }
+
+  get roles(): ReadonlyMap<Statement, StatementRole> {
+    return this.#roles;
+  }
+
+  get contexts(): ReadonlyMap<Statement, Context> {
+    return this.#contexts;
+  }
+
+  get mode(): IdentifierMode {
+    return this.#mode;
+  }
+
+  get modeChanges(): readonly { readonly offset: number; readonly mode: IdentifierMode }[] {
+    return this.#modeChanges;
+  }
+
+  get strategy(): ImpliedStrategy {
+    return this.#strategy;
+  }
+
+  get register(): ReadonlyMap<string, Target> {
+    return this.#register;
+  }
+
+  get archetypes(): ReadonlyMap<ArchetypeBase, ReadonlyMap<string, ArchetypeRecord>> {
+    return this.#archetypes;
+  }
+
+  get elements(): readonly ElementRecord[] {
+    return this.#elements;
+  }
+
+  get relationships(): readonly RelationshipRecord[] {
+    return this.#relationships;
+  }
+
+  get groups(): readonly GroupRecord[] {
+    return this.#groups;
+  }
+
+  get deployments(): readonly DeploymentRecord[] {
+    return this.#deployments;
+  }
+
+  get views(): readonly ViewRecord[] {
+    return this.#views;
+  }
+
+  get viewKeys(): ReadonlySet<string> {
+    return this.#viewKeys;
+  }
+
+  get styles(): readonly StyleRecord[] {
+    return this.#styles;
+  }
+
+  get themes(): readonly string[] {
+    return this.#themes;
+  }
+
+  /** Top-level statements other than `workspace` and the directives (SPEC 3.8 rule 2). */
+  get outside(): readonly Values[] {
+    return this.#outside;
+  }
+
+  get modelStatement(): Statement | undefined {
+    return this.#modelStatement;
+  }
+
+  get viewsStatement(): Statement | undefined {
+    return this.#viewsStatement;
+  }
+
+  get stylesStatement(): Statement | undefined {
+    return this.#stylesStatement;
+  }
+
+  get modelProperties(): ReadonlyMap<string, string> {
+    return this.#modelProperties;
+  }
+
+  get openWorld(): boolean {
+    return this.#openWorld;
+  }
+
+  get opaque(): readonly OpaqueSite[] {
+    return this.#opaque;
+  }
+
+  get references(): readonly ReferenceSite[] {
+    return this.#references;
+  }
+
+  get dynamicSteps(): readonly DynamicStepSite[] {
+    return this.#dynamicSteps;
+  }
+
+  get noRelationships(): readonly NoRelationshipSite[] {
+    return this.#noRelationships;
+  }
+
+  /** Animation steps the builder couldn't follow (an expression it doesn't evaluate there). */
+  get uncheckedSteps(): readonly { readonly view: ViewRecord; readonly statement: Statement }[] {
+    return this.#uncheckedSteps;
+  }
+
+  get pendingTerms(): readonly PendingTerm[] {
+    return this.#pendingTerms;
+  }
+
+  get instances(): ReadonlyMap<ElementRecord, readonly string[]> {
+    return this.#instances;
+  }
+
+  get bulkElementFields(): ReadonlySet<FieldName> {
+    return this.#bulkElementFields;
+  }
+
+  get bulkRelationshipFields(): ReadonlySet<BulkRelationshipField> {
+    return this.#bulkRelationshipFields;
+  }
+
+  get deploymentEnvironments(): readonly Statement[] {
+    return this.#deploymentEnvironments;
+  }
+
+  /** Claims the kind, parent and name of an element; false when an element above has them. */
+  claimName(scope: string): boolean {
+    if (this.#names.has(scope)) return false;
+    this.#names.add(scope);
+    return true;
+  }
+
+  /** `!identifiers`: the mode from this statement on. */
+  switchMode(mode: IdentifierMode, offset: number): void {
+    this.#mode = mode;
+    this.#modeChanges.push({ offset, mode });
+  }
+
+  useImpliedStrategy(strategy: ImpliedStrategy): void {
+    this.#strategy = strategy;
+  }
+
+  /** Something the modeler does not read (a script, an include) may define what nothing here does. */
+  openTheWorld(): void {
+    this.#openWorld = true;
+  }
+
+  addArchetype(base: ArchetypeBase, name: string, archetype: ArchetypeRecord): void {
+    this.#archetypes.get(base)?.set(name, archetype);
+  }
+
+  addElement(record: ElementRecord): void {
+    this.#elements.push(record);
+  }
+
+  addRelationship(record: RelationshipRecord): void {
+    this.#relationships.push(record);
+  }
+
+  addGroup(record: GroupRecord): void {
+    this.#groups.push(record);
+  }
+
+  addDeployment(record: DeploymentRecord): void {
+    this.#deployments.push(record);
+  }
+
+  addDeploymentEnvironment(statement: Statement): void {
+    this.#deploymentEnvironments.push(statement);
+  }
+
+  addInstance(target: ElementRecord, identifier: string): void {
+    this.#instances.set(target, [...(this.#instances.get(target) ?? []), identifier]);
+  }
+
+  addView(record: ViewRecord): void {
+    this.#views.push(record);
+    this.#viewKeys.add(record.key);
+  }
+
+  addStyle(record: StyleRecord): void {
+    this.#styles.push(record);
+  }
+
+  addTheme(theme: string): void {
+    this.#themes.push(theme);
+  }
+
+  get terminology(): TerminologyWords {
+    return {
+      ...Object.fromEntries(this.#terms),
+      ...(this.#metadataSymbols === undefined ? {} : { metadataSymbols: this.#metadataSymbols }),
+    };
+  }
+
+  /** A term of the `terminology` block (`person "Actor"`), by its keyword in lower case. */
+  nameTerm(term: string, word: string): void {
+    this.#terms.set(term, word);
+  }
+
+  /** The `metadataSymbols` of the `terminology` block. */
+  useMetadataSymbols(symbols: MetadataSymbols): void {
+    this.#metadataSymbols = symbols;
+  }
+
+  addOutside(values: Values): void {
+    this.#outside.push(values);
+  }
+
+  openModel(statement: Statement): void {
+    this.#modelStatement = statement;
+  }
+
+  openViews(statement: Statement): void {
+    this.#viewsStatement = statement;
+  }
+
+  /** The first `styles` block: where a new style goes. */
+  openStyles(statement: Statement): void {
+    this.#stylesStatement ??= statement;
+  }
+
+  setModelProperty(name: string, value: string): void {
+    this.#modelProperties.set(name, value);
+  }
+
+  addReference(site: ReferenceSite): void {
+    this.#references.push(site);
+  }
+
+  addDynamicStep(site: DynamicStepSite): void {
+    this.#dynamicSteps.push(site);
+  }
+
+  addNoRelationship(site: NoRelationshipSite): void {
+    this.#noRelationships.push(site);
+  }
+
+  skipStepCheck(view: ViewRecord, statement: Statement): void {
+    this.#uncheckedSteps.push({ view, statement });
+  }
+
+  deferTerm(term: PendingTerm): void {
+    this.#pendingTerms.push(term);
+  }
+
+  markBulkElementField(field: FieldName): void {
+    this.#bulkElementFields.add(field);
+  }
+
+  markBulkRelationshipField(field: BulkRelationshipField): void {
+    this.#bulkRelationshipFields.add(field);
+  }
+
   record(statement: Statement, parent: Statement | undefined, context: Context): void {
-    this.statementIndex.set(statement, this.statements.length);
-    this.statements.push(statement);
-    this.parents.set(statement, parent);
-    this.contexts.set(statement, context);
+    this.#statementIndex.set(statement, this.statements.length);
+    this.#statements.push(statement);
+    this.#parents.set(statement, parent);
+    this.#contexts.set(statement, context);
   }
 
   role(statement: Statement, role: StatementRole): void {
-    this.roles.set(statement, role);
+    this.#roles.set(statement, role);
   }
 
   indexOf(statement: Statement): number {
@@ -235,13 +382,13 @@ export class Build {
     const read = (token: Token) => {
       const { value, unknown } = this.constants.tokenValue(token);
       for (const name of unknown) {
-        this.report.note(
-          "unknown-constant",
-          "warning",
-          `No !const or !var before this line defines ${name}, so it stays as written. Define the constant above, or remove the reference.`,
-          token.range,
-          () => `${context.anchor()}${this.report.statementText(statement.head)}`,
-        );
+        this.report.note({
+          code: "unknown-constant",
+          severity: "warning",
+          message: `No !const or !var before this line defines ${name}, so it stays as written. Define the constant above, or remove the reference.`,
+          range: token.range,
+          anchor: () => `${context.anchor()}${this.report.statementText(statement.head)}`,
+        });
       }
       return value;
     };
@@ -271,15 +418,14 @@ export class Build {
     values: Values,
     context: Context,
     message: string,
-    code: DiagnosticCode = "invalid-statement",
-    token?: number,
+    { code = "invalid-statement", token }: DiagnosticSite = {},
   ): void {
-    this.report.incompatible(
+    this.report.incompatible({
       code,
       message,
-      this.tokenRange(values.statement, token),
-      this.anchor(values.statement, context),
-    );
+      range: this.tokenRange(values.statement, token),
+      anchor: this.anchor(values.statement, context),
+    });
   }
 
   /** Unresolved references are compatibility errors in a closed world, warnings in an open one (SPEC 3.8). */
@@ -287,13 +433,24 @@ export class Build {
     const range = this.tokenRange(values.statement, token);
     const anchor = this.anchor(values.statement, context);
     if (this.openWorld) {
-      this.report.note("unresolved-reference", "warning", message, range, anchor);
+      this.report.note({
+        code: "unresolved-reference",
+        severity: "warning",
+        message,
+        range,
+        anchor,
+      });
     } else {
-      this.report.incompatible("unresolved-reference", message, range, anchor);
+      this.report.incompatible({ code: "unresolved-reference", message, range, anchor });
     }
   }
 
-  reject(values: Values, context: Context, code: DiagnosticCode, message: string, token?: number) {
+  reject(
+    values: Values,
+    context: Context,
+    message: string,
+    { code, token }: DiagnosticSite & { readonly code: DiagnosticCode },
+  ) {
     this.report.reject(
       code,
       message,
@@ -314,7 +471,7 @@ export class Build {
       );
       return false;
     }
-    this.register.set(lower, target);
+    this.#register.set(lower, target);
     return true;
   }
 
@@ -336,7 +493,7 @@ export class Build {
     const lower = identifier.toLowerCase();
     const at = (key: string) => {
       const found = this.register.get(key);
-      return found && !namesRelationship(found) && accept(found) ? found : undefined;
+      return found && !Build.#namesRelationship(found) && accept(found) ? found : undefined;
     };
     if (this.mode === "hierarchical") {
       for (let scope: ElementRecord | undefined = context.element; scope; scope = scope.parent) {
@@ -373,23 +530,31 @@ export class Build {
   }
 
   addOpaque(node: Statement | RawBlock): void {
-    this.opaque.push({ node, text: this.text.slice(node.range.start, node.range.end) });
+    this.#opaque.push({ node, text: this.text.slice(node.range.start, node.range.end) });
   }
 
   /** One info for the whole workspace: the canvas opens only the four static view types. */
   reportNotEditableView(values: Values, context: Context): void {
     if (this.notEditableViewReported) return;
     this.notEditableViewReported = true;
-    this.report.note(
-      "view-type-not-editable",
-      "info",
-      "Dynamic, deployment, filtered, custom and image views stay as written and are listed under Views, but only landscape, context, container and component views open on the canvas. Edit the others in the text.",
-      values.statement.head,
-      this.anchor(values.statement, context),
-    );
+    this.report.note({
+      code: "view-type-not-editable",
+      severity: "info",
+      message:
+        "Dynamic, deployment, filtered, custom and image views stay as written and are listed under Views, but only landscape, context, container and component views open on the canvas. Edit the others in the text.",
+      range: values.statement.head,
+      anchor: this.anchor(values.statement, context),
+    });
   }
 
   elementId(record: ElementRecord | undefined): () => ElementId | undefined {
     return () => record?.id;
+  }
+
+  static #namesRelationship(target: Target): boolean {
+    return (
+      target.type === "relationship" ||
+      (target.type === "deployment" && target.kind === "deploymentRelationship")
+    );
   }
 }

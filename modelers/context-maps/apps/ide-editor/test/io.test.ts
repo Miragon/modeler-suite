@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MIRAGON } from "@miragon/context-maps-renderer";
 import { svgToPng } from "@miragon/modeler-shell/export";
 import type * as ShellExport from "@miragon/modeler-shell/export";
-import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "../src/png.js";
-import { blobToBase64, svgToEmbeddedPng } from "../src/io.js";
-import { PNG_SIGNATURE, pngChunk } from "./pngChunks.js";
+import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "@miragon/context-maps-schema-model";
+import { EmbeddedMap } from "../src/io.js";
 
 vi.mock("@miragon/modeler-shell/export", async (importOriginal) => ({
   ...(await importOriginal<typeof ShellExport>()),
@@ -14,23 +13,27 @@ vi.mock("@miragon/modeler-shell/export", async (importOriginal) => ({
 const MAP = '{"title":"Shop"}';
 
 function rasterisedPng(): Blob {
-  const bytes = new Uint8Array([...PNG_SIGNATURE, ...pngChunk("IEND", new Uint8Array())]);
+  // The PNG signature and an empty IEND chunk with its CRC: the least a PNG holds.
+  const bytes = Uint8Array.of(
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    ...[0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82],
+  );
   return new Blob([bytes], { type: "image/png" });
 }
 
 async function embeddedMap(blob: Blob): Promise<string | undefined> {
-  const bytes = new Uint8Array(Buffer.from(await blobToBase64(blob), "base64"));
+  const bytes = new Uint8Array(await blob.arrayBuffer());
   const embedded = pngExtractText(bytes, EMBED_KEYWORD);
   return embedded === null ? undefined : decodeDoc(embedded);
 }
 
 beforeEach(() => vi.mocked(svgToPng).mockReset());
 
-describe("svgToEmbeddedPng", () => {
+describe("EmbeddedMap.toPng", () => {
   it("draws on the light ground with the five Geist subsets and keeps the map in the file", async () => {
     vi.mocked(svgToPng).mockResolvedValue(rasterisedPng());
 
-    const { blob, fontFallback } = await svgToEmbeddedPng("<svg/>", MAP);
+    const { blob, fontFallback } = await new EmbeddedMap("<svg/>", MAP).toPng();
 
     expect(fontFallback).toBe(false);
     expect(await embeddedMap(blob)).toBe(MAP);
@@ -46,7 +49,7 @@ describe("svgToEmbeddedPng", () => {
       return Promise.resolve(rasterisedPng());
     });
 
-    const { blob, fontFallback } = await svgToEmbeddedPng("<svg/>", MAP);
+    const { blob, fontFallback } = await new EmbeddedMap("<svg/>", MAP).toPng();
 
     expect(fontFallback).toBe(true);
     expect(await embeddedMap(blob)).toBe(MAP);

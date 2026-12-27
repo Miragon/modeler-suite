@@ -10,7 +10,6 @@ import {
   type ShellMessages,
 } from "@miragon/modeler-shell";
 import {
-  commandKeyLabel,
   diagramMenu,
   diagramShortcuts,
   TEXT_EXPORT_LABEL,
@@ -78,10 +77,16 @@ describe("the renderer's menu and shortcuts against @miragon/modeler-shell", () 
         });
       });
 
-      it(`writes Cmd/Ctrl chips as the shell does (${lang}, ${platform})`, () => {
-        expect(commandKeyLabel("Z", platform, messages.keyNames)).toBe(
-          shellCommandKeyLabel("Z", platform, messages.keyNames),
+      it(`writes the Edit rows' Cmd/Ctrl chips as the shell does (${lang}, ${platform})`, () => {
+        const edit = diagramShortcuts({ platform, lang, messages }).find(
+          (group) => group.title === "Edit",
         );
+        const keysOf = (action: string) => edit?.rows.find((row) => row.action === action)?.keys;
+
+        expect(keysOf("Undo")).toEqual([shellCommandKeyLabel("Z", platform, messages.keyNames)]);
+        expect(keysOf("Select all")).toEqual([
+          shellCommandKeyLabel("A", platform, messages.keyNames),
+        ]);
       });
     }
   }

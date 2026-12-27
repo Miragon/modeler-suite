@@ -2,11 +2,11 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
 import {
+  WebListingSite,
   LISTING_MARKER,
   START_MARKER,
   documentMode,
   webHeadMarkup,
-  webListingMarkup,
   webStartMarkup,
   type Theme,
 } from "../src/core/index.js";
@@ -36,7 +36,7 @@ function webModePlugin(): Plugin {
         return html
           .replace('data-cd-theme="light"', `data-cd-theme="${mode.theme}"`)
           .replace("<!-- miragon-mode -->", webHeadMarkup({ themes, themeColors }))
-          .replace(LISTING_MARKER, webListingMarkup(DEMO_LISTING))
+          .replace(LISTING_MARKER, WebListingSite.of(DEMO_LISTING).headMarkup())
           .replace(
             START_MARKER,
             webStartMarkup({

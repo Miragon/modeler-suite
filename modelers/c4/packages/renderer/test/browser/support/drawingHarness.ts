@@ -12,10 +12,11 @@ import InteractionEventsModule from "diagram-js/lib/features/interaction-events"
 import type { Shape } from "diagram-js/lib/model/Types";
 import "../../../src/assets/c4.css";
 import { drawModule } from "../../../src/draw/index.js";
+import { saveSVG } from "../../../src/io/index.js";
+import { Rectangle } from "../../../src/geometry/index.js";
 import type C4Layers from "../../../src/draw/C4Layers.js";
-import type { Scene } from "../../../src/scene/types.js";
-import type { C4SceneService } from "../../../src/services.js";
-import { waypointsOf } from "../../support/handBuiltScenes.js";
+import type { Point } from "@miragon/c4-schema-model";
+import type { Scene, SceneRelationship, C4SceneService } from "../../../src/model/index.js";
 import geistLatin from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 
 export interface MountedDrawing {
@@ -179,4 +180,31 @@ export async function loadGeist(): Promise<FontFace> {
 
 export function removeFonts(): void {
   for (const face of faces.splice(0)) document.fonts.delete(face);
+}
+
+/** The docked waypoints a relationship's connection carries (the layouter's job in the renderer). */
+function waypointsOf(scene: Scene, item: SceneRelationship): Point[] {
+  const source = scene.boxes.get(item.sourceId)!;
+  const destination = scene.boxes.get(item.destinationId)!;
+  const first = item.route[0] ?? Rectangle.of(destination).centre();
+  const last = item.route.at(-1) ?? Rectangle.of(source).centre();
+  return [
+    Rectangle.of(source).exitToward(first),
+    ...item.route,
+    Rectangle.of(destination).exitToward(last),
+  ];
+}
+
+/** The SVG export of the drawing of `shown`, framed by its content bounds. */
+export function exportOf(drawing: MountedDrawing, shown: Scene): string {
+  return saveSVG(drawing.diagram.get<Canvas>("canvas"), {
+    // oxlint-disable-next-line typescript/no-useless-default-assignment -- the parameter is optional
+    contentBounds: (padding = 0) =>
+      shown.contentBounds && {
+        x: shown.contentBounds.x - padding,
+        y: shown.contentBounds.y - padding,
+        width: shown.contentBounds.width + 2 * padding,
+        height: shown.contentBounds.height + 2 * padding,
+      },
+  }).svg;
 }

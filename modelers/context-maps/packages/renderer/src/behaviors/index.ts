@@ -12,5 +12,3 @@ export const cmBehaviorsModule: ModuleDeclaration = {
 };
 
 export { default as CmFlatModelBehavior } from "./CmFlatModelBehavior.js";
-export { default as CmDragBehavior } from "./CmDragBehavior.js";
-export { default as CmClickSelectionBehavior } from "./CmClickSelectionBehavior.js";

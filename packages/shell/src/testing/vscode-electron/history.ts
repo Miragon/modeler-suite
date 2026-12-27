@@ -1,13 +1,10 @@
-import { describeCanvas, sameCanvas, showsEdit } from "./canvas-facts.js";
 import type { PlatformKeys } from "./launch.js";
 import type { VsCodeSmokeHistoryResult, VsCodeSmokeHistoryView } from "./result.js";
-import { delay, pollUntil } from "./wait.js";
+import { Poll } from "./wait.js";
 import type { CanvasFacts, ViewFacts } from "./webview.js";
+import { CanvasSnapshot } from "./canvas-facts.js";
+import { SCALE_TOLERANCE, ViewSnapshot } from "./view-snapshot.js";
 
-/** diagram-js rounds a zoom to three decimals. */
-const SCALE_TOLERANCE = 0.001;
-/** A viewbox the modeler restores after an import lands within a pixel of the one it kept. */
-const TRANSLATION_TOLERANCE_PX = 1;
 const LISTED_IDS = 3;
 
 /** What the history step reads and does in a running VS Code. */
@@ -39,244 +36,226 @@ export interface HistoryCheckOptions {
   intervalMs: number;
 }
 
-export function sameView(a: ViewFacts, b: ViewFacts): boolean {
-  return (
-    Math.abs(a.scale - b.scale) <= SCALE_TOLERANCE &&
-    Math.abs(a.translateX - b.translateX) <= TRANSLATION_TOLERANCE_PX &&
-    Math.abs(a.translateY - b.translateY) <= TRANSLATION_TOLERANCE_PX
-  );
-}
-
-export interface SelectionChange {
-  /** Selected before, still drawn, no longer selected. */
-  lost: string[];
-  /** Selected now, not selected before. */
-  gained: string[];
-}
-
 /**
- * What a re-import did to the selection. An element the import took away (the undone one) is in
- * neither list: a host keeps what the new document still has, as the modelers' webviews do.
+ * Checks undo and redo in the webview: one run on one session, which collects its result and
+ * failures.
  */
-export function selectionChange(before: ViewFacts, after: ViewFacts): SelectionChange {
-  const drawn = new Set(after.elements);
-  const selectedBefore = new Set(before.selected);
-  const selectedAfter = new Set(after.selected);
-  return {
-    lost: before.selected.filter((id) => drawn.has(id) && !selectedAfter.has(id)),
-    gained: after.selected.filter((id) => !selectedBefore.has(id)),
-  };
-}
+export class HistoryCheck {
+  readonly #session: HistorySession;
+  readonly #options: HistoryCheckOptions;
+  readonly #failures: string[] = [];
+  readonly #result: VsCodeSmokeHistoryResult = {};
 
-/**
- * The selection was something and none of it is drawn any more: an import that gives every element
- * a new id leaves the step nothing to follow, and would pass it whatever happens to the selection.
- */
-export function replacedEveryId(before: ViewFacts, after: ViewFacts): boolean {
-  const drawn = new Set(after.elements);
-  return before.selected.length > 0 && before.selected.every((id) => !drawn.has(id));
-}
-
-function summarize(view: ViewFacts): VsCodeSmokeHistoryView {
-  return { zoom: Math.round(view.scale * 100), selected: view.selected.length };
-}
-
-function describeViewport(view: ViewFacts): string {
-  return `zoom ${summarize(view).zoom}% at ${Math.round(view.translateX)}, ${Math.round(view.translateY)}`;
-}
-
-function listIds(ids: readonly string[]): string {
-  const listed = ids.slice(0, LISTED_IDS).join(", ");
-  return ids.length > LISTED_IDS ? `${listed} and ${ids.length - LISTED_IDS} more` : listed;
-}
-
-function labelOf(chord: string, steps: number): string {
-  return steps > 1 ? `${chord} ${steps} times` : chord;
-}
-
-/**
- * Waits for the view and the selection to be what `previous` was, then holds that for `graceMs`
- * and reports what differs. A modeler restores both right after an import, so the first read after
- * the canvas changed already shows them; the wait is for a host that restores late.
- */
-async function checkViewKept(
-  session: HistorySession,
-  options: HistoryCheckOptions,
-  previous: ViewFacts,
-  label: string,
-  failures: string[],
-): Promise<ViewFacts> {
-  const kept = (view: ViewFacts) => {
-    const { lost, gained } = selectionChange(previous, view);
-    return (
-      sameView(previous, view) &&
-      lost.length === 0 &&
-      gained.length === 0 &&
-      !replacedEveryId(previous, view)
-    );
-  };
-  const settled = await pollUntil(
-    () => session.view(),
-    kept,
-    options.effectTimeoutMs,
-    options.intervalMs,
-  );
-  await delay(options.graceMs);
-  const now = settled.met ? await session.view() : settled.value;
-  if (!sameView(previous, now)) {
-    failures.push(
-      `${label} moved the view: ${describeViewport(previous)} before, ${describeViewport(now)} after`,
-    );
-  }
-  if (replacedEveryId(previous, now)) {
-    failures.push(
-      `${label} gave every selected element a new id (${listIds(previous.selected)} are not on the canvas any more), so the selection cannot be followed`,
-    );
-  }
-  const { lost, gained } = selectionChange(previous, now);
-  if (lost.length > 0) {
-    failures.push(
-      `${label} dropped the selection of ${listIds(lost)}, which ${lost.length === 1 ? "is" : "are"} still on the canvas`,
-    );
-  }
-  if (gained.length > 0) {
-    failures.push(
-      `${label} selected ${listIds(gained)}, which ${gained.length === 1 ? "was" : "were"} not selected before`,
-    );
-  }
-  return now;
-}
-
-/**
- * The history step (0.8): the redo of the edit and the undo that takes it back again leave the
- * view and the selection alone. The host owns the document's history (guide §13.5), so a key
- * reaches VS Code, VS Code changes the text, and the webview imports it; what the user zoomed
- * and selected has to survive that import. To make that count, the step first zooms away from the
- * fit and selects every element, then presses the redo key, then the undo key.
- */
-export async function checkHistory(
-  session: HistorySession,
-  options: HistoryCheckOptions,
-): Promise<{ result: VsCodeSmokeHistoryResult; failures: string[] }> {
-  const failures: string[] = [];
-  const result: VsCodeSmokeHistoryResult = {};
-  const { modifier, redo, undo, save } = session.keys;
-
-  if (!(await session.focusCanvas())) {
-    failures.push("the canvas <svg> did not take the focus");
-    return { result, failures };
+  private constructor(session: HistorySession, options: HistoryCheckOptions) {
+    this.#session = session;
+    this.#options = options;
   }
 
-  const fitScale = (await session.view()).scale;
-  let zoomed = false;
-  for (const chord of [`${modifier}+Equal`, `${modifier}+Minus`]) {
-    await session.press(chord);
-    const moved = await pollUntil(
-      () => session.view(),
-      (view) => Math.abs(view.scale - fitScale) > SCALE_TOLERANCE,
-      options.effectTimeoutMs,
-      options.intervalMs,
-    );
-    if (moved.met) {
-      zoomed = true;
-      break;
+  /**
+   * The history step (0.8): the redo of the edit and the undo that takes it back again leave the
+   * view and the selection alone. The host owns the document's history (guide §13.5), so a key
+   * reaches VS Code, VS Code changes the text, and the webview imports it; what the user zoomed
+   * and selected has to survive that import. To make that count, the step first zooms away from the
+   * fit and selects every element, then presses the redo key, then the undo key.
+   */
+  static async run(
+    session: HistorySession,
+    options: HistoryCheckOptions,
+  ): Promise<{ result: VsCodeSmokeHistoryResult; failures: string[] }> {
+    return new HistoryCheck(session, options).#run();
+  }
+
+  async #run(): Promise<{ result: VsCodeSmokeHistoryResult; failures: string[] }> {
+    if (!(await this.#session.focusCanvas())) {
+      this.#failures.push("the canvas <svg> did not take the focus");
+      return { result: this.#result, failures: this.#failures };
     }
+    const kept = await this.#zoomAndSelect();
+    const previous = await this.#redo(kept);
+    await this.#undo(previous);
+    await this.#leaveClean();
+    return { result: this.#result, failures: this.#failures };
   }
-  if (!zoomed) {
-    failures.push(
-      `${modifier}+Equal and ${modifier}+Minus left the zoom at ${Math.round(fitScale * 100)}%, so the view the history has to keep is the one a refit would restore`,
-    );
+
+  #poll(timeoutMs = this.#options.effectTimeoutMs): Poll {
+    return new Poll(timeoutMs, this.#options.intervalMs);
   }
 
-  const selectAll = `${modifier}+KeyA`;
-  await session.press(selectAll);
-  const selected = await pollUntil(
-    () => session.view(),
-    (view) => view.selected.length > 0,
-    options.effectTimeoutMs,
-    options.intervalMs,
-  );
-  if (!selected.met) {
-    failures.push(
-      `${selectAll} selected no element of the canvas, so the history has no selection to keep`,
-    );
+  #label(chord: string): string {
+    return HistoryCheck.#labelOf(chord, this.#options.steps);
   }
-  await delay(options.graceMs);
 
-  const kept = await session.view();
-  result.before = summarize(kept);
+  async #pressSteps(chord: string): Promise<void> {
+    for (let step = 0; step < this.#options.steps; step++) await this.#session.press(chord);
+  }
 
-  const pressSteps = async (chord: string) => {
-    for (let step = 0; step < options.steps; step++) await session.press(chord);
-  };
-
-  await pressSteps(redo);
-  const redone = await pollUntil(
-    () => session.canvas(),
-    showsEdit(options.original, options.edited),
-    options.canvasTimeoutMs,
-    options.intervalMs,
-  );
-  let previous = kept;
-  if (!redone.met) {
-    failures.push(
-      `${labelOf(redo, options.steps)} did not bring the edit back: the canvas shows ${describeCanvas(redone.value)}, after the edit ${describeCanvas(options.edited)}`,
-    );
-  } else {
-    // A canvas that shows the same shapes before and after the edit cannot tell a redo from none.
-    const changedDocument = await pollUntil(
-      () => session.dirty(),
-      (dirty) => dirty,
-      options.effectTimeoutMs,
-      options.intervalMs,
-    );
-    if (!changedDocument.met) {
-      failures.push(
-        `${labelOf(redo, options.steps)} did not change the document: VS Code does not call it changed, so the canvas did not come from the redo`,
+  /** Zooms away from the fit and selects every element; the view the history has to keep. */
+  async #zoomAndSelect(): Promise<ViewFacts> {
+    const session = this.#session;
+    const { modifier } = session.keys;
+    const fitScale = (await session.view()).scale;
+    let zoomed = false;
+    for (const chord of [`${modifier}+Equal`, `${modifier}+Minus`]) {
+      await session.press(chord);
+      const moved = await this.#poll().until(
+        () => session.view(),
+        (view) => Math.abs(view.scale - fitScale) > SCALE_TOLERANCE,
+      );
+      if (moved.met) {
+        zoomed = true;
+        break;
+      }
+    }
+    if (!zoomed) {
+      this.#failures.push(
+        `${modifier}+Equal and ${modifier}+Minus left the zoom at ${Math.round(fitScale * 100)}%, so the view the history has to keep is the one a refit would restore`,
       );
     }
-    previous = await checkViewKept(session, options, kept, labelOf(redo, options.steps), failures);
-    result.afterRedo = summarize(previous);
+
+    const selectAll = `${modifier}+KeyA`;
+    await session.press(selectAll);
+    const selected = await this.#poll().until(
+      () => session.view(),
+      (view) => view.selected.length > 0,
+    );
+    if (!selected.met) {
+      this.#failures.push(
+        `${selectAll} selected no element of the canvas, so the history has no selection to keep`,
+      );
+    }
+    await Poll.delay(this.#options.graceMs);
+
+    const kept = await session.view();
+    this.#result.before = HistoryCheck.#summarize(kept);
+    return kept;
   }
 
-  await pressSteps(undo);
-  const undone = await pollUntil(
-    () => session.canvas(),
-    (facts) => sameCanvas(facts, options.original),
-    options.canvasTimeoutMs,
-    options.intervalMs,
-  );
-  if (!undone.met) {
-    failures.push(
-      `${labelOf(undo, options.steps)} after the redo did not bring the canvas back: it shows ${describeCanvas(undone.value)}, before the edit ${describeCanvas(options.original)}`,
+  /** Redoes the edit; the view the undo has to keep. */
+  async #redo(kept: ViewFacts): Promise<ViewFacts> {
+    const session = this.#session;
+    const options = this.#options;
+    const { redo } = session.keys;
+    await this.#pressSteps(redo);
+    const redone = await this.#poll(options.canvasTimeoutMs).until(
+      () => session.canvas(),
+      CanvasSnapshot.showsEdit(options.original, options.edited),
     );
-  } else {
-    const afterUndo = await checkViewKept(
-      session,
-      options,
-      previous,
-      labelOf(undo, options.steps),
-      failures,
+    if (!redone.met) {
+      this.#failures.push(
+        `${this.#label(redo)} did not bring the edit back: the canvas shows ${CanvasSnapshot.of(redone.value).describe()}, after the edit ${CanvasSnapshot.of(options.edited).describe()}`,
+      );
+      return kept;
+    }
+    // A canvas that shows the same shapes before and after the edit cannot tell a redo from none.
+    const changedDocument = await this.#poll().until(
+      () => session.dirty(),
+      (dirty) => dirty,
     );
-    result.afterUndo = summarize(afterUndo);
+    if (!changedDocument.met) {
+      this.#failures.push(
+        `${this.#label(redo)} did not change the document: VS Code does not call it changed, so the canvas did not come from the redo`,
+      );
+    }
+    const previous = await this.#checkViewKept(kept, this.#label(redo));
+    this.#result.afterRedo = HistoryCheck.#summarize(previous);
+    return previous;
   }
 
-  // The undo takes the document back to the text on disk; if VS Code still calls it changed, save,
-  // so that closing VS Code does not wait on a prompt.
-  const clean = await pollUntil(
-    () => session.dirty(),
-    (dirty) => !dirty,
-    options.effectTimeoutMs,
-    options.intervalMs,
-  );
-  if (!clean.met) {
-    await session.press(save);
-    await pollUntil(
+  /** Undoes the edit again; the view and selection have to be `previous`. */
+  async #undo(previous: ViewFacts): Promise<void> {
+    const options = this.#options;
+    const { undo } = this.#session.keys;
+    await this.#pressSteps(undo);
+    const undone = await this.#poll(options.canvasTimeoutMs).until(
+      () => this.#session.canvas(),
+      (facts) => CanvasSnapshot.of(facts).same(options.original),
+    );
+    if (!undone.met) {
+      this.#failures.push(
+        `${this.#label(undo)} after the redo did not bring the canvas back: it shows ${CanvasSnapshot.of(undone.value).describe()}, before the edit ${CanvasSnapshot.of(options.original).describe()}`,
+      );
+      return;
+    }
+    const afterUndo = await this.#checkViewKept(previous, this.#label(undo));
+    this.#result.afterUndo = HistoryCheck.#summarize(afterUndo);
+  }
+
+  /**
+   * The undo takes the document back to the text on disk; if VS Code still calls it changed, save,
+   * so that closing VS Code does not wait on a prompt.
+   */
+  async #leaveClean(): Promise<void> {
+    const session = this.#session;
+    const clean = await this.#poll().until(
       () => session.dirty(),
       (dirty) => !dirty,
-      options.canvasTimeoutMs,
-      options.intervalMs,
+    );
+    if (clean.met) return;
+    await session.press(session.keys.save);
+    await this.#poll(this.#options.canvasTimeoutMs).until(
+      () => session.dirty(),
+      (dirty) => !dirty,
     );
   }
-  return { result, failures };
+
+  /**
+   * Waits for the view and the selection to be what `previous` was, then holds that for `graceMs`
+   * and reports what differs. A modeler restores both right after an import, so the first read after
+   * the canvas changed already shows them; the wait is for a host that restores late.
+   */
+  async #checkViewKept(previous: ViewFacts, label: string): Promise<ViewFacts> {
+    const session = this.#session;
+    const failures = this.#failures;
+    const kept = (view: ViewFacts) => {
+      const { lost, gained } = ViewSnapshot.of(previous).selectionChangeTo(view);
+      return (
+        ViewSnapshot.of(previous).same(view) &&
+        lost.length === 0 &&
+        gained.length === 0 &&
+        !ViewSnapshot.of(previous).replacedEveryId(view)
+      );
+    };
+    const settled = await this.#poll().until(() => session.view(), kept);
+    await Poll.delay(this.#options.graceMs);
+    const now = settled.met ? await session.view() : settled.value;
+    if (!ViewSnapshot.of(previous).same(now)) {
+      failures.push(
+        `${label} moved the view: ${HistoryCheck.#describeViewport(previous)} before, ${HistoryCheck.#describeViewport(now)} after`,
+      );
+    }
+    if (ViewSnapshot.of(previous).replacedEveryId(now)) {
+      failures.push(
+        `${label} gave every selected element a new id (${HistoryCheck.#listIds(previous.selected)} are not on the canvas any more), so the selection cannot be followed`,
+      );
+    }
+    const { lost, gained } = ViewSnapshot.of(previous).selectionChangeTo(now);
+    if (lost.length > 0) {
+      failures.push(
+        `${label} dropped the selection of ${HistoryCheck.#listIds(lost)}, which ${lost.length === 1 ? "is" : "are"} still on the canvas`,
+      );
+    }
+    if (gained.length > 0) {
+      failures.push(
+        `${label} selected ${HistoryCheck.#listIds(gained)}, which ${gained.length === 1 ? "was" : "were"} not selected before`,
+      );
+    }
+    return now;
+  }
+
+  static #summarize(view: ViewFacts): VsCodeSmokeHistoryView {
+    return { zoom: Math.round(view.scale * 100), selected: view.selected.length };
+  }
+
+  static #describeViewport(view: ViewFacts): string {
+    return `zoom ${HistoryCheck.#summarize(view).zoom}% at ${Math.round(view.translateX)}, ${Math.round(view.translateY)}`;
+  }
+
+  static #listIds(ids: readonly string[]): string {
+    const listed = ids.slice(0, LISTED_IDS).join(", ");
+    return ids.length > LISTED_IDS ? `${listed} and ${ids.length - LISTED_IDS} more` : listed;
+  }
+
+  static #labelOf(chord: string, steps: number): string {
+    return steps > 1 ? `${chord} ${steps} times` : chord;
+  }
 }

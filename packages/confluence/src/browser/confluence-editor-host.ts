@@ -119,7 +119,7 @@ export class ConfluenceEditorHost implements IdeEditorHost {
         },
         saveFailed: (error) => {
           console.error("modeler-confluence: save failed", error);
-          flags.show("error", saveFailedMessage(error, modelName));
+          flags.show("error", ConfluenceEditorHost.#saveFailedMessage(error, modelName));
         },
       },
     });
@@ -167,16 +167,16 @@ export class ConfluenceEditorHost implements IdeEditorHost {
     observer.observe(html, { attributes: true, attributeFilter: ["data-color-mode"] });
     return () => observer.disconnect();
   }
-}
 
-/**
- * What a failed save tells the user: that Confluence refuses their edit, or that the save is tried
- * again, as after its rate limit or a dropped connection.
- */
-function saveFailedMessage(error: unknown, modelName: string): string {
-  const status =
-    typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
-  return status === 401 || status === 403
-    ? `Couldn't save the ${modelName}: Confluence says you may not edit it.`
-    : `Couldn't save the ${modelName} yet. It tries again on its own while this page stays open.`;
+  /**
+   * What a failed save tells the user: that Confluence refuses their edit, or that the save is tried
+   * again, as after its rate limit or a dropped connection.
+   */
+  static #saveFailedMessage(error: unknown, modelName: string): string {
+    const status =
+      typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
+    return status === 401 || status === 403
+      ? `Couldn't save the ${modelName}: Confluence says you may not edit it.`
+      : `Couldn't save the ${modelName} yet. It tries again on its own while this page stays open.`;
+  }
 }

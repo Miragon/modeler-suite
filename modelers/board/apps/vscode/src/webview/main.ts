@@ -9,14 +9,14 @@ import "@fontsource-variable/geist-mono/wght.css";
 import "@miragon/modeler-shell/shell.css";
 import "@miragon/board-renderer/assets/board.css";
 import "board-suite-editors/base";
-import "board-ide-editor/app.css";
+import "@miragon/board-host/assets/under-shell.css";
 import { createFilesClient, type BoardFiles } from "@miragon/board-files";
 import { vsCodeEditorHost } from "@miragon/modeler-shell/vscode/webview";
 import { mountBoardEditor, type BoardEditor } from "board-ide-editor";
 import { SUITE_EDITORS } from "board-suite-editors";
 
-import { filesChannel } from "./channel.js";
-import { aimPastes } from "./paste.js";
+import { WebviewFilesChannel } from "./channel.js";
+import { Pastes } from "./paste.js";
 
 export interface BoardWebview {
   /** The files of the board's repository, as the extension serves them over the webview's pipe. */
@@ -35,9 +35,9 @@ export interface BoardWebview {
 }
 
 // VS Code's own paste lands on the body: aimed at the focused element, as a browser's is.
-const stopAimingPastes = aimPastes(document);
+const stopAimingPastes = new Pastes(document).aim();
 // One API for the page: the shell's editor host acquires it, and the files post through it.
-const pipe = filesChannel();
+const pipe = new WebviewFilesChannel();
 const host = vsCodeEditorHost({ onMessage: pipe.receive });
 // The client says hello at once. The extension answers in a later task, and by then the document
 // sync, which hands the files their messages, listens: it is connected in this task, below.

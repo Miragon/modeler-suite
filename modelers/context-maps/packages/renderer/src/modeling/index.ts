@@ -1,6 +1,6 @@
 import type { ModuleDeclaration } from "didi";
 import CmModeling from "./CmModeling.js";
-import CmLayouter from "../model/CmLayouter.js";
+import { CmLayouter } from "../model/index.js";
 
 /**
  * High-level Context Maps mutations + command handlers. Also (re)binds the

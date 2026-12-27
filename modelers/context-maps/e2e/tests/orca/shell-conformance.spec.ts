@@ -1,10 +1,10 @@
 import { test, type Page } from "@playwright/test";
-import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { WEBVIEW_THEMES } from "../../../apps/vscode/src/themes.js";
+import { OrcaPage, registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 import { contextNameEditor } from "../support/label-editor.js";
 import { contextMapShortcutsDialog } from "../support/shortcuts-dialog.js";
 import { INVALID_MAP } from "../vscode/support/webview.js";
-import { openOrcaEditor, openShippedOrcaEditor, orcaTab } from "./support/orca.js";
+import { orcaTab, shippedOrcaEditor } from "./support/orca.js";
 
 /**
  * The shell's conformance kit against the Orca editor (apps/orca/src/main.ts inside the Orca
@@ -22,17 +22,10 @@ test.describe("Orca editor: shell conformance", () => {
     {
       host: "ide",
       ideHost: "orca",
-      themes: WEBVIEW_THEMES,
-      csp: { open: openShippedOrcaEditor },
-      async open(page, { size, requested, document: documentKey }) {
-        // Orca has no high-contrast theme: the editor follows the system's prefers-contrast.
-        await page.emulateMedia({ contrast: requested.kontrast ? "more" : "no-preference" });
-        await openOrcaEditor(page, {
-          size,
-          theme: requested.theme,
-          ...(documentKey ? { map: documentKey } : {}),
-        });
-      },
+      themes: contextMapsNotation.themes,
+      csp: { open: (page, context) => shippedOrcaEditor.open(page, context) },
+      // Orca has no high-contrast theme: the editor follows the system's prefers-contrast.
+      open: (page, context) => new OrcaPage(page).openFor(context),
       documents: ["empty", "blank"],
       async destroy(page) {
         await page.evaluate(() => {

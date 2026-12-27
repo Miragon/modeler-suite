@@ -2,6 +2,6 @@
 declare module "moddle-xml" {
   export class Writer {
     constructor(options?: { format?: boolean; preamble?: boolean });
-    toXML(element: unknown): string;
+    toXML(element: unknown): { readonly xml: string; readonly warnings: readonly unknown[] };
   }
 }

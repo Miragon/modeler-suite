@@ -12,10 +12,8 @@ export interface SvgBounds {
 const LIVE_CANVAS_ATTRIBUTES = ["tabindex", "role", "aria-label", "aria-labelledby"] as const;
 
 /**
- * Serializes the current canvas into standalone SVG (snapshot/export).
- * `bounds` is the framing box (typically `BoardBounds.contentBounds()`), so the whole board is
- * exported wherever its stickies sit on the free canvas; if omitted, the empty-board default
- * framing is used. Independent of the current zoom/scroll.
+ * The canvas as standalone SVG, whatever the zoom, framed by `bounds` (usually
+ * `BoardBounds.contentBounds()`), else by the empty board's default frame.
  */
 export function saveSVG(canvas: Canvas, bounds?: SvgBounds): { svg: string } {
   const container = canvas.getContainer();

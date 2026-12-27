@@ -274,7 +274,8 @@ element ids, `label` is the `; annotation`.
 
 Fields with no text syntax (`stageBoundaries`, a note's `patternType`) are lost when a map is
 written as text. Everything is `readonly`: the model is a serialization format, not an editing
-structure. Build a new map rather than mutating one, or use `@miragon/wardley-transforms`.
+structure. Build a new map rather than mutating one, or use the `with…` methods of
+`MapModel.of(map)` from `@miragon/wardley-schema-model`.
 
 ### Stages
 
@@ -292,14 +293,14 @@ evolutionStage(0.4); // 2: Product (boundaries belong to the stage on their righ
 ## JSON bridge
 
 ```ts
-import { mapToJSON, mapFromJSON, loadMap } from "@miragon/wardley-dsl";
+import { serializeMap, parseMapJSON, loadMap } from "@miragon/wardley-schema-model";
 
-const json = mapToJSON(map); // deterministic: sorted keys, elements and edges sorted by id, numbers rounded to 3 decimals
-const back = mapFromJSON(json); // validated WardleyMap
+const json = serializeMap(map); // deterministic: sorted keys, elements and edges sorted by id, numbers rounded to 3 decimals
+const back = parseMapJSON(json); // validated WardleyMap
 const any = loadMap(unknownValue); // validate + migrate an older schemaVersion
 ```
 
-`mapFromJSON` / `loadMap` validate against the Zod schema and the cross-field invariants (unique
+`parseMapJSON` / `loadMap` validate against the Zod schema and the cross-field invariants (unique
 ids, edges pointing at existing elements) and throw on invalid input or an unknown
 `schemaVersion`. The web app opens `.json` files in this format too. `createEmptyMap(title)` and
 `validateMap(data)` come from `@miragon/wardley-schema-model`.
@@ -308,13 +309,12 @@ ids, edges pointing at existing elements) and throw on invalid input or an unkno
 
 Exported for tools and tests; generated text should go through `parseDSL` instead.
 
-| Function                  | Returns                                                                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parseCoords(line)`       | the first `[a, b]` tuple as `{ a, b }` in written order, or `null`                                                                                                              |
-| `parseDecorators(suffix)` | deprecated: `{ decorators, rest }` from every `( … )` group and `inertia` on the line; the parser itself reads decorators only after the coordinates and keeps the first method |
-| `parseLabelOffset(text)`  | `{ labelOffset: { dx, dy } \| null, rest, unreadable? }`; `unreadable` holds the matched text when a number cannot be read                                                      |
-| `keywordOf(line)`         | the first word, lowercased (`'component'`); `''` when a non-ASCII letter follows it                                                                                             |
-| `slug(label)`             | the id slug (`'Hot Water!'` → `'hot_water'`)                                                                                                                                    |
+| Function                 | Returns                                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `parseCoords(line)`      | the first `[a, b]` tuple as `{ a, b }` in written order, or `null`                                                         |
+| `parseLabelOffset(text)` | `{ labelOffset: { dx, dy } \| null, rest, unreadable? }`; `unreadable` holds the matched text when a number cannot be read |
+| `keywordOf(line)`        | the first word, lowercased (`'component'`); `''` when a non-ASCII letter follows it                                        |
+| `slug(label)`            | the id slug (`'Hot Water!'` → `'hot_water'`)                                                                               |
 
 ## Share links
 
@@ -358,8 +358,7 @@ written for any other host follows relative links only if that host passes `open
 
 ## Related packages
 
-| Package                         | Purpose                                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------------------- |
-| `@miragon/wardley-schema-model` | the metamodel, Zod validation, stage derivation, migrations, deterministic JSON               |
-| `@miragon/wardley-transforms`   | pure `map → map` transforms: `evolveComponent`, `setMethod`, `toggleInertia`, pipeline ranges |
-| `@miragon/wardley-renderer`     | the diagram-js viewer / modeler (`importDSL`, `exportDSL`, SVG export) and its CSS            |
+| Package                         | Purpose                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------- |
+| `@miragon/wardley-schema-model` | the metamodel, Zod validation, stage derivation, migrations, deterministic JSON, `MapModel` |
+| `@miragon/wardley-renderer`     | the diagram-js viewer / modeler (`importDSL`, `exportDSL`, SVG export) and its CSS          |

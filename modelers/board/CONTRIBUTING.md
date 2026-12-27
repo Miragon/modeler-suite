@@ -6,7 +6,7 @@ hook, tests in general, commits and pull requests are in the suite's
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). This file adds what is special to this
 modeler. AI agents: start with [`CLAUDE.md`](CLAUDE.md).
 
-**Work in progress, a preview.** Four packages, the board inside the suite's shell, the web app
+**Work in progress, a preview.** Five packages, the board inside the suite's shell, the web app
 (a start screen, a board of your own, and an example repository, `example/`), a VS Code extension
 that packs into a VSIX, and two `e2e` projects are here, and the extension's smoke runs in a real
 VS Code; the Orca plugin and a demo and screenshots under `docs/` are still to come.
@@ -20,6 +20,7 @@ board deviates from the suite's rules is under Tests in `CLAUDE.md` (the kit's p
 | Package        | Purpose                                                                                                           | DOM |
 | -------------- | ----------------------------------------------------------------------------------------------------------------- | --- |
 | `schema-model` | The `.board` format and its strict reader, the elements of a board, their order, their view                       | no  |
+| `operations`   | Edits a board with operations and reads it, for a host without a canvas; from designIQ                            | no  |
 | `renderer`     | The board as a live document on Yjs, the React Flow canvas, the contract factory, the sheet                       | yes |
 | `files`        | The files of a repository as a board's page reads and writes them: port, protocol, client, server, memory backend | no  |
 | `host`         | A modeler of the contract as the editor of a model node, and a board host from files and a registry of editors    | yes |
@@ -27,19 +28,21 @@ board deviates from the suite's rules is under Tests in `CLAUDE.md` (the kit's p
 The apps are `apps/editors` (the seven modelers of the suite as editors of model nodes, and the
 build helpers; the one workspace that imports another modeler), `apps/ide-editor` (the board inside
 the shell, handed its editors), `apps/vscode` (the extension: a host half that runs in Node and a
-webview half), `apps/webapp` and `e2e`. Two packages are public and go to npm with a release,
-`schema-model` (`@miragon/board-schema-model`) and `renderer` (`@miragon/board-renderer`, whose
+webview half), `apps/webapp` and `e2e`. Three packages are public and go to npm with a release,
+`schema-model` (`@miragon/board-schema-model`), `operations` (`@miragon/board-operations`, with
+`zod` as a ranged peer) and `renderer` (`@miragon/board-renderer`, whose
 four shared libraries, `yjs`, `react`, `react-dom` and `@xyflow/react`, are ranged peers);
-`files`, `host` and every app stay private. The two public packages export their `dist`, the
+`files`, `host` and every app stay private. The public packages export their `dist`, the
 others their source, and every check reads all of them from their sources (the `paths` of
-`tsconfig.base.json`, `apps/editors/build/aliases.mjs`), as the tests take the other modelers from
+`tsconfig.base.json`, `apps/editors/build/aliases.mjs`; no app and no other package imports
+`operations`), as the tests take the other modelers from
 their sources too, so there is nothing to build before the tests but the shared packages.
-`npm run board build` builds the two `dist` folders, then runs the type check.
+`npm run board build` builds the three `dist` folders, then runs the type check.
 
 ## Inner loop
 
 ```bash
-npm run build:shared      # once, and after changing packages/api
+npm run build:shared      # once, and after changing packages/api or packages/operations
 npm run board test
 npm run board lint        # what the pre-commit hook runs
 npm run board depcruise
@@ -51,7 +54,8 @@ http://127.0.0.1:5194/webview-test.html?host, inside the shell's stand-in for VS
 `npm run board build:vscode` builds the extension and `npm run board package:vscode` packs it and
 checks the packed notices.
 
-`schema-model` and `files` are DOM-free (P1, enforced by ESLint and dependency-cruiser). No package
+`schema-model`, `files` and `operations` are DOM-free (P1, enforced by Oxlint and
+dependency-cruiser). No package
 and no app but `apps/editors` imports another modeler, neither a package of one by its name nor a
 file of one by a relative path; no package imports an app; the sources of `host` import neither
 diagram-js nor React; the sources of `apps/ide-editor` do not import `apps/editors`; and the
@@ -63,6 +67,9 @@ after it: the rule `document-half-no-canvas` in `.dependency-cruiser.cjs`. Keep 
 canonical: the same board gives the same bytes, and a change of one element changes one line.
 
 ## Moved as measured
+
+The engine, the reading and the tests of `packages/operations` are copied from designIQ, under the
+same rule ([its README](packages/operations/README.md#moved-as-measured)).
 
 The canvas was built and measured in designIQ, with editors this repository does not have. A
 change of its behaviour here is a change nobody measures, so a file of `packages/renderer/src`
@@ -90,7 +97,7 @@ start without its sandbox, run the browser tests through the local config
 ## The extension's tests
 
 The host half is tested in Node against a fake VS Code in memory
-(`apps/vscode/src/files/memory-vscode.ts`, which the `vscode` mock of the unit project is built
+(`apps/vscode/test/__mocks__/memory-vscode.ts`, which the `vscode` mock of the unit project is built
 on): `npm run board test`. The webview is tested as a page: `npm run board test:e2e` runs the
 project `vscode-webview` on the test page `e2e/webview`, with the extension's own editor options
 against the shell's stand-in for VS Code, and its last spec builds the extension for production and
@@ -108,7 +115,7 @@ granted about VS Code and what a real one showed of it: a change that rests on o
 wants a look there first.
 
 A behaviour of VS Code that new host code depends on is built into the fake, held by a sentence in
-`apps/vscode/test/memory-vscode.test.ts`, and listed in `docs/vscode.md` as taken for granted
+`apps/vscode/test/memory-vscode.sync.test.ts`, and listed in `docs/vscode.md` as taken for granted
 until a real VS Code showed it
 ([the list for daily use](docs/vscode.md#taken-for-granted-for-daily-use-as-seen-in-a-real-vs-code)
 is such a list, with how each item ended, and
@@ -130,11 +137,11 @@ The extension's icon is a board on its stand with two cards, drawn in the icon s
 suite's modelers (the blue tile, a white stroke of 2 on a grid of 24, one green accent) on the
 owner's word, since the Miragon modeler icon set had no board icon. Its source is
 `apps/vscode/icon.svg`, which the VSIX leaves out. After a change, render it to `icon.png` at
-256 x 256 on a transparent ground and replace the checksum in `apps/vscode/test/papers.test.ts`.
+256 x 256 on a transparent ground and replace the checksum in `apps/vscode/test/papers.sync.test.ts`.
 The web app's `public/favicon.svg` is the same drawing on the grid of 24, and so are the file
 icons in `apps/vscode/media/icons/`: `board-dark.svg` the drawing without its tile as it is,
 `board-light.svg` with the outline and the white card in `#1D1D1D` and the green card in
-`#335DE5`. A change of the drawing goes into each of them; `apps/vscode/test/contributions.test.ts`
+`#335DE5`. A change of the drawing goes into each of them; `apps/vscode/test/contributions.sync.test.ts`
 holds the favicon and the file icons against `icon.svg`.
 
 ## Design tokens
@@ -154,11 +161,13 @@ app's `check:build`, and `package:vscode`. Scope `board`, e.g.
 
 A change under another modeler's `packages/` or `example/`, or to its `apps/vscode/package.json`,
 runs the board's CI jobs as well, because the board bundles those packages and reads those files.
-The board has eight release components (`board-schema-model`, `-renderer`, `-files`, `-host`,
+The board has nine release components (`board-schema-model`, `-operations`, `-renderer`, `-files`,
+`-host`,
 `-editors`, `-ide-editor`, `-vscode`, `-webapp`); a release tags them and publishes the
-extension to the VS Code Marketplace and Open VSX, and `@miragon/board-schema-model` and
+extension to the VS Code Marketplace and Open VSX, and `@miragon/board-schema-model`,
+`@miragon/board-operations` and
 `@miragon/board-renderer` to npm: the release job runs `npm run board build` and packs each with
-`npm pack`. Neither package is on npm yet, and the first publish of a new name is a maintainer's
+`npm pack`. The first publish of a new name, here `@miragon/board-operations`, is a maintainer's
 step by hand
 ([CI and releases](../../docs/ci-and-releases.md#the-first-release-of-a-new-npm-package)). The
 board was held back through its first release (`HELD_BACK` in `.github/scripts/release-plan.mjs`,

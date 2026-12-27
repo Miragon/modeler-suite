@@ -13,11 +13,11 @@ import {
 } from "@miragon/board-files";
 
 /** `acquireVsCodeApi()` as far as the files post through it */
-export interface PostingApi {
+interface PostingApi {
   postMessage(message: unknown): void;
 }
 
-export interface FilesChannel {
+interface FilesChannel {
   /**
    * For `vsCodeEditorHost({ onMessage })`: takes a message of the files protocol and leaves
    * every other one alone.
@@ -27,22 +27,29 @@ export interface FilesChannel {
   over(api: PostingApi): Channel<ClientMessage, HostMessage>;
 }
 
-export function filesChannel(): FilesChannel {
-  const listeners = new Set<(message: HostMessage) => void>();
-  return {
-    receive(message) {
-      if (!isBoardMessage(message)) return;
-      // a listener may unsubscribe while the others are told
-      for (const listener of [...listeners]) {
-        if (listeners.has(listener)) listener(message as HostMessage);
-      }
-    },
-    over: (api) => ({
+/**
+ * The files protocol on the one API a webview may acquire.
+ */
+export class WebviewFilesChannel implements FilesChannel {
+  readonly #listeners = new Set<(message: HostMessage) => void>();
+
+  readonly receive = (message: unknown): void => {
+    const listeners = this.#listeners;
+    if (!isBoardMessage(message)) return;
+    // a listener may unsubscribe while the others are told
+    for (const listener of [...listeners]) {
+      if (listeners.has(listener)) listener(message as HostMessage);
+    }
+  };
+
+  readonly over = (api: PostingApi): Channel<ClientMessage, HostMessage> => {
+    const listeners = this.#listeners;
+    return {
       post: (message) => api.postMessage(message),
       onMessage(listener) {
         listeners.add(listener);
         return () => void listeners.delete(listener);
       },
-    }),
+    };
   };
 }

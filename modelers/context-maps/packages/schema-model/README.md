@@ -90,29 +90,36 @@ The values are tuned for text 4.5:1 and lines 3:1. A document stores only a cont
 
 ```ts
 import {
+  ContextMap,
   emptyDocument,
   createBoundedContext,
   createRelationship,
   serializeDocument,
   parseDocument,
-  SAMPLE_DOCUMENT,
+  parseDocumentText,
 } from "@miragon/context-maps-schema-model";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
 
 // Build a document with the factories (notation defaults applied automatically)
-const doc = emptyDocument("Conference event planner");
 const cfp = createBoundedContext("core", { x: 340, y: 120 }, { label: "CfP Management" });
 const submission = createBoundedContext(
   "core",
   { x: 640, y: 300 },
   { label: "Submission Handling" },
 );
-doc.contexts.push(cfp, submission);
-doc.relationships.push(
-  createRelationship(cfp.id, submission.id, "upstream-downstream", {
-    upstreamRoles: ["OHS"],
-    downstreamRoles: ["ACL"],
-  }),
-);
+const doc = {
+  ...emptyDocument("Conference event planner"),
+  contexts: [cfp, submission],
+  relationships: [
+    createRelationship(cfp.id, submission.id, "upstream-downstream", {
+      upstreamRoles: ["OHS"],
+      downstreamRoles: ["ACL"],
+    }),
+  ],
+};
+
+// The thirteen strategic-DDD rules: errors and warnings, never a refusal
+const { errors, warnings } = ContextMap.of(doc).validate();
 
 // Serialize deterministically (sorted, rounded, version-stamped): diff- and URL-stable
 const json = serializeDocument(doc);
@@ -126,32 +133,58 @@ if (result.ok) {
 }
 
 // A ready-made example context map
-console.log(SAMPLE_DOCUMENT.title);
+const example = parseDocumentText(contextMapsNotation.exampleText);
+if (example.ok) console.log(example.document.title);
 ```
 
 ### API surface
 
-| Export                                                                                        | Purpose                                                              |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `CmDocument`, `BoundedContext`, `Relationship`, `Position`, `Size`                            | The document model types.                                            |
-| `SubdomainType`, `RelationshipPattern`, `UpstreamRole`, `DownstreamRole`, + their value lists | The notation's discriminator unions + their value lists.             |
-| `SUBDOMAIN_TYPE_SPECS`, `RELATIONSHIP_PATTERN_SPECS`, `MARK_COLORS`, `dashArray()`            | The visual notation spec (colours, strokes, markers) as data.        |
-| `documentSchema`, `boundedContextSchema`, `relationshipSchema`                                | Zod schemas for each shape.                                          |
-| `parseDocument()`, `ParseResult`, `validateDocument()`, `ValidationReport`                    | Structural parse + the thirteen strategic-DDD semantic rules.        |
-| `parseDocumentText()`, `serializeDocumentText()`                                              | The text of a `.cm`/`.cm.json` file: parse it, write it canonically. |
-| `newModelText(title)`                                                                         | The canonical text of a new, empty map with this title (one line).   |
-| `serializeDocument()`, `canonicalize()`                                                       | Deterministic JSON serialization (sorted, rounded, fixed key order). |
-| `DOCUMENT_KEYS`, `CONTEXT_KEYS`, `RELATIONSHIP_KEYS`, `foreignFields()`                       | The keys this version knows; every other key is kept as it is.       |
-| `MAX_COORDINATE`                                                                              | The largest coordinate or size a document may hold (1,000,000 px).   |
-| `MAX_NESTING_DEPTH`                                                                           | How many levels of objects and arrays a document may nest (100).     |
-| `DIAGRAM_ROOT_ID`, `isReservedId()`, `reservedIdProblem()`                                    | The ids no context or relationship may take, and why.                |
-| `emptyDocument()`, `createBoundedContext()`, `createRelationship()`, `newId()`                | Factories with notation defaults + id generation.                    |
-| `SAMPLE_DOCUMENT`                                                                             | A complete example context map.                                      |
-| `DOCUMENT_VERSION`                                                                            | The current document version (`1`).                                  |
+| Export                                                                                          | Purpose                                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CmDocument`, `BoundedContext`, `Relationship`, `Position`, `Size`                              | The document model types, read-only.                                                                                                                                 |
+| `ContextMap.of(document)`, `.validate()`, `ValidationReport`, `.isEmpty()`, `.contextLabel(id)` | The map around its data: the thirteen strategic-DDD semantic rules, whether it holds no context and no relationship, a context's label.                              |
+| `SubdomainType`, `RelationshipPattern`, `UpstreamRole`, `DownstreamRole`, + their value lists   | The notation's discriminator unions + their value lists.                                                                                                             |
+| `SUBDOMAIN_TYPE_SPECS`, `RELATIONSHIP_PATTERN_SPECS`, `MARK_COLORS`, `dashArray()`              | The visual notation spec (colours, strokes, markers) as data.                                                                                                        |
+| `documentSchema`, `boundedContextSchema`, `relationshipSchema`                                  | Zod schemas for each shape.                                                                                                                                          |
+| `parseDocument()`, `ParseResult`                                                                | Structural parse: migrate, check the shape, keep foreign keys.                                                                                                       |
+| `parseDocumentText()`, `serializeDocumentText()`                                                | The text of a `.cm`/`.cm.json` file: parse it, write it canonically.                                                                                                 |
+| `serializeDocument()`                                                                           | Deterministic JSON serialization (sorted, rounded, fixed key order).                                                                                                 |
+| `DOCUMENT_KEYS`, `CONTEXT_KEYS`, `RELATIONSHIP_KEYS`, `foreignFields()`                         | The keys this version knows; every other key is kept as it is.                                                                                                       |
+| `MAX_COORDINATE`                                                                                | The largest coordinate or size a document may hold (1,000,000 px).                                                                                                   |
+| `MAX_NESTING_DEPTH`                                                                             | How many levels of objects and arrays a document may nest (100).                                                                                                     |
+| `DIAGRAM_ROOT_ID`, `reservedIdProblem()`                                                        | The ids no context or relationship may take, and why.                                                                                                                |
+| `emptyDocument()`, `createBoundedContext()`, `createRelationship()`, `newId()`                  | Factories with notation defaults + id generation.                                                                                                                    |
+| `EMBED_KEYWORD`, `encodeDoc()`, `decodeDoc()`, `pngInsertText()`, `pngExtractText()`            | A map embedded in a `.cm.png` picture: the tEXt chunk's keyword, the map's text as URL-safe Base64 and back, and the chunk written into and read from the PNG bytes. |
+| `DOCUMENT_VERSION`                                                                              | The current document version (`1`).                                                                                                                                  |
+
+## The notation entry
+
+`@miragon/context-maps-schema-model/notation` exports `contextMapsNotation`, the `NotationDescriptor`
+of `@miragon/modeler-api`: what a host without a canvas (Confluence, the VS Code extension, the Orca
+plugin, agents) knows of Context Maps. It holds the names, the suffixes `.cm` and `.cm.json`, the
+themes the canvas draws in, the example and `withExampleInserted` (which fills an empty map and
+returns any other text as it is), `newModelText(title)` (the canonical text of a new, empty map with this title, on one line), the three-way merge of two edits, the findings
+and the outline. A finding's `code` is a parse issue's code or the rule of a semantic finding, and
+its range is the value it is about:
+
+| Code                     | The finding                                                           |
+| ------------------------ | --------------------------------------------------------------------- |
+| `json-unreadable`        | the text is no JSON                                                   |
+| `document-unreadable`    | the JSON is no object                                                 |
+| `version-unknown`        | a newer `version` than this modeler reads                             |
+| `value-missing`          | a field the model needs is absent                                     |
+| `value-unreadable`       | a value of the wrong type or form                                     |
+| `value-outside-limits`   | a number beyond its range (`MAX_COORDINATE`, a size not above zero)   |
+| `id-reserved`            | an id the canvas keeps for itself (`reservedIdProblem()`)             |
+| `id-duplicate`           | an id used a second time                                              |
+| `nesting-outside-limits` | objects and arrays nested deeper than `MAX_NESTING_DEPTH`             |
+| the rule of a finding    | `unique-ids`, `endpoints-on-map`, `protect-or-conform` and the others |
+
+`PARSE_ISSUE_CODES` lists the codes of the parser; `ParseIssue.code` carries one.
 
 ## Determinism & migrations
 
-- **Determinism:** `serializeDocument()` runs `canonicalize()` first: arrays are sorted by `id`,
+- **Determinism:** `serializeDocument()` writes the canonical form: arrays are sorted by `id`,
   coordinates are rounded to two decimals, optional fields with no value are dropped, and keys are
   written in a fixed order. The same logical diagram always produces byte-identical JSON, which is
   what makes Git diffs small and share URLs stable. `serializeDocumentText()` is the file's text:
@@ -162,10 +195,10 @@ console.log(SAMPLE_DOCUMENT.title);
 - **Validation and migrations:** `parseDocument()` migrates older documents by `version` and
   coerces loosely shaped input, then validates. It rejects a newer `version`, a coordinate or size
   beyond `MAX_COORDINATE`, an id the canvas reserves or a built-in object property name
-  (`isReservedId()`, `reservedIdProblem()`), a repeated id, and nesting deeper than
+  (`reservedIdProblem()`), a repeated id, and nesting deeper than
   `MAX_NESTING_DEPTH`. All issues come in one round, in document order, each with the path of the
-  offending value (e.g. `["contexts", 2, "id"]` for the repeat). `validateDocument()` adds the
-  thirteen semantic rules.
+  offending value (e.g. `["contexts", 2, "id"]` for the repeat). `ContextMap.of(document).validate()`
+  adds the thirteen semantic rules.
 
 ## Development
 

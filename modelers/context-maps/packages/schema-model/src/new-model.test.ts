@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { newModelText } from "./new-model";
-import { parseDocumentText } from "./schema";
-import { serializeDocumentText } from "./serialize";
+import { contextMapsNotation } from "./notation/index.js";
+import { parseDocumentText } from "./schema.js";
+import { serializeDocumentText } from "./serialize.js";
 
 const PLAIN = "Conference event planner";
 const UNICODE = "Teeladen 🍵 Straße · 東京 · مقهى";
@@ -29,7 +29,7 @@ function expectedText(title: string): string {
 }
 
 function expectSavedUnchanged(title: string): string {
-  const text = newModelText(title);
+  const text = contextMapsNotation.newModelText(title);
   const result = parseDocumentText(text);
   if (!result.ok) throw new Error(result.error);
   expect(serializeDocumentText(result.document)).toBe(text);
@@ -39,18 +39,18 @@ function expectSavedUnchanged(title: string): string {
 
 describe("newModelText", () => {
   it("is what serializeDocumentText writes for an empty document", () => {
-    expect(newModelText(PLAIN)).toBe(expectedText(PLAIN));
+    expect(contextMapsNotation.newModelText(PLAIN)).toBe(expectedText(PLAIN));
     expect(expectSavedUnchanged(PLAIN)).toBe(PLAIN);
   });
 
   it("keeps a title in any script", () => {
-    expect(newModelText(UNICODE)).toBe(expectedText(UNICODE));
+    expect(contextMapsNotation.newModelText(UNICODE)).toBe(expectedText(UNICODE));
     expect(expectSavedUnchanged(UNICODE)).toBe(UNICODE);
   });
 
   it("writes an empty title as an empty title", () => {
-    expect(newModelText("")).toBe(expectedText(""));
-    expect(newModelText(" \n\t ")).toBe(expectedText(""));
+    expect(contextMapsNotation.newModelText("")).toBe(expectedText(""));
+    expect(contextMapsNotation.newModelText(" \n\t ")).toBe(expectedText(""));
     expect(expectSavedUnchanged("")).toBe("");
   });
 
@@ -58,7 +58,7 @@ describe("newModelText", () => {
     "makes %s one line that a save writes back unchanged",
     (_name, title) => {
       expect(expectSavedUnchanged(title)).toBe(asOneLine(title));
-      expect(newModelText(title)).toBe(expectedText(asOneLine(title)));
+      expect(contextMapsNotation.newModelText(title)).toBe(expectedText(asOneLine(title)));
     },
   );
 });

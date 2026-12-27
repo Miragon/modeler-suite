@@ -1,16 +1,3 @@
-/**
- * Two model-keeping behaviours:
- *
- *  1. Flat model — diagram-js parents a newly created shape to whatever element
- *     it is dropped on, which would nest overlapping contexts and glue them
- *     together. Force every created shape onto the diagram root instead.
- *     (Re-parenting on *move* is prevented separately in CmRules.)
- *
- *  2. Connection relayout — when a context moves or resizes, re-crop the
- *     waypoints of its attached relationships to the new box borders, so lines
- *     stay docked to the edges.
- */
-
 import CommandInterceptor from "diagram-js/lib/command/CommandInterceptor";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Canvas from "diagram-js/lib/core/Canvas";
@@ -22,6 +9,10 @@ interface MovedContext {
   shapes?: Shape[];
 }
 
+/**
+ * Keeps the model flat (a created shape goes on the root, not into the context it is dropped on)
+ * and re-crops a moved context's relationships to its borders.
+ */
 export default class CmFlatModelBehavior extends CommandInterceptor {
   static override $inject = ["eventBus", "canvas", "modeling"];
 
@@ -36,12 +27,8 @@ export default class CmFlatModelBehavior extends CommandInterceptor {
       true,
     );
 
-    // During a multi-element move, diagram-js' MoveHelper translates every
-    // fully-enclosed connection (both ends moved) by the drag delta AFTER the
-    // per-shape child commands ran. Re-cropping those connections here as well
-    // would apply the delta twice — and a straight line whose two ends move by
-    // the same delta is already correct after the plain translation. Track the
-    // moved set so relayout only touches half-attached connections.
+    // MoveHelper translates a connection whose two ends moved afterwards; re-cropping it too would
+    // apply the delta twice.
     let multiMove: Set<string> | null = null;
     this.preExecute(
       "elements.move",

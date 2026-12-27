@@ -1,16 +1,9 @@
 /**
- * The tool palette: the lasso (multi-select) tool, then drag-to-create entries for the four team
- * types, the three interaction-mode glyphs (placed over team boundaries), the flow-of-change arrow
- * and the text annotation.
- *
- * A host's chrome (the modeler shell), or `TtPaletteToolbar` without one, gives the palette its
- * toolbar semantics and triggers an entry from the keyboard with a click whose `detail` is 0. Such
- * a click on a creating entry places the element in the centre of the free part of the canvas
- * (guide §5.5), 24px further diagonally while that spot is taken, selects it and opens its label
- * editor: diagram-js's create tool follows the pointer and never ends without one. Such a click on
- * the armed lasso puts it down, as on any pressed toggle button (guide §5.5). A click or drag with a
- * pointer hands the focus to the canvas, with or without a chrome around the palette, so the canvas
- * keys act on what the tool selects or places (guide §5.8).
+ * The palette: the lasso, then the creating entries of the teams, interactions, flow and annotation.
+ * A keyboard click (`detail` 0) on a creating entry places the element in the centre of the free
+ * area, 24px further while that spot is taken, and opens its label editor, since diagram-js's create
+ * tool needs a pointer (guide §5.5); on the armed lasso it puts the lasso down. A pointer hands the
+ * focus to the canvas (guide §5.8).
  */
 
 import type Canvas from "diagram-js/lib/core/Canvas";
@@ -40,14 +33,16 @@ import {
 import {
   annotationIconSvg,
   flowIconSvg,
+  ICON_SQUARE_DASHED_MOUSE_POINTER,
+  IconMarkup,
   interactionIconSvg,
-  lassoIconSvg,
   teamIconSvg,
-} from "../draw/palette-icons.js";
+} from "../draw/index.js";
 import type { TtLabelEditing } from "../label-editing/index.js";
-import { handFocusToCanvas, isKeyboardClick } from "../keyboard/canvasFocus.js";
-import { isTtElement, type TtElement } from "../model/di-types.js";
-import type TtElementFactory from "../model/TtElementFactory.js";
+import { isKeyboardClick } from "@miragon/modeler-diagram-js";
+import { CanvasFocus } from "../keyboard/index.js";
+import { isTtElement, type TtElement } from "../model/index.js";
+import type { TtElementFactory } from "../model/index.js";
 import type { TtReadOnly } from "../read-only/index.js";
 
 /** diagram-js highlights the active tool only inside a group named exactly `tools`. */
@@ -63,39 +58,24 @@ const KEYBOARD_CREATE_OFFSET = 24;
 const LASSO_TOOL = "lasso";
 const LASSO_SELECTION = "lasso.selection";
 
+/**
+ * The lasso is a tool, not notation: a Lucide icon at the guide's tool size (§5.14, 20px with a
+ * stroke of 2, which renders as heavy as the 16px chrome icons).
+ */
+const LASSO_ICON = new IconMarkup(ICON_SQUARE_DASHED_MOUSE_POINTER).svg({
+  size: 20,
+  strokeWidth: 2,
+  className: "tt-palette-svg",
+});
+
 export interface Point {
   x: number;
   y: number;
 }
 
 export interface TtPaletteConfig {
-  /**
-   * The part of the canvas no chrome covers (contract option of `@miragon/modeler-api` 1.2): its
-   * insets in px from the container's edges (the modeler shell's `shell.fitInsets()`) or its centre
-   * in diagram coordinates (the shell's `viewport.freeRectCenter()`). Without it, the centre of
-   * the visible canvas.
-   */
+  /** The part of the canvas no chrome covers (contract 1.2), else the visible canvas. */
   freeArea?: FreeArea | undefined;
-}
-
-function entryHtml(icon: string, draggable = true): string {
-  return `<div class="entry tt-palette-entry" draggable="${draggable}">${icon}</div>`;
-}
-
-function centreOf(element: TtElement): Point {
-  return { x: element.x + element.width / 2, y: element.y + element.height / 2 };
-}
-
-/** The centre of the container minus `insets`, in diagram coordinates, the way a fit finds it. */
-function centreInside(canvas: Canvas, insets: FreeAreaInsets): Point | undefined {
-  const { x, y, scale, outer } = canvas.viewbox();
-  const freeWidth = outer.width - insets.left - insets.right;
-  const freeHeight = outer.height - insets.top - insets.bottom;
-  if (!(scale > 0) || !(freeWidth > 0) || !(freeHeight > 0)) return undefined;
-  return {
-    x: x + (insets.left + freeWidth / 2) / scale,
-    y: y + (insets.top + freeHeight / 2) / scale,
-  };
 }
 
 export default class TtPaletteProvider implements PaletteProvider {
@@ -116,6 +96,7 @@ export default class TtPaletteProvider implements PaletteProvider {
   private readonly labelEditing: TtLabelEditing | undefined;
   private readonly dragging: Dragging;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly config: TtPaletteConfig | undefined,
     palette: Palette,
@@ -146,7 +127,7 @@ export default class TtPaletteProvider implements PaletteProvider {
     entries["lasso-tool"] = {
       group: GROUP_TOOLS,
       title: "Lasso",
-      html: entryHtml(lassoIconSvg(), false),
+      html: TtPaletteProvider.entryHtml(LASSO_ICON, false),
       action: {
         click: (event: Event) => {
           // A pointer's press has already ended the waiting drag, so its click arms the lasso again.
@@ -155,7 +136,7 @@ export default class TtPaletteProvider implements PaletteProvider {
             return;
           }
           this.lassoTool.activateSelection(event as MouseEvent);
-          handFocusToCanvas(this.canvas, event);
+          new CanvasFocus(this.canvas).handBack(event);
         },
       },
     };
@@ -212,7 +193,7 @@ export default class TtPaletteProvider implements PaletteProvider {
     return {
       group,
       title,
-      html: entryHtml(icon),
+      html: TtPaletteProvider.entryHtml(icon),
       action: { dragstart: start, click: start },
     };
   }
@@ -227,7 +208,7 @@ export default class TtPaletteProvider implements PaletteProvider {
     const place = { x: Math.round(centre.x), y: Math.round(centre.y) };
     const taken = () =>
       this.elementRegistry.filter(isTtElement).some((element) => {
-        const elementCentre = centreOf(element as unknown as TtElement);
+        const elementCentre = TtPaletteProvider.centreOf(element as unknown as TtElement);
         return Math.abs(elementCentre.x - place.x) < 1 && Math.abs(elementCentre.y - place.y) < 1;
       });
     while (taken()) {
@@ -240,7 +221,9 @@ export default class TtPaletteProvider implements PaletteProvider {
   private freeAreaCentre(): Point | undefined {
     const freeArea = this.config?.freeArea;
     if (freeArea?.center) return freeArea.center();
-    return freeArea?.insets ? centreInside(this.canvas, freeArea.insets()) : undefined;
+    return freeArea?.insets
+      ? TtPaletteProvider.centreInside(this.canvas, freeArea.insets())
+      : undefined;
   }
 
   private placeInFreeRect(shape: Shape): void {
@@ -253,5 +236,25 @@ export default class TtPaletteProvider implements PaletteProvider {
     this.selection.select(created);
     this.canvas.focus();
     if (isTtElement(created)) this.labelEditing?.activate(created);
+  }
+
+  private static entryHtml(icon: string, draggable = true): string {
+    return `<div class="entry tt-palette-entry" draggable="${draggable}">${icon}</div>`;
+  }
+
+  private static centreOf(element: TtElement): Point {
+    return { x: element.x + element.width / 2, y: element.y + element.height / 2 };
+  }
+
+  /** The centre of the container minus `insets`, in diagram coordinates, the way a fit finds it. */
+  private static centreInside(canvas: Canvas, insets: FreeAreaInsets): Point | undefined {
+    const { x, y, scale, outer } = canvas.viewbox();
+    const freeWidth = outer.width - insets.left - insets.right;
+    const freeHeight = outer.height - insets.top - insets.bottom;
+    if (!(scale > 0) || !(freeWidth > 0) || !(freeHeight > 0)) return undefined;
+    return {
+      x: x + (insets.left + freeWidth / 2) / scale,
+      y: y + (insets.top + freeHeight / 2) / scale,
+    };
   }
 }

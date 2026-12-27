@@ -4,9 +4,9 @@ import {
   exportToFile,
   registerModelerEditor,
 } from '@miragon/modeler-shell/vscode/extension';
-import { registerSideBySideCommands, revealRestoredTab } from './commands.js';
-import { DIAGNOSTIC_SOURCE, documentDiagnostics } from './diagnostics.js';
-import { DIAGRAM_EDITOR_OPTIONS, DIAGRAM_VIEW_TYPE } from './diagramEditorOptions.js';
+import { EditorCommands } from './commands.js';
+import { DiagramDiagnostics } from './diagnostics.js';
+import { DIAGRAM_EDITOR_OPTIONS } from './diagramEditorOptions.js';
 import type { WebviewToHost } from './protocol.js';
 
 /**
@@ -17,41 +17,26 @@ import type { WebviewToHost } from './protocol.js';
  * step; the modeler adds its diagnostics and its commands, and hands an export to the shell's save
  * dialog and notification.
  */
-export function registerDiagramEditor(
-  context: Pick<vscode.ExtensionContext, 'extensionUri'>,
-): vscode.Disposable {
-  const problems = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
-  const editors = registerModelerEditor<vscode.TextDocument, WebviewToHost>(vscode, context, {
-    ...DIAGRAM_EDITOR_OPTIONS,
-    diagnostics: {
-      refresh: (document) => {
-        const findings = documentDiagnostics(document.getText());
-        problems.set(document.uri, findings);
-        const errors = findings.filter(
-          (finding) => finding.severity === vscode.DiagnosticSeverity.Error,
-        ).length;
-        return { count: findings.length, errors };
-      },
-      clear: (document) => problems.delete(document.uri),
-    },
-    onMessage: (message, editor) =>
-      message.type === 'export'
-        ? exportToFile(vscode, {
-            kind: IMAGE_EXPORT_KINDS[message.format],
-            data: message.data,
-            sourceUri: editor.document.uri,
-            defaultName: '__NOTATION__',
-            fontFallback: message.fontFallback === true,
-            platform: process.platform,
-          })
-        : undefined,
-  });
-  return vscode.Disposable.from(
-    editors,
-    problems,
-    // The plumbing knows a diagram tab VS Code restored after a reload only once it is shown.
-    ...registerSideBySideCommands(
-      async () => editors.revealActiveDocument() ?? revealRestoredTab(DIAGRAM_VIEW_TYPE),
-    ),
-  );
+export class DiagramEditor {
+  readonly #problems = new DiagramDiagnostics();
+
+  register(context: Pick<vscode.ExtensionContext, 'extensionUri'>): vscode.Disposable {
+    const problems = this.#problems;
+    const editors = registerModelerEditor<vscode.TextDocument, WebviewToHost>(vscode, context, {
+      ...DIAGRAM_EDITOR_OPTIONS,
+      diagnostics: problems,
+      onMessage: (message, editor) =>
+        message.type === 'export'
+          ? exportToFile(vscode, {
+              kind: IMAGE_EXPORT_KINDS[message.format],
+              data: message.data,
+              sourceUri: editor.document.uri,
+              defaultName: '__NOTATION__',
+              fontFallback: message.fontFallback === true,
+              platform: process.platform,
+            })
+          : undefined,
+    });
+    return vscode.Disposable.from(editors, problems, ...new EditorCommands(editors).register());
+  }
 }

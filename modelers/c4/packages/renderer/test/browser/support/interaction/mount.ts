@@ -17,14 +17,14 @@ import {
   createCollaborativeViewer,
   type CollaborativeDiagram,
 } from "../../../../src/collaborative/index.js";
-import type DocumentStore from "../../../../src/document/DocumentStore.js";
+import type { DocumentStore } from "../../../../src/document/index.js";
 import { createC4Engine, type C4Engine } from "../../../../src/engine/C4Engine.js";
 import { connectDialogs } from "../../../../src/navigation/C4Dialogs.js";
 import type {
   DialogChrome,
   DialogOptions,
   OpenedDialog,
-} from "../../../../src/navigation/types.js";
+} from "../../../../src/navigation/index.js";
 import { createInteractionEngine } from "./engine.js";
 import { BOOKSHOP } from "./fixtures.js";
 
@@ -165,45 +165,6 @@ export function destroyMounted(): void {
   }
 }
 
-export function service<T>(modeler: CollaborativeDiagram, name: string): T {
-  return modeler.diagram.get<T>(name);
-}
-
-export function workspaceOf(modeler: CollaborativeDiagram): Workspace {
-  return service<DocumentStore>(modeler, "c4Document").current().parse.workspace;
-}
-
-export function elementNamed(modeler: CollaborativeDiagram, id: string) {
-  return workspaceOf(modeler).elements.find((element) => element.id === id);
-}
-
-export function shapeOf(modeler: CollaborativeDiagram, canvasId: string) {
-  const shape = service<ElementRegistry>(modeler, "elementRegistry").get(canvasId);
-  if (!shape) throw new Error(`no ${canvasId} on the canvas`);
-  return shape;
-}
-
-export function select(modeler: CollaborativeDiagram, ...canvasIds: string[]): void {
-  service<Selection>(modeler, "selection").select(canvasIds.map((id) => shapeOf(modeler, id)));
-}
-
-export function canvasSvg(modeler: CollaborativeDiagram): SVGSVGElement {
-  const svg = service<Canvas>(modeler, "canvas")
-    .getContainer()
-    .querySelector<SVGSVGElement>(":scope > svg");
-  if (!svg) throw new Error("the canvas has no svg");
-  return svg;
-}
-
-/** A keydown on the focused canvas `<svg>`; false when a listener prevented it. */
-export function pressOnCanvas(modeler: CollaborativeDiagram, init: KeyboardEventInit): boolean {
-  const svg = canvasSvg(modeler);
-  svg.focus();
-  return svg.dispatchEvent(
-    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
-  );
-}
-
 export function press(target: Element, key: string, init: KeyboardEventInit = {}): boolean {
   return target.dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }),
@@ -219,4 +180,47 @@ export function typeInto(field: HTMLInputElement | HTMLTextAreaElement, value: s
 
 export function wait(milliseconds = 0): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+export class MountedDiagram {
+  constructor(private readonly modeler: CollaborativeDiagram) {}
+
+  service<T>(name: string): T {
+    return this.modeler.diagram.get<T>(name);
+  }
+
+  workspace(): Workspace {
+    return this.service<DocumentStore>("c4Document").current().parse.workspace;
+  }
+
+  elementNamed(id: string) {
+    return this.workspace().elements.find((element) => element.id === id);
+  }
+
+  shapeOf(canvasId: string) {
+    const shape = this.service<ElementRegistry>("elementRegistry").get(canvasId);
+    if (!shape) throw new Error(`no ${canvasId} on the canvas`);
+    return shape;
+  }
+
+  select(...canvasIds: string[]): void {
+    this.service<Selection>("selection").select(canvasIds.map((id) => this.shapeOf(id)));
+  }
+
+  canvasSvg(): SVGSVGElement {
+    const svg = this.service<Canvas>("canvas")
+      .getContainer()
+      .querySelector<SVGSVGElement>(":scope > svg");
+    if (!svg) throw new Error("the canvas has no svg");
+    return svg;
+  }
+
+  /** A keydown on the focused canvas `<svg>`; false when a listener prevented it. */
+  pressOnCanvas(init: KeyboardEventInit): boolean {
+    const svg = this.canvasSvg();
+    svg.focus();
+    return svg.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+    );
+  }
 }

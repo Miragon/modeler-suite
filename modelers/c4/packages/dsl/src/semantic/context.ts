@@ -105,6 +105,10 @@ export const ELEMENT_KEYWORDS: Readonly<Record<string, ElementKind>> = {
   element: "custom",
 };
 
-export function child(context: Context, kind: ContextKind, extra: Partial<Context> = {}): Context {
-  return { anchor: context.anchor, ...extra, kind };
+export class ParentContext {
+  constructor(private readonly context: Context) {}
+
+  child(kind: ContextKind, extra: Partial<Context> = {}): Context {
+    return { anchor: this.context.anchor, ...extra, kind };
+  }
 }

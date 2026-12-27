@@ -4,12 +4,12 @@
  * Reads `#RRGGBB`, `#RGB` and the `rgb(r, g, b)` values `getComputedStyle` returns.
  */
 
-export type Rgb = readonly [number, number, number];
+type Rgb = readonly [number, number, number];
 
 export const TEXT_CONTRAST = 4.5;
 export const NON_TEXT_CONTRAST = 3;
 
-export function rgbOf(colour: string): Rgb {
+function rgbOf(colour: string): Rgb {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
   if (hex?.[1]) {
     const digits =
@@ -30,7 +30,7 @@ function relativeLuminance([red, green, blue]: Rgb): number {
   return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 }
 
-export function contrast(first: string, second: string): number {
+function contrast(first: string, second: string): number {
   const [lighter, darker] = [
     relativeLuminance(rgbOf(first)),
     relativeLuminance(rgbOf(second)),

@@ -8,7 +8,7 @@ import { expect } from "vitest";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type { Element } from "diagram-js/lib/model/Types";
-import type { BaseViewer } from "../../../src/BaseViewer.js";
+import type { BaseViewer } from "../../../src/viewer/index.js";
 import {
   createCollaborativeViewer,
   type CollaborativeDiagram,
@@ -19,11 +19,11 @@ import {
   TITLE_LAYER,
   TITLE_LAYER_INDEX,
 } from "../../../src/draw/C4Layers.js";
-import type DocumentStore from "../../../src/document/DocumentStore.js";
-import { c4ReferenceOf } from "../../../src/scene/types.js";
+import type { DocumentStore } from "../../../src/document/index.js";
+import { c4ReferenceOf } from "../../../src/model/index.js";
 
 /** One element of the canvas as a fresh render would draw it, in drawing order. */
-export interface CanvasItem {
+interface CanvasItem {
   readonly id: string;
   readonly c4: unknown;
   readonly geometry: unknown;

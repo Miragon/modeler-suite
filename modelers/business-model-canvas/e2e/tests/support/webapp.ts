@@ -4,10 +4,11 @@ import type { DiagramJsConnection } from "@miragon/modeler-shell/diagram-js";
 import type { CollaborativeDiagram } from "@miragon/business-model-canvas-renderer";
 import { parseText } from "@miragon/business-model-canvas-dsl";
 import type { CanvasDocument } from "@miragon/business-model-canvas-schema-model";
-import { encodeDocument } from "../../../apps/webapp/src/share.js";
+import { WebAppPage } from "@miragon/modeler-shell/testing";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
 
 /** The web app's parts (apps/webapp/src/main.ts), published once its first canvas is in place. */
-export interface BusinessModelCanvasApp {
+interface BusinessModelCanvasApp {
   readonly ready: boolean;
   readonly shell: ShellHandle;
   readonly modeler: CollaborativeDiagram;
@@ -21,8 +22,13 @@ declare global {
   }
 }
 
-export async function waitForApp(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__businessModelCanvasApp?.ready === true);
+/** The shell's page object for the web app, which publishes its parts as `__businessModelCanvasApp`. */
+export function webApp(page: Page): WebAppPage {
+  return new WebAppPage(page, { appHandle: "__businessModelCanvasApp" });
+}
+
+export function waitForApp(page: Page): Promise<void> {
+  return webApp(page).waitUntilReady();
 }
 
 export async function openApp(page: Page, path = "/"): Promise<void> {
@@ -31,7 +37,7 @@ export async function openApp(page: Page, path = "/"): Promise<void> {
 }
 
 export async function linkTo(text: string): Promise<string> {
-  return `/#mz=${await encodeDocument(text)}`;
+  return `/${await new DeflateLinkCodec().hashOf(text)}`;
 }
 
 export function exportText(page: Page): Promise<string> {
@@ -43,7 +49,7 @@ export async function exportDocument(page: Page): Promise<CanvasDocument> {
 }
 
 export function startScreen(page: Page): Locator {
-  return page.locator('[data-chrome="empty-state"]');
+  return webApp(page).startScreen();
 }
 
 export function toast(page: Page, text: string | RegExp): Locator {
@@ -54,11 +60,8 @@ export function fileInput(page: Page): Locator {
   return page.locator('body > input[type="file"]');
 }
 
-export async function openMenu(page: Page): Promise<Locator> {
-  await page.locator('[data-chrome="menu"]').click();
-  const dropdown = page.locator('.cd-shell-menu[role="menu"]');
-  await expect(dropdown).toBeVisible();
-  return dropdown;
+export function openMenu(page: Page): Promise<Locator> {
+  return webApp(page).openMenu();
 }
 
 export interface Point {

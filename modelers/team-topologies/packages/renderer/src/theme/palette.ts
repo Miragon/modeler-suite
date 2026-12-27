@@ -1,19 +1,7 @@
 /**
- * Miragon design tokens — the single source of truth for every non-notation colour in the renderer.
- *
- * Values mirror the Miragon corporate identity: the `miragon-brand:modeler-tool-design` skill in
- * `Miragon/corporate-identity`, whose vendored `cd-tokens.generated.css` (next to this file) defines
- * the `--cd-*` custom properties, generated from `brand/tokens.json`. Re-copy that CSS from the skill
- * to update; never fork the hex values by hand. `packages/renderer/src/theme/theme.sync.test.ts`
- * fails if this mirror drifts from the vendored CSS.
- *
- * Pure data — no DOM, no imports — so it stays inside the P1 DOM-free discipline and can be consumed
- * by the SVG-drawing constants in `draw/styles.ts`.
- *
- * Brand rule: blue leads (`blau` — surfaces, buttons, links, selection), green accents (`gruen` — key
- * visual, highlights; a fill, never body text on white). The four Team Topologies team-type and
- * interaction colours are the official notation and live in `schema-model/notation.ts` — they are NOT
- * part of this brand ramp.
+ * The renderer's non-notation colours, a mirror of the vendored `cd-tokens.generated.css` that
+ * `theme.sync.test.ts` keeps in step: re-copy the CSS, never fork a hex value. Pure data, so
+ * `draw/styles.ts` reads it without the DOM. The notation's colours are in `schema-model/notation.ts`.
  */
 
 /** Raw Miragon brand ramp + UI neutrals + functional layer — exact `--cd-*` values. */
@@ -60,12 +48,10 @@ export const MIRAGON = {
 } as const;
 
 /**
- * Every `--cd-*` token this repo depends on, mapped to the value it MUST hold. The drift test parses
- * `cd-tokens.generated.css` and asserts each entry matches, so re-copying the vendored CSS with a
- * changed value fails CI until this mirror (and `MIRAGON`) is updated too. `--cd-gradient-format`
- * stays unmirrored: nothing here uses the format-tile gradient.
+ * Every `--cd-*` token the renderer depends on and the value the drift test expects in the CSS;
+ * `--cd-gradient-format` is left out on purpose, as the renderer draws no gradient.
  */
-export const CD_TOKENS: Record<string, string> = {
+export const CD_TOKENS: Readonly<Record<string, string>> = {
   "--cd-blau": MIRAGON.blau,
   "--cd-gruen": MIRAGON.gruen,
   "--cd-grau": MIRAGON.grau,

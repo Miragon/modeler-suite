@@ -1,11 +1,8 @@
 /**
- * The tiny Markdown subset stored inside note labels (notes only — stickies stay plain):
- * `**bold**`, `*italic*`, `***bold italic***` inline runs and `- ` bullet lines. The label
- * stays ONE string in the model/DSL — this module is the single translation point between
- * that string and styled runs (renderer + WYSIWYG editor). Unmatched markers are literal
- * text: parsing never throws and never eats characters. `serialize(parse(x))` is a fixed
- * point for canonical input; non-canonical input canonicalizes in one parse→serialize cycle
- * and is then stable.
+ * The Markdown subset of a note's label: `**bold**`, `*italic*`, `***bold italic***` and `- `
+ * bullet lines. The label stays one string; this module translates it for the renderer and the
+ * editor. An unmatched marker is literal text, parsing never throws, and one parse and serialize
+ * makes any input canonical and stable.
  */
 
 export interface NoteRun {
@@ -31,7 +28,7 @@ const MARKERS = [
 export function parseNoteMarkdown(label: string): NoteLine[] {
   return label.split("\n").map((raw) => {
     const bullet = raw.startsWith("- ");
-    return { bullet, runs: parseInline(bullet ? raw.slice(2) : raw) };
+    return { bullet, runs: NoteRuns.parseInline(bullet ? raw.slice(2) : raw) };
   });
 }
 
@@ -39,7 +36,8 @@ export function parseNoteMarkdown(label: string): NoteLine[] {
 export function serializeNoteMarkdown(lines: NoteLine[]): string {
   return lines
     .map((line) => {
-      const text = mergeRuns(line.runs)
+      const text = new NoteRuns(line.runs)
+        .merged()
         .map((run) => {
           const marker = run.bold && run.italic ? "***" : run.bold ? "**" : run.italic ? "*" : "";
           return marker + run.text + marker;
@@ -57,61 +55,68 @@ export function plainNoteText(label: string): string {
     .join("\n");
 }
 
-function parseInline(text: string): NoteRun[] {
-  const runs: NoteRun[] = [];
-  let literal = "";
-  const flushLiteral = () => {
-    if (literal) runs.push({ text: literal, bold: false, italic: false });
-    literal = "";
-  };
-  let i = 0;
-  while (i < text.length) {
-    const span = text[i] === "*" ? matchSpan(text, i) : undefined;
-    if (!span) {
-      literal += text[i];
-      i++;
-      continue;
+/** The styled runs of one note line: read from its markers, and in canonical form. */
+class NoteRuns {
+  readonly #runs: readonly NoteRun[];
+
+  constructor(runs: readonly NoteRun[]) {
+    this.#runs = runs;
+  }
+
+  static parseInline(text: string): NoteRun[] {
+    const runs: NoteRun[] = [];
+    let literal = "";
+    const flushLiteral = () => {
+      if (literal) runs.push({ text: literal, bold: false, italic: false });
+      literal = "";
+    };
+    let i = 0;
+    while (i < text.length) {
+      const span = text[i] === "*" ? NoteRuns.#matchSpan(text, i) : undefined;
+      if (!span) {
+        literal += text[i];
+        i++;
+        continue;
+      }
+      flushLiteral();
+      runs.push({ text: span.content, bold: span.bold, italic: span.italic });
+      i = span.end;
     }
     flushLiteral();
-    runs.push({ text: span.content, bold: span.bold, italic: span.italic });
-    i = span.end;
+    return new NoteRuns(runs).merged();
   }
-  flushLiteral();
-  return mergeRuns(runs);
-}
 
-/**
- * A styled span starting at `i`: the longest opening marker with a same-length closer and
- * non-empty content. Only the FIRST closer counts (no backtracking) — inner `*` characters
- * become literal content, which re-serializes to the same string (the one-cycle stability
- * guarantee above).
- */
-function matchSpan(
-  text: string,
-  i: number,
-): { content: string; bold: boolean; italic: boolean; end: number } | undefined {
-  for (const { marker, bold, italic } of MARKERS) {
-    if (!text.startsWith(marker, i)) continue;
-    const close = text.indexOf(marker, i + marker.length);
-    if (close <= i + marker.length) continue; // no closer (-1) or empty content
-    return {
-      content: text.slice(i + marker.length, close),
-      bold,
-      italic,
-      end: close + marker.length,
-    };
+  /**
+   * A styled span at `i`: the longest opening marker with a closer of its length and content. Only
+   * the first closer counts, so inner `*` stay literal and the string serializes back the same.
+   */
+  static #matchSpan(
+    text: string,
+    i: number,
+  ): { content: string; bold: boolean; italic: boolean; end: number } | undefined {
+    for (const { marker, bold, italic } of MARKERS) {
+      if (!text.startsWith(marker, i)) continue;
+      const close = text.indexOf(marker, i + marker.length);
+      if (close <= i + marker.length) continue; // no closer (-1) or empty content
+      return {
+        content: text.slice(i + marker.length, close),
+        bold,
+        italic,
+        end: close + marker.length,
+      };
+    }
+    return undefined;
   }
-  return undefined;
-}
 
-/** Drops empty runs and joins style-identical neighbors — the canonical run form. */
-function mergeRuns(runs: NoteRun[]): NoteRun[] {
-  const merged: Array<{ text: string; bold: boolean; italic: boolean }> = [];
-  for (const run of runs) {
-    if (!run.text) continue;
-    const last = merged[merged.length - 1];
-    if (last && last.bold === run.bold && last.italic === run.italic) last.text += run.text;
-    else merged.push({ text: run.text, bold: run.bold, italic: run.italic });
+  /** Drops empty runs and joins style-identical neighbors — the canonical run form. */
+  merged(): NoteRun[] {
+    const merged: Array<{ text: string; bold: boolean; italic: boolean }> = [];
+    for (const run of this.#runs) {
+      if (!run.text) continue;
+      const last = merged[merged.length - 1];
+      if (last && last.bold === run.bold && last.italic === run.italic) last.text += run.text;
+      else merged.push({ text: run.text, bold: run.bold, italic: run.italic });
+    }
+    return merged;
   }
-  return merged;
 }

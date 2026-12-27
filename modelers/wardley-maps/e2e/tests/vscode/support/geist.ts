@@ -17,7 +17,7 @@ const SUBSET_RANGES = JSON.parse(readFileSync(join(fontsource, "unicode.json"), 
 >;
 
 /** Each Geist font file's name, by its content in Base64. */
-const FILES_BY_CONTENT = new Map(
+const FILES_BY_CONTENT: ReadonlyMap<string, string> = new Map(
   readdirSync(join(fontsource, "files"))
     .filter((name) => name.endsWith(".woff2"))
     .map((name) => [readFileSync(join(fontsource, "files", name)).toString("base64"), name]),

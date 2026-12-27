@@ -10,7 +10,7 @@ export interface DesignIqStubOptions {
   /** Whether designIQ is active before anyone activates it; default `false`. */
   active?: boolean | undefined;
   /**
-   * What `activate()` resolves to: `"v1"` (default), `"nothing"` (designIQ 5.22.0 and older),
+   * What `activate()` resolves to: `"v1"` (default), `"nothing"` (designIQ 6.0.0 and older),
    * `"no-v1"` (exports without `v1`).
    */
   exports?: "v1" | "nothing" | "no-v1" | undefined;
@@ -47,151 +47,236 @@ export interface DesignIqStub {
   setPeers(uri: string, peers: DesignIq.Peer[]): void;
 }
 
-function roomOf(uri: string): string | undefined {
-  if (!uri.startsWith("designiq:")) return undefined;
-  const rest = uri.slice("designiq:".length);
-  if (rest.startsWith("//") && !rest.startsWith("///")) return undefined;
-  return rest.replace(/^\/+/, "");
+/** The live documents of the stub: the peers of each room and the subscriptions on it. */
+class StubRooms {
+  readonly #peers = new Map<string, DesignIq.Peer[]>();
+  readonly #subscriptions = new Set<StubSubscription>();
+
+  /** The room of a `designiq:` uri with an empty authority; `undefined` for any other uri. */
+  static of(uri: string): string | undefined {
+    if (!uri.startsWith("designiq:")) return undefined;
+    const rest = uri.slice("designiq:".length);
+    if (rest.startsWith("//") && !rest.startsWith("///")) return undefined;
+    return rest.replace(/^\/+/, "");
+  }
+
+  peersIn(room: string): readonly DesignIq.Peer[] {
+    return this.#peers.get(room) ?? [];
+  }
+
+  setPeers(room: string, peers: readonly DesignIq.Peer[]): void {
+    this.#peers.set(room, structuredClone([...peers]));
+    for (const subscription of [...this.#subscriptions]) {
+      if (subscription.room === room) subscription.deliver();
+    }
+  }
+
+  add(subscription: StubSubscription): void {
+    this.#subscriptions.add(subscription);
+  }
+
+  remove(subscription: StubSubscription): void {
+    this.#subscriptions.delete(subscription);
+  }
 }
 
-function copyPeers(peers: readonly DesignIq.Peer[], cursors: boolean): DesignIq.Peer[] {
-  return peers.map((peer) => {
-    const copy = structuredClone(peer);
-    if (copy.canvas && !cursors) copy.canvas.cursor = null;
-    return copy;
-  });
-}
-
-interface Subscription {
-  readonly room: string;
-  readonly cursors: boolean;
-  readonly listener: (peers: DesignIq.Peer[]) => void;
-  delivering: boolean;
-  pending: boolean;
-  ended: boolean;
+/** One `onPeers`, by the rules S1 to S4. */
+class StubSubscription {
+  readonly #rooms: StubRooms;
+  readonly #listener: (peers: DesignIq.Peer[]) => void;
+  readonly #cursors: boolean;
+  #delivering = false;
+  #pending = false;
+  #ended = false;
   /** The JSON of the last delivery: S1 calls again only on a change. */
-  delivered: string | undefined;
+  #delivered: string | undefined;
+
+  constructor(
+    rooms: StubRooms,
+    readonly room: string,
+    listener: (peers: DesignIq.Peer[]) => void,
+    options: DesignIq.PeerOptions | undefined,
+  ) {
+    this.#rooms = rooms;
+    this.#listener = listener;
+    this.#cursors = options?.cursors === true;
+    rooms.add(this);
+  }
+
+  deliver(): void {
+    if (this.#ended) return;
+    if (this.#delivering) {
+      this.#pending = true;
+      return;
+    }
+    this.#delivering = true;
+    try {
+      do {
+        this.#pending = false;
+        this.#deliverChange();
+      } while (this.#pending && !this.#ended);
+    } finally {
+      this.#delivering = false;
+    }
+  }
+
+  end(): void {
+    this.#ended = true;
+    this.#rooms.remove(this);
+  }
+
+  #deliverChange(): void {
+    const peers = this.#copyPeers();
+    const value = JSON.stringify(peers);
+    if (value === this.#delivered) return;
+    this.#delivered = value;
+    try {
+      this.#listener(peers);
+    } catch (error) {
+      console.error("designIQ stub: a peer listener threw", error);
+    }
+  }
+
+  #copyPeers(): DesignIq.Peer[] {
+    return this.#rooms.peersIn(this.room).map((peer) => {
+      const copy = structuredClone(peer);
+      if (copy.canvas && !this.#cursors) copy.canvas.cursor = null;
+      return copy;
+    });
+  }
+}
+
+/** What `presence(uri)` gives out, and the record of it a test reads. */
+class StubHandle implements DesignIq.DocumentPresence, DesignIqStubHandle {
+  readonly #rooms: StubRooms;
+  readonly #room: string;
+  readonly #published: Array<DesignIq.PublishedCanvas | null> = [];
+  readonly #subscriptions: Array<DesignIq.PeerOptions | undefined> = [];
+  readonly #live = new Set<StubSubscription>();
+  #disposed = false;
+
+  constructor(
+    rooms: StubRooms,
+    room: string,
+    readonly uri: string,
+  ) {
+    this.#rooms = rooms;
+    this.#room = room;
+  }
+
+  get published(): DesignIqStubHandle["published"] {
+    return this.#published;
+  }
+
+  get subscriptions(): DesignIqStubHandle["subscriptions"] {
+    return this.#subscriptions;
+  }
+
+  get disposed(): boolean {
+    return this.#disposed;
+  }
+
+  publish(canvas: DesignIq.PublishedCanvas | null): void {
+    if (this.#disposed) return;
+    this.#published.push(canvas === null ? null : structuredClone(canvas));
+  }
+
+  onPeers(
+    listener: (peers: DesignIq.Peer[]) => void,
+    options?: DesignIq.PeerOptions,
+  ): DesignIq.DisposableLike {
+    if (this.#disposed) return { dispose: () => undefined };
+    this.#subscriptions.push(options);
+    const subscription = new StubSubscription(this.#rooms, this.#room, listener, options);
+    this.#live.add(subscription);
+    subscription.deliver();
+    return { dispose: () => this.#end(subscription) };
+  }
+
+  dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    for (const subscription of [...this.#live]) this.#end(subscription);
+  }
+
+  #end(subscription: StubSubscription): void {
+    subscription.end();
+    this.#live.delete(subscription);
+  }
+}
+
+/** A fake designIQ extension: its activation, its rooms and every handle it gave out. */
+class StubDesignIq implements DesignIqStub {
+  readonly extension: DesignIqStub["extension"];
+  readonly #rooms = new StubRooms();
+  readonly #handles: StubHandle[] = [];
+  readonly #asked: string[] = [];
+  readonly #failsToActivate: boolean;
+  #active: boolean;
+  #activations = 0;
+
+  constructor(options: DesignIqStubOptions) {
+    this.#active = options.active ?? false;
+    this.#failsToActivate = options.failsToActivate ?? false;
+    this.extension = this.#extensionExporting(this.#exportsOf(options.exports ?? "v1"));
+  }
+
+  get activations(): number {
+    return this.#activations;
+  }
+
+  get asked(): readonly string[] {
+    return this.#asked;
+  }
+
+  get handles(): readonly DesignIqStubHandle[] {
+    return this.#handles;
+  }
+
+  setPeers(uri: string, peers: DesignIq.Peer[]): void {
+    const room = StubRooms.of(uri);
+    if (room !== undefined) this.#rooms.setPeers(room, peers);
+  }
+
+  #presence(uri: DesignIq.UriLike | string): DesignIq.DocumentPresence | undefined {
+    const text = String(uri);
+    this.#asked.push(text);
+    const room = StubRooms.of(text);
+    if (room === undefined) return undefined;
+    const handle = new StubHandle(this.#rooms, room, text);
+    this.#handles.push(handle);
+    return handle;
+  }
+
+  #exportsOf(
+    exported: NonNullable<DesignIqStubOptions["exports"]>,
+  ): DesignIq.DesignIqExports | undefined {
+    if (exported === "nothing") return undefined;
+    return exported === "no-v1" ? {} : { v1: { presence: (uri) => this.#presence(uri) } };
+  }
+
+  #extensionExporting(exported: DesignIq.DesignIqExports | undefined): DesignIqStub["extension"] {
+    const isActive = (): boolean => this.#active;
+    return {
+      get isActive() {
+        return isActive();
+      },
+      get exports() {
+        // as VS Code 1.151 does: an extension that is not active has no exports to read
+        if (!isActive()) throw new Error("designIQ stub: not activated, so it has no exports");
+        return exported;
+      },
+      activate: () => {
+        this.#activations += 1;
+        if (this.#failsToActivate) return Promise.reject(new Error("designIQ stub: refused"));
+        this.#active = true;
+        return Promise.resolve(exported);
+      },
+    };
+  }
 }
 
 /** A fake designIQ extension for `createVsCodeHostStub`, in Node or in a test page. */
 export function createDesignIqStub(options: DesignIqStubOptions = {}): DesignIqStub {
-  const handles: DesignIqStubHandle[] = [];
-  const asked: string[] = [];
-  const subscriptions = new Set<Subscription>();
-  const peersByRoom = new Map<string, DesignIq.Peer[]>();
-  let active = options.active ?? false;
-  let activations = 0;
-
-  function deliver(subscription: Subscription): void {
-    if (subscription.ended) return;
-    if (subscription.delivering) {
-      subscription.pending = true;
-      return;
-    }
-    subscription.delivering = true;
-    try {
-      do {
-        subscription.pending = false;
-        const peers = copyPeers(peersByRoom.get(subscription.room) ?? [], subscription.cursors);
-        const value = JSON.stringify(peers);
-        if (value === subscription.delivered) continue;
-        subscription.delivered = value;
-        try {
-          subscription.listener(peers);
-        } catch (error) {
-          console.error("designIQ stub: a peer listener threw", error);
-        }
-      } while (subscription.pending && !subscription.ended);
-    } finally {
-      subscription.delivering = false;
-    }
-  }
-
-  function presence(uri: DesignIq.UriLike | string): DesignIq.DocumentPresence | undefined {
-    const text = String(uri);
-    asked.push(text);
-    const room = roomOf(text);
-    if (room === undefined) return undefined;
-    const record = {
-      uri: text,
-      published: [] as Array<DesignIq.PublishedCanvas | null>,
-      subscriptions: [] as Array<DesignIq.PeerOptions | undefined>,
-      disposed: false,
-    };
-    handles.push(record);
-    const own = new Set<Subscription>();
-    const end = (subscription: Subscription): void => {
-      subscription.ended = true;
-      subscriptions.delete(subscription);
-      own.delete(subscription);
-    };
-    return {
-      publish(canvas) {
-        if (record.disposed) return;
-        record.published.push(canvas === null ? null : structuredClone(canvas));
-      },
-      onPeers(listener, peerOptions) {
-        if (record.disposed) return { dispose: () => undefined };
-        record.subscriptions.push(peerOptions);
-        const subscription: Subscription = {
-          room,
-          cursors: peerOptions?.cursors === true,
-          listener,
-          delivering: false,
-          pending: false,
-          ended: false,
-          delivered: undefined,
-        };
-        subscriptions.add(subscription);
-        own.add(subscription);
-        deliver(subscription);
-        return { dispose: () => end(subscription) };
-      },
-      dispose() {
-        if (record.disposed) return;
-        record.disposed = true;
-        for (const subscription of [...own]) end(subscription);
-      },
-    };
-  }
-
-  const exported = (
-    options.exports === "nothing"
-      ? undefined
-      : options.exports === "no-v1"
-        ? {}
-        : { v1: { presence } }
-  ) satisfies DesignIq.DesignIqExports | undefined;
-
-  return {
-    extension: {
-      get isActive() {
-        return active;
-      },
-      get exports() {
-        // as VS Code 1.151 does: an extension that is not active has no exports to read
-        if (!active) throw new Error("designIQ stub: not activated, so it has no exports");
-        return exported;
-      },
-      activate() {
-        activations += 1;
-        if (options.failsToActivate) return Promise.reject(new Error("designIQ stub: refused"));
-        active = true;
-        return Promise.resolve(exported);
-      },
-    },
-    get activations() {
-      return activations;
-    },
-    handles,
-    asked,
-    setPeers(uri, peers) {
-      const room = roomOf(uri);
-      if (room === undefined) return;
-      peersByRoom.set(room, structuredClone(peers));
-      for (const subscription of [...subscriptions]) {
-        if (subscription.room === room) deliver(subscription);
-      }
-    },
-  };
+  return new StubDesignIq(options);
 }

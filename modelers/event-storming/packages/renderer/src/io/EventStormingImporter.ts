@@ -4,26 +4,21 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Root } from "diagram-js/lib/model/Types";
 import type { BoardElement, EventStormingBoard } from "@miragon/event-storming-schema-model";
-import type BoardBounds from "../board-bounds/BoardBounds.js";
-import type EventStormingElementFactory from "../model/EventStormingElementFactory.js";
-import { isHostSticky, type EventStormingShape } from "../model/di-types.js";
+import type { BoardBounds } from "../board-bounds/index.js";
+import type { EventStormingElementFactory } from "../elements/index.js";
+import { isHostSticky, type EventStormingShape } from "../model/index.js";
 import { ROOT_ID, type ImportWarning, type RootBusinessObject } from "./types.js";
 
 /**
- * Z-order of the shapes among themselves: smaller number = further back. Drawings encircle
- * sticky clusters and must never swallow their clicks, so they sit at the very back; the
- * connections are inserted between drawings and stickies via parentIndex. Stickies and notes
- * share the top band in document order — the interactive ordering provider appends both, so a
- * separate note band would make the stacking flip between a session and the re-imported board.
+ * Z-order, smaller is further back: drawings at the back, so they never take the clicks of the
+ * stickies they encircle; arrows between them and the stickies. Stickies and notes share the top
+ * band in document order, as the ordering provider appends both.
  */
 const TYPE_ORDER: Record<string, number> = {
   drawing: 0,
 };
 
-/**
- * diagram-js reads its zoom back rounded to three decimals: a fit below 0.0005 would read back as
- * zoom 0 and a NaN viewbox. A board wider than about 2000 viewports shows its centre at this zoom.
- */
+// diagram-js reads its zoom back rounded to three decimals: below 0.0005 it would read 0.
 const SMALLEST_FIT_ZOOM = 0.001;
 
 type BoardRoot = Root & { businessObject?: RootBusinessObject };
@@ -33,10 +28,7 @@ export interface EventStormingImporterConfig {
   fitOnImport?: boolean | undefined;
 }
 
-/**
- * Bridges the EventStormingBoard model into the diagram-js canvas. Deliberately bypasses the
- * commandStack (import path): no undo, no dirty.
- */
+/** Puts a board on the diagram-js canvas, past the command stack: no undo, no change. */
 export default class EventStormingImporter {
   static $inject = [
     "canvas",
@@ -48,6 +40,7 @@ export default class EventStormingImporter {
     "config.eventStormingImporter",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     private readonly elementFactory: ElementFactory,
@@ -75,9 +68,7 @@ export default class EventStormingImporter {
       (a, b) => (TYPE_ORDER[a.elementType] ?? 9) - (TYPE_ORDER[b.elementType] ?? 9),
     );
 
-    // Z-order (back -> front): drawings -> connections -> stickies/notes. Drawings and nodes
-    // must be registered before the connections; the connections are then inserted via
-    // parentIndex BEHIND the nodes (but after the drawings).
+    // Drawings and stickies are added first; the arrows then go behind the stickies by parentIndex.
     const drawings = ordered.filter((el) => el.elementType === "drawing");
     const nodes = ordered.filter((el) => el.elementType !== "drawing");
 
@@ -92,9 +83,7 @@ export default class EventStormingImporter {
       shapeById.set(el.id, shape);
     }
 
-    // Pinning is wired only once ALL shapes exist — a host may appear later in document order
-    // than its attacher. The diagram-js bi-directional refs keep `host.attachers` in sync;
-    // positions stay the elements' own absolute centers (attachedTo adds behavior, not geometry).
+    // Pins are wired once every shape exists, as a host may come after its attacher.
     for (const el of nodes) {
       const attachedTo = "attachedTo" in el ? el.attachedTo : undefined;
       if (!attachedTo) continue;
@@ -130,9 +119,8 @@ export default class EventStormingImporter {
   }
 
   /**
-   * The board root, created on the first import. Any other root goes: diagram-js creates an
-   * implicit one whenever something asks for the root before the first import (an export, a
-   * palette create), and it would stay in the registry under an id the next board could reuse.
+   * The board root, created on the first import. Any other root goes: diagram-js makes an implicit
+   * one when asked for the root before, under an id the next board could reuse.
    */
   private boardRoot(): BoardRoot {
     let root = this.elementRegistry.get(ROOT_ID) as BoardRoot | undefined;
@@ -147,9 +135,8 @@ export default class EventStormingImporter {
   }
 
   /**
-   * Centres the content at the largest zoom that shows all of it, never above 100% (guide §5.9);
-   * an empty board, with nothing to fit, shows the centre of its default frame at 100%. Hosts with
-   * their own fit insets refit after.
+   * Centres the content at the largest zoom that shows it, never above 100% (guide §5.9); an empty
+   * board shows its default frame at 100%.
    */
   private fitToContent(): void {
     const bounds = this.boardBounds.contentBounds();

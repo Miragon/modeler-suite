@@ -8,7 +8,9 @@ import {
 } from "../src/commands.js";
 import { fakeDocument, newProvider, openDiagram, resetApplyEdit } from "./fakes";
 
-import { EMPTY_DOCUMENT } from "value-chain-ide-editor/examples";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
+
+const EMPTY_DOCUMENT = valueChainNotation.newModelText("New value chain");
 
 const DOC_A = EMPTY_DOCUMENT.replace("New value chain", "A");
 const DOC_B = EMPTY_DOCUMENT.replace("New value chain", "B");
@@ -288,56 +290,6 @@ describe("Open Source to the Side after a reload", () => {
       ["vscode.openWith", uri, viewType, 1],
       ["vscode.openWith", uri, "default", ViewColumn.Beside],
     ]);
-  });
-
-  it("prefers a tab of the active group, then the tab a group shows, then any other", async () => {
-    newProvider();
-    const hidden = Uri.file("/hidden.vc.json");
-    const shown = Uri.file("/shown.vc.json");
-    const besideWalkthrough = Uri.file("/beside-walkthrough.vc.json");
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [new TabInputCustom(shown, viewType)], activeTab: 0 },
-      {
-        inputs: [walkthrough, new TabInputCustom(besideWalkthrough, viewType)],
-        activeTab: 0,
-        active: true,
-      },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [new TabInputCustom(shown, viewType)], activeTab: 0 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(hidden, viewType), walkthrough], activeTab: 1 },
-      { inputs: [walkthrough], activeTab: 0, active: true },
-    ]);
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-
-    expect(vscodeMock.executedCommands()).toEqual([
-      ["vscode.openWith", besideWalkthrough, viewType, 3],
-      ["vscode.openWith", besideWalkthrough, "default", ViewColumn.Beside],
-      ["vscode.openWith", shown, viewType, 2],
-      ["vscode.openWith", shown, "default", ViewColumn.Beside],
-      ["vscode.openWith", hidden, viewType, 1],
-      ["vscode.openWith", hidden, "default", ViewColumn.Beside],
-    ]);
-  });
-
-  it("passes over the tabs of other editors", async () => {
-    const showInformationMessage = vi.spyOn(window, "showInformationMessage");
-    newProvider();
-    vscodeMock.setTabGroups([
-      { inputs: [new TabInputCustom(Uri.file("/a.png"), "imagePreview.previewEditor")] },
-    ]);
-
-    await vscodeMock.runCommand(OPEN_SOURCE_COMMAND);
-
-    expect(vscodeMock.executedCommands()).toEqual([]);
-    expect(showInformationMessage).toHaveBeenCalledWith(NO_DIAGRAM_MESSAGE);
   });
 
   it("takes an open diagram over a restored tab", async () => {

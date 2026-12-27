@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultMessages, type ToastRequest } from "../../core/index.js";
 import type { DropZoneOptions } from "../types.js";
-import { createDropZone, type DropZoneController, type DropZoneState } from "./drop-zone.js";
+import { type DropZoneController, type DropZoneState, WebDropZone } from "./drop-zone.js";
 
 const zones: DropZoneController[] = [];
 
@@ -54,7 +54,7 @@ function dropZone(options: Partial<DropZoneOptions> = {}, lang = "en") {
   const states: DropZoneState[] = [];
   const toasts: ToastRequest[] = [];
   const onDrop = vi.fn();
-  const zone = createDropZone({
+  const zone = new WebDropZone({
     ownerDocument: document,
     layer,
     messages: defaultMessages,

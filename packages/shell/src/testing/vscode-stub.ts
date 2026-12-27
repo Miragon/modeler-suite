@@ -8,8 +8,13 @@ import {
   type VsCodeLike,
   type WebviewPanelLike,
 } from "../vscode/extension/index.js";
-import { recordFailures, type CspViolation } from "./failures.js";
+import { type CspViolation, PageFailures } from "./failures.js";
 import { VSCODE_DEFAULT_STYLES, VSCODE_DEFAULT_STYLES_ID } from "./vscode-default-styles.js";
+import {
+  VsCodeThemeKind,
+  WEBVIEW_THEME_BODY_CLASSES,
+  type ColorThemeKind,
+} from "./vscode-theme-kind.js";
 
 export type { CspViolation } from "./failures.js";
 
@@ -18,27 +23,10 @@ export type { CspViolation } from "./failures.js";
  * so a modeler's e2e suite runs the conformance kit for the `ide` host without VS Code.
  */
 
-/** `vscode.ColorThemeKind`: 1 Light, 2 Dark, 3 High Contrast, 4 High Contrast Light. */
-export type ColorThemeKind = 1 | 2 | 3 | 4;
-
-/** The body classes VS Code's webview host page sets per color theme (High Contrast Light keeps both). */
-const BODY_CLASSES: Readonly<Record<ColorThemeKind, readonly string[]>> = {
-  1: ["vscode-light"],
-  2: ["vscode-dark"],
-  3: ["vscode-high-contrast"],
-  4: ["vscode-high-contrast-light", "vscode-high-contrast"],
-};
-const ALL_BODY_CLASSES = Object.values(BODY_CLASSES).flat();
 const REDUCE_MOTION_BODY_CLASS = "vscode-reduce-motion";
 
 /** The default setting key the stub answers when `colorTheme` is given without one. */
 export const STUB_SETTING_KEY = "miragon.modeler.colorTheme";
-
-/** The VS Code color theme that requests `appearance` (guide §13.3). */
-export function colorThemeKindOf(appearance: Appearance): ColorThemeKind {
-  if (appearance.kontrast) return appearance.theme === "dark" ? 3 : 4;
-  return appearance.theme === "dark" ? 2 : 1;
-}
 
 export interface VsCodeWebviewStubOptions {
   /** What VS Code requests: its color theme, as the appearance the kit asks for. */
@@ -117,24 +105,6 @@ export function stubOptionsFromSearch(
 }
 
 /**
- * Runs `apply` once `<body>` exists. A stub installed from `<head>`, as `openWebviewBundle` serves
- * it, runs before the parser inserts `<body>`; the observer's callback then runs at the microtask
- * checkpoint the parser performs before the first script of `<body>`, so the bundle sees the classes.
- */
-function whenBody(apply: () => void): void {
-  if (document.body) {
-    apply();
-    return;
-  }
-  const observer = new MutationObserver(() => {
-    if (!document.body) return;
-    observer.disconnect();
-    apply();
-  });
-  observer.observe(document.documentElement, { childList: true });
-}
-
-/**
  * Stands in for VS Code around the page: its default stylesheet in `@layer vscode-default` (unless
  * the page already has `<style id="_defaultStyles">`), `<html>` with the attributes
  * `renderWebviewHtml` writes before the first paint, `<body>` with the host page's theme (and
@@ -144,132 +114,202 @@ function whenBody(apply: () => void): void {
  * body classes once the parser inserted `<body>`; also exposed as `window.__modelerShellVsCodeStub`.
  */
 export function installVsCodeWebviewStub(options: VsCodeWebviewStubOptions): VsCodeWebviewStub {
-  const settingKey = options.settingKey ?? STUB_SETTING_KEY;
-  const scope = window as StubWindow;
-  let kind = colorThemeKindOf(options.requested);
-  let setting = options.colorTheme;
-  const themeListeners = new Set<(theme: ColorThemeLike) => unknown>();
-  const configurationListeners = new Set<
+  const stub = new InstalledVsCodeStub(options);
+  (window as StubWindow).__modelerShellVsCodeStub = stub;
+  return stub;
+}
+
+/**
+ * The VS Code around one page: the fake namespace the theme bridge runs on, its panel, the
+ * webview API and what the page posted and failed with.
+ */
+class InstalledVsCodeStub implements VsCodeWebviewStub {
+  readonly #sent: unknown[] = [];
+  readonly #options: VsCodeWebviewStubOptions;
+  readonly #settingKey: string;
+  readonly #themeListeners = new Set<(theme: ColorThemeLike) => unknown>();
+  readonly #configurationListeners = new Set<
     (event: { affectsConfiguration(section: string): boolean }) => unknown
   >();
-  const vscode: VsCodeLike = {
-    window: {
-      get activeColorTheme() {
-        return { kind };
+  readonly #failures: PageFailures;
+  #kind: ColorThemeKind;
+  #setting: ColorThemeSetting | undefined;
+  #state: unknown;
+  #postedToWindow = 0;
+  #delivered = 0;
+  #acquired = false;
+
+  constructor(options: VsCodeWebviewStubOptions) {
+    this.#options = options;
+    this.#settingKey = options.settingKey ?? STUB_SETTING_KEY;
+    this.#kind = VsCodeThemeKind.requesting(options.requested).kind;
+    this.#setting = options.colorTheme;
+    this.#state = options.state;
+    // Registered before the modeler's listeners, so it counts a message before the shell applies it.
+    window.addEventListener("message", () => this.#delivered++);
+    this.#failures = new PageFailures();
+    const vscode = this.#vscode();
+    const bridgeOptions = { themes: options.themes, settingKey: this.#settingKey };
+    InstalledVsCodeStub.#addDefaultStyles();
+    this.#writeHtmlAttributes(vscode, bridgeOptions);
+    InstalledVsCodeStub.#whenBody(() => {
+      this.#setBodyClasses(this.#kind);
+      document.body.classList.toggle(REDUCE_MOTION_BODY_CLASS, options.reduceMotion === true);
+    });
+    connectThemeBridge(vscode, this.#panel(), bridgeOptions);
+    (window as StubWindow).acquireVsCodeApi = () => this.#acquireVsCodeApi();
+  }
+
+  get kind(): ColorThemeKind {
+    return this.#kind;
+  }
+
+  get posted(): readonly unknown[] {
+    return this.#sent;
+  }
+
+  setColorThemeKind(next: ColorThemeKind): void {
+    this.#kind = next;
+    this.#setBodyClasses(next);
+    for (const listener of [...this.#themeListeners]) listener({ kind: next });
+  }
+
+  setColorTheme(next: ColorThemeSetting | undefined): void {
+    this.#setting = next;
+    for (const listener of [...this.#configurationListeners]) {
+      listener({ affectsConfiguration: (section) => this.#settingKey.startsWith(section) });
+    }
+  }
+
+  setReduceMotion(reduceMotion: boolean): void {
+    document.body.classList.toggle(REDUCE_MOTION_BODY_CLASS, reduceMotion);
+  }
+
+  pendingMessages(): number {
+    return this.#postedToWindow - this.#delivered;
+  }
+
+  state(): unknown {
+    return this.#state;
+  }
+
+  cspViolations(): readonly CspViolation[] {
+    return this.#failures.violations;
+  }
+
+  errors(): readonly string[] {
+    return this.#failures.errors;
+  }
+
+  #vscode(): VsCodeLike {
+    const themeListeners = this.#themeListeners;
+    const configurationListeners = this.#configurationListeners;
+    const currentKind = (): ColorThemeKind => this.#kind;
+    return {
+      window: {
+        get activeColorTheme() {
+          return { kind: currentKind() };
+        },
+        onDidChangeActiveColorTheme(listener) {
+          themeListeners.add(listener);
+          return { dispose: () => themeListeners.delete(listener) };
+        },
       },
-      onDidChangeActiveColorTheme(listener) {
-        themeListeners.add(listener);
-        return { dispose: () => themeListeners.delete(listener) };
+      workspace: {
+        getConfiguration: (section?: string) => ({
+          get: <T>(key: string): T | undefined =>
+            (section ? `${section}.${key}` : key) === this.#settingKey
+              ? (this.#setting as T | undefined)
+              : undefined,
+        }),
+        onDidChangeConfiguration(listener) {
+          configurationListeners.add(listener);
+          return { dispose: () => configurationListeners.delete(listener) };
+        },
       },
-    },
-    workspace: {
-      getConfiguration: (section?: string) => ({
-        get: <T>(key: string): T | undefined =>
-          (section ? `${section}.${key}` : key) === settingKey
-            ? (setting as T | undefined)
-            : undefined,
+    };
+  }
+
+  #panel(): WebviewPanelLike {
+    const none: DisposableLike = { dispose: () => undefined };
+    return {
+      webview: {
+        postMessage: (message) => {
+          this.#postedToWindow++;
+          window.postMessage(message, "*");
+        },
+      },
+      visible: true,
+      onDidChangeViewState: () => none,
+      onDidDispose: () => none,
+    };
+  }
+
+  #writeHtmlAttributes(
+    vscode: VsCodeLike,
+    bridgeOptions: { themes: readonly Theme[]; settingKey: string },
+  ): void {
+    const html = new DOMParser().parseFromString(
+      renderWebviewHtml({
+        cspSource: window.location.origin,
+        scriptUri: "webview.js",
+        title: document.title,
+        lang: this.#options.lang ?? "en",
+        appearance: currentAppearance(vscode, bridgeOptions),
       }),
-      onDidChangeConfiguration(listener) {
-        configurationListeners.add(listener);
-        return { dispose: () => configurationListeners.delete(listener) };
+      "text/html",
+    ).documentElement;
+    for (const name of html.getAttributeNames()) {
+      if (name === "class") document.documentElement.classList.add(...html.classList);
+      else document.documentElement.setAttribute(name, html.getAttribute(name) ?? "");
+    }
+  }
+
+  #setBodyClasses(next: ColorThemeKind): void {
+    document.body.classList.remove(...WEBVIEW_THEME_BODY_CLASSES);
+    document.body.classList.add(...VsCodeThemeKind.of(next).hostPageBodyClasses());
+  }
+
+  #acquireVsCodeApi(): StubbedVsCodeApi {
+    if (this.#acquired) throw new Error("An instance of the VS Code API has already been acquired");
+    this.#acquired = true;
+    return {
+      getState: () => this.#state,
+      setState: (next) => {
+        this.#state = next;
       },
-    },
-  };
-  const none: DisposableLike = { dispose: () => undefined };
-  let posted = 0;
-  let delivered = 0;
-  // Registered before the modeler's listeners, so it counts a message before the shell applies it.
-  window.addEventListener("message", () => delivered++);
-  const panel: WebviewPanelLike = {
-    webview: {
-      postMessage(message) {
-        posted++;
-        window.postMessage(message, "*");
+      postMessage: (message) => {
+        this.#sent.push(message);
+        const { onPostMessage } = this.#options;
+        if (onPostMessage) setTimeout(() => onPostMessage(message), 0);
       },
-    },
-    visible: true,
-    onDidChangeViewState: () => none,
-    onDidDispose: () => none,
-  };
-  const bridgeOptions = { themes: options.themes, settingKey };
-  const failures = recordFailures();
+    };
+  }
 
   // A page under the webview CSP carries them already, written ahead of its policy as VS Code does.
-  if (!document.getElementById(VSCODE_DEFAULT_STYLES_ID)) {
+  static #addDefaultStyles(): void {
+    if (document.getElementById(VSCODE_DEFAULT_STYLES_ID)) return;
     const defaults = document.createElement("style");
     defaults.id = VSCODE_DEFAULT_STYLES_ID;
     defaults.textContent = VSCODE_DEFAULT_STYLES;
     document.head.prepend(defaults);
   }
 
-  const html = new DOMParser().parseFromString(
-    renderWebviewHtml({
-      cspSource: window.location.origin,
-      scriptUri: "webview.js",
-      title: document.title,
-      lang: options.lang ?? "en",
-      appearance: currentAppearance(vscode, bridgeOptions),
-    }),
-    "text/html",
-  ).documentElement;
-  for (const name of html.getAttributeNames()) {
-    if (name === "class") document.documentElement.classList.add(...html.classList);
-    else document.documentElement.setAttribute(name, html.getAttribute(name) ?? "");
+  /**
+   * Runs `apply` once `<body>` exists. A stub installed from `<head>`, as `openWebviewBundle` serves
+   * it, runs before the parser inserts `<body>`; the observer's callback then runs at the microtask
+   * checkpoint the parser performs before the first script of `<body>`, so the bundle sees the classes.
+   */
+  static #whenBody(apply: () => void): void {
+    if (document.body) {
+      apply();
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (!document.body) return;
+      observer.disconnect();
+      apply();
+    });
+    observer.observe(document.documentElement, { childList: true });
   }
-
-  const setBodyClasses = (next: ColorThemeKind): void => {
-    document.body.classList.remove(...ALL_BODY_CLASSES);
-    document.body.classList.add(...BODY_CLASSES[next]);
-  };
-  whenBody(() => {
-    setBodyClasses(kind);
-    document.body.classList.toggle(REDUCE_MOTION_BODY_CLASS, options.reduceMotion === true);
-  });
-  connectThemeBridge(vscode, panel, bridgeOptions);
-
-  let state = options.state;
-  const sent: unknown[] = [];
-  let acquired = false;
-  scope.acquireVsCodeApi = () => {
-    if (acquired) throw new Error("An instance of the VS Code API has already been acquired");
-    acquired = true;
-    return {
-      getState: () => state,
-      setState(next) {
-        state = next;
-      },
-      postMessage(message) {
-        sent.push(message);
-        const { onPostMessage } = options;
-        if (onPostMessage) setTimeout(() => onPostMessage(message), 0);
-      },
-    };
-  };
-
-  const stub: VsCodeWebviewStub = {
-    get kind() {
-      return kind;
-    },
-    setColorThemeKind(next) {
-      kind = next;
-      setBodyClasses(next);
-      for (const listener of [...themeListeners]) listener({ kind: next });
-    },
-    setColorTheme(next) {
-      setting = next;
-      for (const listener of [...configurationListeners]) {
-        listener({ affectsConfiguration: (section) => settingKey.startsWith(section) });
-      }
-    },
-    setReduceMotion(reduceMotion) {
-      document.body.classList.toggle(REDUCE_MOTION_BODY_CLASS, reduceMotion);
-    },
-    pendingMessages: () => posted - delivered,
-    posted: sent,
-    state: () => state,
-    cspViolations: () => failures.violations,
-    errors: () => failures.errors,
-  };
-  scope.__modelerShellVsCodeStub = stub;
-  return stub;
 }

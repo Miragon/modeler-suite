@@ -22,31 +22,12 @@ export const drawModule: ModuleDeclaration = {
   c4FontRelayout: ["type", FontRelayout],
 };
 
-export { default as C4Layers } from "./C4Layers.js";
-export { default as C4Renderer } from "./C4Renderer.js";
-export {
-  default as RelationshipLabels,
-  LABEL_CLASS,
-  LABELS_LAYER,
-  LABELS_LAYER_INDEX,
-} from "./RelationshipLabels.js";
+export { LABELS_LAYER } from "./RelationshipLabels.js";
 export { default as FontRelayout, TEXT_RELAYOUT_EVENT, fontsReady } from "./FontRelayout.js";
-export {
-  default as SceneLookup,
-  KIND_LABELS,
-  defaultElementStyle,
-  previewElement,
-} from "./SceneLookup.js";
-export {
-  FRAMES_LAYER,
-  FRAMES_LAYER_INDEX,
-  TITLE_LAYER,
-  TITLE_LAYER_INDEX,
-  drawsTitle,
-} from "./C4Layers.js";
-export { DRILL_CLASS, drillBadgeLayout, type DrillBadgeLayout } from "./drillBadge.js";
-export { drawBoundary, drawElement, drawRelationship, shapeOutline } from "./drawItems.js";
-export { drawSignature } from "./signature.js";
+export { default as SceneLookup } from "./SceneLookup.js";
+export { FRAMES_LAYER, FRAMES_LAYER_INDEX } from "./C4Layers.js";
+export { DRILL_CLASS, DrillBadgeLayout } from "./drillBadge.js";
+export { DrawSignature } from "./signature.js";
 export {
   PREVIEW_SIZE,
   boundaryPreviewSvg,
@@ -54,16 +35,21 @@ export {
   relationshipPreviewSvg,
   shapePreviewSvg,
 } from "./preview.js";
-export { drawnShape, type DrawnShape } from "./shapes.js";
-export {
-  COLORS,
-  FONT,
-  ROLE_LIGHT,
-  SELF_SET_TEXT,
-  applyRole,
-  type FillRole,
-  type RoleClass,
-  type StrokeRole,
-} from "./styles.js";
-export { ICONS, paletteEntryHtml } from "./icons.js";
-export { LUCIDE, LUCIDE_STROKE_WIDTH, PALETTE_TOOL_ICON, lucideIcon } from "./lucide.js";
+export { ShapeGeometry } from "./shapes.js";
+export { COLORS, FONT, ROLE_LIGHT, SELF_SET_TEXT } from "./styles.js";
+export { ICONS } from "./icons.js";
+export { LUCIDE_STROKE_WIDTH, LucideIcon } from "./lucide.js";
+export { TextLayout } from "./elementTextLayout.js";
+export { TextMetrics, type TextFont } from "./textMetrics.js";
+export { ELEMENT_FONTS, RELATIONSHIP_FONTS, TITLE_BLOCK, TITLE_FONTS } from "./typography.js";
+export type { TextBand, TextBands } from "./textTypes.js";
+export { TextWrap } from "./wrap.js";
+export { PadIcon } from "./padIcons.js";
+export type { PadIconName } from "./padIcons.js";
+export {} from "./shapes.js";
+export { Svg } from "./svg.js";
+export { TRIANGLE_ALERT_NODES, CHEVRON_RIGHT_NODES, INFO_NODES } from "./lucide.js";
+export { FEEDBACK_CLASS } from "./drawItems.js";
+export { ELEMENT_GAPS, RELATIONSHIP_LABEL, BOUNDARY_CAPTION, LabelReach } from "./typography.js";
+export type { Markup } from "./markup.js";
+export { TextEstimate } from "./estimate.js";

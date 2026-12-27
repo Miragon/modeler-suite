@@ -384,7 +384,8 @@ describe("theme.sync: the vendored files are unchanged copies (.miragon/brand-as
 
   it("the theme folder holds the two token files and no cd-canvas.css", () => {
     const folder = fileURLToPath(new URL("../src/theme/", import.meta.url));
-    expect(readdirSync(folder).sort()).toEqual(Object.keys(VENDORED_FILES).sort());
+    // beside them the folder's index.ts, the one way the other folders read the tokens
+    expect(readdirSync(folder).sort()).toEqual([...Object.keys(VENDORED_FILES), "index.ts"].sort());
   });
 
   it("the JSON is the generated file, with the light roles the aliases resolve through", () => {

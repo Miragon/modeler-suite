@@ -1,7 +1,7 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type GraphicsFactory from "diagram-js/lib/core/GraphicsFactory";
-import { isTtElement } from "../model/di-types.js";
+import { isTtElement } from "../model/index.js";
 
 /**
  * Redraws every label once the browser has loaded a font. The labels wrap by measured glyph widths,

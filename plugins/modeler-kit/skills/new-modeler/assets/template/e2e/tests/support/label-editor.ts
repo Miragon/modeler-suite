@@ -1,21 +1,13 @@
-import type { Page } from '@playwright/test';
-import type { LabelEditorHooks } from '@miragon/modeler-shell/testing';
+import { LabelEditor } from '@miragon/modeler-shell/testing';
 
 /**
- * The label editor of the kit's `labelEditor` case: a double-click on the first node opens it and
- * the typed text replaces the selected label. Every open types a new text, so a commit after a
- * commit still changes the document.
+ * The kit's `labelEditor`: a double-click on a node opens its label editor, then a label the node
+ * does not hold yet is typed over the selected text, without committing.
  */
-export function labelEditorHooks(): LabelEditorHooks<Page> {
-  let opens = 0;
-  return {
-    async open(page) {
-      await page.locator('.djs-shape[data-element-id]').first().dblclick();
-      await page.locator('textarea.diagram-label-editor').waitFor();
-      opens += 1;
-      const typed = `Renamed ${opens}`;
-      await page.keyboard.type(typed);
-      return typed;
-    },
-  };
+export function nodeLabelEditor(): LabelEditor {
+  return new LabelEditor({
+    elements: '.djs-container .djs-shape[data-element-id]',
+    editor: 'textarea.diagram-label-editor',
+    draft: (opening) => `Renamed ${opening}`,
+  });
 }

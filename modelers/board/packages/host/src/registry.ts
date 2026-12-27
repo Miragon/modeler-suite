@@ -57,18 +57,26 @@ export interface EditorEntry {
   load(): Promise<EditorModule>;
 }
 
-const modules = new WeakMap<EditorEntry, Promise<EditorModule>>();
+/**
+ * The code of the notations a board shows.
+ */
+class EditorModules {
+  readonly #modules = new WeakMap<EditorEntry, Promise<EditorModule>>();
 
-/** A notation's code is loaded once, however many nodes show it; a failed load is tried again. */
-export function loadEditor(entry: EditorEntry): Promise<EditorModule> {
-  let module = modules.get(entry);
-  if (!module) {
-    const loading = entry.load();
-    module = loading;
-    modules.set(entry, loading);
-    loading.catch(() => {
-      if (modules.get(entry) === loading) modules.delete(entry);
-    });
+  /** A notation's code is loaded once, however many nodes show it; a failed load is tried again. */
+  load(entry: EditorEntry): Promise<EditorModule> {
+    const modules = this.#modules;
+    let module = modules.get(entry);
+    if (!module) {
+      const loading = entry.load();
+      module = loading;
+      modules.set(entry, loading);
+      loading.catch(() => {
+        if (modules.get(entry) === loading) modules.delete(entry);
+      });
+    }
+    return module;
   }
-  return module;
 }
+
+export const editorModules = new EditorModules();

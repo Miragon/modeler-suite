@@ -20,11 +20,5 @@ export {
   type ClientMessage,
   type HostMessage,
 } from "./protocol.js";
-export {
-  READS_AT_ONCE,
-  serveFiles,
-  WAITING_LIMIT,
-  WriteRefusal,
-  type BackendText,
-  type FilesBackend,
-} from "./server.js";
+export { WriteRefusal, type BackendText, type FilesBackend } from "./backend.js";
+export { READS_AT_ONCE, serveFiles, WAITING_LIMIT } from "./server.js";

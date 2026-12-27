@@ -1,7 +1,7 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Injector } from "didi";
 import { POPUP_PROVIDER_ID } from "../popup/index.js";
-import { STICKY_STYLES } from "../draw/styles.js";
+import { STICKY_STYLES } from "../draw/index.js";
 
 interface ConnectionPreviewLike {
   drawPreview(context: object, canConnect: unknown, hints: object): void;
@@ -19,6 +19,10 @@ interface PopupMenuLike {
 
 interface ModelingLike {
   removeElements(elements: object[]): void;
+}
+
+interface PlaceholderModelingLike {
+  restorePlaceholder(shape: CreatedShape): void;
 }
 
 interface CanvasLike {
@@ -72,198 +76,202 @@ const CHOOSER_GAP = 6;
 const PLACEHOLDER_KIND = "event";
 
 /**
- * Behavior for "append sticky" (`create.start` with `context.source`):
- *  1. LIVE arrow preview from the source to the cursor (analogous to diagram-js ConnectPreview,
- *     but in the create flow) — requires the `connectionPreview` service (ConnectionPreviewModule).
- *  2. After creation of the provisional (blank) sticky, opens the change-type popup on it so the
- *     user picks the kind first; the retype then hands over to the label editor (step 2 of the
- *     chain). Dismissing the popup without choosing removes the blank sticky (and thereby its
- *     auto-arrow) again.
- * Both only when `context.source` is set; ordinary palette-create stays untouched.
+ * "Append sticky" (`create.start` with `context.source`): a live arrow from the source to the
+ * cursor (with the `connectionPreview` service), then the change-type popup on the blank sticky,
+ * whose retype hands over to the label editor; dismissing the popup removes the sticky and its
+ * arrow. A plain create from the palette stays untouched.
  *
- * The step after the placement belongs to the drop (`eventStormingGestures.holdAction`): a host
- * that imports from the change listener of the create waits for it, so the popup or the editor
- * opens on the sticky the user placed. The import then replaces that sticky, and the popup
- * reopens on the sticky with its id while that one is still blank (contract L1, keep and reopen).
- * A host that echoes the retype replaces the sticky again before the label editor opens, so the
- * editor opens on the sticky with that id.
+ * The step after the placement belongs to the drop (`eventStormingGestures.holdAction`), so a host
+ * that imports from the create's change listener waits for it. The popup then reopens on the
+ * sticky with the same id while it is still blank (contract L1), and the label editor opens on the
+ * sticky with that id.
  */
 export default class EventStormingAppendBehavior {
   static $inject = ["injector", "eventBus"];
 
-  constructor(injector: Injector, eventBus: EventBus) {
+  private readonly labelEditing: LabelEditingLike | null;
+  private readonly popupMenu: PopupMenuLike | null;
+  private readonly modeling: ModelingLike | null;
+  private readonly eventStormingModeling: PlaceholderModelingLike | null;
+  private readonly canvas: CanvasLike | null;
+  private readonly elementRegistry: ElementRegistryLike | null;
+  private readonly gestures: GesturesLike | null;
+  // The chain steps run deferred (setTimeout): after a teardown they must do nothing instead of
+  // executing commands on a destroyed diagram.
+  private destroyed = false;
+
+  constructor(
+    injector: Injector,
+    private readonly eventBus: EventBus,
+  ) {
+    // Looked up in this order, as each service registers its listeners when it is made.
     const connectionPreview = injector.get(
       "connectionPreview",
       false,
     ) as ConnectionPreviewLike | null;
-    const labelEditing = injector.get(
-      "eventStormingLabelEditing",
+    this.labelEditing = injector.get("eventStormingLabelEditing", false) as LabelEditingLike | null;
+    this.popupMenu = injector.get("popupMenu", false) as PopupMenuLike | null;
+    this.modeling = injector.get("modeling", false) as ModelingLike | null;
+    this.eventStormingModeling = injector.get(
+      "eventStormingModeling",
       false,
-    ) as LabelEditingLike | null;
-    const popupMenu = injector.get("popupMenu", false) as PopupMenuLike | null;
-    const modeling = injector.get("modeling", false) as ModelingLike | null;
-    const canvas = injector.get("canvas", false) as CanvasLike | null;
-    const elementRegistry = injector.get("elementRegistry", false) as ElementRegistryLike | null;
-    const gestures = injector.get("eventStormingGestures", false) as GesturesLike | null;
+    ) as PlaceholderModelingLike | null;
+    this.canvas = injector.get("canvas", false) as CanvasLike | null;
+    this.elementRegistry = injector.get("elementRegistry", false) as ElementRegistryLike | null;
+    this.gestures = injector.get("eventStormingGestures", false) as GesturesLike | null;
 
-    // The chain steps run deferred (setTimeout) — after a teardown they must become no-ops
-    // instead of executing commands on a destroyed diagram.
-    let destroyed = false;
     eventBus.on("diagram.destroy", () => {
-      destroyed = true;
+      this.destroyed = true;
+    });
+    if (connectionPreview) this.previewArrows(connectionPreview);
+    eventBus.on("create.end", AFTER_CREATE, (event: CreateEvent) => this.afterCreate(event));
+  }
+
+  /** (1) The live arrow from the source to the cursor. */
+  private previewArrows(connectionPreview: ConnectionPreviewLike): void {
+    this.eventBus.on("create.move", (event: CreateEvent) => {
+      const { context } = event;
+      const source = context.source;
+      if (!source) return;
+      const canConnect =
+        context.canExecute && (context.canExecute as { connect?: unknown }).connect;
+      connectionPreview.drawPreview(context, canConnect ?? false, {
+        source,
+        connectionStart: { x: source.x + source.width / 2, y: source.y + source.height / 2 },
+        connectionEnd: { x: event.x, y: event.y },
+      });
     });
 
-    // (1) arrow preview
-    if (connectionPreview) {
-      eventBus.on("create.move", (event: CreateEvent) => {
-        const { context } = event;
-        const source = context.source;
-        if (!source) return;
-        const canConnect =
-          context.canExecute && (context.canExecute as { connect?: unknown }).connect;
-        connectionPreview.drawPreview(context, canConnect ?? false, {
-          source,
-          connectionStart: { x: source.x + source.width / 2, y: source.y + source.height / 2 },
-          connectionEnd: { x: event.x, y: event.y },
-        });
-      });
+    this.eventBus.on(
+      ["create.end", "create.cancel", "create.cleanup"],
+      (event: { context: object }) => {
+        connectionPreview.cleanUp(event.context);
+      },
+    );
+  }
 
-      eventBus.on(
-        ["create.end", "create.cancel", "create.cleanup"],
-        (event: { context: object }) => {
-          connectionPreview.cleanUp(event.context);
-        },
-      );
+  /**
+   * The kind chooser on the placed blank sticky. A pick runs the retype, which clears
+   * `provisional`, before the close event, so a sticky still provisional on close means nothing was
+   * chosen.
+   */
+  private openKindChooser(shape: CreatedShape): void {
+    const { popupMenu, modeling, canvas } = this;
+    if (this.destroyed || !shape.parent || !popupMenu || !modeling || !canvas) return;
+    // Anchor right below the placed sticky (client coords — the popup is position: fixed).
+    const bbox = canvas.getAbsoluteBBox(shape);
+    const container = canvas.getContainer().getBoundingClientRect();
+    popupMenu.open(shape, POPUP_PROVIDER_ID, {
+      x: container.left + bbox.x,
+      y: container.top + bbox.y + bbox.height + CHOOSER_GAP,
+    });
+    if (!popupMenu.isOpen()) {
+      // No chooser came up (e.g. a vetoed open): a blank sticky without one is unusable.
+      modeling.removeElements([shape]);
+      return;
     }
+    this.eventBus.once("popupMenu.close", () => {
+      // The close event fires inside PopupMenu.close(): a command here would re-enter it through
+      // its auto-close, and the label editor would lose the focus to the popup's focus restore.
+      setTimeout(() => this.afterKindChooserClosed(shape, modeling), 0);
+    });
+  }
 
-    /**
-     * Kind chooser on the freshly placed blank sticky. Choose vs dismiss is decided AT close
-     * time: picking a kind runs the retype action — which clears `provisional` and auto-closes
-     * the popup via `commandStack.changed` — BEFORE the close event, so a shape still
-     * provisional on close means nothing was chosen.
-     */
-    const openKindChooser = (shape: CreatedShape) => {
-      if (destroyed || !shape.parent || !popupMenu || !modeling || !canvas) return;
-      // Anchor right below the placed sticky (client coords — the popup is position: fixed).
-      const bbox = canvas.getAbsoluteBBox(shape);
-      const container = canvas.getContainer().getBoundingClientRect();
-      popupMenu.open(shape, POPUP_PROVIDER_ID, {
-        x: container.left + bbox.x,
-        y: container.top + bbox.y + bbox.height + CHOOSER_GAP,
-      });
-      if (!popupMenu.isOpen()) {
-        // No chooser came up (e.g. a vetoed open): a blank sticky without one is unusable.
+  private afterKindChooserClosed(shape: CreatedShape, modeling: ModelingLike): void {
+    if (this.destroyed) return;
+    if (shape.provisional) {
+      // Dismissed without choosing: the blank sticky goes away, its auto-arrow with it —
+      // unless something else (e.g. undo of the create) already removed it.
+      if (shape.parent) {
         modeling.removeElements([shape]);
         return;
       }
-      eventBus.once("popupMenu.close", () => {
-        // Deferred: the close event fires INSIDE PopupMenu.close() — executing a command here
-        // would re-enter close() via its auto-close binding, and the label editor would lose
-        // focus to the popup teardown's focus restore.
-        setTimeout(() => {
-          if (destroyed) return;
-          if (shape.provisional) {
-            // Dismissed without choosing: the blank sticky goes away, its auto-arrow with it —
-            // unless something else (e.g. undo of the create) already removed it.
-            if (shape.parent) {
-              modeling.removeElements([shape]);
-              return;
-            }
-            const replacement = blankReplacementOf(shape);
-            if (replacement) reopenKindChooser(replacement);
-            return;
-          }
-          // A host that echoes the retype imports inside its change listener, before this runs.
-          const named = shape.parent ? shape : replacementOf(shape);
-          if (named) labelEditing?.activate(named);
-        }, 0);
-      });
-    };
+      const replacement = this.blankReplacementOf(shape);
+      if (replacement) this.reopenKindChooser(replacement);
+      return;
+    }
+    // A host that echoes the retype imports inside its change listener, before this runs.
+    const named = shape.parent ? shape : this.replacementOf(shape);
+    if (named) this.labelEditing?.activate(named);
+  }
 
-    /** The sticky an import put on the board in the place of `shape`: the same id. */
-    const replacementOf = (shape: CreatedShape): CreatedShape | undefined => {
-      if (shape.id === undefined) return undefined;
-      const element = elementRegistry?.get(shape.id) as CreatedShape | undefined;
-      return element && element !== shape && element.parent ? element : undefined;
-    };
+  /** The sticky an import put on the board in the place of `shape`: the same id. */
+  private replacementOf(shape: CreatedShape): CreatedShape | undefined {
+    if (shape.id === undefined) return undefined;
+    const element = this.elementRegistry?.get(shape.id) as CreatedShape | undefined;
+    return element && element !== shape && element.parent ? element : undefined;
+  }
 
-    /**
-     * The sticky an import put in the place of `shape`: the same id, and still the blank event the
-     * placeholder exports as (its empty label is written as the kind's default name), so nobody
-     * has given it a kind or a label meanwhile.
-     */
-    const blankReplacementOf = (shape: CreatedShape): CreatedShape | undefined => {
-      const element = replacementOf(shape);
-      if (!element) return undefined;
-      const label = element.eventStormingLabel ?? "";
-      const blank =
-        element.eventStormingType === PLACEHOLDER_KIND &&
-        (label === "" || label === STICKY_STYLES[PLACEHOLDER_KIND].label);
-      return blank ? element : undefined;
-    };
+  /**
+   * The sticky an import put in the place of `shape`, still the blank event the placeholder exports
+   * as, so nobody has given it a kind or a label meanwhile.
+   */
+  private blankReplacementOf(shape: CreatedShape): CreatedShape | undefined {
+    const element = this.replacementOf(shape);
+    if (!element) return undefined;
+    const label = element.eventStormingLabel ?? "";
+    const blank =
+      element.eventStormingType === PLACEHOLDER_KIND &&
+      (label === "" || label === STICKY_STYLES[PLACEHOLDER_KIND].label);
+    return blank ? element : undefined;
+  }
 
-    /**
-     * Back to the placeholder the user placed. The empty label exports as the default name it
-     * came back with, so the document stays as imported, and the label editor that follows the
-     * kind opens empty, as it does without the import.
-     */
-    const reopenKindChooser = (shape: CreatedShape) => {
-      shape.provisional = true;
-      shape.eventStormingLabel = "";
-      eventBus.fire("element.changed", { element: shape });
-      openKindChooser(shape);
-    };
+  /**
+   * Back to the placeholder the user placed, so the document stays as imported and the label editor
+   * after the kind opens empty.
+   */
+  private reopenKindChooser(shape: CreatedShape): void {
+    this.eventStormingModeling?.restorePlaceholder(shape);
+    this.openKindChooser(shape);
+  }
 
-    // (2) post-placement chain: provisional stickies get the kind chooser first (label editing
-    // follows the retype); a non-provisional append opens the label editor directly.
-    eventBus.on("create.end", AFTER_CREATE, (event: CreateEvent) => {
-      const { context } = event;
-      if (!context.source || !context.canExecute || !context.shape) return;
-      const shape = context.shape;
-      const release = gestures?.holdAction();
-      const afterDrop = (step: () => void) => () => {
-        try {
-          step();
-        } finally {
-          release?.();
-        }
-      };
-      if (shape.provisional && popupMenu && modeling && canvas) {
-        // Open only after render/cleanup — like the label edit below, plus the create's own
-        // commandStack.changed would auto-close a popup opened synchronously.
-        const original = (event as { originalEvent?: Event }).originalEvent;
-        if (original?.type === "mousedown") {
-          // Click-to-place: the create ends on MOUSEDOWN, so the gesture's trailing click is
-          // still pending — it would hit the freshly opened popup as an outside click and
-          // dismiss it (removing the blank sticky right away). Open after that click passed;
-          // the timeout covers gestures whose click never fires (e.g. mouseup off-window).
-          const openAfterClick = () => {
-            document.removeEventListener("click", openAfterClick, true);
-            clearTimeout(fallback);
-            setTimeout(
-              afterDrop(() => openKindChooser(shape)),
-              0,
-            );
-          };
-          document.addEventListener("click", openAfterClick, true);
-          const fallback = setTimeout(openAfterClick, 300);
-          return;
-        }
-        setTimeout(
-          afterDrop(() => openKindChooser(shape)),
-          0,
-        );
-        return;
-      }
-      if (!labelEditing) {
+  /** A blank sticky gets the kind chooser first; any other append opens the label editor. */
+  private afterCreate(event: CreateEvent): void {
+    const { context } = event;
+    if (!context.source || !context.canExecute || !context.shape) return;
+    const shape = context.shape;
+    const release = this.gestures?.holdAction();
+    const afterDrop = (step: () => void) => () => {
+      try {
+        step();
+      } finally {
         release?.();
+      }
+    };
+    if (shape.provisional && this.popupMenu && this.modeling && this.canvas) {
+      // Open only after render/cleanup — like the label edit below, plus the create's own
+      // commandStack.changed would auto-close a popup opened synchronously.
+      const original = (event as { originalEvent?: Event }).originalEvent;
+      if (original?.type === "mousedown") {
+        // Click-to-place ends the create on mousedown: its click is still to come and would close
+        // the popup as an outside click. The timeout covers a click that never fires.
+        const openAfterClick = () => {
+          document.removeEventListener("click", openAfterClick, true);
+          clearTimeout(fallback);
+          setTimeout(
+            afterDrop(() => this.openKindChooser(shape)),
+            0,
+          );
+        };
+        document.addEventListener("click", openAfterClick, true);
+        const fallback = setTimeout(openAfterClick, 300);
         return;
       }
-      // Activate only after render/cleanup so the editor is positioned correctly.
       setTimeout(
-        afterDrop(() => labelEditing.activate(shape)),
+        afterDrop(() => this.openKindChooser(shape)),
         0,
       );
-    });
+      return;
+    }
+    const labelEditing = this.labelEditing;
+    if (!labelEditing) {
+      release?.();
+      return;
+    }
+    // Activate only after render/cleanup so the editor is positioned correctly.
+    setTimeout(
+      afterDrop(() => labelEditing.activate(shape)),
+      0,
+    );
   }
 }

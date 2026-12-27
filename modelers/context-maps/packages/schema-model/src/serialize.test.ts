@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canonicalize, serializeDocument, serializeDocumentText } from "./serialize";
-import { SAMPLE_DOCUMENT } from "./sample";
-import { parseDocument } from "./schema";
-import type { CmDocument } from "./types";
+import { serializeDocument, serializeDocumentText } from "./serialize.js";
+import { SAMPLE_DOCUMENT } from "./sample.js";
+import { parseDocument } from "./schema.js";
+import type { CmDocument } from "./types.js";
 
 describe("serialize", () => {
   it("rounds coordinates and sizes to 2 decimals", () => {
@@ -19,7 +19,7 @@ describe("serialize", () => {
       ],
       relationships: [],
     };
-    const c = canonicalize(doc);
+    const c = JSON.parse(serializeDocument(doc)) as CmDocument;
     expect(c.contexts[0].position).toEqual({ x: 10.12, y: -3.99 });
     expect(c.contexts[0].size).toEqual({ width: 100.01, height: 50 });
   });
@@ -37,7 +37,7 @@ describe("serialize", () => {
         { id: "r1", from: "z", to: "a", pattern: "separate-ways" },
       ],
     };
-    const c = canonicalize(doc);
+    const c = JSON.parse(serializeDocument(doc)) as CmDocument;
     expect(c.contexts.map((n) => n.id)).toEqual(["a", "z"]);
     expect(c.relationships.map((r) => r.id)).toEqual(["r1", "r2"]);
   });

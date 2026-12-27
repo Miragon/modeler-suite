@@ -1,6 +1,6 @@
 import type Canvas from "diagram-js/lib/core/Canvas";
-import { DOCUMENT_EVENTS, eventBusOf, serviceOf } from "./access.js";
-import { button, node } from "./dom.js";
+import { ModelerAccess, DOCUMENT_EVENTS } from "./access.js";
+import { Forms } from "./dom.js";
 import type { C4DialogModeler, DialogChrome, DialogTarget, OpenedDialog } from "./types.js";
 
 const CLOSED: OpenedDialog = { isOpen: () => false, close: () => undefined };
@@ -14,52 +14,58 @@ export interface ModelerDialogOptions {
   readonly follows?: boolean;
 }
 
-/**
- * Opens one of the modeler's dialogs on the host's chrome (the shell's dialog, guide §8). It
- * closes with the diagram, and the focus falls back to the canvas when the element that had it is
- * gone.
- */
-export function openModelerDialog(
-  target: DialogTarget,
-  options: ModelerDialogOptions,
-): OpenedDialog {
-  const eventBus = eventBusOf(target.modeler);
-  let dialog: OpenedDialog = CLOSED;
-  let body: HTMLElement | undefined;
-  const redraw = () => {
-    if (body && dialog.isOpen()) options.render(body, dialog);
-  };
-  const close = () => dialog.close();
-  const detach = () => {
-    if (options.follows) eventBus.off(DOCUMENT_EVENTS, redraw);
-    eventBus.off("diagram.destroy", close);
-  };
-  eventBus.on("diagram.destroy", close);
-  if (options.follows) eventBus.on(DOCUMENT_EVENTS, redraw);
-  try {
-    dialog = target.openDialog({
-      container: target.container,
-      title: options.title,
-      className: options.className,
-      render: (rendered) => {
-        body = rendered;
-        options.render(rendered, {
-          isOpen: () => dialog.isOpen(),
-          close: () => dialog.close(),
-        });
-      },
-      onClose: detach,
-      focusFallback: () => focusCanvas(target),
-    });
-  } catch (error) {
-    detach();
-    throw error;
-  }
-  return dialog;
-}
+/** The modeler's dialogs on the host's chrome (the shell's dialog, guide §8). */
+export class ModelerDialog {
+  readonly #target: DialogTarget;
 
-export function focusCanvas(target: Pick<DialogTarget, "modeler">): void {
-  serviceOf<Canvas>(target.modeler, "canvas")?.focus();
+  constructor(target: DialogTarget) {
+    this.#target = target;
+  }
+
+  /**
+   * A dialog that closes with the diagram; the focus falls back to the canvas when the element that
+   * had it is gone.
+   */
+  open(options: ModelerDialogOptions): OpenedDialog {
+    const target = this.#target;
+    const eventBus = new ModelerAccess(target.modeler).eventBus();
+    let dialog: OpenedDialog = CLOSED;
+    let body: HTMLElement | undefined;
+    const redraw = () => {
+      if (body && dialog.isOpen()) options.render(body, dialog);
+    };
+    const close = () => dialog.close();
+    const detach = () => {
+      if (options.follows) eventBus.off([...DOCUMENT_EVENTS], redraw);
+      eventBus.off("diagram.destroy", close);
+    };
+    eventBus.on("diagram.destroy", close);
+    if (options.follows) eventBus.on([...DOCUMENT_EVENTS], redraw);
+    try {
+      dialog = target.openDialog({
+        container: target.container,
+        title: options.title,
+        className: options.className,
+        render: (rendered) => {
+          body = rendered;
+          options.render(rendered, {
+            isOpen: () => dialog.isOpen(),
+            close: () => dialog.close(),
+          });
+        },
+        onClose: detach,
+        focusFallback: () => this.focusCanvas(),
+      });
+    } catch (error) {
+      detach();
+      throw error;
+    }
+    return dialog;
+  }
+
+  focusCanvas(): void {
+    new ModelerAccess(this.#target.modeler).service<Canvas>("canvas")?.focus();
+  }
 }
 
 export interface ConfirmRequest {
@@ -82,27 +88,26 @@ export function confirmDestructive(
   return new Promise((resolve) => {
     let confirmed = false;
     let cancel: HTMLButtonElement | undefined;
-    const eventBus = chrome.modeler && eventBusOf(chrome.modeler);
+    const eventBus = chrome.modeler && new ModelerAccess(chrome.modeler).eventBus();
     const closeWithDiagram = () => dialog.close();
     const dialog = chrome.openDialog({
       container: chrome.container,
       title: request.title,
       className: "c4-confirm",
       render: (body) => {
-        const owner = body.ownerDocument;
-        cancel = button(owner, "Cancel", "secondary", () => dialog.close());
+        const forms = new Forms(body.ownerDocument);
+        cancel = forms.button("Cancel", "secondary", () => dialog.close());
         cancel.autofocus = true;
-        const confirm = button(owner, request.confirmLabel, "danger", () => {
+        const confirm = forms.button(request.confirmLabel, "danger", () => {
           confirmed = true;
           dialog.close();
         });
         body.replaceChildren(
-          node(
-            owner,
+          forms.node(
             "div",
             "c4-dialog",
-            node(owner, "p", "c4-dialog-text", request.message),
-            node(owner, "div", "c4-dialog-footer", cancel, confirm),
+            forms.node("p", "c4-dialog-text", request.message),
+            forms.node("div", "c4-dialog-footer", cancel, confirm),
           ),
         );
       },

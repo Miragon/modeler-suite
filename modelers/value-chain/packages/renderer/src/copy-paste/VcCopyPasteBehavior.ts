@@ -1,15 +1,12 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { isVcConnection, isVcShape } from "../model/di-types.js";
+import { isVcConnection, isVcShape } from "../model/index.js";
 
 interface CopyContext {
   descriptor: Record<string, unknown>;
   element: unknown;
 }
 
-/**
- * Carries the flat domain properties (type, label, colour, link) across a copy: diagram-js turns
- * the copy descriptors into the attrs of the pasted elements.
- */
+/** Carries the flat domain properties across a copy, into the attrs of the pasted elements. */
 export default class VcCopyPasteBehavior {
   static $inject = ["eventBus"];
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { SAMPLE_DOCUMENT, serializeDocumentText } from "@miragon/context-maps-schema-model";
+import { serializeDocumentText, parseDocumentText } from "@miragon/context-maps-schema-model";
 import {
   exportMap,
   mapLink,
@@ -14,6 +14,12 @@ import {
 import { codeEditors, pressIn } from "./support/code-editors.js";
 import { CML_WITH_UNKNOWN_ROLE, MAP_WITH_FINDINGS } from "./support/maps.js";
 import { PNG_GROUND, pngFacts, rasterisedSvgs, recordRasterisedSvgs } from "./support/png.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+
+/** The bundled example, as a host reads it from the notation. */
+const sampleReading = parseDocumentText(contextMapsNotation.exampleText);
+if (!sampleReading.ok) throw new Error(sampleReading.error);
+const SAMPLE_DOCUMENT = sampleReading.document;
 
 /**
  * The web app's side of the shell's web chrome: what it hands the shell (menu groups, primary

@@ -24,6 +24,9 @@ import {
   Position,
 } from "@xyflow/react";
 import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -33,13 +36,15 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { referencesOf } from "../host/defaults.js";
-import type { BoardHost } from "../host/types.js";
-import { useBoardContext } from "../runtime/board-context.js";
-import { writeDrop, writeRemoval } from "../store/actions.js";
-import { type BoardStore, newId } from "../store/board-store.js";
-import { derivedArrows } from "./derived-arrows.js";
-import { type BoardFlowEdge, type BoardFlowNode, DRAG_HANDLE } from "./flow-types.js";
+import { type BoardHost, HostPorts } from "../host/index.js";
+import {
+  useBoardContext,
+  type BoardFlowEdge,
+  type BoardFlowNode,
+  DRAG_HANDLE,
+} from "../runtime/index.js";
+import type { BoardStore } from "../store/index.js";
+import { DerivedArrows } from "./derived-arrows.js";
 
 const POSITIONS: Readonly<Record<Side, Position>> = {
   top: Position.Top,
@@ -75,91 +80,96 @@ const ARMED_FIELDS = {
   className: "nokey",
 } as const;
 
-/** what React Flow owns of a node and the document does not */
-const localOf = (node: BoardFlowNode | undefined): Partial<BoardFlowNode> =>
-  node
-    ? {
-        ...(node.selected !== undefined ? { selected: node.selected } : {}),
-        ...(node.measured ? { measured: node.measured } : {}),
-        // a node the user is dragging or resizing keeps the geometry of the gesture: its end writes the document
-        ...(node.dragging ? { dragging: true, position: node.position } : {}),
-        ...(node.resizing
-          ? { resizing: true, position: node.position, width: node.width, height: node.height }
-          : {}),
+/**
+ * The board's view as React Flow's nodes and edges, keeping what React Flow owns.
+ */
+class FlowMapping {
+  constructor(private readonly view: BoardView) {}
+
+  /** what React Flow owns of a node and the document does not */
+  static #localOf(node: BoardFlowNode | undefined): Partial<BoardFlowNode> {
+    return node
+      ? {
+          ...(node.selected !== undefined ? { selected: node.selected } : {}),
+          ...(node.measured ? { measured: node.measured } : {}),
+          // a node the user is dragging or resizing keeps the geometry of the gesture: its end writes the document
+          ...(node.dragging ? { dragging: true, position: node.position } : {}),
+          ...(node.resizing
+            ? { resizing: true, position: node.position, width: node.width, height: node.height }
+            : {}),
+        }
+      : {};
+  }
+
+  toFlowNodes(
+    previous: readonly BoardFlowNode[],
+    armedId: string | null,
+    justArmed: boolean,
+  ): BoardFlowNode[] {
+    const { view } = this;
+    const before = new Map(previous.map((node) => [node.id, node]));
+    let changed = view.nodes.length !== previous.length;
+    const next = view.nodes.map((element, index) => {
+      const old = before.get(element.id);
+      const armed = element.id === armedId && element.attrs.type === "model";
+      // arming unselects every other node: one left selected is deleted by a Backspace typed with the
+      // focus on <body> (react-flow.md 3.6, item 9)
+      const unselect = justArmed && !armed && old?.selected === true;
+      // the same element object (projectBoard keeps it) at the same place: the same node object,
+      // which React Flow and a memoized node component skip
+      if (
+        old &&
+        old.data.element === element &&
+        old.data.armed === armed &&
+        previous[index] === old &&
+        !unselect
+      ) {
+        return old;
       }
-    : {};
+      changed = true;
+      const { attrs, parentId } = element;
+      return {
+        id: element.id,
+        type: attrs.type,
+        position: { x: attrs.x, y: attrs.y },
+        width: attrs.width,
+        height: attrs.height,
+        ...(parentId !== undefined ? { parentId } : {}),
+        data: { element, armed },
+        ...FlowMapping.#localOf(old),
+        ...(armed ? ARMED_FIELDS : {}),
+        ...(armed && justArmed ? { selected: true } : {}),
+        ...(unselect ? { selected: false } : {}),
+      } satisfies BoardFlowNode;
+    });
+    return changed ? next : (previous as BoardFlowNode[]);
+  }
 
-function toFlowNodes(
-  view: BoardView,
-  previous: readonly BoardFlowNode[],
-  armedId: string | null,
-  justArmed: boolean,
-): BoardFlowNode[] {
-  const before = new Map(previous.map((node) => [node.id, node]));
-  let changed = view.nodes.length !== previous.length;
-  const next = view.nodes.map((element, index) => {
-    const old = before.get(element.id);
-    const armed = element.id === armedId && element.attrs.type === "model";
-    // arming unselects every other node: one left selected is deleted by a Backspace typed with the
-    // focus on <body> (react-flow.md 3.6, item 9)
-    const unselect = justArmed && !armed && old?.selected === true;
-    // the same element object (projectBoard keeps it) at the same place: the same node object,
-    // which React Flow and a memoized node component skip
-    if (
-      old &&
-      old.data.element === element &&
-      old.data.armed === armed &&
-      previous[index] === old &&
-      !unselect
-    ) {
-      return old;
-    }
-    changed = true;
-    const { attrs, parentId } = element;
-    return {
-      id: element.id,
-      type: attrs.type,
-      position: { x: attrs.x, y: attrs.y },
-      width: attrs.width,
-      height: attrs.height,
-      ...(parentId !== undefined ? { parentId } : {}),
-      data: { element, armed },
-      ...localOf(old),
-      ...(armed ? ARMED_FIELDS : {}),
-      ...(armed && justArmed ? { selected: true } : {}),
-      ...(unselect ? { selected: false } : {}),
-    } satisfies BoardFlowNode;
-  });
-  return changed ? next : (previous as BoardFlowNode[]);
-}
-
-function toFlowEdges(
-  view: BoardView,
-  previous: readonly BoardFlowEdge[],
-  justArmed: boolean,
-): BoardFlowEdge[] {
-  const before = new Map(previous.map((edge) => [edge.id, edge]));
-  let changed = view.edges.length !== previous.length;
-  const next = view.edges.map((element, index) => {
-    const old = before.get(element.id);
-    const unselect = justArmed && old?.selected === true;
-    if (old && old.data?.element === element && previous[index] === old && !unselect) return old;
-    changed = true;
-    const { attrs } = element;
-    return {
-      id: element.id,
-      type: "arrow",
-      source: attrs.source,
-      target: attrs.target,
-      sourceHandle: attrs.sourceHandle ?? null,
-      targetHandle: attrs.targetHandle ?? null,
-      markerEnd: { type: MarkerType.ArrowClosed },
-      ...(attrs.label !== undefined ? { label: attrs.label } : {}),
-      data: { element },
-      ...(old?.selected !== undefined && !unselect ? { selected: old.selected } : {}),
-    } satisfies BoardFlowEdge;
-  });
-  return changed ? next : (previous as BoardFlowEdge[]);
+  toFlowEdges(previous: readonly BoardFlowEdge[], justArmed: boolean): BoardFlowEdge[] {
+    const { view } = this;
+    const before = new Map(previous.map((edge) => [edge.id, edge]));
+    let changed = view.edges.length !== previous.length;
+    const next = view.edges.map((element, index) => {
+      const old = before.get(element.id);
+      const unselect = justArmed && old?.selected === true;
+      if (old && old.data?.element === element && previous[index] === old && !unselect) return old;
+      changed = true;
+      const { attrs } = element;
+      return {
+        id: element.id,
+        type: "arrow",
+        source: attrs.source,
+        target: attrs.target,
+        sourceHandle: attrs.sourceHandle ?? null,
+        targetHandle: attrs.targetHandle ?? null,
+        markerEnd: { type: MarkerType.ArrowClosed },
+        ...(attrs.label !== undefined ? { label: attrs.label } : {}),
+        data: { element },
+        ...(old?.selected !== undefined && !unselect ? { selected: old.selected } : {}),
+      } satisfies BoardFlowEdge;
+    });
+    return changed ? next : (previous as BoardFlowEdge[]);
+  }
 }
 
 export interface BoardFlow {
@@ -177,18 +187,14 @@ export interface BoardFlow {
 
 /** arrow-key moves of the selected nodes rest this long before they are written, as one gesture */
 const KEY_MOVE_REST_MS = 400;
-/**
- * The moves that wait, by node id, on an object without a prototype: a peer's live document can
- * hold any id, and on a plain object the id `__proto__` would set the prototype and lose its move.
- */
-const noMoves = (): Record<string, Point> => Object.create(null) as Record<string, Point>;
-
 export function useBoard(store: BoardStore, armedId: string | null): BoardFlow {
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [nodes, setNodes] = useState<BoardFlowNode[]>(() =>
-    toFlowNodes(view, [], armedId, armedId !== null),
+    new FlowMapping(view).toFlowNodes([], armedId, armedId !== null),
   );
-  const [edges, setEdges] = useState<BoardFlowEdge[]>(() => toFlowEdges(view, [], false));
+  const [edges, setEdges] = useState<BoardFlowEdge[]>(() =>
+    new FlowMapping(view).toFlowEdges([], false),
+  );
   const armedBefore = useRef(armedId);
   // document (and arming) → React state: the ONLY effect between the two, and it never writes the document.
   // A layout effect: the arm rules disarm a node synchronously before a board zoom (flushSync in
@@ -197,10 +203,86 @@ export function useBoard(store: BoardStore, armedId: string | null): BoardFlow {
   useLayoutEffect(() => {
     const justArmed = armedId !== null && armedId !== armedBefore.current;
     armedBefore.current = armedId;
-    setNodes((previous) => toFlowNodes(view, previous, armedId, justArmed));
-    setEdges((previous) => toFlowEdges(view, previous, justArmed));
+    setNodes((previous) => new FlowMapping(view).toFlowNodes(previous, armedId, justArmed));
+    setEdges((previous) => new FlowMapping(view).toFlowEdges(previous, justArmed));
   }, [view, armedId]);
 
+  const { ended, writeMoves } = useHeldMoves(store, setNodes);
+
+  // React Flow's own changes stay in React state: drag frames, selection, measured sizes
+  const onNodesChange = useCallback<OnNodesChange<BoardFlowNode>>(
+    (changes) => {
+      setNodes((previous) => applyNodeChanges(changes, previous));
+      // `dragging: false` is the LAST position of a move: the end of a drag (its stop handler
+      // follows in the same task) or an arrow-key step, after which nothing follows. A drag's
+      // ticks say `true`, a resize's positions say nothing
+      const pending = ended.current;
+      let moved = false;
+      for (const change of changes) {
+        if (change.type !== "position" || change.dragging !== false || !change.position) continue;
+        pending.positions[change.id] = change.position;
+        moved = true;
+      }
+      if (!moved) return;
+      clearTimeout(pending.timer);
+      pending.timer = setTimeout(writeMoves, KEY_MOVE_REST_MS);
+    },
+    [writeMoves, ended],
+  );
+  const onEdgesChange = useCallback<OnEdgesChange<BoardFlowEdge>>(
+    (changes) => setEdges((previous) => applyEdgeChanges(changes, previous)),
+    [],
+  );
+
+  const onNodeDragStop = useCallback<OnNodeDrag<BoardFlowNode>>(
+    (_event, _node, dragged) => writeMoves(dragged),
+    [writeMoves],
+  );
+  const onConnect = useCallback<OnConnect>(
+    ({ source, target, sourceHandle, targetHandle }) => {
+      const side = (handle: string | null): Side | undefined => SIDES.find((one) => one === handle);
+      const [from, to] = [side(sourceHandle), side(targetHandle)];
+      store.addArrow({ node: source, side: from }, { node: target, side: to });
+    },
+    [store],
+  );
+  const onDelete = useCallback<OnDelete<BoardFlowNode, BoardFlowEdge>>(
+    ({ nodes: removedNodes, edges: removedEdges }) =>
+      store.writeRemoval(
+        removedNodes.map((node) => node.id),
+        // a derived arrow is no element: it goes when the model's text says so
+        removedEdges.flatMap((edge) => (edge.data?.element ? [edge.id] : [])),
+      ),
+    [store],
+  );
+  return {
+    nodes,
+    edges,
+    view,
+    onNodesChange,
+    onEdgesChange,
+    onNodeDragStop,
+    onConnect,
+    onDelete,
+  };
+}
+
+/**
+ * The moves of `useBoard` that ended and wait to be written: a drag's at its stop, an arrow-key
+ * move once the keys rest. Whoever mounted the board drops or writes them.
+ */
+function useHeldMoves(
+  store: BoardStore,
+  setNodes: Dispatch<SetStateAction<BoardFlowNode[]>>,
+): {
+  ended: RefObject<{ positions: Record<string, Point>; timer?: ReturnType<typeof setTimeout> }>;
+  writeMoves: (also?: readonly BoardFlowNode[]) => void;
+} {
+  /**
+   * The moves that wait, by node id, on an object without a prototype: a peer's live document can
+   * hold any id, and on a plain object the id `__proto__` would set the prototype and lose its move.
+   */
+  const noMoves = (): Record<string, Point> => Object.create(null) as Record<string, Point>;
   // React state → document: the end of a gesture, in one transaction. Moves that ended and are not
   // written yet wait here: a drag's are written at once by its stop handler, an arrow-key move has
   // no such handler and is written once the keys rest
@@ -217,7 +299,7 @@ export function useBoard(store: BoardStore, armedId: string | null): BoardFlow {
       };
       pending.positions = noMoves();
       // where the nodes are and whose they are (a node dropped into a group joins it), together
-      if (Object.keys(positions).length > 0) writeDrop(store, positions);
+      if (Object.keys(positions).length > 0) store.writeDrop(positions);
     },
     [store],
   );
@@ -240,79 +322,14 @@ export function useBoard(store: BoardStore, armedId: string | null): BoardFlow {
         return waiting.has(node.id) ? { ...node, position: { x, y } } : node;
       }),
     );
-  }, []);
+  }, [setNodes]);
   // whoever mounted the board ends what waits here: an import drops it, a destroy writes it
   const { onHeldMoves } = useBoardContext();
   useEffect(() => {
     onHeldMoves?.({ drop: dropMoves, write: () => writeMoves() });
     return () => onHeldMoves?.(null);
   }, [onHeldMoves, dropMoves, writeMoves]);
-
-  // React Flow's own changes stay in React state: drag frames, selection, measured sizes
-  const onNodesChange = useCallback<OnNodesChange<BoardFlowNode>>(
-    (changes) => {
-      setNodes((previous) => applyNodeChanges(changes, previous));
-      // `dragging: false` is the LAST position of a move: the end of a drag (its stop handler
-      // follows in the same task) or an arrow-key step, after which nothing follows. A drag's
-      // ticks say `true`, a resize's positions say nothing
-      const pending = ended.current;
-      let moved = false;
-      for (const change of changes) {
-        if (change.type !== "position" || change.dragging !== false || !change.position) continue;
-        pending.positions[change.id] = change.position;
-        moved = true;
-      }
-      if (!moved) return;
-      clearTimeout(pending.timer);
-      pending.timer = setTimeout(writeMoves, KEY_MOVE_REST_MS);
-    },
-    [writeMoves],
-  );
-  const onEdgesChange = useCallback<OnEdgesChange<BoardFlowEdge>>(
-    (changes) => setEdges((previous) => applyEdgeChanges(changes, previous)),
-    [],
-  );
-
-  const onNodeDragStop = useCallback<OnNodeDrag<BoardFlowNode>>(
-    (_event, _node, dragged) => writeMoves(dragged),
-    [writeMoves],
-  );
-  const onConnect = useCallback<OnConnect>(
-    ({ source, target, sourceHandle, targetHandle }) => {
-      const side = (handle: string | null): Side | undefined => SIDES.find((one) => one === handle);
-      const [from, to] = [side(sourceHandle), side(targetHandle)];
-      store.gesture((tx) =>
-        tx.create(newId("e"), {
-          kind: "edge",
-          source,
-          target,
-          ...(from ? { sourceHandle: from } : {}),
-          ...(to ? { targetHandle: to } : {}),
-        }),
-      );
-    },
-    [store],
-  );
-  const onDelete = useCallback<OnDelete<BoardFlowNode, BoardFlowEdge>>(
-    ({ nodes: removedNodes, edges: removedEdges }) =>
-      writeRemoval(
-        store,
-        removedNodes.map((node) => node.id),
-        // a derived arrow is no element: it goes when the model's text says so
-        removedEdges.flatMap((edge) => (edge.data?.element ? [edge.id] : [])),
-      ),
-    [store],
-  );
-  return {
-    nodes,
-    edges,
-    view,
-    onNodesChange,
-    onEdgesChange,
-    onNodeDragStop,
-    onConnect,
-    onDelete,
-  };
+  return { ended, writeMoves };
 }
 
 /**
@@ -320,11 +337,11 @@ export function useBoard(store: BoardStore, armedId: string | null): BoardFlow {
  * lists whenever that list changed, and from the node positions. Never stored.
  */
 export function useDerivedEdges(host: BoardHost, view: BoardView): BoardFlowEdge[] {
-  const references = referencesOf(host);
+  const references = HostPorts.of(host).references();
   const listed = useSyncExternalStore(references.onChange, references.list);
   return useMemo(() => {
     const models = view.nodes.map((node) => ({ id: node.id, file: node.attrs.file }));
-    return derivedArrows(listed, models).flatMap((arrow) => {
+    return new DerivedArrows(listed).between(models).flatMap((arrow) => {
       const [from, to] = [absoluteBox(view, arrow.source), absoluteBox(view, arrow.target)];
       if (!from || !to) return [];
       return [

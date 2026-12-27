@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { parseDocumentText } from "@miragon/context-maps-schema-model";
-import { EXAMPLE_MAP } from "../../../apps/ide-editor/src/examples.js";
-import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "../../../apps/ide-editor/src/png.js";
-import { pngChunks, textChunksWith, textWith } from "../../../apps/ide-editor/test/pngChunks.js";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+import { EMBED_KEYWORD, decodeDoc, pngExtractText } from "@miragon/context-maps-schema-model";
+import { pngChunks, textChunksWith, textWith } from "../support/png-chunks.js";
 import { PNG_GROUND, pngFacts } from "../support/png.js";
 import {
   failFontEmbeddingOfNextExport,
@@ -11,6 +11,8 @@ import {
   postedMessages,
   type PostedMessage,
 } from "./support/webview.js";
+
+const EXAMPLE_MAP = contextMapsNotation.exampleText;
 
 /**
  * The webview as the `.cm.png` editor drives it (CmPngEditorProvider): to save, the host posts

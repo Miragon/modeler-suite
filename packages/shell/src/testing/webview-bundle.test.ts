@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  WEBVIEW_BUNDLE_ORIGIN,
-  distFile,
   openWebviewBundle,
-  webviewBundleHtml,
+  WEBVIEW_BUNDLE_ORIGIN,
+  WebviewBundleHtml,
   type WebviewBundleOptions,
   type WebviewBundlePage,
   type WebviewBundleRoute,
@@ -50,9 +49,9 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-describe("webviewBundleHtml", () => {
+describe("WebviewBundleHtml.html", () => {
   it("is renderWebviewHtml's document, VS Code's default styles ahead of its policy", () => {
-    const html = webviewBundleHtml(OPTIONS, "bm9uY2U");
+    const html = new WebviewBundleHtml(OPTIONS, "bm9uY2U").html();
     const defaults = html.indexOf('<style id="_defaultStyles">@layer vscode-default {');
     expect(defaults).toBeGreaterThan(html.indexOf("<head>"));
     expect(defaults).toBeLessThan(html.indexOf('http-equiv="Content-Security-Policy"'));
@@ -72,10 +71,10 @@ describe("webviewBundleHtml", () => {
 
   it("runs the stub, carrying its options, ahead of the policy and the stylesheets, and the bundle last", () => {
     const page = parse(
-      webviewBundleHtml(
+      new WebviewBundleHtml(
         { ...OPTIONS, themes: ["light", "dark"], colorTheme: "dark", reduceMotion: true },
         "bm9uY2U",
-      ),
+      ).html(),
     );
     expect(
       [...page.head.children].map(
@@ -111,7 +110,7 @@ describe("webviewBundleHtml", () => {
 
   it("takes the extension's script, stylesheets, body, language and inline-style policy", () => {
     const page = parse(
-      webviewBundleHtml(
+      new WebviewBundleHtml(
         {
           ...OPTIONS,
           requested: { theme: "dark", kontrast: "hoch" },
@@ -122,7 +121,7 @@ describe("webviewBundleHtml", () => {
           inlineStyles: false,
         },
         "bm9uY2U",
-      ),
+      ).html(),
     );
     expect(page.documentElement.getAttribute("lang")).toBe("de");
     expect(page.documentElement.getAttribute("data-cd-theme")).toBe("light");
@@ -142,17 +141,17 @@ describe("webviewBundleHtml", () => {
 
 describe("distFile", () => {
   it("names the files of dist and nothing outside it", () => {
-    expect(distFile(dist, "/webview.js")).toBe(join(dist, "webview.js"));
-    expect(distFile(dist, "/fonts/geist-latin-wght-normal.woff2")).toBe(
+    expect(WebviewBundleHtml.distFile(dist, "/webview.js")).toBe(join(dist, "webview.js"));
+    expect(WebviewBundleHtml.distFile(dist, "/fonts/geist-latin-wght-normal.woff2")).toBe(
       join(dist, "fonts", "geist-latin-wght-normal.woff2"),
     );
-    expect(distFile(dist, "/..notes.txt")).toBe(join(dist, "..notes.txt"));
-    expect(distFile(dist, "/../secret.txt")).toBeUndefined();
-    expect(distFile(dist, "/%2e%2e/secret.txt")).toBeUndefined();
-    expect(distFile(dist, "/fonts")).toBeUndefined();
-    expect(distFile(dist, "/")).toBeUndefined();
-    expect(distFile(dist, "/webview.css")).toBeUndefined();
-    expect(distFile(dist, "/%E0%A4%A")).toBeUndefined();
+    expect(WebviewBundleHtml.distFile(dist, "/..notes.txt")).toBe(join(dist, "..notes.txt"));
+    expect(WebviewBundleHtml.distFile(dist, "/../secret.txt")).toBeUndefined();
+    expect(WebviewBundleHtml.distFile(dist, "/%2e%2e/secret.txt")).toBeUndefined();
+    expect(WebviewBundleHtml.distFile(dist, "/fonts")).toBeUndefined();
+    expect(WebviewBundleHtml.distFile(dist, "/")).toBeUndefined();
+    expect(WebviewBundleHtml.distFile(dist, "/webview.css")).toBeUndefined();
+    expect(WebviewBundleHtml.distFile(dist, "/%E0%A4%A")).toBeUndefined();
   });
 });
 

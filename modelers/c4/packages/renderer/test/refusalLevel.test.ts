@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditRefusal } from "@miragon/c4-dsl";
-import { refusalLevel, refusedEvent } from "../src/modeling/refusalLevel.js";
-import type { RefusalLevel } from "../src/services.js";
+import { refusalLevel, RefusedEvent, type RefusalLevel } from "../src/model/index.js";
 
 /** Every reason the edit layer and the renderer refuse with, and how the apps show it (guide §9). */
 const EXPECTED: Readonly<Record<EditRefusal, RefusalLevel>> = {
@@ -40,7 +39,7 @@ describe("the level of a refusal", () => {
 
   it("goes with the event the renderer fires", () => {
     expect(
-      refusedEvent(
+      new RefusedEvent(
         "not-allowed",
         "A system context view always shows its system. To leave it out, delete the view.",
       ),
@@ -49,6 +48,8 @@ describe("the level of a refusal", () => {
       message: "A system context view always shows its system. To leave it out, delete the view.",
       level: "info",
     });
-    expect(refusedEvent("verification-failed", "Couldn't write this change.").level).toBe("danger");
+    expect(new RefusedEvent("verification-failed", "Couldn't write this change.").level).toBe(
+      "danger",
+    );
   });
 });

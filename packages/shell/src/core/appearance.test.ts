@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   REDUCED_MOTION_CLASS,
-  appearanceAttributes,
   appearanceFromBodyClasses,
   appearanceFromColorThemeKind,
   reducedMotionFromBodyClasses,
@@ -9,6 +8,7 @@ import {
   resolveAppearance,
   type Appearance,
 } from "./appearance.js";
+import { ShellAppearance } from "./appearance.js";
 
 describe("resolveAppearance (guide §13.5)", () => {
   it("keeps a light-only modeler light whatever the host requests", () => {
@@ -123,20 +123,24 @@ describe("appearanceFromBodyClasses", () => {
   });
 });
 
-describe("appearanceAttributes", () => {
+describe("ShellAppearance.attributes", () => {
   it("always writes the theme", () => {
-    expect(appearanceAttributes({ theme: "light" })).toStrictEqual({ "data-cd-theme": "light" });
-    expect(appearanceAttributes({ theme: "dark" })).toStrictEqual({ "data-cd-theme": "dark" });
+    expect(ShellAppearance.of({ theme: "light" }).attributes()).toStrictEqual({
+      "data-cd-theme": "light",
+    });
+    expect(ShellAppearance.of({ theme: "dark" }).attributes()).toStrictEqual({
+      "data-cd-theme": "dark",
+    });
   });
 
   it("adds the contrast only when it is set", () => {
-    expect(appearanceAttributes({ theme: "light", kontrast: "hoch" })).toStrictEqual({
+    expect(ShellAppearance.of({ theme: "light", kontrast: "hoch" }).attributes()).toStrictEqual({
       "data-cd-theme": "light",
       "data-cd-kontrast": "hoch",
     });
-    expect(Object.keys(appearanceAttributes({ theme: "dark", kontrast: undefined }))).toEqual([
-      "data-cd-theme",
-    ]);
+    expect(
+      Object.keys(ShellAppearance.of({ theme: "dark", kontrast: undefined }).attributes()),
+    ).toEqual(["data-cd-theme"]);
   });
 });
 

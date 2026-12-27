@@ -8,14 +8,12 @@ import {
   type DiagramElement,
   type ValueChainDocument,
 } from "@miragon/value-chain-schema-model";
-import { isVcConnection, isVcShape } from "../model/di-types.js";
+import { isVcConnection, isVcShape } from "../model/index.js";
 import { ROOT_ID, type RootBusinessObject } from "./types.js";
 
 /**
- * Rebuilds a schema-model document from the live diagram. The diagram-js element
- * properties are the source of truth; businessObject backfills what the UI cannot edit:
- * a step's `link` and every field beyond the schema (vendor extensions), which the
- * export writes back unchanged.
+ * Rebuilds the document from the element properties; `businessObject` backfills what the UI cannot
+ * edit (a step's `link`, unknown fields).
  */
 export default class VcExporter {
   static $inject = ["elementRegistry"];

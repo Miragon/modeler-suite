@@ -1,4 +1,4 @@
-import { fest, hell } from "../theme/cd-tokens.generated.json";
+import { fest, hell } from "../theme/index.js";
 
 /**
  * The role classes the canvas draws with (SPEC 6.4, guide §10.2) and the light value each one
@@ -24,10 +24,40 @@ export type FillRole = {
 }[RoleClass];
 export type StrokeRole = Exclude<RoleClass, FillRole>;
 
-/** Class and light attribute together, never one without the other. */
-export function applyRole(node: SVGElement, role: RoleClass): void {
-  node.classList.add(role);
-  node.setAttribute(ROLE_LIGHT[role].attribute, ROLE_LIGHT[role].value);
+/** The paints of one SVG node. */
+export class Paints {
+  readonly #node: SVGElement;
+
+  constructor(node: SVGElement) {
+    this.#node = node;
+  }
+
+  /** Class and light attribute together, never one without the other. */
+  applyRole(role: RoleClass): void {
+    this.#node.classList.add(role);
+    this.#node.setAttribute(ROLE_LIGHT[role].attribute, ROLE_LIGHT[role].value);
+  }
+
+  /** The author's colour when set, else the role. */
+  static of<Role extends RoleClass>(colour: string | undefined, role: Role): Paint<Role> {
+    return colour === undefined ? { role } : { colour };
+  }
+
+  apply(attribute: "fill" | "stroke", paint: Paint<FillRole> | Paint<StrokeRole>): void {
+    if ("colour" in paint) {
+      this.#node.setAttribute(attribute, paint.colour);
+      return;
+    }
+    if (ROLE_LIGHT[paint.role].attribute !== attribute) {
+      throw new Error(`The role ${paint.role} paints no ${attribute}.`);
+    }
+    this.applyRole(paint.role);
+  }
+
+  /** The light value a paint shows, for previews and measurements. */
+  static valueOf(paint: Paint): string {
+    return "colour" in paint ? paint.colour : ROLE_LIGHT[paint.role].value;
+  }
 }
 
 /**
@@ -36,34 +66,6 @@ export function applyRole(node: SVGElement, role: RoleClass): void {
  */
 export type Paint<Role extends RoleClass = RoleClass> =
   { readonly role: Role } | { readonly colour: string };
-
-/** The author's colour when set, else the role. */
-export function paintOf<Role extends RoleClass>(
-  colour: string | undefined,
-  role: Role,
-): Paint<Role> {
-  return colour === undefined ? { role } : { colour };
-}
-
-export function applyPaint(
-  node: SVGElement,
-  attribute: "fill" | "stroke",
-  paint: Paint<FillRole> | Paint<StrokeRole>,
-): void {
-  if ("colour" in paint) {
-    node.setAttribute(attribute, paint.colour);
-    return;
-  }
-  if (ROLE_LIGHT[paint.role].attribute !== attribute) {
-    throw new Error(`The role ${paint.role} paints no ${attribute}.`);
-  }
-  applyRole(node, paint.role);
-}
-
-/** The light value a paint shows, for previews and measurements. */
-export function paintValue(paint: Paint): string {
-  return "colour" in paint ? paint.colour : ROLE_LIGHT[paint.role].value;
-}
 
 /**
  * Text on a fill the author set is black or white, whichever has more contrast (guide §10.6). The

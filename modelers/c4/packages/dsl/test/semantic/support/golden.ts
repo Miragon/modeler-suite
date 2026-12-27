@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  viewCatalog,
-  viewMembers,
+  C4Workspace,
   type DiagnosticCode,
   type ModelElement,
   type Relationship,
@@ -159,7 +158,8 @@ function ourViews(workspace: Workspace) {
   const relationships = new Map(
     workspace.relationships.map((relationship) => [relationship.canvasKey, relationship]),
   );
-  return viewCatalog(workspace)
+  return C4Workspace.of(workspace)
+    .catalog()
     .list()
     .filter(
       (entry) =>
@@ -167,7 +167,7 @@ function ourViews(workspace: Workspace) {
         ["systemLandscape", "systemContext", "container", "component"].includes(entry.type),
     )
     .map((entry) => {
-      const members = viewMembers(workspace, entry);
+      const members = C4Workspace.of(workspace).members(entry);
       const definition = entry.definition;
       return {
         key: entry.key,

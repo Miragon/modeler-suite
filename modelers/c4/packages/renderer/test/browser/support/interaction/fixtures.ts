@@ -1,8 +1,8 @@
+import { c4Notation } from "@miragon/c4-dsl/notation";
 /*
  * The interaction tests' documents: valid Structurizr DSL in the canonical form the interaction
  * engine prints, so an edit changes only the lines it touches.
  */
-import { newWorkspaceText } from "@miragon/c4-dsl";
 
 /**
  * People, systems, containers and components; a pinned landscape (default view, `mail` excluded),
@@ -77,4 +77,4 @@ export const SINGLE = `workspace "Single" {
 `;
 
 /** What New diagram writes: no element, no view (the implicit landscape), the C4 colours. */
-export const BLANK = newWorkspaceText();
+export const BLANK = c4Notation.newModelText("");

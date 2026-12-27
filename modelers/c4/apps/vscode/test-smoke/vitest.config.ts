@@ -10,6 +10,9 @@ export default defineConfig({
       "@miragon/c4-schema-model": fileURLToPath(
         new URL("../../../packages/schema-model/src/index.ts", import.meta.url),
       ),
+      "@miragon/c4-dsl/notation": fileURLToPath(
+        new URL("../../../packages/dsl/src/notation/index.ts", import.meta.url),
+      ),
       "@miragon/c4-dsl": fileURLToPath(
         new URL("../../../packages/dsl/src/index.ts", import.meta.url),
       ),

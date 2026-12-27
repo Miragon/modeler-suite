@@ -4,8 +4,8 @@
  * in the output, so `printCst(parseCst(text)) === text` checks the tree, not only the text.
  */
 import type { Cst, CstNode, Statement } from "../types.js";
-import { BYTE_ORDER_MARK, lineBreakAt } from "./lines.js";
-import { headLinesEnd } from "./walk.js";
+import { BYTE_ORDER_MARK, PhysicalLines } from "./lines.js";
+import { CstWalk } from "./walk.js";
 
 type Step =
   | { readonly node: CstNode; readonly before: number | undefined }
@@ -19,7 +19,7 @@ export function printCst(cst: Cst): string {
   const queue = (nodes: readonly CstNode[], after: number | undefined, close?: Statement): void => {
     if (close?.block && close.block.close.range.end > close.block.close.range.start) {
       const last = nodes[nodes.length - 1];
-      pending.push({ close, before: last ? last.range.end : headLinesEnd(text, close) });
+      pending.push({ close, before: last ? last.range.end : CstWalk.headLinesEnd(text, close) });
     }
     for (let index = nodes.length - 1; index >= 0; index -= 1) {
       const node = nodes[index] as CstNode;
@@ -30,7 +30,7 @@ export function printCst(cst: Cst): string {
   queue(cst.nodes, undefined);
   for (let step = pending.pop(); step !== undefined; step = pending.pop()) {
     if (step.before !== undefined) {
-      out.push(lineBreakAt(text, step.before));
+      out.push(new PhysicalLines(text).lineBreakAt(step.before));
     }
     if ("close" in step) {
       const { range } = step.close.block?.close ?? { range: { start: 0, end: 0 } };
@@ -39,7 +39,7 @@ export function printCst(cst: Cst): string {
     }
     const { node } = step;
     if (node.kind === "statement" && node.block) {
-      const end = headLinesEnd(text, node);
+      const end = CstWalk.headLinesEnd(text, node);
       out.push(text.slice(node.range.start, end));
       queue(node.block.children, end, node);
     } else {
@@ -48,7 +48,7 @@ export function printCst(cst: Cst): string {
   }
   const last = cst.nodes[cst.nodes.length - 1];
   if (cst.endsWithLineBreak && last) {
-    out.push(lineBreakAt(text, last.range.end));
+    out.push(new PhysicalLines(text).lineBreakAt(last.range.end));
   }
   return out.join("");
 }

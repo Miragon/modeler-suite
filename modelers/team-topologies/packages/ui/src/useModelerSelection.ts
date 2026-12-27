@@ -9,19 +9,18 @@ export interface ModelerSelection {
   revision: number;
 }
 
-function singleElement(selection: readonly unknown[]): TtElement | null {
-  const only = selection.length === 1 ? selection[0] : undefined;
-  return isTtElement(only) ? only : null;
-}
-
 /** Mirrors the modeler's selection and model changes into React state, for the inspector props. */
 export function useModelerSelection(modeler: Modeler): ModelerSelection {
   const [selected, setSelected] = useState<TtElement | null>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    const selectedElementOf = (selection: readonly unknown[]): TtElement | null => {
+      const only = selection.length === 1 ? selection[0] : undefined;
+      return isTtElement(only) ? only : null;
+    };
     const onSelection = (event: unknown) => {
-      setSelected(singleElement((event as { newSelection?: unknown[] }).newSelection ?? []));
+      setSelected(selectedElementOf((event as { newSelection?: unknown[] }).newSelection ?? []));
     };
     const bump = () => setRevision((current) => current + 1);
 
@@ -30,7 +29,7 @@ export function useModelerSelection(modeler: Modeler): ModelerSelection {
     modeler.on("elements.changed", bump);
     modeler.on("import.done", bump);
     // A host may mount after the user already selected something.
-    setSelected(singleElement(modeler.get<Selection>("selection").get()));
+    setSelected(selectedElementOf(modeler.get<Selection>("selection").get()));
     return () => {
       modeler.off("selection.changed", onSelection);
       modeler.off("commandStack.changed", bump);

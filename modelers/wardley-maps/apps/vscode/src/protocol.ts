@@ -33,7 +33,7 @@ export const WEBVIEW_COMMANDS = {
 export type WebviewCommand = keyof typeof WEBVIEW_COMMANDS;
 
 /** What an export carries: SVG as text, the PNGs in Base64. */
-export type ExportFormat = "svg" | "png" | "png-transparent";
+type ExportFormat = "svg" | "png" | "png-transparent";
 
 export type HostToWebview =
   | DocumentHostMessage

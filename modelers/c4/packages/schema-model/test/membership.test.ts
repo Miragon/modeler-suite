@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { viewCatalog } from "../src/views/catalog.js";
-import { groupKey, viewMembers } from "../src/views/membership.js";
+import { C4Workspace } from "../src/index.js";
+import { groupKey } from "../src/index.js";
 import type { ViewMembers, Workspace } from "../src/types.js";
 import { bank } from "./support/bank.js";
 import {
@@ -16,9 +16,9 @@ import {
 } from "./support/model.js";
 
 function membersOf(model: Workspace, key: string): ViewMembers {
-  const entry = viewCatalog(model).resolve(key);
+  const entry = C4Workspace.of(model).catalog().resolve(key);
   if (entry === undefined) throw new Error(`no view ${key}`);
-  return viewMembers(model, entry);
+  return C4Workspace.of(model).members(entry);
 }
 
 function landscape(...statements: StatementSpec[]): ViewMembers {
@@ -174,9 +174,9 @@ describe("include * per view type (SPEC 4.1, Structurizr's addDefaultElements)",
 
   it("a draft or implicit view is include *", () => {
     const model = bank();
-    const draft = viewCatalog(model).draftFor("container", "banking");
+    const draft = C4Workspace.of(model).catalog().draftFor("container", "banking");
     expect(draft.state).toBe("implicit");
-    expect(viewMembers(model, draft).elements).toEqual(
+    expect(C4Workspace.of(model).members(draft).elements).toEqual(
       scoped("container", "banking", "include *").elements,
     );
   });
@@ -647,10 +647,12 @@ describe("the inputs planSmartDelete reads (SPEC 5.4)", () => {
     view("Containers", "container", { scope: "banking" }),
   ]);
   const showing = (id: string) =>
-    viewCatalog(model)
+    C4Workspace.of(model)
+      .catalog()
       .list()
       .filter(
-        (entry) => entry.state === "written" && viewMembers(model, entry).elements.includes(id),
+        (entry) =>
+          entry.state === "written" && C4Workspace.of(model).members(entry).elements.includes(id),
       )
       .map((entry) => entry.key);
 
@@ -663,11 +665,13 @@ describe("the inputs planSmartDelete reads (SPEC 5.4)", () => {
 
   it("tells which written views show a relationship", () => {
     const relationshipShown = (key: string) =>
-      viewCatalog(model)
+      C4Workspace.of(model)
+        .catalog()
         .list()
         .filter(
           (entry) =>
-            entry.state === "written" && viewMembers(model, entry).relationships.includes(key),
+            entry.state === "written" &&
+            C4Workspace.of(model).members(entry).relationships.includes(key),
         )
         .map((entry) => entry.key);
     expect(relationshipShown("uses")).toEqual(["Containers"]);

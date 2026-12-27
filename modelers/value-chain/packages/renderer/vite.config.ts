@@ -16,7 +16,10 @@ const EXTERNAL = [
   "inherits-browser",
   "path-intersection",
   "@miragon/value-chain-schema-model",
+  /^@miragon\/value-chain-schema-model\//,
   "@miragon/modeler-api",
+  "@miragon/modeler-diagram-js",
+  /^@miragon\/modeler-diagram-js\//,
 ];
 
 export default defineConfig({
@@ -25,9 +28,14 @@ export default defineConfig({
     sourcemap: true,
     cssCodeSplit: false,
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      // ./diagram-menu: the diagram's menu and shortcut tables alone, which a Node test loads without
+      // diagram-js or the stylesheet.
+      entry: {
+        index: resolve(__dirname, "src/index.ts"),
+        "diagram-menu": resolve(__dirname, "src/diagram-menu/index.ts"),
+      },
       formats: ["es"],
-      fileName: () => "index.js",
+      fileName: (_format, entryName) => `${entryName}.js`,
       cssFileName: "value-chain",
     },
     rollupOptions: {

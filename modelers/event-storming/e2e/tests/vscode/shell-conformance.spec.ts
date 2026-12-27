@@ -1,13 +1,15 @@
 import { test, type Page } from "@playwright/test";
 import {
+  VsCodeWebviewPage,
   registerShellConformance,
-  vsCodeStubSearch,
   type ShellSkip,
 } from "@miragon/modeler-shell/testing";
-import { EVENT_STORMING_THEMES } from "../../../packages/renderer/src/theme/themes.js";
-import { typeIntoStickyLabel } from "../support/shell-kit.js";
+import { domainEventLabelEditor } from "../support/shell-kit.js";
 import { boardShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { openShippedWebview, postedMessages } from "./support/webview.js";
+import { shippedWebview } from "./support/webview.js";
+import { eventStormingNotation } from "@miragon/event-storming-dsl/notation";
+
+const EVENT_STORMING_THEMES = eventStormingNotation.themes;
 
 /**
  * The shell's conformance kit against the real VS Code webview (main.ts inside the VS Code stub):
@@ -26,7 +28,7 @@ const describeSkips = (skips: readonly ShellSkip[]): string =>
 
 /** The edits the webview has sent the extension host: each one would land in the document. */
 const editsSent = async (page: Page): Promise<number> =>
-  (await postedMessages(page)).filter((message) => message.type === "edit").length;
+  (await new VsCodeWebviewPage(page).posted()).filter((message) => message.type === "edit").length;
 
 test.describe("VS Code webview: shell conformance", () => {
   test.describe.configure({ timeout: 60_000 });
@@ -35,22 +37,10 @@ test.describe("VS Code webview: shell conformance", () => {
     {
       host: "ide",
       themes: EVENT_STORMING_THEMES,
-      csp: { open: openShippedWebview },
-      async open(page, { size, requested, document: documentKey }) {
-        await page.setViewportSize(size);
-        const search = new URLSearchParams(vsCodeStubSearch(requested));
-        if (documentKey) search.set("board", documentKey);
-        await page.goto(`/webview-test.html?${search.toString()}`);
-        await page.waitForFunction(() => window.webviewReady === true);
-      },
+      csp: { open: (page, context) => shippedWebview.open(page, context) },
+      open: (page, context) => new VsCodeWebviewPage(page).openFor(context),
       documents: ["empty", "blank"],
-      async destroy(page) {
-        await page.evaluate(() => {
-          window.connection?.destroy();
-          window.modeler?.destroy();
-          window.shell?.destroy();
-        });
-      },
+      destroy: (page) => new VsCodeWebviewPage(page).destroy(),
       // The webview's Model group holds only toggles and dialog entries (the Level radios, the
       // Type captions checkbox and "Aggregates…", whose dialog gives the focus back to the menu
       // trigger, guide §5.4); File actions are VS Code's own (guide §13.5), so no menu action
@@ -59,38 +49,13 @@ test.describe("VS Code webview: shell conformance", () => {
       // A sticky's label editor over the shell's zoom, fit and refit (contract L5): an edit the
       // webview posts is what VS Code would write into the document.
       documentState: async (page) => String(await editsSent(page)),
-      labelEditor: { open: typeIntoStickyLabel },
+      labelEditor: domainEventLabelEditor(),
       show: {
-        async problems(page) {
-          await page.evaluate(() =>
-            window.postMessage({ type: "problems", count: 2, errors: 1 }, "*"),
-          );
-          await page.waitForFunction(
-            () => document.querySelector<HTMLElement>('[data-chrome="problems"]')?.hidden === false,
-          );
-        },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.shell!;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Event Storming board"),
-            });
-          });
-        },
+        problems: (page) => new VsCodeWebviewPage(page).showProblems(2, 1),
+        status: (page) => new VsCodeWebviewPage(page).showInvalidFileStatus("Event Storming board"),
         // The invalid-file state the way the extension host causes it: an update the modeler
         // cannot import. The DSL reads every text today, so the hook makes that one import fail.
-        async invalid(page) {
-          await page.evaluate(() => {
-            const modeler = window.modeler!;
-            const importText = modeler.importText.bind(modeler);
-            modeler.importText = () => {
-              modeler.importText = importText;
-              return Promise.reject(new Error("not importable"));
-            };
-            window.postMessage({ type: "update", text: "title Broken\n" }, "*");
-          });
-        },
+        invalid: (page) => new VsCodeWebviewPage(page).failNextImport("title Broken\n"),
       },
       shortcutsDialog: boardShortcutsDialog("webview"),
     },

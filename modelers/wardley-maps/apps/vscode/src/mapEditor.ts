@@ -9,7 +9,7 @@ import {
 } from "@miragon/modeler-shell/vscode/extension";
 import type { WardleyDiagnostics } from "./diagnostics.js";
 import { MAP_EDITOR_OPTIONS } from "./mapEditorOptions.js";
-import { chooseMapLink, openMapLink } from "./mapLinks.js";
+import { MapLinks } from "./mapLinks.js";
 import type { HostToWebview, WebviewToHost } from "./protocol.js";
 
 export { MAP_VIEW_TYPE } from "./mapEditorOptions.js";
@@ -42,72 +42,90 @@ class ProblemsPill {
   }
 }
 
-/**
- * The custom editor for `.wmap`/`.owm`, on the shell's document plumbing: the OWM text stays the
- * document, so VS Code keeps dirty state, saving, Git, diff and undo, and every change on the
- * canvas comes back as a minimal line edit that keeps the comments and statement order around it.
- * An export is a picture beside the map, saved through the shell's dialog; the map stays the
- * editable original.
- */
-export function registerMapEditor(
-  context: Pick<vscode.ExtensionContext, "extensionUri">,
-  diagnostics?: WardleyDiagnostics,
-): MapEditors {
-  const pills = new Map<string, ProblemsPill>();
-  const registration = registerModelerEditor<vscode.TextDocument, WebviewToHost>(vscode, context, {
-    ...MAP_EDITOR_OPTIONS,
-    diagnostics: diagnostics && {
-      refresh: (document) => {
-        // The parser's findings are warnings: the map stays editable (guide §13.5), so no errors.
-        const counts = { count: diagnostics.refresh(document), errors: 0 };
-        pills.get(document.uri.toString())?.follow(counts);
-        return counts;
-      },
-    },
-    onDidOpen: (editor) => {
-      const key = editor.document.uri.toString();
-      const pill = new ProblemsPill(editor);
-      pills.set(key, pill);
-      return {
-        dispose: () => {
-          if (pills.get(key) === pill) pills.delete(key);
+/** Registers the custom editor of a map. */
+export class MapEditor {
+  readonly #context: Pick<vscode.ExtensionContext, "extensionUri">;
+  readonly #diagnostics: WardleyDiagnostics | undefined;
+  readonly #pills = new Map<string, ProblemsPill>();
+
+  constructor(
+    context: Pick<vscode.ExtensionContext, "extensionUri">,
+    diagnostics?: WardleyDiagnostics,
+  ) {
+    this.#context = context;
+    this.#diagnostics = diagnostics;
+  }
+
+  /**
+   * The custom editor for `.wmap`/`.owm`, on the shell's document plumbing: the OWM text stays the
+   * document, so VS Code keeps dirty state, saving, Git, diff and undo, and every change on the
+   * canvas comes back as a minimal line edit that keeps the comments and statement order around it.
+   * An export is a picture beside the map, saved through the shell's dialog; the map stays the
+   * editable original.
+   */
+  register(): MapEditors {
+    const context = this.#context;
+    const diagnostics = this.#diagnostics;
+    const pills = this.#pills;
+    const registration = registerModelerEditor<vscode.TextDocument, WebviewToHost>(
+      vscode,
+      context,
+      {
+        ...MAP_EDITOR_OPTIONS,
+        diagnostics: diagnostics && {
+          refresh: (document) => {
+            // The parser's findings are warnings: the map stays editable (guide §13.5), so no errors.
+            const counts = { count: diagnostics.refresh(document), errors: 0 };
+            pills.get(document.uri.toString())?.follow(counts);
+            return counts;
+          },
         },
-      };
-    },
-    onMessage: (message, editor) => {
-      switch (message.type) {
-        case "export":
-          return exportToFile(vscode, {
-            kind: IMAGE_EXPORT_KINDS[message.format],
-            data: message.data,
-            sourceUri: editor.document.uri,
-            defaultName: "wardley-map",
-            fontFallback: message.fontFallback === true,
-            platform: process.platform,
-          });
-        case "openLink":
-          return openMapLink(editor.document.uri, message.address);
-        case "chooseLinkTarget":
-          return chooseMapLink(editor.document.uri).then((address) =>
-            editor.post({
-              type: "linkTargetChosen",
-              requestId: message.requestId,
-              ...(address === undefined ? {} : { address }),
-            } satisfies HostToWebview),
-          );
-        default:
-          return undefined;
-      }
-    },
-  });
-  const countChanges = diagnostics?.onDidChangeCount(({ document, count }) =>
-    pills.get(document.uri.toString())?.show({ count, errors: 0 }),
-  );
-  return {
-    ...registration,
-    dispose: () => {
-      countChanges?.dispose();
-      registration.dispose();
-    },
-  };
+        onDidOpen: (editor) => {
+          const key = editor.document.uri.toString();
+          const pill = new ProblemsPill(editor);
+          pills.set(key, pill);
+          return {
+            dispose: () => {
+              if (pills.get(key) === pill) pills.delete(key);
+            },
+          };
+        },
+        onMessage: (message, editor) => {
+          switch (message.type) {
+            case "export":
+              return exportToFile(vscode, {
+                kind: IMAGE_EXPORT_KINDS[message.format],
+                data: message.data,
+                sourceUri: editor.document.uri,
+                defaultName: "wardley-map",
+                fontFallback: message.fontFallback === true,
+                platform: process.platform,
+              });
+            case "openLink":
+              return new MapLinks(editor.document.uri).openMapLink(message.address);
+            case "chooseLinkTarget":
+              return new MapLinks(editor.document.uri).chooseMapLink().then((address) =>
+                editor.post({
+                  type: "linkTargetChosen",
+                  requestId: message.requestId,
+                  ...(address === undefined ? {} : { address }),
+                } satisfies HostToWebview),
+              );
+            default:
+              return undefined;
+          }
+        },
+      },
+    );
+    const countChanges = diagnostics?.onDidChangeCount(({ document, count }) =>
+      pills.get(document.uri.toString())?.show({ count, errors: 0 }),
+    );
+    return {
+      ...registration,
+      dispose: () => {
+        countChanges?.dispose();
+        registration.dispose();
+      },
+    };
+  }
 }

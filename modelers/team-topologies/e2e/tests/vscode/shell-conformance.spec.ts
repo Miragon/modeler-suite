@@ -1,13 +1,9 @@
 import { test, type Page } from "@playwright/test";
-import {
-  registerShellConformance,
-  vsCodeStubSearch,
-  type ShellSkip,
-} from "@miragon/modeler-shell/testing";
-import { TEAM_TOPOLOGIES_THEMES } from "../../../packages/renderer/src/theme/themes.js";
-import { typeIntoLabelEditor } from "../support/labelEditor.js";
+import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
+import { teamLabelEditor } from "../support/labelEditor.js";
 import { diagramShortcutsDialog } from "../support/shortcuts-dialog.js";
-import { openShippedWebview, postedMessages } from "./support/webview.js";
+import { shippedWebview, webview } from "./support/webview.js";
 
 /**
  * The modeler shell's conformance kit against the real VS Code webview (main.ts inside the VS
@@ -27,7 +23,7 @@ const describeSkips = (skips: readonly ShellSkip[]): string =>
   skips.map((skip) => `${skip.hook}: ${skip.reason}`).join("; ");
 
 async function sentEdits(page: Page): Promise<number> {
-  return (await postedMessages(page)).filter((message) => message.type === "edit").length;
+  return (await webview(page).posted()).filter((message) => message.type === "edit").length;
 }
 
 test.describe("VS Code webview: shell conformance", () => {
@@ -36,45 +32,18 @@ test.describe("VS Code webview: shell conformance", () => {
   registerShellConformance<Page>(
     {
       host: "ide",
-      themes: TEAM_TOPOLOGIES_THEMES,
-      csp: { open: openShippedWebview },
-      async open(page, { size, requested, document: documentKey }) {
-        await page.setViewportSize(size);
-        const search = new URLSearchParams(vsCodeStubSearch(requested));
-        if (documentKey) search.set("doc", documentKey);
-        await page.goto(`/webview-test.html?${search.toString()}`);
-        await page.waitForFunction(() => window.webviewReady === true);
-      },
+      themes: teamTopologiesNotation.themes,
+      csp: { open: (page, context) => shippedWebview.open(page, context) },
+      open: (page, context) => webview(page).openFor(context),
       documents: ["empty", "blank"],
-      async destroy(page) {
-        await page.evaluate(() => {
-          window.connection?.destroy();
-          window.modeler?.destroy();
-          window.shell?.destroy();
-        });
-      },
+      destroy: (page) => webview(page).destroy(),
       absent: ["canvasMenuAction"],
       show: {
         async legend(page) {
           await page.evaluate(() => window.shell?.legend?.setOpen(true));
         },
-        async problems(page) {
-          await page.evaluate(() =>
-            window.postMessage({ type: "problems", count: 2, errors: 1 }, "*"),
-          );
-          await page.waitForFunction(
-            () => document.querySelector<HTMLElement>('[data-chrome="problems"]')?.hidden === false,
-          );
-        },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.shell!;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Team Topologies diagram"),
-            });
-          });
-        },
+        problems: (page) => webview(page).showProblems(2, 1),
+        status: (page) => webview(page).showInvalidFileStatus("Team Topologies diagram"),
         // The inspector opens with a selection, the way a click on an element opens it.
         async inspector(page) {
           await page.evaluate(() => {
@@ -92,16 +61,14 @@ test.describe("VS Code webview: shell conformance", () => {
         // The invalid-file state the way the extension host causes it: an update the document
         // parser rejects (the text editor holds a half-typed value).
         async invalid(page) {
-          await page.evaluate(() => {
-            const text = window
-              .modeler!.exportText()
-              .replace('"type": "platform",', '"type": "plat');
-            window.postMessage({ type: "update", text }, "*");
-          });
+          const text = await page.evaluate(() =>
+            window.modeler!.exportText().replace('"type": "platform",', '"type": "plat'),
+          );
+          await webview(page).postFromHost({ type: "update", text });
         },
       },
       documentState: async (page) => String(await sentEdits(page)),
-      labelEditor: { open: typeIntoLabelEditor },
+      labelEditor: teamLabelEditor(),
       shortcutsDialog: diagramShortcutsDialog("webview"),
     },
     test,

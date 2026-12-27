@@ -31,85 +31,143 @@ export interface ModelIndex {
   groupDepth(group: GroupDefinition): number;
 }
 
-const indexes = new WeakMap<Workspace, ModelIndex>();
+/** Builds the lookups of one workspace. */
+export class ModelIndexing {
+  readonly #workspace: Workspace;
 
-export function modelIndex(workspace: Workspace): ModelIndex {
-  let index = indexes.get(workspace);
-  if (index === undefined) {
-    index = buildIndex(workspace);
-    indexes.set(workspace, index);
+  constructor(workspace: Workspace) {
+    this.#workspace = workspace;
   }
-  return index;
-}
 
-function push<Key, Value>(map: Map<Key, Value[]>, key: Key, value: Value): void {
-  const list = map.get(key);
-  if (list) list.push(value);
-  else map.set(key, [value]);
-}
+  static #push<Key, Value>(map: Map<Key, Value[]>, key: Key, value: Value): void {
+    const list = map.get(key);
+    if (list) list.push(value);
+    else map.set(key, [value]);
+  }
 
-function buildIndex(workspace: Workspace): ModelIndex {
-  const byId = new Map(workspace.elements.map((element) => [element.id, element]));
-  const elementOrder = new Map(workspace.elements.map((element, order) => [element.id, order]));
-  const referable = new Map<string, ModelElement>();
-  const children = new Map<ElementId, ModelElement[]>();
-  for (const element of workspace.elements) {
-    if (!element.implicit) referable.set(element.id.toLowerCase(), element);
-    if (element.parentId !== undefined) push(children, element.parentId, element);
+  index(): ModelIndex {
+    const workspace = this.#workspace;
+    const byId = new Map(workspace.elements.map((element) => [element.id, element]));
+    const elementOrder = new Map(workspace.elements.map((element, order) => [element.id, order]));
+    const referable = new Map<string, ModelElement>();
+    const children = new Map<ElementId, ModelElement[]>();
+    for (const element of workspace.elements) {
+      if (!element.implicit) referable.set(element.id.toLowerCase(), element);
+      if (element.parentId !== undefined) ModelIndexing.#push(children, element.parentId, element);
+    }
+    const relationships = workspace.relationships.filter(
+      (relationship) => byId.has(relationship.sourceId) && byId.has(relationship.destinationId),
+    );
+    const outgoing = new Map<ElementId, Relationship[]>();
+    const incoming = new Map<ElementId, Relationship[]>();
+    const named = new Map<string, Relationship>();
+    const implied = new Map<RelationshipKey, Relationship[]>();
+    for (const relationship of relationships) {
+      ModelIndexing.#push(outgoing, relationship.sourceId, relationship);
+      ModelIndexing.#push(incoming, relationship.destinationId, relationship);
+      if (relationship.identifier !== undefined) {
+        named.set(relationship.identifier.toLowerCase(), relationship);
+      }
+      if (relationship.implied && relationship.impliedBy !== undefined) {
+        ModelIndexing.#push(implied, relationship.impliedBy, relationship);
+      }
+    }
+    const groups = this.#groupIndex();
+    const ancestorCache = new Map<ElementId, ElementId[]>();
+    const ancestors = (id: ElementId): ElementId[] => {
+      const cached = ancestorCache.get(id);
+      if (cached) return cached;
+      const chain: ElementId[] = [];
+      for (let parent = byId.get(id)?.parentId; parent !== undefined;) {
+        if (chain.includes(parent) || parent === id) break;
+        chain.push(parent);
+        parent = byId.get(parent)?.parentId;
+      }
+      ancestorCache.set(id, chain);
+      return chain;
+    };
+    return {
+      workspace,
+      elementOrder,
+      byId,
+      children,
+      relationships,
+      relationshipOrder: new Map(relationships.map((relationship, order) => [relationship, order])),
+      outgoing,
+      incoming,
+      elementsNamed: (identifier) => {
+        const element = referable.get(identifier.toLowerCase());
+        if (element) return [element];
+        const group = groups.byIdentifier.get(identifier.toLowerCase());
+        return group && groups.elementsOf(group);
+      },
+      elementNamed: (identifier) => referable.get(identifier.toLowerCase()),
+      relationshipNamed: (identifier) => named.get(identifier.toLowerCase()),
+      impliedFrom: (key) => implied.get(key) ?? [],
+      ancestors,
+      groupChain: groups.chainOf,
+      groupDepth: groups.depthOf,
+    };
   }
-  const relationships = workspace.relationships.filter(
-    (relationship) => byId.has(relationship.sourceId) && byId.has(relationship.destinationId),
-  );
-  const outgoing = new Map<ElementId, Relationship[]>();
-  const incoming = new Map<ElementId, Relationship[]>();
-  const named = new Map<string, Relationship>();
-  const implied = new Map<RelationshipKey, Relationship[]>();
-  for (const relationship of relationships) {
-    push(outgoing, relationship.sourceId, relationship);
-    push(incoming, relationship.destinationId, relationship);
-    if (relationship.identifier !== undefined) {
-      named.set(relationship.identifier.toLowerCase(), relationship);
+
+  /** Groups by scope and full path: a nested group's parent is the one its path starts with. */
+  #groupIndex(): GroupIndex {
+    const workspace = this.#workspace;
+    const scoped = (scope: ElementId | undefined, path: string) => `${scope ?? ""}\u0000${path}`;
+    const byPath = new Map<string, GroupDefinition>();
+    const byIdentifier = new Map<string, GroupDefinition>();
+    for (const group of workspace.groups) {
+      if (!byPath.has(scoped(group.parentId, group.path))) {
+        byPath.set(scoped(group.parentId, group.path), group);
+      }
+      if (group.identifier !== undefined) byIdentifier.set(group.identifier.toLowerCase(), group);
     }
-    if (relationship.implied && relationship.impliedBy !== undefined) {
-      push(implied, relationship.impliedBy, relationship);
+    const parentOf = new Map<GroupDefinition, GroupDefinition>();
+    for (const group of workspace.groups) {
+      if (group.path === group.name || !group.path.endsWith(group.name)) continue;
+      const prefix = group.path.slice(0, group.path.length - group.name.length);
+      const parent = workspace.groups
+        .filter(
+          (candidate) =>
+            candidate !== group &&
+            candidate.parentId === group.parentId &&
+            prefix.length > candidate.path.length &&
+            prefix.startsWith(candidate.path),
+        )
+        .reduce<GroupDefinition | undefined>(
+          (longest, candidate) =>
+            longest === undefined || candidate.path.length > longest.path.length
+              ? candidate
+              : longest,
+          undefined,
+        );
+      if (parent) parentOf.set(group, parent);
     }
+    const chainFrom = (group: GroupDefinition | undefined): GroupDefinition[] => {
+      const chain: GroupDefinition[] = [];
+      for (let current = group; current !== undefined && !chain.includes(current);) {
+        chain.push(current);
+        current = parentOf.get(current);
+      }
+      return chain;
+    };
+    const chainOf = (element: ModelElement): GroupDefinition[] => {
+      if (element.group === undefined) return [];
+      const own = byPath.get(scoped(element.parentId, element.group));
+      return chainFrom(own);
+    };
+    // `ElementGroup.getElements`: what is written in the group's blocks, never what `!element`
+    // moves into it; an element's group string only decides its frames.
+    const members = new Map<GroupDefinition, Set<ElementId>>();
+    for (const group of workspace.groups) members.set(group, new Set(group.members));
+    return {
+      byIdentifier,
+      elementsOf: (group) =>
+        workspace.elements.filter((element) => members.get(group)?.has(element.id) === true),
+      chainOf,
+      depthOf: (group) => chainFrom(group).length - 1,
+    };
   }
-  const groups = groupIndex(workspace);
-  const ancestorCache = new Map<ElementId, ElementId[]>();
-  const ancestors = (id: ElementId): ElementId[] => {
-    const cached = ancestorCache.get(id);
-    if (cached) return cached;
-    const chain: ElementId[] = [];
-    for (let parent = byId.get(id)?.parentId; parent !== undefined;) {
-      if (chain.includes(parent) || parent === id) break;
-      chain.push(parent);
-      parent = byId.get(parent)?.parentId;
-    }
-    ancestorCache.set(id, chain);
-    return chain;
-  };
-  return {
-    workspace,
-    elementOrder,
-    byId,
-    children,
-    relationships,
-    relationshipOrder: new Map(relationships.map((relationship, order) => [relationship, order])),
-    outgoing,
-    incoming,
-    elementsNamed: (identifier) => {
-      const element = referable.get(identifier.toLowerCase());
-      if (element) return [element];
-      const group = groups.byIdentifier.get(identifier.toLowerCase());
-      return group && groups.elementsOf(group);
-    },
-    elementNamed: (identifier) => referable.get(identifier.toLowerCase()),
-    relationshipNamed: (identifier) => named.get(identifier.toLowerCase()),
-    impliedFrom: (key) => implied.get(key) ?? [],
-    ancestors,
-    groupChain: groups.chainOf,
-    groupDepth: groups.depthOf,
-  };
 }
 
 interface GroupIndex {
@@ -117,67 +175,4 @@ interface GroupIndex {
   elementsOf(group: GroupDefinition): readonly ModelElement[];
   chainOf(element: ModelElement): readonly GroupDefinition[];
   depthOf(group: GroupDefinition): number;
-}
-
-/**
- * Groups by scope (the element whose block holds them) and full path. A nested group's path is
- * its parent's path, the model's `structurizr.groupSeparator` and its name, so its parent is the
- * group of the same scope whose path the rest of it starts with.
- */
-function groupIndex(workspace: Workspace): GroupIndex {
-  const scoped = (scope: ElementId | undefined, path: string) => `${scope ?? ""}\u0000${path}`;
-  const byPath = new Map<string, GroupDefinition>();
-  const byIdentifier = new Map<string, GroupDefinition>();
-  for (const group of workspace.groups) {
-    if (!byPath.has(scoped(group.parentId, group.path))) {
-      byPath.set(scoped(group.parentId, group.path), group);
-    }
-    if (group.identifier !== undefined) byIdentifier.set(group.identifier.toLowerCase(), group);
-  }
-  const parentOf = new Map<GroupDefinition, GroupDefinition>();
-  for (const group of workspace.groups) {
-    if (group.path === group.name || !group.path.endsWith(group.name)) continue;
-    const prefix = group.path.slice(0, group.path.length - group.name.length);
-    const parent = workspace.groups
-      .filter(
-        (candidate) =>
-          candidate !== group &&
-          candidate.parentId === group.parentId &&
-          prefix.length > candidate.path.length &&
-          prefix.startsWith(candidate.path),
-      )
-      .reduce<GroupDefinition | undefined>(
-        (longest, candidate) =>
-          longest === undefined || candidate.path.length > longest.path.length
-            ? candidate
-            : longest,
-        undefined,
-      );
-    if (parent) parentOf.set(group, parent);
-  }
-  const chainFrom = (group: GroupDefinition | undefined): GroupDefinition[] => {
-    const chain: GroupDefinition[] = [];
-    for (let current = group; current !== undefined && !chain.includes(current);) {
-      chain.push(current);
-      current = parentOf.get(current);
-    }
-    return chain;
-  };
-  const chainOf = (element: ModelElement): GroupDefinition[] => {
-    if (element.group === undefined) return [];
-    const own = byPath.get(scoped(element.parentId, element.group));
-    return chainFrom(own);
-  };
-  // A view term naming a group takes the elements written in its block and in the blocks of the
-  // groups inside it (`ElementGroup.getElements`), never those `!element` moves into it or custom
-  // elements; the group string of an element only decides the frames it is drawn in.
-  const members = new Map<GroupDefinition, Set<ElementId>>();
-  for (const group of workspace.groups) members.set(group, new Set(group.members));
-  return {
-    byIdentifier,
-    elementsOf: (group) =>
-      workspace.elements.filter((element) => members.get(group)?.has(element.id) === true),
-    chainOf,
-    depthOf: (group) => chainFrom(group).length - 1,
-  };
 }

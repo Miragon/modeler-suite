@@ -6,7 +6,7 @@ paths:
 # Always use fixed dependency versions
 
 Never use version ranges (`^`, `~`, `>=`, `*`) in `dependencies` or `devDependencies`.
-Always pin to an exact version (e.g. `"eslint": "9.17.0"`).
+Always pin to an exact version (e.g. `"oxlint": "1.97.0"`).
 
 This includes internal `@miragon/context-maps-*` workspace deps, which use the exact local version
 as found in the workspace's `package.json` (not `*`; npm still links them to the local workspace).
@@ -16,7 +16,7 @@ Exact pinning is enforced in CI by the `pin-check` job.
 (`zod`, `diagram-js`, `didi`, `tiny-svg`) are caret-ranged peers, so they resolve to the host's copy
 instead of one of their own. Each peer is mirrored by an exact devDependency, and the apps pin it as
 an exact dependency. The range must admit that devDependency, the apps' pins and the versions the
-other peers require. `pin-check` ignores peers; `packages/renderer/test/peer-dependencies.test.ts`
+other peers require. `pin-check` ignores peers; `packages/renderer/test/peer-dependencies.sync.test.ts`
 checks all three in `npm test`.
 
 didi is still installed twice. diagram-js 15 depends on didi `^11.0.0` itself while the repo pins

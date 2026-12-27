@@ -1,50 +1,74 @@
+// First: Zod runs without eval before any schema of the canvas is built (the webview's CSP).
+import "./zod-jitless.js";
 import { readText, serializeText } from "@miragon/business-model-canvas-dsl";
 import {
   COLORS,
   THEMES,
-  canvasModelActions,
   renderLegend,
-  connectNotes,
   createCollaborativeModeler,
   diagramMenu,
   diagramShortcuts,
-  type CanvasModelActions,
   type CollaborativeDiagram,
   type ContentBounds,
-  type NotesConnection,
   type ReadOnly,
 } from "@miragon/business-model-canvas-renderer";
-import { openShellDialog } from "@miragon/modeler-shell";
 import type { IdeEditorDefinition } from "@miragon/modeler-shell/ide";
 import { svgToPng } from "@miragon/modeler-shell/export";
+import { canvasChromeModule, type CanvasChrome } from "./canvas-chrome.js";
 import { GEIST_FACES } from "./geist.js";
 
-const service = <T>(modeler: CollaborativeDiagram, name: string): T => modeler.diagram.get<T>(name);
+/**
+ * The services of a mounted modeler the editor reads.
+ */
+class ModelerServices {
+  constructor(private readonly modeler: CollaborativeDiagram) {}
 
-/** Line endings and trailing whitespace are no change of the canvas. */
-function normalized(text: string): string {
-  return text
-    .split(/\r\n|\n|\r/)
-    .map((line) => line.trimEnd())
-    .join("\n")
-    .trimEnd();
-}
+  service<T>(name: string): T {
+    return this.modeler.diagram.get<T>(name);
+  }
 
-/** The canonical form of a document text, or undefined while it is invalid. */
-function canonical(text: string): string | undefined {
-  try {
-    return serializeText(readText(text).document);
-  } catch {
-    return undefined;
+  chrome(): CanvasChrome {
+    return this.service<CanvasChrome>("canvasChrome");
   }
 }
 
-function sameCanvas(text: string, exported: string): boolean {
-  return normalized(text) === normalized(exported) || canonical(text) === exported;
-}
+/**
+ * Whether a document text and the canvas's export show the same canvas.
+ */
+class CanvasTexts {
+  readonly #text: string;
+  readonly #exported: string;
 
-const modelActions = new WeakMap<CollaborativeDiagram, CanvasModelActions>();
-const notesOf = new WeakMap<CollaborativeDiagram, NotesConnection>();
+  constructor(text: string, exported: string) {
+    this.#text = text;
+    this.#exported = exported;
+  }
+
+  same(): boolean {
+    return (
+      CanvasTexts.#normalized(this.#text) === CanvasTexts.#normalized(this.#exported) ||
+      CanvasTexts.#canonical(this.#text) === this.#exported
+    );
+  }
+
+  /** Line endings and trailing whitespace are no change of the canvas. */
+  static #normalized(text: string): string {
+    return text
+      .split(/\r\n|\n|\r/)
+      .map((line) => line.trimEnd())
+      .join("\n")
+      .trimEnd();
+  }
+
+  /** The canonical form of a document text, or undefined while it is invalid. */
+  static #canonical(text: string): string | undefined {
+    try {
+      return serializeText(readText(text).document);
+    } catch {
+      return undefined;
+    }
+  }
+}
 
 /**
  * The Business Model Canvas as an IDE editor, shared by the VS Code webview and the Orca editor.
@@ -55,40 +79,30 @@ export const canvasEditor: IdeEditorDefinition<CollaborativeDiagram> = {
   themes: THEMES,
   createModeler: ({ additionalModules, undoRedoKeys, freeRectCenter }) =>
     createCollaborativeModeler({
-      additionalModules,
+      additionalModules: [...additionalModules, canvasChromeModule],
       undoRedoKeys,
       freeArea: { center: freeRectCenter },
       fitOnImport: false,
     }),
   setCanvasReadOnly: (modeler, readOnly) =>
-    service<ReadOnly>(modeler, "readOnly").setReadOnly(readOnly),
-  isEmpty: (modeler) => service<ContentBounds>(modeler, "contentBounds").isEmpty(),
+    new ModelerServices(modeler).service<ReadOnly>("readOnly").setReadOnly(readOnly),
+  isEmpty: (modeler) =>
+    new ModelerServices(modeler).service<ContentBounds>("contentBounds").isEmpty(),
   menu: (context) => {
-    const { modeler } = context;
-    let actions = modelActions.get(modeler);
-    if (!actions) {
-      actions = canvasModelActions(modeler.diagram, () => ({
-        container: context.shell.root,
-        openDialog: openShellDialog,
-      }));
-      modelActions.set(modeler, actions);
-    }
+    const chrome = new ModelerServices(context.modeler).chrome();
     return diagramMenu({
-      model: actions,
+      model: chrome.modelActions(() => context.shell.root),
       exports: { png: context.exportAction("png"), svg: context.exportAction("svg") },
       showKeyboardShortcuts: () =>
         void context.shell.showShortcutsDialog(diagramShortcuts(context.shell)),
-      notes: {
-        isOpen: () => notesOf.get(modeler)?.panel.isOpen() ?? false,
-        toggle: () => notesOf.get(modeler)?.panel.toggle(),
-      },
+      notes: { isOpen: () => chrome.notesOpen(), toggle: () => chrome.toggleNotes() },
     });
   },
-  sameText: (text, exported) => sameCanvas(text, exported),
+  sameText: (text, exported) => new CanvasTexts(text, exported).same(),
   // The document's own text while the canvas shows the same canvas, so its formatting stays.
   exportText: (modeler, reconciledText) => {
     const text = modeler.exportText();
-    return sameCanvas(reconciledText, text) ? reconciledText : text;
+    return new CanvasTexts(reconciledText, text).same() ? reconciledText : text;
   },
   exports: {
     png: {
@@ -129,12 +143,8 @@ export const canvasEditor: IdeEditorDefinition<CollaborativeDiagram> = {
   }),
   afterMount({ shell, modeler }) {
     if (shell.legend) renderLegend(shell.legend.body);
-    const notes = shell.inspector ? connectNotes(shell.inspector, modeler.diagram) : undefined;
-    if (notes) notesOf.set(modeler, notes);
-    return () => {
-      notes?.destroy();
-      notesOf.delete(modeler);
-      modelActions.get(modeler)?.close();
-    };
+    const chrome = new ModelerServices(modeler).chrome();
+    if (shell.inspector) chrome.connectNotes(shell.inspector);
+    return () => chrome.disconnect();
   },
 };

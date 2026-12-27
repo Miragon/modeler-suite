@@ -8,7 +8,7 @@ import { formatVsCodeSmoke, runVsCodeSmoke } from "@miragon/modeler-shell/testin
 import { readText } from "@miragon/business-model-canvas-dsl";
 import { createVSIX } from "@vscode/vsce";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { THEMES } from "../../../packages/renderer/src/themes.js";
+import { businessModelCanvasNotation } from "@miragon/business-model-canvas-dsl/notation";
 
 const extensionRoot = fileURLToPath(new URL("..", import.meta.url));
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -47,7 +47,7 @@ it(
         text: await readFile(join(repositoryRoot, "example/miragon.bmc"), "utf8"),
       },
       parse: (text) => readText(text).document,
-      themes: THEMES,
+      themes: businessModelCanvasNotation.themes,
       name: "business-model-canvas",
       screenshotDir: join(repositoryRoot, "test-results/vscode-smoke"),
       vscodeVersion: process.env.VSCODE_VERSION || undefined,

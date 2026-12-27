@@ -2,16 +2,11 @@ import type AutoPlace from "diagram-js/lib/features/auto-place/AutoPlace";
 import type Create from "diagram-js/lib/features/create/Create";
 import type { Shape } from "diagram-js/lib/model/Types";
 import type { ConnectionType } from "@miragon/value-chain-schema-model";
-import type VcElementFactory from "../model/VcElementFactory.js";
-import type VcConnect from "../connect/VcConnect.js";
-import type { VcShape } from "../model/di-types.js";
+import type { VcElementFactory } from "../model/index.js";
+import type { VcConnect } from "../connect/index.js";
+import type { VcShape } from "../model/index.js";
 
-/**
- * Append interactions à la bpmn.io: click places the new element automatically
- * (auto-place, label editing opens via the label-editing provider); dragging places
- * it manually with a live connection preview. `assignment` appends an organizational
- * unit; the other types append a step.
- */
+/** Append as in bpmn.io: a click auto-places, a drag shows a preview; `assignment` adds an org unit. */
 export default class VcAppend {
   static $inject = ["autoPlace", "create", "vcElementFactory", "vcConnect"];
 
@@ -23,16 +18,17 @@ export default class VcAppend {
   ) {}
 
   append(source: VcShape, type: ConnectionType): Shape {
-    this.vcConnect.pendingType = type;
-    const newShape = this.autoPlace.append(source as Shape, this.createShape(type) as Shape, {
-      connection: { vcType: type },
-    }) as Shape;
-    this.vcConnect.pendingType = "sequence";
-    return newShape;
+    return this.vcConnect.appendAs(
+      type,
+      () =>
+        this.autoPlace.append(source as Shape, this.createShape(type) as Shape, {
+          connection: { vcType: type },
+        }) as Shape,
+    );
   }
 
   startAppendDrag(event: Event, source: VcShape, type: ConnectionType): void {
-    this.vcConnect.pendingType = type;
+    this.vcConnect.expectDragOf(type);
     this.create.start(event as MouseEvent, this.createShape(type) as Shape, {
       source: source as Shape,
     });

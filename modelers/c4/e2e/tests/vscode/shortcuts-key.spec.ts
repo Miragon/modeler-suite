@@ -9,7 +9,7 @@ import { vsCodeStubSearch } from "@miragon/modeler-shell/testing";
 test('VS Code webview: "?" goes on to VS Code, the dialog opens from the menu', async ({
   page,
 }) => {
-  await page.goto(`/webview-test.html?${vsCodeStubSearch({ theme: "light" })}`);
+  await page.goto(`/webview-test.html?${vsCodeStubSearch({ requested: { theme: "light" } })}`);
   await page.waitForFunction(() => window.webviewReady === true);
   await page.evaluate(() => {
     const keys: string[] = [];

@@ -17,8 +17,6 @@ export const PLOT = {
 } as const;
 
 /** Smallest drawn plot — the size policy lives in schema-model (shared with the DSL parser). */
-export { PLOT_MIN } from "@miragon/wardley-schema-model";
-
 export const NODE_SIZE = 34;
 export const COMPONENT_RADIUS = 15;
 export const COMPONENT_INNER_RADIUS = 12;
@@ -50,17 +48,20 @@ const NOTE_PAD_Y = 6;
 const NOTE_CHAR_W = 7.5;
 
 /**
- * Box dimensions of a note from its (possibly multi-line) text. The note shape grows as large as
- * its text -> the move/click hitbox grows with it (instead of a fixed 34px). Minimum = NODE_SIZE.
+ * The box a note draws for its (possibly multi-line) text. The note shape grows as large as its
+ * text, and the move and click hitbox with it (instead of a fixed 34px). Minimum = NODE_SIZE.
  */
-export function noteMetrics(label: string): { lines: string[]; width: number; height: number } {
-  const lines = (label && label.length ? label : "note").split("\n");
-  const maxLen = Math.max(1, ...lines.map((l) => l.length));
-  return {
-    lines,
-    width: Math.max(NODE_SIZE, Math.round(maxLen * NOTE_CHAR_W) + NOTE_PAD_X * 2),
-    height: Math.max(NODE_SIZE, lines.length * NOTE_LINE_HEIGHT + NOTE_PAD_Y * 2),
-  };
+export class NoteBox {
+  readonly lines: readonly string[];
+  readonly width: number;
+  readonly height: number;
+
+  constructor(label: string) {
+    this.lines = (label && label.length ? label : "note").split("\n");
+    const maxLen = Math.max(1, ...this.lines.map((l) => l.length));
+    this.width = Math.max(NODE_SIZE, Math.round(maxLen * NOTE_CHAR_W) + NOTE_PAD_X * 2);
+    this.height = Math.max(NODE_SIZE, this.lines.length * NOTE_LINE_HEIGHT + NOTE_PAD_Y * 2);
+  }
 }
 
 /**
@@ -134,7 +135,9 @@ export const NOTE_COLORS = [
  * Colors of the attitude regions per kind (shared by renderer + palette icons). Miragon palette:
  * pioneers = blue (explore), settlers = amber (stabilise), town planners = green (industrialise).
  */
-export const ATTITUDE_COLORS: Record<string, { fill: string; stroke: string }> = {
+export const ATTITUDE_COLORS: Readonly<
+  Record<string, { readonly fill: string; readonly stroke: string }>
+> = {
   pioneers: { fill: "rgba(51,93,229,0.07)", stroke: MIRAGON.blau },
   // The notation's warning as a tint, until the joint dark mode draws Settlers per guide §3.6.
   // brand-lint-disable-next-line
@@ -144,7 +147,7 @@ export const ATTITUDE_COLORS: Record<string, { fill: string; stroke: string }> =
 };
 
 /** Canonical region titles (Wardley's Pioneers / Settlers / Town Planners), keyed by kind. */
-export const ATTITUDE_TITLES: Record<string, string> = {
+export const ATTITUDE_TITLES: Readonly<Record<string, string>> = {
   pioneers: "Pioneers",
   settlers: "Settlers",
   townplanners: "Town Planners",

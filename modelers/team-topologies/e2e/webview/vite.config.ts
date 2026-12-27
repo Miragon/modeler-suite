@@ -33,8 +33,16 @@ export default defineConfig({
         replacement: fromRepository("packages/renderer/src/assets/team-topologies.css"),
       },
       {
+        find: "@miragon/team-topologies-renderer/theme/cd-tokens.generated.json",
+        replacement: fromRepository("packages/renderer/src/theme/cd-tokens.generated.json"),
+      },
+      {
         find: "@miragon/team-topologies-renderer",
         replacement: fromRepository("packages/renderer/src/index.ts"),
+      },
+      {
+        find: "@miragon/team-topologies-schema-model/notation",
+        replacement: fromRepository("packages/schema-model/src/notation/index.ts"),
       },
       {
         find: "@miragon/team-topologies-schema-model",

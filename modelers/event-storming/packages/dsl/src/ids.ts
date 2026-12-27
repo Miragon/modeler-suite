@@ -17,10 +17,6 @@ export const STICKY_ID_PREFIXES: Readonly<Partial<Record<ElementType, string>>> 
 // registry: an element claiming one of these would make the import throw halfway through.
 const ENGINE_ID_RE = /^(?:event-storming-root$|__implicitroot)/;
 
-export function isEngineId(id: string): boolean {
-  return ENGINE_ID_RE.test(id);
-}
-
 /**
  * The parser's id allocation, shared with the serializer: the serializer replays it in emit order
  * to decide which ids the text has to carry so that every sticky gets its id back on re-import.
@@ -28,9 +24,14 @@ export function isEngineId(id: string): boolean {
 export class IdAllocator {
   private readonly used = new Set<string>();
 
+  /** Whether the board itself holds the id, so no element may claim it. */
+  static isReserved(id: string): boolean {
+    return ENGINE_ID_RE.test(id);
+  }
+
   /** Explicit `(id …)` — false when the id is taken or reserved (caller reports + allocates). */
   claim(id: string): boolean {
-    if (this.used.has(id) || isEngineId(id)) return false;
+    if (this.used.has(id) || IdAllocator.isReserved(id)) return false;
     this.used.add(id);
     return true;
   }

@@ -2,7 +2,6 @@ import { describe, test } from "vitest";
 import {
   attachedHost,
   registerConformance,
-  registerMergeConformance,
   type ConformanceHarness,
   type GestureKind,
   type HeldGesture,
@@ -21,15 +20,15 @@ import {
   type CollaborativeValueChainModeler,
   type VcElementFactory,
   type VcLabelEditingProvider,
-  mergeValueChainText,
 } from "../../src/index.js";
-import { VALUE_CHAIN_MERGE_FIXTURES } from "../support/merge-fixtures.js";
 import "../../src/assets/value-chain.css";
-import PORTER from "../../../../example/porter.vc.json?raw";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
 import ORDER_TO_CASH from "./fixtures/order-to-cash.vc.json?raw";
 import ORDER_TO_CASH_LOOSE from "./fixtures/order-to-cash.loose.vc.json?raw";
 import ORDER_TO_CASH_FOREIGN from "./fixtures/order-to-cash.foreign.vc.json?raw";
-import { armTool, CanvasPointer, exportImage, type Point } from "./support/pointer.js";
+import { CanvasPointer, exportImage, type Point } from "./support/pointer.js";
+
+const PORTER = valueChainNotation.exampleText;
 
 /**
  * The @miragon/modeler-api conformance kit (every law L1–L7, the elements surface with its boxes,
@@ -282,7 +281,7 @@ const harness: ConformanceHarness = {
   interactionState: openLabelEdit,
   commitInteraction: pressEnterInLabelEditor,
   startGesture,
-  armTool: (modeler) => armTool(modeler as CollaborativeValueChainModeler),
+  armTool: (modeler) => new CanvasPointer(modeler as CollaborativeValueChainModeler).armTool(),
   startPan,
   exportImage: (modeler) => exportImage(modeler as CollaborativeValueChainModeler),
 };
@@ -296,9 +295,4 @@ describe("@miragon/modeler-api conformance", () => {
       throw new Error(`conformance case "${caseName}" advises: ${advice}`);
     },
   });
-});
-
-// The merge an IDE host (Orca) calls when an agent writes the file under the user's unsaved edits.
-describe("Value Chain merges an outside write into a draft", () => {
-  registerMergeConformance(mergeValueChainText, VALUE_CHAIN_MERGE_FIXTURES, test);
 });

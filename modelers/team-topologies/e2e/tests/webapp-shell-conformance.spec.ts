@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { parseWebListing } from "@miragon/modeler-shell/core";
 import { registerShellConformance, type ShellSkip } from "@miragon/modeler-shell/testing";
-import { TEAM_TOPOLOGIES_THEMES } from "../../packages/renderer/src/theme/themes.js";
+import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 import { SAMPLE_TEXT, diagramLink, documentWithWarnings, sampleDocument } from "./support/app.js";
-import { typeIntoLabelEditor } from "./support/labelEditor.js";
-import { waitForApp } from "./support/modeler.js";
+import { teamLabelEditor } from "./support/labelEditor.js";
+import { webApp } from "./support/modeler.js";
 import { diagramShortcutsDialog } from "./support/shortcuts-dialog.js";
 
 /** The listing the web app's Vite config writes into the head, for the discoverability case. */
@@ -49,9 +49,8 @@ function currentDocument(page: Page): Promise<string> {
 async function openNewDiagram(page: Page): Promise<void> {
   await page.goto("about:blank");
   await page.goto("/");
-  await waitForApp(page);
-  await page.getByRole("button", { name: "New diagram" }).click();
-  await page.locator('[data-chrome="empty-state"]').waitFor({ state: "hidden" });
+  await webApp(page).waitUntilReady();
+  await webApp(page).startNewDiagram();
 }
 
 test.describe("web app: shell conformance", () => {
@@ -61,18 +60,12 @@ test.describe("web app: shell conformance", () => {
     {
       host: "web",
       listing,
-      themes: TEAM_TOPOLOGIES_THEMES,
+      themes: teamTopologiesNotation.themes,
       // The kit emulates the system's colour scheme and contrast before every open.
       async open(page, { size, document: documentKey }) {
         if (!freshPages.has(page)) {
           freshPages.add(page);
-          await page.addInitScript(() => {
-            try {
-              localStorage.clear();
-            } catch {
-              // A blocked storage holds no diagram either.
-            }
-          });
+          await webApp(page).forgetStoredPreferences();
         }
         await page.setViewportSize(size);
         if (documentKey === "empty") {
@@ -83,12 +76,10 @@ test.describe("web app: shell conformance", () => {
         // keeps the page, and the shell reads the legend's start state once per mount.
         await page.goto("about:blank");
         await page.goto(diagramLink(sampleDocument()));
-        await waitForApp(page);
+        await webApp(page).waitUntilReady();
       },
       documents: ["empty"],
-      async destroy(page) {
-        await page.evaluate(() => window.__ttApp?.destroy());
-      },
+      destroy: (page) => webApp(page).destroy(),
       absent: ["invalid"],
       show: {
         async legend(page) {
@@ -98,17 +89,9 @@ test.describe("web app: shell conformance", () => {
         // started reports them to the pill and its list, each row on its annotation.
         async problems(page) {
           await page.goto(diagramLink(documentWithWarnings()));
-          await waitForApp(page);
+          await webApp(page).waitUntilReady();
         },
-        async status(page) {
-          await page.evaluate(() => {
-            const shell = window.__ttApp!.shell;
-            shell.setStatus({
-              severity: "danger",
-              text: shell.messages.invalidFile("Team Topologies diagram"),
-            });
-          });
-        },
+        status: (page) => webApp(page).showInvalidFileStatus("Team Topologies diagram"),
         // The inspector opens with a selection, the way a click on an element opens it.
         async inspector(page) {
           await page.evaluate(() => {
@@ -130,23 +113,12 @@ test.describe("web app: shell conformance", () => {
         // A fresh visit: the page without a diagram in its link or in the browser's copy.
         async emptyState(page) {
           await page.goto("/");
-          await waitForApp(page);
+          await webApp(page).waitUntilReady();
         },
-        async toast(page, { status, text, actionLabel }) {
-          await page.evaluate(
-            ({ status, text, actionLabel }) => {
-              window.__ttApp?.shell.toast({
-                status,
-                text,
-                ...(actionLabel ? { action: { label: actionLabel, onSelect() {} } } : {}),
-              });
-            },
-            { status, text, actionLabel },
-          );
-        },
+        toast: (page, fixture) => webApp(page).toast(fixture),
       },
       documentState: currentDocument,
-      labelEditor: { open: typeIntoLabelEditor },
+      labelEditor: teamLabelEditor(),
       drop: {
         // A .tt file has no MIME type the browser knows; a picture is refused already while it is
         // dragged and, dropped all the same, opens nothing.

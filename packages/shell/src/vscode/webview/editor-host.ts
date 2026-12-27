@@ -1,9 +1,10 @@
 import type { IdeEditorHost, IdeExportFile } from "../../ide/index.js";
 import type { DocumentWebviewMessage, TypedMessage } from "../protocol.js";
-import { connectDocumentSync, type DocumentSyncApi } from "./document-sync.js";
-import { mountVsCodeShell } from "./mount.js";
-import { connectVsCodePresence } from "./presence.js";
-import { persistView, readShellState, writeShellState, type WebviewStateApi } from "./state.js";
+import { ExportedBlob } from "./exported-blob.js";
+import { connectVsCodePresence } from "./vscode-presence.js";
+import { ShellStateStore, type WebviewStateApi } from "./state.js";
+import { connectDocumentSync, type DocumentSyncApi } from "./vscode-document-sync.js";
+import { mountVsCodeShell } from "./vscode-mount.js";
 
 /** `acquireVsCodeApi()` as far as the editor host uses it. */
 export type VsCodeEditorApi = DocumentSyncApi & WebviewStateApi;
@@ -14,23 +15,6 @@ export interface VsCodeEditorHostOptions {
 }
 
 declare const acquireVsCodeApi: (() => VsCodeEditorApi) | undefined;
-
-function stateRecord(api: WebviewStateApi): Record<string, unknown> {
-  const state = api.getState();
-  return state !== null && typeof state === "object" && !Array.isArray(state)
-    ? (state as Record<string, unknown>)
-    : {};
-}
-
-async function base64Of(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  const chunk = 0x8000;
-  for (let start = 0; start < bytes.length; start += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(start, start + chunk));
-  }
-  return btoa(binary);
-}
 
 /**
  * The VS Code webview as an `IdeEditorHost`: `mountVsCodeShell` with the problems pill,
@@ -43,9 +27,16 @@ export function vsCodeEditorHost(
   options: VsCodeEditorHostOptions = {},
   api: VsCodeEditorApi = acquireVsCodeApi!(),
 ): IdeEditorHost & { readonly api: VsCodeEditorApi } {
-  const stored = readShellState(api);
+  const store = ShellStateStore.of(api);
+  const stored = store.read();
   const post = (message: DocumentWebviewMessage | TypedMessage): void => api.postMessage(message);
   const presence = connectVsCodePresence(api);
+  const stateRecord = (): Record<string, unknown> => {
+    const state = api.getState();
+    return state !== null && typeof state === "object" && !Array.isArray(state)
+      ? (state as Record<string, unknown>)
+      : {};
+  };
   return {
     kind: "vscode",
     api,
@@ -54,10 +45,10 @@ export function vsCodeEditorHost(
     state: {
       view: stored.view,
       legendOpen: stored.legendOpen,
-      writeLegendOpen: (legendOpen) => writeShellState(api, { legendOpen }),
-      read: (key) => stateRecord(api)[key],
-      write: (key, value) => api.setState({ ...stateRecord(api), [key]: value }),
-      persistView: (viewport) => persistView(api, viewport),
+      writeLegendOpen: (legendOpen) => store.write({ legendOpen }),
+      read: (key) => stateRecord()[key],
+      write: (key, value) => api.setState({ ...stateRecord(), [key]: value }),
+      persistView: (viewport) => store.persistView(viewport),
     },
     mountShell: (root, shellOptions) =>
       mountVsCodeShell(root, {
@@ -89,7 +80,8 @@ export function vsCodeEditorHost(
       };
     },
     async saveExport(file: IdeExportFile) {
-      const data = typeof file.data === "string" ? file.data : await base64Of(file.data);
+      const data =
+        typeof file.data === "string" ? file.data : await new ExportedBlob(file.data).base64();
       post({
         type: "export",
         format: file.format,

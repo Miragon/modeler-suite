@@ -4,7 +4,7 @@ import type { Element, Shape } from "diagram-js/lib/model/Types";
 import { parseDSL } from "@miragon/event-storming-dsl";
 import type { EventStormingBoard } from "@miragon/event-storming-schema-model";
 import type { CollaborativeEventStormingModeler } from "../../../src/index.js";
-import { isEventStormingShape, type EventStormingShape } from "../../../src/model/di-types.js";
+import { isEventStormingShape, type EventStormingShape } from "../../../src/model/index.js";
 
 /** One shape of every kind a gesture holds: stickies, an arrow, a resizable note, a drawing. */
 export const GESTURE_BOARD = `title Gestures
@@ -34,23 +34,71 @@ export interface Point {
   y: number;
 }
 
-export function service<T>(modeler: CollaborativeEventStormingModeler, name: string): T {
-  return modeler.diagram.get<T>(name);
-}
+/** A pointer on a board's canvas, as `BoardDriver.pointer()` gives it. */
+export type Pointer = ReturnType<BoardDriver["pointer"]>;
 
-export function shapeOf(
-  modeler: CollaborativeEventStormingModeler,
-  matches: (shape: EventStormingShape) => boolean,
-): EventStormingShape {
-  const shape = service<ElementRegistry>(modeler, "elementRegistry").find(
-    (element) => isEventStormingShape(element) && matches(element),
-  );
-  if (!shape) throw new Error("the board has no such shape");
-  return shape as EventStormingShape;
-}
+/** A modeler under test: its services, its shapes and a pointer on its canvas. */
+export class BoardDriver {
+  private constructor(readonly modeler: CollaborativeEventStormingModeler) {}
 
-export const sticky = (modeler: CollaborativeEventStormingModeler, id: string) =>
-  shapeOf(modeler, (shape) => shape.id === id);
+  static of(modeler: CollaborativeEventStormingModeler): BoardDriver {
+    return new BoardDriver(modeler);
+  }
+
+  service<T>(name: string): T {
+    return this.modeler.diagram.get<T>(name);
+  }
+
+  shapeWhere(matches: (shape: EventStormingShape) => boolean): EventStormingShape {
+    const shape = this.service<ElementRegistry>("elementRegistry").find(
+      (element) => isEventStormingShape(element) && matches(element),
+    );
+    if (!shape) throw new Error("the board has no such shape");
+    return shape as EventStormingShape;
+  }
+
+  sticky(id: string): EventStormingShape {
+    return this.shapeWhere((shape) => shape.id === id);
+  }
+
+  /** Synthetic mouse events at board coordinates, as diagram-js receives them from a real pointer. */
+  pointer() {
+    const canvas = this.service<Canvas>("canvas");
+    const registry = this.service<ElementRegistry>("elementRegistry");
+    const svg = canvas.getContainer().querySelector<SVGSVGElement>(":scope > svg")!;
+    const client = (point: Point) => {
+      const rect = canvas.getContainer().getBoundingClientRect();
+      const viewbox = canvas.viewbox();
+      return {
+        clientX: rect.left + (point.x - viewbox.x) * viewbox.scale,
+        clientY: rect.top + (point.y - viewbox.y) * viewbox.scale,
+      };
+    };
+    const fire = (type: string, target: EventTarget, point: Point, init: MouseEventInit = {}) =>
+      target.dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          ...client(point),
+          ...init,
+        }),
+      );
+    return {
+      svg,
+      graphicsOf: (element: Element) => registry.getGraphics(element),
+      press: (target: EventTarget, point: Point, init?: MouseEventInit) =>
+        fire("mousedown", target, point, init),
+      click: (target: EventTarget, point: Point) => fire("click", target, point, { detail: 1 }),
+      /** Hover first: diagram-js takes a drag's drop target from the hover events. */
+      moveTo(point: Point, over: EventTarget = svg) {
+        fire("mouseover", over, point);
+        fire("mousemove", over, point);
+      },
+      release: (point: Point, over: EventTarget = svg) => fire("mouseup", over, point),
+    };
+  }
+}
 
 export const centre = (shape: Shape): Point => ({
   x: shape.x + shape.width / 2,
@@ -61,44 +109,6 @@ export const offset = (point: Point, dx: number, dy: number): Point => ({
   x: point.x + dx,
   y: point.y + dy,
 });
-
-/** Synthetic mouse events at board coordinates, as diagram-js receives them from a real pointer. */
-export function pointerOn(modeler: CollaborativeEventStormingModeler) {
-  const canvas = service<Canvas>(modeler, "canvas");
-  const svg = canvas.getContainer().querySelector<SVGSVGElement>(":scope > svg")!;
-  const client = (point: Point) => {
-    const rect = canvas.getContainer().getBoundingClientRect();
-    const viewbox = canvas.viewbox();
-    return {
-      clientX: rect.left + (point.x - viewbox.x) * viewbox.scale,
-      clientY: rect.top + (point.y - viewbox.y) * viewbox.scale,
-    };
-  };
-  const fire = (type: string, target: EventTarget, point: Point, init: MouseEventInit = {}) =>
-    target.dispatchEvent(
-      new MouseEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        button: 0,
-        ...client(point),
-        ...init,
-      }),
-    );
-  return {
-    svg,
-    graphicsOf: (element: Element) =>
-      service<ElementRegistry>(modeler, "elementRegistry").getGraphics(element),
-    press: (target: EventTarget, point: Point, init?: MouseEventInit) =>
-      fire("mousedown", target, point, init),
-    click: (target: EventTarget, point: Point) => fire("click", target, point, { detail: 1 }),
-    /** Hover first: diagram-js takes a drag's drop target from the hover events. */
-    moveTo(point: Point, over: EventTarget = svg) {
-      fire("mouseover", over, point);
-      fire("mousemove", over, point);
-    },
-    release: (point: Point, over: EventTarget = svg) => fire("mouseup", over, point),
-  };
-}
 
 /** Escape as diagram-js's dragging listens for it: a keyup on the document. */
 export function pressEscape(): void {

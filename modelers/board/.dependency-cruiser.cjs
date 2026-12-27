@@ -1,21 +1,38 @@
-const { modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
+const { layered, modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
 
 const config = modelerDependencyCruiserConfig(__dirname, {
+  layers: [
+    layered(
+      "packages/renderer",
+      [
+        ["host", "parts", "screen", "store", "theme"],
+        "arming",
+        "runtime",
+        "flow",
+        ["edges", "gestures", "surface"],
+        "nodes",
+        "canvas",
+        ["collaborative", "testing"],
+      ],
+      { entryOnly: ["collaborative"] },
+    ),
+    layered("packages/host", ["binding", "embed", "facade", "host"]),
+    layered("packages/operations", ["reading", "engine"]),
+  ],
   forbidden: [
     {
       name: "document-half-no-canvas",
       comment:
         "The board's document half (store, host types, arm rules) runs without a canvas: " +
         "no React, no React Flow and nothing of the layers after it (the runtime, to which the " +
-        "rest of arming/ and geometry.ts belong, the canvas and the contract).",
+        "rest of arming/ and screen/ belong, the canvas and the contract).",
       severity: "error",
       from: { path: "^packages/renderer/src/(store/|host/|arming/(arm-rules|types)\\.ts)" },
       to: {
         path: [
           "node_modules/(react|react-dom|@xyflow)",
-          "^packages/renderer/src/(canvas|nodes|edges|flow|gestures|parts|runtime|surface|collaborative)/",
+          "^packages/renderer/src/(canvas|nodes|edges|flow|gestures|parts|runtime|screen|surface|theme|collaborative|testing)/",
           "^packages/renderer/src/arming/",
-          "^packages/renderer/src/geometry\\.ts$",
         ],
         pathNot: "^packages/renderer/src/arming/(arm-rules|types)\\.ts$",
       },
@@ -32,13 +49,14 @@ const config = modelerDependencyCruiserConfig(__dirname, {
       comment:
         "The board knows no editor. One workspace depends on the other modelers of the suite, " +
         "apps/editors: no package of the board and no other app imports one of their packages, " +
-        "by its name or by a relative path into its folder.",
+        "by its name or by a relative path into its folder. The kit of the operations packages " +
+        "is no modeler's: who may import it is operations-for-hosts-only's.",
       severity: "error",
       from: { path: "^(packages|apps)/", pathNot: "^apps/editors/" },
       // The second pattern is a sibling of modelers/board as the cruiser names it from here
       // (../wardley-maps/packages/...). What lies further up starts with ../../ and is not meant:
       // the root's node_modules and the shared packages.
-      to: { path: ["@miragon/(?!board-|modeler-api|modeler-shell)", "^\\.\\./[^./]"] },
+      to: { path: ["@miragon/(?!board-|modeler-(api|operations|shell))", "^\\.\\./[^./]"] },
     },
     {
       name: "packages-no-apps",
@@ -82,6 +100,35 @@ const config = modelerDependencyCruiserConfig(__dirname, {
       },
     },
     {
+      name: "operations-on-the-schema-model",
+      comment:
+        "@miragon/board-operations takes the schema model alone of the board: it edits the text " +
+        "of a .board file, so the canvas, the files port and the host package are not its " +
+        "business.",
+      severity: "error",
+      from: { path: "^packages/operations/" },
+      to: {
+        path: [
+          "^packages/(?!(operations|schema-model)/)",
+          "(^|/node_modules/)@miragon/board-(?!schema-model(/|$))",
+        ],
+      },
+    },
+    {
+      name: "operations-reading-entries-without-the-engine",
+      comment:
+        "The entries ./reading and ./findings (src/reading.ts, src/findings.ts and src/reading/) " +
+        "load the kit and the schema model alone: a page that lists boards and a validator that " +
+        "checks them get neither the engine nor zod, through no other file of src either. " +
+        "Type-only imports are erased and pass.",
+      severity: "error",
+      from: { path: "^packages/operations/src/(findings\\.ts$|reading(\\.ts$|/))" },
+      to: {
+        path: ["(^|/node_modules/)zod(/|$)", "^packages/operations/src/(?!reading/)"],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
       name: "ide-editor-no-suite-editors",
       comment:
         "The board inside the shell is handed its editors. No source of apps/ide-editor imports " +
@@ -108,8 +155,8 @@ const config = modelerDependencyCruiserConfig(__dirname, {
           "^packages/(renderer|host)/",
           // The shell by the file an entry resolves to, and by the specifier where the shell
           // was not built. Its entries vscode/extension and core are the host's.
-          "@miragon/modeler-shell/dist/(index|ide|diagram-js|export|vscode-webview|orca-webview|shell)\\.",
-          "^@miragon/modeler-shell(/(ide|diagram-js|export|vscode/webview|orca/webview|shell\\.css))?$",
+          "@miragon/modeler-shell/dist/(index|ide|diagram-js|export|web|vscode-webview|orca-webview|shell)\\.",
+          "^@miragon/modeler-shell(/(ide|diagram-js|export|web|vscode/webview|orca/webview|shell\\.css))?$",
           "^apps/ide-editor/",
           "board-ide-editor(/|$)",
           "^apps/editors/(?!src/suffixes\\.ts$)",
@@ -123,7 +170,7 @@ const config = modelerDependencyCruiserConfig(__dirname, {
 
 // The web app's build is code-split, one chunk per notation, and its chunks import each other in
 // circles: built output is no source, and neither are the extension's two bundles or the dist of
-// the two packages the board publishes. Only the board's own dist folders: a wider pattern would
+// the packages the board publishes. Only the board's own dist folders: a wider pattern would
 // also hide the contract's dist, which dom-free-contract-types-only resolves to.
 config.options.exclude = { path: "^(apps|packages)/[^/]+/dist/" };
 

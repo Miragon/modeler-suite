@@ -1,11 +1,11 @@
 import type ElementFactory from "diagram-js/lib/core/ElementFactory";
 import type { Shape } from "diagram-js/lib/model/Types";
 import type { CreatableKind } from "@miragon/c4-dsl";
-import type { SceneNotation } from "../scene/notation.js";
-import type { C4PreviewReference } from "../scene/types.js";
-import type { C4ElementFactory as C4ElementFactoryService } from "../services.js";
+import type { SceneNotation } from "../model/index.js";
+import type { C4PreviewReference } from "../model/index.js";
+import type { C4ElementFactory as C4ElementFactoryService } from "../model/index.js";
 
-export const PREVIEW_PREFIX = "preview:";
+const PREVIEW_PREFIX = "preview:";
 
 /**
  * The service `c4ElementFactory`: the shape a palette create or the harness hands to diagram-js

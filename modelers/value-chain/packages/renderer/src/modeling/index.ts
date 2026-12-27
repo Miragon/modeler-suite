@@ -5,10 +5,7 @@ import VcLayouter from "./VcLayouter.js";
 import VcConnectionTypeBehavior from "./VcConnectionTypeBehavior.js";
 import VcHierarchyRelayoutBehavior from "./VcHierarchyRelayoutBehavior.js";
 
-/**
- * Domain mutations + connection layout. Overrides the stock `layouter` and registers
- * `connectionDocking` (also consumed by bendpoints and connection previews).
- */
+/** Domain changes and connection layout, with its own `layouter` and `connectionDocking`. */
 export const vcModelingModule: ModuleDeclaration = {
   __init__: ["vcModeling", "vcConnectionTypeBehavior", "vcHierarchyRelayoutBehavior"],
   vcModeling: ["type", VcModeling],
@@ -19,11 +16,6 @@ export const vcModelingModule: ModuleDeclaration = {
 };
 
 export { default as VcModeling } from "./VcModeling.js";
-export {
-  default as VcLayouter,
-  hierarchyDropSpan,
-  hierarchyChildren,
-  isRowArrangement,
-} from "./VcLayouter.js";
+export { default as VcLayouter } from "./VcLayouter.js";
 export { default as VcConnectionTypeBehavior } from "./VcConnectionTypeBehavior.js";
-export { default as VcHierarchyRelayoutBehavior } from "./VcHierarchyRelayoutBehavior.js";
+export { TRUNK_CLEARANCE } from "./VcLayouter.js";

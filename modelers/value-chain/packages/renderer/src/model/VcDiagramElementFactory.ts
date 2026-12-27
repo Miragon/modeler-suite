@@ -14,16 +14,9 @@ const PREFIXES: Readonly<Record<string, string>> = {
   assignment: "assignment",
 };
 
-function randomSuffix(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH));
-  return Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join("");
-}
-
 /**
- * Replaces the stock elementFactory: an element created on the canvas gets a random id (for
- * example `step_k3x9q2mf`), probed against the element registry. Two people editing one document
- * at the same time thus never create two elements with the same id, which a per-instance counter
- * (`shape_1` on both sides) would.
+ * The stock elementFactory with random ids (`step_k3x9q2mf`), probed against the registry: two
+ * people editing one document never create the same id, as a counter would.
  */
 export default class VcDiagramElementFactory extends ElementFactory {
   static $inject = ["elementRegistry"];
@@ -58,8 +51,13 @@ export default class VcDiagramElementFactory extends ElementFactory {
     const prefix = (typeof vcType === "string" && PREFIXES[vcType]) || type;
     let id: string;
     do {
-      id = `${prefix}_${randomSuffix()}`;
+      id = `${prefix}_${VcDiagramElementFactory.randomSuffix()}`;
     } while (this.elementRegistry.get(id));
     return id;
+  }
+
+  private static randomSuffix(): string {
+    const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH));
+    return Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join("");
   }
 }

@@ -37,86 +37,197 @@ const FENCE = /^(`{3,})/;
  *   and the names it lists (the workspaces of the suite)
  */
 
-/**
- * @param {string} notices
- * @returns {NoticesSection[]} the sections of a notices file, headings inside a quoted text left out
- */
-export function noticesSections(notices) {
+/** The sections of a notices file, headings inside a quoted text left out. */
+class SectionReader {
   /** @type {NoticesSection[]} */
-  const sections = [];
+  sections = [];
   /** @type {string | undefined} */
-  let fence;
-  for (const line of notices.split("\n")) {
-    const current = sections[sections.length - 1];
+  #fence;
+
+  /** @param {string} notices */
+  constructor(notices) {
+    for (const line of notices.split("\n")) this.#read(line);
+  }
+
+  #read(/** @type {string} */ line) {
+    const current = this.sections[this.sections.length - 1];
     const marks = FENCE.exec(line)?.[1];
-    if (fence !== undefined) {
-      if (line === fence) fence = undefined;
+    if (this.#fence !== undefined) {
+      if (line === this.#fence) this.#fence = undefined;
     } else if (marks !== undefined) {
-      fence = marks;
+      this.#fence = marks;
       if (current !== undefined) current.quoted = true;
     } else {
       const heading = SECTION.exec(line);
       const member = /^- `([^`]+)`$/.exec(line)?.[1];
       if (heading !== null) {
         const [, name = "", version, licence = ""] = heading;
-        sections.push({ name, version, licence, quoted: false, members: [] });
+        this.sections.push({ name, version, licence, quoted: false, members: [] });
       } else if (member !== undefined && current !== undefined) {
         current.members.push(member);
       }
     }
   }
-  return sections;
 }
 
-/**
- * @param {string} path a path in a build, with forward slashes
- * @returns {string} the folder it lies in, `""` for the build's root
- */
-const folderOf = (path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "");
+/** The notices of a build, held against what is in it. */
+class NoticesCheck {
+  #build;
+  #sections;
 
-/**
- * @param {BundledPackage} bundled
- * @param {readonly NoticesSection[]} sections
- * @returns {string[]}
- */
-function packageProblems(bundled, sections) {
-  const { name, version, suite, declared, licence } = bundled;
-  if (suite) {
-    return sections.some(({ members }) => members.includes(name))
-      ? []
-      : [`${name}, a workspace of the suite, is in the build and the notices do not name it`];
+  /** @param {Parameters<typeof noticesProblems>[0]} build */
+  constructor(build) {
+    this.#build = build;
+    this.#sections = noticesSections(build.notices ?? "");
   }
-  const label = `${name} ${version}`;
-  const problems = [];
-  if (licence === undefined) {
-    problems.push(
-      `${label} is in the build under ${declared ?? "no licence its manifest names"}, ` +
-        `which the suite does not ship (${SHIPPED_LICENCES.join(", ")})`,
+
+  /** @returns {string[]} */
+  problems() {
+    const { notices, bundled, works = [] } = this.#build;
+    const missing = this.#missingLegalFiles();
+    if (notices === undefined || notices.trim() === "") {
+      return [...missing, "the build holds no third-party notices"];
+    }
+    return [
+      ...missing,
+      ...(this.#sections.length === 0 ? ["the third-party notices have no section"] : []),
+      ...this.#sections.flatMap((section) => this.#sectionProblems(section)),
+      ...bundled.flatMap((entry) => this.#packageProblems(entry)),
+      ...works.flatMap((work) => this.#workProblems(work)),
+    ];
+  }
+
+  #missingLegalFiles() {
+    const { texts, names } = this.#build;
+    return Object.entries(texts).flatMap(([path, text]) => {
+      const folder = path.slice(0, path.lastIndexOf("/") + 1);
+      return namedLegalFiles(text)
+        .filter((name) => !names.includes(`${folder}${name}`))
+        .map(
+          (name) =>
+            `${path} names the licence file ${name}, and the build holds no ${folder}${name}`,
+        );
+    });
+  }
+
+  #sectionProblems(/** @type {NoticesSection} */ { name, version, licence, quoted }) {
+    const label = version === undefined ? name : `${name} ${version}`;
+    const problems = [];
+    if (!licence.split(", ").every((one) => SHIPPED_LICENCES.includes(one))) {
+      problems.push(
+        `the notices list ${label} under ${licence}, which the suite does not ship ` +
+          `(${SHIPPED_LICENCES.join(", ")})`,
+      );
+    }
+    if (!quoted) problems.push(`the notices quote no licence text for ${label}`);
+    return problems;
+  }
+
+  #packageProblems(/** @type {BundledPackage} */ { name, version, suite, declared, licence }) {
+    if (suite) {
+      return this.#sections.some(({ members }) => members.includes(name))
+        ? []
+        : [`${name}, a workspace of the suite, is in the build and the notices do not name it`];
+    }
+    const label = `${name} ${version}`;
+    const problems = [];
+    if (licence === undefined) {
+      problems.push(
+        `${label} is in the build under ${declared ?? "no licence its manifest names"}, ` +
+          `which the suite does not ship (${SHIPPED_LICENCES.join(", ")})`,
+      );
+    }
+    const section = this.#sectionOf(name, version);
+    if (section === undefined) {
+      problems.push(`${label} is in the build and the notices have no section for it`);
+    } else if (licence !== undefined && section.licence !== licence) {
+      problems.push(`${label} is under ${licence}, and the notices say ${section.licence}`);
+    }
+    return problems;
+  }
+
+  // A copied work has no version of its own: its section is `## name (licence)`.
+  #workProblems(/** @type {HeldWork} */ { name, licence }) {
+    const section = this.#sectionOf(name, undefined);
+    if (section === undefined) {
+      return [
+        `${name} is copied into a source of the build and the notices have no section for it`,
+      ];
+    }
+    return section.licence === licence
+      ? []
+      : [`${name} is under ${licence}, and the notices say ${section.licence}`];
+  }
+
+  /**
+   * @param {string} name
+   * @param {string | undefined} version
+   */
+  #sectionOf(name, version) {
+    return this.#sections.find((entry) => entry.name === name && entry.version === version);
+  }
+}
+
+/** The output folder of a build. */
+class BuildFolder {
+  #directory;
+
+  /** @param {string} directory */
+  constructor(directory) {
+    this.#directory = directory;
+    /** @type {readonly string[]} every file, as a path from the folder with forward slashes */
+    this.names = this.#filesBelow(directory, "");
+  }
+
+  read(/** @type {string} */ name) {
+    return readFileSync(join(this.#directory, name), "utf8");
+  }
+
+  /** @returns {Record<string, string>} the built scripts and sheets by their path */
+  get texts() {
+    return Object.fromEntries(
+      this.names.filter((name) => BUILT_TEXT.test(name)).map((name) => [name, this.read(name)]),
     );
   }
-  const section = sections.find((entry) => entry.name === name && entry.version === version);
-  if (section === undefined) {
-    problems.push(`${label} is in the build and the notices have no section for it`);
-  } else if (licence !== undefined && section.licence !== licence) {
-    problems.push(`${label} is under ${licence}, and the notices say ${section.licence}`);
+
+  /** @returns {string[]} */
+  get sourceMapSources() {
+    /** @type {Set<string>} */
+    const sources = new Set();
+    for (const path of this.names.filter((name) => name.endsWith(".map"))) {
+      const map = JSON.parse(this.read(path));
+      const root = typeof map.sourceRoot === "string" ? map.sourceRoot : "";
+      for (const source of Array.isArray(map.sources) ? map.sources : []) {
+        if (typeof source === "string") {
+          sources.add(resolve(dirname(join(this.#directory, path)), root, source));
+        }
+      }
+    }
+    return [...sources];
   }
-  return problems;
+
+  /**
+   * @param {string} directory
+   * @param {string} prefix
+   * @returns {string[]}
+   */
+  #filesBelow(directory, prefix) {
+    return readdirSync(directory, { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
+      .flatMap((entry) =>
+        entry.isDirectory()
+          ? this.#filesBelow(join(directory, entry.name), `${prefix}${entry.name}/`)
+          : [`${prefix}${entry.name}`],
+      );
+  }
 }
 
 /**
- * @param {HeldWork} work
- * @param {readonly NoticesSection[]} sections
- * @returns {string[]}
+ * @param {string} notices
+ * @returns {NoticesSection[]} the sections of a notices file, headings inside a quoted text left out
  */
-function workProblems({ name, licence }, sections) {
-  // a copied work has no version of its own: its section is `## name (licence)`
-  const section = sections.find((entry) => entry.name === name && entry.version === undefined);
-  if (section === undefined) {
-    return [`${name} is copied into a source of the build and the notices have no section for it`];
-  }
-  return section.licence === licence
-    ? []
-    : [`${name} is under ${licence}, and the notices say ${section.licence}`];
+export function noticesSections(notices) {
+  return new SectionReader(notices).sections;
 }
 
 /**
@@ -133,53 +244,8 @@ function workProblems({ name, licence }, sections) {
  *   that are copied into its sources, both by evidence other than the notices
  * @returns {string[]}
  */
-export function noticesProblems({ notices, texts, names, bundled, works = [] }) {
-  const problems = [];
-  for (const [path, text] of Object.entries(texts)) {
-    for (const name of namedLegalFiles(text)) {
-      if (!names.includes(`${folderOf(path)}${name}`)) {
-        problems.push(
-          `${path} names the licence file ${name}, and the build holds no ` +
-            `${folderOf(path)}${name}`,
-        );
-      }
-    }
-  }
-  if (notices === undefined || notices.trim() === "") {
-    return [...problems, "the build holds no third-party notices"];
-  }
-  const sections = noticesSections(notices);
-  if (sections.length === 0) problems.push("the third-party notices have no section");
-  for (const { name, version, licence, quoted } of sections) {
-    const label = version === undefined ? name : `${name} ${version}`;
-    if (!licence.split(", ").every((one) => SHIPPED_LICENCES.includes(one))) {
-      problems.push(
-        `the notices list ${label} under ${licence}, which the suite does not ship ` +
-          `(${SHIPPED_LICENCES.join(", ")})`,
-      );
-    }
-    if (!quoted) problems.push(`the notices quote no licence text for ${label}`);
-  }
-  return [
-    ...problems,
-    ...bundled.flatMap((entry) => packageProblems(entry, sections)),
-    ...works.flatMap((work) => workProblems(work, sections)),
-  ];
-}
-
-/**
- * @param {string} directory
- * @param {string} [prefix]
- * @returns {string[]} every file below a folder, as a path from it with forward slashes
- */
-function filesBelow(directory, prefix = "") {
-  return readdirSync(directory, { withFileTypes: true })
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .flatMap((entry) =>
-      entry.isDirectory()
-        ? filesBelow(join(directory, entry.name), `${prefix}${entry.name}/`)
-        : [`${prefix}${entry.name}`],
-    );
+export function noticesProblems(build) {
+  return new NoticesCheck(build).problems();
 }
 
 /**
@@ -192,18 +258,7 @@ function filesBelow(directory, prefix = "") {
  * @returns {string[]} absolute paths
  */
 export function sourceMapSources(directory) {
-  /** @type {Set<string>} */
-  const sources = new Set();
-  for (const path of filesBelow(directory).filter((name) => name.endsWith(".map"))) {
-    const map = JSON.parse(readFileSync(join(directory, path), "utf8"));
-    const root = typeof map.sourceRoot === "string" ? map.sourceRoot : "";
-    for (const source of Array.isArray(map.sources) ? map.sources : []) {
-      if (typeof source === "string") {
-        sources.add(resolve(dirname(join(directory, path)), root, source));
-      }
-    }
-  }
-  return [...sources];
+  return new BuildFolder(directory).sourceMapSources;
 }
 
 /**
@@ -229,16 +284,10 @@ export function checkBuildNotices(directory, { fileName = NOTICES_FILE, bundled,
   if (!existsSync(directory)) {
     return { problems: [`there is no build at ${directory}`], held: 0, works: 0, sections: 0 };
   }
-  const names = filesBelow(directory);
-  const texts = Object.fromEntries(
-    names
-      .filter((name) => BUILT_TEXT.test(name))
-      .map((name) => [name, readFileSync(join(directory, name), "utf8")]),
-  );
-  const notices = names.includes(fileName)
-    ? readFileSync(join(directory, fileName), "utf8")
-    : undefined;
-  const sources = bundled === undefined || works === undefined ? sourceMapSources(directory) : [];
+  const build = new BuildFolder(directory);
+  const { names, texts } = build;
+  const notices = names.includes(fileName) ? build.read(fileName) : undefined;
+  const sources = bundled === undefined || works === undefined ? build.sourceMapSources : [];
   const evidence = bundled ?? bundledPackages(sources).packages;
   const copied = works ?? copiedWorks(sources).works.map(({ work }) => work);
   const problems = noticesProblems({ notices, texts, names, bundled: evidence, works: copied });

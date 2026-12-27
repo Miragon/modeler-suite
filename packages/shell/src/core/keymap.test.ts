@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  KeyPress,
   TEXT_FIELD_SELECTOR,
   ariaKeyShortcuts,
   ariaKeyShortcutsFromLabel,
   commandKeyLabel,
-  decideKey,
   detectPlatform,
   isTextField,
-  isUndoRedoKey,
-  matchChromeKey,
   shortcutKeyKind,
   shortcutLabel,
   type ChromeKey,
@@ -38,7 +36,7 @@ function press(
 const meta = { metaKey: true };
 const ctrl = { ctrlKey: true };
 
-describe("matchChromeKey (guide §5.8)", () => {
+describe("KeyPress.chromeKey (guide §5.8)", () => {
   const commandCases: [string, KeyLike, ChromeKey][] = [];
   for (const [name, modifier] of [
     ["Meta", meta],
@@ -77,14 +75,14 @@ describe("matchChromeKey (guide §5.8)", () => {
   }
 
   it.each(commandCases)("%s → %s", (_, event, expected) => {
-    expect(matchChromeKey(event)).toBe(expected);
+    expect(KeyPress.of(event).chromeKey()).toBe(expected);
   });
 
   it.each([
     ['Shift + 1 on US/German layouts (key "!")', press("!", "Digit1", { shiftKey: true })],
     ['Shift + 1 on AZERTY (key "1")', press("1", "Digit1", { shiftKey: true })],
   ])("%s → fit", (_, event) => {
-    expect(matchChromeKey(event)).toBe("fit");
+    expect(KeyPress.of(event).chromeKey()).toBe("fit");
   });
 
   it.each([
@@ -104,7 +102,7 @@ describe("matchChromeKey (guide §5.8)", () => {
     ["Ctrl + 1", press("1", "Digit1", ctrl)],
     ["Ctrl + A", press("a", "KeyA", ctrl)],
   ])("%s → nothing", (_, event) => {
-    expect(matchChromeKey(event)).toBeUndefined();
+    expect(KeyPress.of(event).chromeKey()).toBeUndefined();
   });
 
   it.each([
@@ -114,11 +112,11 @@ describe("matchChromeKey (guide §5.8)", () => {
     ["Meta + Alt + NumpadAdd", press("+", "NumpadAdd", { metaKey: true, altKey: true })],
     ["Alt + Shift + 1", press("!", "Digit1", { shiftKey: true, altKey: true })],
   ])("never with Alt: %s", (_, event) => {
-    expect(matchChromeKey(event)).toBeUndefined();
+    expect(KeyPress.of(event).chromeKey()).toBeUndefined();
   });
 });
 
-describe("isUndoRedoKey", () => {
+describe("KeyPress.isUndoRedo", () => {
   it.each([
     ["Meta + Z", press("z", "KeyZ", meta)],
     ["Ctrl + Z", press("z", "KeyZ", ctrl)],
@@ -131,7 +129,7 @@ describe("isUndoRedoKey", () => {
     ["Cyrillic Ctrl + Я (physical KeyZ)", press("я", "KeyZ", ctrl)],
     ["Cyrillic Ctrl + Н (physical KeyY)", press("н", "KeyY", ctrl)],
   ])("%s is undo/redo", (_, event) => {
-    expect(isUndoRedoKey(event)).toBe(true);
+    expect(KeyPress.of(event).isUndoRedo()).toBe(true);
   });
 
   it.each([
@@ -146,7 +144,7 @@ describe("isUndoRedoKey", () => {
     ["Dvorak Ctrl + ; (physical KeyZ)", press(";", "KeyZ", ctrl)],
     ["Ctrl + =", press("=", "Equal", ctrl)],
   ])("%s is not", (_, event) => {
-    expect(isUndoRedoKey(event)).toBe(false);
+    expect(KeyPress.of(event).isUndoRedo()).toBe(false);
   });
 });
 
@@ -194,7 +192,7 @@ describe("isTextField (guide §5.8: every input field, select list and editable 
   });
 });
 
-describe("decideKey (guide §5.8, §13.5)", () => {
+describe("KeyPress.decide (guide §5.8, §13.5)", () => {
   const nothingOpen: KeyContext = {
     host: "ide",
     inTextField: false,
@@ -532,29 +530,31 @@ describe("decideKey (guide §5.8, §13.5)", () => {
       preventDefault: row.preventDefault,
       stopPropagation: host === "ide" && row.stopInIde,
     };
-    expect(decideKey(row.event, { ...nothingOpen, ...row.context, host })).toStrictEqual(expected);
+    expect(KeyPress.of(row.event).decide({ ...nothingOpen, ...row.context, host })).toStrictEqual(
+      expected,
+    );
   });
 
   it("leaves the zoom keys and Shift + 1 to the browser behind the web app's start screen", () => {
     const startScreen: KeyContext = { ...nothingOpen, host: "web", startScreen: true };
     for (const event of [zoomIn, press("-", "Minus", meta), press("0", "Digit0", meta), fit]) {
-      expect(decideKey(event, startScreen)).toEqual({
+      expect(KeyPress.of(event).decide(startScreen)).toEqual({
         preventDefault: false,
         stopPropagation: false,
       });
     }
-    expect(decideKey(escape, { ...startScreen, menuOpen: true })).toEqual({
+    expect(KeyPress.of(escape).decide({ ...startScreen, menuOpen: true })).toEqual({
       action: "closeMenu",
       preventDefault: true,
       stopPropagation: false,
     });
-    expect(decideKey(zoomIn, { ...startScreen, startScreen: false })).toEqual({
+    expect(KeyPress.of(zoomIn).decide({ ...startScreen, startScreen: false })).toEqual({
       action: "zoomIn",
       preventDefault: true,
       stopPropagation: false,
     });
     // The IDE host has no start screen; its zoom keys never reach VS Code.
-    expect(decideKey(zoomIn, { ...nothingOpen, startScreen: true })).toMatchObject({
+    expect(KeyPress.of(zoomIn).decide({ ...nothingOpen, startScreen: true })).toMatchObject({
       stopPropagation: true,
     });
   });

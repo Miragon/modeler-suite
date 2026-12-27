@@ -2,7 +2,7 @@ import CommandInterceptor from "diagram-js/lib/command/CommandInterceptor";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
-import { isStickyShape, type StickyShape } from "../model/di-types.js";
+import { isStickyShape, type StickyShape } from "../model/index.js";
 import type CanvasModeling from "./CanvasModeling.js";
 import type { StickySlot } from "./CanvasModeling.js";
 
@@ -24,8 +24,6 @@ interface HoverEvent {
   hover?: Element;
   hoverGfx?: SVGElement;
 }
-
-const centre = (shape: Shape) => ({ x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 });
 
 /**
  * Turns diagram-js's own commands into document updates, in the same command: a move or a create
@@ -62,16 +60,20 @@ export default class StickyBehavior extends CommandInterceptor {
       if (first)
         modeling.placeStickies(
           stickies.map((sticky) => sticky.id),
-          centre(first),
+          StickyBehavior.#centre(first),
         );
     });
     this.postExecuted("shape.create", (event: { context: CreateContext }) => {
       const { shape } = event.context;
       if (isStickyShape(shape))
-        modeling.addSticky(shape, event.context.hints?.slot ?? centre(shape));
+        modeling.addSticky(shape, event.context.hints?.slot ?? StickyBehavior.#centre(shape));
     });
     this.postExecuted("shape.delete", (event: { context: { shape: Element } }) => {
       if (isStickyShape(event.context.shape)) modeling.removeSticky(event.context.shape.id);
     });
+  }
+
+  static #centre(shape: Shape) {
+    return { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 };
   }
 }

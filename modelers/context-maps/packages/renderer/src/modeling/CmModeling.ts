@@ -1,8 +1,3 @@
-/**
- * High-level Context Maps mutations that go through the command stack
- * (undo/redo). Registers the generic property command handler.
- */
-
 import type CommandStack from "diagram-js/lib/command/CommandStack";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type GraphicsFactory from "diagram-js/lib/core/GraphicsFactory";
@@ -13,25 +8,30 @@ import {
   type SubdomainType,
   type UpstreamRole,
 } from "@miragon/context-maps-schema-model";
-import type { CmContext, CmElement, CmRelationship } from "../model/di-types.js";
-import { isCmRelationship } from "../model/di-types.js";
-import UpdatePropertiesHandler from "./cmd/UpdatePropertiesHandler.js";
+import type { CmContext, CmElement, CmRelationship } from "../model/index.js";
+import { isCmRelationship } from "../model/index.js";
+import { PropertyCommands } from "@miragon/modeler-diagram-js";
 import SwapEndsHandler, { type SwapEndsContext } from "./cmd/SwapEndsHandler.js";
 import UpdateTitleHandler, { type UpdateTitleContext } from "./cmd/UpdateTitleHandler.js";
 
-const UPDATE_PROPERTIES = "element.updateProperties";
 const SWAP_ENDS = "relationship.swapEnds";
 const UPDATE_TITLE = "map.updateTitle";
 
+/**
+ * The Context Maps changes through the command stack, one method per intent. Only this class
+ * writes an element's properties.
+ */
 export default class CmModeling {
   static $inject = ["commandStack", "elementRegistry", "graphicsFactory"];
+
+  readonly #properties: PropertyCommands;
 
   constructor(
     private readonly commandStack: CommandStack,
     private readonly elementRegistry: ElementRegistry,
     private readonly graphicsFactory: GraphicsFactory,
   ) {
-    commandStack.registerHandler(UPDATE_PROPERTIES, UpdatePropertiesHandler);
+    this.#properties = new PropertyCommands(commandStack);
     commandStack.registerHandler(SWAP_ENDS, SwapEndsHandler);
     commandStack.registerHandler(UPDATE_TITLE, UpdateTitleHandler);
   }
@@ -41,12 +41,7 @@ export default class CmModeling {
     this.commandStack.execute(UPDATE_TITLE, { title } as UpdateTitleContext);
   }
 
-  /**
-   * Force an immediate re-render of an element's graphics. diagram-js'
-   * ChangeSupport only redraws on `elements.changed` when `element.parent` is
-   * set; this guarantees the visual reflects a property/swap change regardless
-   * (a redundant redraw is harmless — the visual layer is cleared first).
-   */
+  /** diagram-js redraws on `elements.changed` only when `element.parent` is set. */
   private redraw(element: CmElement): void {
     const gfx = this.elementRegistry.getGraphics(element);
     if (!gfx) return;
@@ -61,36 +56,33 @@ export default class CmModeling {
     this.redraw(relationship);
   }
 
-  updateProperties(element: CmElement, properties: Record<string, unknown>): void {
-    this.commandStack.execute(UPDATE_PROPERTIES, { element, properties });
+  /** The one write of an element's properties: one undo step, redrawn at once. */
+  #set(element: CmElement, properties: Readonly<Record<string, unknown>>): void {
+    this.#properties.set(element, properties);
     this.redraw(element);
   }
 
   /** Rename / relabel any element. */
   updateLabel(element: CmElement, label: string): void {
-    this.updateProperties(element, { cmLabel: label || undefined });
+    this.#set(element, { cmLabel: label || undefined });
   }
 
-  // --- context ------------------------------------------------------------
-
   setSubdomainType(context: CmContext, subdomainType: SubdomainType | undefined): void {
-    this.updateProperties(context, { subdomainType });
+    this.#set(context, { subdomainType });
   }
 
   setTeam(context: CmContext, team: string | undefined): void {
-    this.updateProperties(context, { team: team || undefined });
+    this.#set(context, { team: team || undefined });
   }
 
   setDescription(element: CmElement, description: string | undefined): void {
-    this.updateProperties(element, { description: description || undefined });
+    this.#set(element, { description: description || undefined });
   }
 
   /** Set or clear per-element colour overrides (`undefined` reverts to default). */
   setColors(context: CmContext, fill: string | undefined, stroke: string | undefined): void {
-    this.updateProperties(context, { fill, stroke });
+    this.#set(context, { fill, stroke });
   }
-
-  // --- relationship -------------------------------------------------------
 
   /**
    * Switch the pattern and sanitise the roles so the result is always valid:
@@ -108,18 +100,18 @@ export default class CmModeling {
       props.upstreamRoles = up.length ? up : undefined;
       props.downstreamRoles = down.length ? down : undefined;
     }
-    this.updateProperties(relationship, props);
+    this.#set(relationship, props);
   }
 
   setUpstreamRoles(relationship: CmRelationship, roles: UpstreamRole[]): void {
-    this.updateProperties(relationship, { upstreamRoles: roles.length ? roles : undefined });
+    this.#set(relationship, { upstreamRoles: roles.length ? roles : undefined });
   }
 
   setDownstreamRoles(relationship: CmRelationship, roles: DownstreamRole[]): void {
-    this.updateProperties(relationship, { downstreamRoles: roles.length ? roles : undefined });
+    this.#set(relationship, { downstreamRoles: roles.length ? roles : undefined });
   }
 
   setImplementationTechnology(relationship: CmRelationship, tech: string | undefined): void {
-    this.updateProperties(relationship, { implementationTechnology: tech || undefined });
+    this.#set(relationship, { implementationTechnology: tech || undefined });
   }
 }

@@ -11,11 +11,12 @@ import type {
 import type { Element } from "diagram-js/lib/model/Types";
 import type { Injector } from "didi";
 import { focusCanvasWithoutRing } from "../a11y/index.js";
-import { cpHtml } from "../context-pad/index.js";
-import { chromeIcon, type LucideIconName } from "../draw/lucide.js";
-import { isWardleyShape } from "../model/di-types.js";
+import { WardleyContextPadProvider } from "../context-pad/index.js";
+import { CHROME_ICONS, type LucideIconName } from "../draw/index.js";
+import { isWardleyShape } from "../model/index.js";
 import type { ExploreDirection } from "./explore-graph.js";
-import { EXPLORE_CHROME_PRIORITY, isKeyboardClick } from "./explore-chrome.js";
+import { isKeyboardClick } from "@miragon/modeler-diagram-js";
+import { EXPLORE_CHROME_PRIORITY } from "./explore-chrome.js";
 import { EXPLORE_CHANGED } from "./WardleyExplore.js";
 import type WardleyExplore from "./WardleyExplore.js";
 
@@ -26,10 +27,14 @@ const PAD_PRIORITY = 500;
 const GROUP_REVEAL = "edit";
 const GROUP_HIDE = "wardley";
 
-interface RevealSpec {
+/** An entry of the pad: its action, its tooltip and its icon. */
+interface EntrySpec {
   readonly action: string;
   readonly title: string;
   readonly icon: LucideIconName;
+}
+
+interface RevealSpec extends EntrySpec {
   readonly direction: ExploreDirection;
   /** The whole chain in `direction`, not one level. */
   readonly chain: boolean;
@@ -66,8 +71,7 @@ const REVEAL_ENTRIES: readonly RevealSpec[] = [
   },
 ];
 
-const HIDE_ACTION = "explore.hide";
-const HIDE_TITLE = "Hide";
+const HIDE_ENTRY: EntrySpec = { action: "explore.hide", title: "Hide", icon: "eye-off" };
 
 interface ContextPadInternals {
   _current?: { target?: ContextPadTarget; html?: HTMLElement } | null;
@@ -112,14 +116,14 @@ export default class WardleyExploreContextPad implements ContextPadProvider {
     const entries: ContextPadEntries = {};
     for (const spec of REVEAL_ENTRIES) {
       if (this.explore.hiddenCount(nodeId, spec.direction, spec.chain) === 0) continue;
-      entries[spec.action] = this.entry(GROUP_REVEAL, spec.action, spec.title, spec.icon, () =>
+      entries[spec.action] = this.entry(GROUP_REVEAL, spec, () =>
         spec.chain
           ? this.explore.revealChain(nodeId, spec.direction)
           : this.explore.revealNeighbours(nodeId, spec.direction),
       );
     }
     if (this.explore.canHide(nodeId)) {
-      entries[HIDE_ACTION] = this.entry(GROUP_HIDE, HIDE_ACTION, HIDE_TITLE, "eye-off", () =>
+      entries[HIDE_ENTRY.action] = this.entry(GROUP_HIDE, HIDE_ENTRY, () =>
         this.explore.hide(nodeId),
       );
     }
@@ -128,15 +132,13 @@ export default class WardleyExploreContextPad implements ContextPadProvider {
 
   private entry(
     group: string,
-    action: string,
-    title: string,
-    icon: LucideIconName,
+    { action, title, icon }: EntrySpec,
     step: () => void,
   ): ContextPadEntry {
     return {
       group,
       title,
-      html: cpHtml(chromeIcon(icon), title),
+      html: WardleyContextPadProvider.cpHtml(CHROME_ICONS[icon], title),
       action: { click: (event: Event) => this.run(event, action, step) },
     };
   }

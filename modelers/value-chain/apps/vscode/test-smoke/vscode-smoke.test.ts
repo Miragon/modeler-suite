@@ -8,7 +8,7 @@ import { formatVsCodeSmoke, runVsCodeSmoke } from "@miragon/modeler-shell/testin
 import { parseDocumentJSON } from "@miragon/value-chain-schema-model";
 import { createVSIX } from "@vscode/vsce";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { VALUE_CHAIN_THEMES } from "../../../packages/renderer/src/appearance/themes.js";
+import { valueChainNotation } from "@miragon/value-chain-schema-model/notation";
 
 const extensionRoot = fileURLToPath(new URL("..", import.meta.url));
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -47,7 +47,7 @@ it(
         text: await readFile(join(repositoryRoot, "example/porter.vc.json"), "utf8"),
       },
       parse: parseDocumentJSON,
-      themes: VALUE_CHAIN_THEMES,
+      themes: valueChainNotation.themes,
       name: "value-chain",
       screenshotDir: join(repositoryRoot, "test-results/vscode-smoke"),
       vscodeVersion: process.env.VSCODE_VERSION || undefined,

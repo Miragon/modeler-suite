@@ -1,22 +1,7 @@
-/**
- * Enforces a fixed stacking order regardless of creation order, by reordering
- * the element graphics within the canvas layer. Back → front:
- *
- *   relationships  <  contexts
- *
- * So the relationship lines always read behind the context boxes and appear to
- * dock to the box borders (the segment inside a box is covered by the box).
- */
-
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { isCmElement, isCmRelationship, type CmElement } from "../model/di-types.js";
-
-/** Lower = further back. */
-function tier(el: CmElement): number {
-  return isCmRelationship(el) ? 0 : 1;
-}
+import { isCmElement, isCmRelationship, type CmElement } from "../model/index.js";
 
 export default class CmZOrder {
   static $inject = ["eventBus", "canvas", "elementRegistry"];
@@ -40,10 +25,10 @@ export default class CmZOrder {
     });
   }
 
-  /** Re-append each element's graphics group in ascending tier order (back → front). */
+  /** Relationships behind contexts, so the boxes cover the line's segment inside them. */
   reorder(): void {
     const ordered = (this.elementRegistry.getAll().filter(isCmElement) as CmElement[]).sort(
-      (a, b) => tier(a) - tier(b),
+      (a, b) => CmZOrder.#tier(a) - CmZOrder.#tier(b),
     );
     for (const el of ordered) {
       const gfx = this.canvas.getGraphics(el) as SVGElement | undefined;
@@ -51,5 +36,9 @@ export default class CmZOrder {
       const layer = wrapper?.parentNode as (Node & { appendChild(n: Node): Node }) | null;
       if (wrapper && layer) layer.appendChild(wrapper);
     }
+  }
+
+  static #tier(el: CmElement): number {
+    return isCmRelationship(el) ? 0 : 1;
   }
 }

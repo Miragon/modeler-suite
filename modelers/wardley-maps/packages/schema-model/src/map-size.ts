@@ -36,8 +36,19 @@ export const MAP_SIZE_PRESETS: readonly MapSizePreset[] = [
   { id: "wide", name: "Wide", width: 1760, height: 720 },
 ];
 
-function clamp(value: number, min: number, max: number): number {
-  return value < min ? min : value > max ? max : value;
+/** One axis of the plot, from PLOT_MIN to PLOT_MAX. */
+class PlotAxis {
+  readonly #min: number;
+  readonly #max: number;
+
+  constructor(axis: "width" | "height") {
+    this.#min = PLOT_MIN[axis];
+    this.#max = PLOT_MAX[axis];
+  }
+
+  clamp(value: number): number {
+    return value < this.#min ? this.#min : value > this.#max ? this.#max : value;
+  }
 }
 
 /**
@@ -50,8 +61,8 @@ export function normalizeMapSize(width: number, height: number): MapSize {
     throw new RangeError(`Map size must be finite, got ${String(width)} × ${String(height)}`);
   }
   return {
-    width: clamp(Math.round(width), PLOT_MIN.width, PLOT_MAX.width),
-    height: clamp(Math.round(height), PLOT_MIN.height, PLOT_MAX.height),
+    width: new PlotAxis("width").clamp(Math.round(width)),
+    height: new PlotAxis("height").clamp(Math.round(height)),
   };
 }
 
@@ -71,7 +82,7 @@ export function presetIdForSize(size?: MapSize): MapSizePresetId | undefined {
  */
 export function drawnPlotLength(written: number | undefined, axis: "width" | "height"): number {
   if (written === undefined || !Number.isFinite(written)) return DEFAULT_PLOT_SIZE[axis];
-  return clamp(written, PLOT_MIN[axis], PLOT_MAX[axis]);
+  return new PlotAxis(axis).clamp(written);
 }
 
 /**

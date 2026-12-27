@@ -4,7 +4,7 @@
  * tool's data survives an edit in the modeler and the output stays deterministic.
  */
 
-import { appendForeignFields, canonicalCopier, copyForeignFields } from "./canonical-copy";
+import { CanonicalCopier } from "./canonical-copy.js";
 
 export const DOCUMENT_FIELDS = [
   "version",
@@ -48,7 +48,7 @@ export function foreignFields(
   value: object,
   knownFields: readonly string[],
 ): ForeignFields | undefined {
-  return copyForeignFields(value, knownFields, canonicalCopier());
+  return new CanonicalCopier().foreignFields(value, knownFields);
 }
 
 /**
@@ -62,5 +62,5 @@ export function withForeignFields<T extends object>(
   source: object | undefined,
   knownFields: readonly string[],
 ): T {
-  return appendForeignFields(known, source, knownFields, canonicalCopier());
+  return new CanonicalCopier().withForeignFields(known, source, knownFields);
 }

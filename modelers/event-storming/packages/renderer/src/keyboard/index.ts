@@ -7,13 +7,4 @@ export const eventStormingKeyboardModule: ModuleDeclaration = {
   eventStormingKeyboard: ["type", EventStormingKeyboard],
 };
 
-export { default as EventStormingKeyboard } from "./EventStormingKeyboard.js";
 export type { EventStormingKeyboardConfig } from "./EventStormingKeyboard.js";
-export { focusCanvasWithoutRing } from "./canvas-focus.js";
-export {
-  isKeyOnHiddenTarget,
-  isRendered,
-  isUnhandledKey,
-  leaveKeysOnHiddenMenuToPage,
-  targetsCanvas,
-} from "./key-scope.js";

@@ -24,12 +24,7 @@ export default defineConfig({
           // Per-file `// @vitest-environment jsdom` pragmas still override this default.
           environment: "node",
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
-          exclude: [
-            "packages/renderer/test/browser/**",
-            "apps/vscode/test/smoke/**",
-            "**/node_modules/**",
-            "**/dist/**",
-          ],
+          exclude: ["packages/renderer/test/browser/**", "**/node_modules/**", "**/dist/**"],
           // The VS Code host imports the ambient `vscode` runtime, which only exists inside the
           // editor. Point it at a thin in-repo mock so host/protocol logic is unit-testable.
           alias: {
@@ -52,19 +47,19 @@ export default defineConfig({
       {
         test: {
           name: "vscode",
-          include: ["apps/vscode/test/smoke/**/*.test.ts"],
+          include: ["apps/vscode/test-smoke/**/*.test.ts"],
           environment: "node",
           // Each file starts a whole VS Code, on macOS a window that takes the focus.
           fileParallelism: false,
           // The packed extension bundles the packages from source (esbuild.config.mjs), so the
           // parser that checks its saves does too: no package build needed, none stale.
           alias: {
-            "@miragon/wardley-dsl": sourceOf("dsl"),
-            "@miragon/wardley-schema-model": sourceOf("schema-model"),
-            "@miragon/wardley-renderer/themes": new URL(
-              "./packages/renderer/src/appearance/index.ts",
+            "@miragon/wardley-dsl/notation": new URL(
+              "./packages/dsl/src/notation/index.ts",
               import.meta.url,
             ).pathname,
+            "@miragon/wardley-dsl": sourceOf("dsl"),
+            "@miragon/wardley-schema-model": sourceOf("schema-model"),
           },
         },
       },

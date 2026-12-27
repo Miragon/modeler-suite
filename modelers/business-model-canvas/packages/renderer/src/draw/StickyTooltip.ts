@@ -3,17 +3,15 @@ import type ElementRegistry from "diagram-js/lib/core/ElementRegistry";
 import type EventBus from "diagram-js/lib/core/EventBus";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Injector } from "didi";
-import { isStickyShape } from "../model/di-types.js";
-import { NOTES_CARD_CLASS, notesCardHtml } from "../notes-panel/notesCard.js";
+import { isStickyShape } from "../model/index.js";
+import { NOTES_CARD_CLASS, NotesCard } from "./notesCard.js";
 
 const POINTER_OFFSET = { x: 14, y: 18 };
 const EDGE_MARGIN = 12;
 
 /**
- * A sticky's full text and its notes, on hover over a sticky whose text ends in an ellipsis or
- * that has notes: the canvas's own tooltip in the chrome's style, as
- * Context Maps has it, not the browser's native one. A selected sticky shows none: its context
- * pad sits where the tooltip would.
+ * A sticky's full text and its notes on hover, where the text is cut or notes exist. A selected
+ * sticky shows none: its context pad sits there.
  */
 export default class StickyTooltip {
   static $inject = ["eventBus", "canvas", "elementRegistry", "injector"];
@@ -51,7 +49,7 @@ export default class StickyTooltip {
       if (!isStickyShape(element) || selection?.isSelected(element)) return hide();
       const visual = elementRegistry.getGraphics(element)?.querySelector(".djs-visual");
       if (visual?.getAttribute("data-bmc-tooltip") !== "true") return hide();
-      tooltip.innerHTML = notesCardHtml(element.sticky.text, element.sticky.notes);
+      tooltip.innerHTML = new NotesCard(element.sticky.text).html(element.sticky.notes);
       tooltip.hidden = false;
       if (event.originalEvent) place(event.originalEvent);
       container.addEventListener("mousemove", place);

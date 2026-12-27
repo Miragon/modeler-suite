@@ -51,53 +51,62 @@ export interface SaveModelsOptions<Uri> {
 }
 
 /**
- * Saves every document at once and waits for none before the next: one that VS Code cannot
- * save (its file is newer on disk) stays unsaved, VS Code says why, and the others are saved.
- * One that is being saved already is left to that save: two editors of one board hear the same
- * save of it.
+ * The model files saved with their board.
  */
-async function saveAll(
-  documents: readonly SavableDocumentLike[],
-  saving: Set<string>,
-  fileThere: FileThere | undefined,
-): Promise<void> {
-  await Promise.all(
-    documents.map(async (document) => {
-      const name = document.uri.toString();
-      if (saving.has(name)) return;
-      saving.add(name);
-      try {
-        if (fileThere === undefined || (await fileThere(document))) await document.save();
-      } catch {
-        // VS Code could not save it and said so: the document stays unsaved
-      } finally {
-        saving.delete(name);
-      }
-    }),
-  );
-}
+export class ModelSaving<Uri extends BoardUriLike> {
+  constructor(
+    private readonly vscode: SavingVsCodeLike<Uri>,
+    private readonly options: SaveModelsOptions<Uri>,
+  ) {}
 
-export function saveModelsWithBoard<Uri extends BoardUriLike>(
-  vscode: SavingVsCodeLike<Uri>,
-  options: SaveModelsOptions<Uri>,
-): DisposableLike {
-  const board = options.board.toString();
-  /** the save of the board that is on its way was asked for by a person */
-  let byPerson = false;
-  const subscriptions: DisposableLike[] = [
-    vscode.workspace.onWillSaveTextDocument(({ document, reason }) => {
-      if (document.uri.toString() !== board) return;
-      byPerson = reason === MANUAL_SAVE && !options.saving.has(board);
-    }),
-    vscode.workspace.onDidSaveTextDocument((document) => {
-      if (document.uri.toString() !== board || !byPerson) return;
-      byPerson = false;
-      if (options.enabled()) void saveAll(options.unsaved(), options.saving, options.fileThere);
-    }),
-  ];
-  return {
-    dispose() {
-      for (const subscription of subscriptions.splice(0)) subscription.dispose();
-    },
-  };
+  /**
+   * Saves every document at once and waits for none before the next: one that VS Code cannot
+   * save (its file is newer on disk) stays unsaved, VS Code says why, and the others are saved.
+   * One that is being saved already is left to that save: two editors of one board hear the same
+   * save of it.
+   */
+  static async #saveAll(
+    documents: readonly SavableDocumentLike[],
+    saving: Set<string>,
+    fileThere: FileThere | undefined,
+  ): Promise<void> {
+    await Promise.all(
+      documents.map(async (document) => {
+        const name = document.uri.toString();
+        if (saving.has(name)) return;
+        saving.add(name);
+        try {
+          if (fileThere === undefined || (await fileThere(document))) await document.save();
+        } catch {
+          // VS Code could not save it and said so: the document stays unsaved
+        } finally {
+          saving.delete(name);
+        }
+      }),
+    );
+  }
+
+  listen(): DisposableLike {
+    const { vscode, options } = this;
+    const board = options.board.toString();
+    /** the save of the board that is on its way was asked for by a person */
+    let byPerson = false;
+    const subscriptions: DisposableLike[] = [
+      vscode.workspace.onWillSaveTextDocument(({ document, reason }) => {
+        if (document.uri.toString() !== board) return;
+        byPerson = reason === MANUAL_SAVE && !options.saving.has(board);
+      }),
+      vscode.workspace.onDidSaveTextDocument((document) => {
+        if (document.uri.toString() !== board || !byPerson) return;
+        byPerson = false;
+        if (options.enabled())
+          void ModelSaving.#saveAll(options.unsaved(), options.saving, options.fileThere);
+      }),
+    ];
+    return {
+      dispose() {
+        for (const subscription of subscriptions.splice(0)) subscription.dispose();
+      },
+    };
+  }
 }

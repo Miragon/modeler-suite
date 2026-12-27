@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { SAMPLE_DOCUMENT } from "@miragon/context-maps-schema-model";
 import { element, exportMap, mapText, openMap } from "./support/app.js";
+import { parseDocumentText } from "@miragon/context-maps-schema-model";
+import { contextMapsNotation } from "@miragon/context-maps-schema-model/notation";
+
+/** The bundled example, as a host reads it from the notation. */
+const sampleReading = parseDocumentText(contextMapsNotation.exampleText);
+if (!sampleReading.ok) throw new Error(sampleReading.error);
+const SAMPLE_DOCUMENT = sampleReading.document;
 
 /**
  * The canvas keys act only while the canvas has the focus. A context-pad entry that opens nothing

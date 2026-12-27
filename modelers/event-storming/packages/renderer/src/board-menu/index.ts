@@ -14,7 +14,7 @@ export type {
   BoardMenuRadioGroup,
   TypeCaptions,
 } from "./menu.js";
-export { boardShortcuts, commandKeyLabel } from "./shortcuts.js";
+export { boardShortcuts } from "./shortcuts.js";
 export type {
   BoardShortcutOptions,
   ShortcutGroup,

@@ -1,32 +1,33 @@
 import type CommandStack from 'diagram-js/lib/command/CommandStack';
 import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type { Element } from 'diagram-js/lib/model/Types';
-import { ROOT_ID, type RootBusinessObject } from '../io/types.js';
-import type { NodeShape } from '../model/di-types.js';
-import UpdatePropertiesHandler from './UpdatePropertiesHandler.js';
-
-const UPDATE_PROPERTIES = 'element.updateProperties';
+import { PropertyCommands } from '@miragon/modeler-diagram-js';
+import { ROOT_ID, type RootBusinessObject } from '../io/index.js';
+import type { NodeShape } from '../model/index.js';
 
 type DiagramRoot = Element & { businessObject?: RootBusinessObject };
 
 /**
- * The notation's own edits. Every document change goes through the command stack, so it is
- * undoable and reaches a host as a `commandStack.changed` (law L3): document settings such as
- * the title included, never an event of their own.
+ * The notation's own edits, one method per intent. Every document change goes through the command
+ * stack, so it is undoable and reaches a host as a `commandStack.changed` (law L3): document
+ * settings such as the title included, never an event of their own. The property command stays
+ * private, so no other code changes an element through it.
  */
 export default class DomainModeling {
   static $inject = ['commandStack', 'elementRegistry'];
 
+  readonly #properties: PropertyCommands;
+
   constructor(
-    private readonly commandStack: CommandStack,
+    commandStack: CommandStack,
     private readonly elementRegistry: ElementRegistry,
   ) {
-    commandStack.registerHandler(UPDATE_PROPERTIES, UpdatePropertiesHandler);
+    this.#properties = new PropertyCommands(commandStack);
   }
 
   updateLabel(element: NodeShape, label: string): void {
     if (label === element.elementLabel) return;
-    this.commandStack.execute(UPDATE_PROPERTIES, { element, properties: { elementLabel: label } });
+    this.#properties.set(element, { elementLabel: label });
   }
 
   getTitle(): string | undefined {
@@ -38,10 +39,7 @@ export default class DomainModeling {
     const root = this.root();
     const data = root?.businessObject;
     if (!root || !data || data.title === title) return;
-    this.commandStack.execute(UPDATE_PROPERTIES, {
-      element: root,
-      properties: { businessObject: { ...data, title } },
-    });
+    this.#properties.set(root, { businessObject: { ...data, title } });
   }
 
   private root(): DiagramRoot | undefined {

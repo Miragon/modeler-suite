@@ -1,18 +1,11 @@
-// Writes THIRD_PARTY_NOTICES.md for the VSIX: the license of every npm package that ends up in
-// dist/ (read from esbuild's metafile, so a new dependency cannot go unlisted), the fonts, and the
-// Lucide icons the renderer and the shell inline. `node scripts/third-party-notices.mjs --check`
-// fails when the committed file is stale; the unit test runs that check.
-import * as esbuild from "esbuild";
-import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, resolve, sep } from "node:path";
+// Writes THIRD_PARTY_NOTICES.md for the VSIX; with `--check` it fails when the committed file is
+// stale, which the unit test runs.
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { alias, editorBundle } from "business-model-canvas-ide-editor/esbuild";
+import { ThirdPartyNotices } from "../../../../../tooling/third-party-notices.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const app = resolve(here, "..");
-const root = resolve(app, "../..");
-const output = join(app, "THIRD_PARTY_NOTICES.md");
+const app = resolve(fileURLToPath(import.meta.url), "../..");
 
 // Inlined as geometry (no npm dependency), so not visible in the metafile.
 const LUCIDE = `## Lucide (lucide-react 1.61.0 and lucide-static 1.59.0 icon nodes)
@@ -62,103 +55,31 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `;
 
-/** The npm packages with at least one byte in the production bundles, by package directory. */
-async function bundledPackages() {
-  const builds = [
-    {
-      entryPoints: [join(app, "src/extension.ts")],
-      platform: "node",
-      format: "cjs",
-      external: ["vscode"],
-    },
-    {
-      entryPoints: [join(app, "src/webview/main.ts")],
-      platform: "browser",
-      format: "iife",
-      loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
-    },
-  ];
-  const directories = new Map();
-  for (const options of builds) {
-    const result = await esbuild.build({
-      ...options,
-      bundle: true,
-      minify: true,
-      write: false,
-      metafile: true,
-      logLevel: "silent",
-      absWorkingDir: root,
-      outdir: join(app, "dist"),
-      alias,
-      plugins: editorBundle.plugins,
-    });
-    for (const out of Object.values(result.metafile.outputs)) {
-      for (const [namespacedInput, info] of Object.entries(out.inputs)) {
-        // esbuild names a file the dataurl-imports plugin loads `dataurl:<absolute path>`; without
-        // the namespace it finds its package like any other file, whichever output lists it last.
-        const input = namespacedInput.replace(/^dataurl:/, "");
-        if (info.bytesInOutput === 0 && !/\.(woff2?|ttf)$/.test(input)) continue;
-        const match = /^(.*node_modules\/((?:@[^/]+\/)?[^/]+))\//.exec(input);
-        if (match) directories.set(match[2], resolve(root, match[1]));
-        // The suite's shared packages (packages/shell) are workspace links, which esbuild reports by
-        // their real path: outside this modeler and outside node_modules.
-        const shared = /^((?:\.\.\/)+packages\/[^/]+)\//.exec(input);
-        if (shared) {
-          const directory = resolve(root, shared[1]);
-          const { name } = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
-          directories.set(name, directory);
-        }
-      }
-    }
-  }
-  // Not localeCompare: the notices would follow the language of the machine that builds them.
-  return [...directories.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-}
+const shared = {
+  bundle: true,
+  outdir: join(app, "dist"),
+  alias,
+  plugins: editorBundle.plugins,
+};
+const host = {
+  ...shared,
+  entryPoints: [join(app, "src/extension.ts")],
+  platform: "node",
+  format: "cjs",
+  external: ["vscode"],
+};
+const web = {
+  ...shared,
+  entryPoints: [join(app, "src/webview/main.ts")],
+  platform: "browser",
+  format: "iife",
+  loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
+};
 
-function licenseText(directory) {
-  const file = readdirSync(directory).find((name) => /^licen[cs]e(\.md|\.txt)?$/i.test(name));
-  if (!file) throw new Error(`No license file in ${directory}`);
-  // Git stores the notices with LF, so a license written with CRLF (jsonc-parser's) must not
-  // make the committed file look stale on every checkout.
-  return readFileSync(join(directory, file), "utf8").replace(/\r\n?/g, "\n").trim();
-}
-
-// The suite's own workspace packages (the contract, the shell) are Miragon's, under the same MIT
-// license as this extension, and every suite release bumps their version: with it in their heading,
-// each release pull request would find this file stale.
-function isSuiteWorkspacePackage(directory) {
-  return !realpathSync(directory).split(sep).includes("node_modules");
-}
-
-export async function noticesText() {
-  const require = createRequire(import.meta.url);
-  const sections = [];
-  for (const [name, directory] of await bundledPackages()) {
-    const manifest = require(join(directory, "package.json"));
-    const heading = isSuiteWorkspacePackage(directory) ? name : `${name} ${manifest.version}`;
-    sections.push(
-      `## ${heading} (${manifest.license})\n\n\`\`\`text\n${licenseText(directory)}\n\`\`\`\n`,
-    );
-  }
-  return [
-    "# Third-party notices",
-    "",
-    "The Business Model Canvas Modeler extension bundles the following third-party software. Generated by",
-    "`npm run notices -w apps/vscode`; do not edit by hand.",
-    "",
-    LUCIDE,
-    ...sections,
-  ].join("\n");
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const text = await noticesText();
-  if (process.argv.includes("--check")) {
-    if (readFileSync(output, "utf8") !== text) {
-      console.error("THIRD_PARTY_NOTICES.md is stale: run `npm run notices -w apps/vscode`.");
-      process.exit(1);
-    }
-  } else {
-    writeFileSync(output, text);
-  }
-}
+const notices = new ThirdPartyNotices({
+  app,
+  product: "Business Model Canvas Modeler",
+  builds: [host, web],
+  copiedWorks: [LUCIDE],
+});
+await notices.writeOrCheck(process.argv.slice(2));

@@ -6,14 +6,22 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": [],
-    "baseUrl": ".",
     "paths": {
-      "@miragon/context-maps-schema-model": ["packages/schema-model/src/index.ts"],
-      "@miragon/context-maps-cml": ["packages/cml/src/index.ts"],
-      "@miragon/context-maps-renderer": ["packages/renderer/src/index.ts"]
+      "@miragon/context-maps-schema-model/notation": [
+        "./packages/schema-model/src/notation/index.ts"
+      ],
+      "@miragon/context-maps-schema-model": ["./packages/schema-model/src/index.ts"],
+      "@miragon/context-maps-cml": ["./packages/cml/src/index.ts"],
+      "@miragon/context-maps-renderer": ["./packages/renderer/src/index.ts"]
     }
   },
-  "include": ["packages/*/src", "packages/renderer/test", "apps/webapp/src", "apps/webapp/test"],
+  "include": [
+    "packages/*/src",
+    "packages/renderer/test",
+    "packages/schema-model/test",
+    "apps/webapp/src",
+    "apps/webapp/test"
+  ],
   "exclude": [
     "**/dist/**",
     "**/node_modules/**",

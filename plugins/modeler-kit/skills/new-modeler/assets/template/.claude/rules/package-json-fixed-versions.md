@@ -8,7 +8,7 @@ paths:
 Never use a version range (`^`, `~`, `>=`, `*`) in `dependencies` or `devDependencies`, internal
 `@miragon/__NOTATION__-*` workspace deps included: they pin the referenced package's current
 version, and release-please's `node-workspace` plugin bumps every reference on release.
-`miragon/pin-npm-dependencies` enforces this in CI.
+`Miragon/actions/pin-npm-dependencies` enforces this in CI.
 
 **Exception: ranged `peerDependencies`** for the runtime libraries whose identity a consumer must
 share: `zod` (schema-model) and `diagram-js` / `didi` / `tiny-svg` (renderer). A second copy breaks

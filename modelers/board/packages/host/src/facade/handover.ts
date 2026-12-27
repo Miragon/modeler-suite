@@ -4,9 +4,8 @@
  * commit: the editor that is destroyed leaves its modeler here, and the one that is opened takes
  * it. So a model whose file moved keeps its canvas, its view, its history and what is selected.
  */
-import type { TextBinding } from "../binding/text-session.js";
-import type { EditorNotice, EditorState } from "../binding/types.js";
-import type { EmbeddedModeler } from "../embed/embed-modeler.js";
+import type { TextBinding, EditorNotice, EditorState } from "../binding/index.js";
+import type { EmbeddedModeler } from "../embed/index.js";
 
 /** what a mounted editor says, and to whom: the facade that has it at the moment */
 export interface EditorVoice {

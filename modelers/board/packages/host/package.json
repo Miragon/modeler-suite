@@ -1,6 +1,6 @@
 {
   "name": "@miragon/board-host",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "description": "What every host of a board shares: a modeler of @miragon/modeler-api as an editor in a model node, and a board host built from the files of a repository and a registry of editors.",
   "license": "MIT",
@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./assets/embed.css": "./src/assets/embed.css",
+    "./assets/under-shell.css": "./src/assets/under-shell.css",
     "./package.json": "./package.json"
   },
   "main": "./src/index.ts",
@@ -21,15 +22,15 @@
     "test:browser": "npm --prefix ../.. run test:browser"
   },
   "dependencies": {
-    "@miragon/board-files": "0.1.0",
-    "@miragon/board-renderer": "0.2.2",
-    "@miragon/modeler-api": "2.0.0"
+    "@miragon/board-files": "0.2.0",
+    "@miragon/board-renderer": "0.4.0",
+    "@miragon/modeler-api": "2.1.0"
   },
   "devDependencies": {
     "@xyflow/react": "12.12.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "yjs": "13.6.33"
   }
 }

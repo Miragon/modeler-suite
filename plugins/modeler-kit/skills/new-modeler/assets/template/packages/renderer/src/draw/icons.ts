@@ -1,5 +1,5 @@
 import { COLORS } from './styles.js';
-import { lucideIcon, PALETTE_TOOL_ICON } from './lucide.js';
+import { LucideIcon } from './lucide.js';
 
 /** The palette shows what a creating entry creates: the shape as the canvas draws it (§5.5). */
 const NODE_PREVIEW =
@@ -8,12 +8,7 @@ const NODE_PREVIEW =
   `focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/></svg>`;
 
 export const ICONS = {
-  lassoTool: lucideIcon('square-dashed-mouse-pointer', PALETTE_TOOL_ICON),
-  handTool: lucideIcon('hand', PALETTE_TOOL_ICON),
+  lassoTool: new LucideIcon('square-dashed-mouse-pointer').svg(),
+  handTool: new LucideIcon('hand').svg(),
   createNode: NODE_PREVIEW,
 } as const;
-
-/** No native `title`: the chrome's tooltip names the entry from `title` and `shortcut`. */
-export function paletteEntryHtml(iconSvg: string, draggable = false): string {
-  return `<div class="entry"${draggable ? ' draggable="true"' : ''}>${iconSvg}</div>`;
-}

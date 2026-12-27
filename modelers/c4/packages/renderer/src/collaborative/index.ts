@@ -1,5 +1,4 @@
 export {
-  NOTATION,
   createCollaborativeModeler,
   createCollaborativeViewer,
   type C4ViewState,
@@ -7,4 +6,3 @@ export {
   type CollaborativeOptions,
   type DiagramElementsSurface,
 } from "./collaborative.js";
-export { mergeC4Text } from "./merge.js";

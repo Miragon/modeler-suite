@@ -1,5 +1,5 @@
 import { COLORS, STICKY_RADIUS } from "./styles.js";
-import { lucideIcon, PALETTE_TOOL_ICON } from "./lucide.js";
+import { LucideIcon } from "./lucide.js";
 
 /** On the palette's white glass the paper needs an edge the canvas leaves to its shadow. */
 const PREVIEW_EDGE_WIDTH = 1.5;
@@ -13,12 +13,7 @@ const STICKY_PREVIEW =
   `stroke="${COLORS.outline}" stroke-width="${PREVIEW_EDGE_WIDTH}"/></svg>`;
 
 export const ICONS = {
-  lassoTool: lucideIcon("square-dashed-mouse-pointer", PALETTE_TOOL_ICON),
-  handTool: lucideIcon("hand", PALETTE_TOOL_ICON),
+  lassoTool: new LucideIcon("square-dashed-mouse-pointer").svg(),
+  handTool: new LucideIcon("hand").svg(),
   createSticky: STICKY_PREVIEW,
 } as const;
-
-/** No native `title`: the chrome's tooltip names the entry from `title` and `shortcut`. */
-export function paletteEntryHtml(iconSvg: string, draggable = false): string {
-  return `<div class="entry"${draggable ? ' draggable="true"' : ""}>${iconSvg}</div>`;
-}

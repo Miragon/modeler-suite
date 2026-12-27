@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { printCst } from "../../src/syntax/index.js";
 import type { Cst } from "../../src/types.js";
-import { codesOf, kindsOf, parseSound, statementsOf, statementValues } from "./support/cst.js";
+import { CstView, kindsOf, parseSound, statementValues } from "./support/cst.js";
 
 function lastTokenOf(text: string) {
-  const statement = statementsOf(parseSound(text)).find((candidate) => candidate.tokens.length > 1);
+  const statement = new CstView(parseSound(text))
+    .statements()
+    .find((candidate) => candidate.tokens.length > 1);
   return { statement, token: statement?.tokens[statement.tokens.length - 1] };
 }
 
@@ -38,19 +40,19 @@ describe("line continuation (R-DSL §2.2)", () => {
   it("continues a block comment line, which then never closes", () => {
     const cst = parseSound("/* c */ \\\nperson A\n");
     expect(kindsOf(cst.nodes)).toEqual(["blockComment"]);
-    expect(codesOf(cst)).toEqual(["unterminated-comment!"]);
+    expect(new CstView(cst).codes()).toEqual(["unterminated-comment!"]);
   });
 
   it("appends a comment line to the statement it continues, as a trailing comment", () => {
-    const [statement] = statementsOf(parseSound("person A \\\n// note"));
+    const [statement] = new CstView(parseSound("person A \\\n// note")).statements();
     expect(statement?.tokens.map((token) => token.value)).toEqual(["person", "A"]);
     expect(statement?.trailingComment).toBeDefined();
   });
 
   it("reads a last line ending in a backslash, and warns that Structurizr drops it", () => {
     const cst = parseSound("workspace {\n}\n  \\");
-    expect(statementsOf(cst)[0]?.block?.close.range).toEqual({ start: 12, end: 13 });
-    expect(codesOf(cst)).toEqual(["structurizr-rejects"]);
+    expect(new CstView(cst).statements()[0]?.block?.close.range).toEqual({ start: 12, end: 13 });
+    expect(new CstView(cst).codes()).toEqual(["structurizr-rejects"]);
     expect(cst.syntaxDiagnostics[0]?.severity).toBe("warning");
   });
 
@@ -58,7 +60,7 @@ describe("line continuation (R-DSL §2.2)", () => {
     "notes as an error that Structurizr, dropping the last line of %j, leaves its block open",
     (text) => {
       const cst = parseSound(text);
-      expect(codesOf(cst)).toEqual(["structurizr-rejects"]);
+      expect(new CstView(cst).codes()).toEqual(["structurizr-rejects"]);
       expect(cst.syntaxDiagnostics[0]?.severity).toBe("error");
       expect(cst.syntaxDiagnostics[0]?.line).toBe(text.split("\n").length);
     },
@@ -67,7 +69,7 @@ describe("line continuation (R-DSL §2.2)", () => {
   it("prints a copy of the tree back when the head continues past its `{` onto a blank line", () => {
     for (const text of ["a {\\\n   \n}\n", "a {\\\r\n\\\r\n\r\n  b\r\n}\r\n", "a {\\\n   \n"]) {
       const cst = parseSound(text);
-      expect(statementsOf(cst)[0]?.block).toBeDefined();
+      expect(new CstView(cst).statements()[0]?.block).toBeDefined();
       expect(printCst(JSON.parse(JSON.stringify(cst)) as Cst)).toBe(text);
     }
   });
@@ -95,12 +97,12 @@ describe("text blocks (R-DSL §2.2)", () => {
     const cst = parseSound(
       'workspace {\n    !const X """\n        root {\n        }\n        /* x\n        """\n}\n',
     );
-    expect(codesOf(cst)).toEqual([]);
-    expect(statementsOf(cst).map((statement) => statement.tokens[0]?.value)).toEqual([
+    expect(new CstView(cst).codes()).toEqual([]);
+    expect(new CstView(cst).statements().map((statement) => statement.tokens[0]?.value)).toEqual([
       "workspace",
       "!const",
     ]);
-    expect(statementsOf(cst)[1]?.tokens[2]?.value).toBe("root {\n}\n/* x");
+    expect(new CstView(cst).statements()[1]?.tokens[2]?.value).toBe("root {\n}\n/* x");
   });
 
   it("resolves escapes after reading the content, and marks `${…}` as substituting", () => {
@@ -116,25 +118,25 @@ describe("text blocks (R-DSL §2.2)", () => {
 
   it("notes a content line shorter than that indentation, which Structurizr fails on", () => {
     const cst = parseSound('description """\n        abc\n  x\n"""');
-    expect(codesOf(cst)).toEqual(["structurizr-rejects"]);
+    expect(new CstView(cst).codes()).toEqual(["structurizr-rejects"]);
     expect(cst.syntaxDiagnostics[0]?.line).toBe(3);
   });
 
   it("notes an empty text block", () => {
     const cst = parseSound('description """\n"""');
-    expect(codesOf(cst)).toEqual(["structurizr-rejects"]);
-    expect(statementsOf(cst)[0]?.tokens[1]?.textBlock).toBe(true);
+    expect(new CstView(cst).codes()).toEqual(["structurizr-rejects"]);
+    expect(new CstView(cst).statements()[0]?.tokens[1]?.textBlock).toBe(true);
   });
 
   it("rejects a text block that never closes", () => {
     const cst = parseSound('workspace {\n    description """\n        text\n        }\n');
-    expect(codesOf(cst)).toEqual(["unclosed-block!", "unterminated-text-block!"]);
+    expect(new CstView(cst).codes()).toEqual(["unclosed-block!", "unterminated-text-block!"]);
   });
 
   it("notes a whole-line comment ending in the marker, which Structurizr fails on", () => {
     const cst = parseSound('// """\nperson A');
     expect(kindsOf(cst.nodes)).toEqual(["lineComment", "statement:person"]);
-    expect(codesOf(cst)).toEqual(["structurizr-rejects"]);
+    expect(new CstView(cst).codes()).toEqual(["structurizr-rejects"]);
   });
 
   it("opens a text block after a continuation, keeping that line's indentation", () => {
@@ -181,7 +183,9 @@ describe("physical lines, line breaks and the byte order mark (R-DSL §2.1)", ()
   it("keeps a lone carriage return inside its line, as whitespace", () => {
     const cst = parseSound("person A\rB\nperson C\r");
     expect(
-      statementsOf(cst).map((statement) => statement.tokens.map((token) => token.value)),
+      new CstView(cst)
+        .statements()
+        .map((statement) => statement.tokens.map((token) => token.value)),
     ).toEqual([
       ["person", "A", "B"],
       ["person", "C"],
@@ -202,7 +206,7 @@ describe("physical lines, line breaks and the byte order mark (R-DSL §2.1)", ()
   it("notes a line of only special spaces or control characters, which Structurizr fails on", () => {
     for (const text of ["\u2003", "\u0000", "a\n\u0001\u2003\nb"]) {
       const cst = parseSound(text);
-      expect(codesOf(cst)).toEqual(["structurizr-rejects"]);
+      expect(new CstView(cst).codes()).toEqual(["structurizr-rejects"]);
       expect(kindsOf(cst.nodes)).toContain("blank");
     }
   });
@@ -220,8 +224,8 @@ describe("physical lines, line breaks and the byte order mark (R-DSL §2.1)", ()
       "    \ufeff\ufeff",
     ]) {
       const cst = parseSound(`workspace {\n${invisible}  \n}\n`);
-      const [workspace] = statementsOf(cst);
-      expect(codesOf(cst), JSON.stringify(invisible)).toEqual(["structurizr-rejects"]);
+      const [workspace] = new CstView(cst).statements();
+      expect(new CstView(cst).codes(), JSON.stringify(invisible)).toEqual(["structurizr-rejects"]);
       expect(kindsOf(workspace?.block?.children ?? [])).toEqual(["blank"]);
     }
   });
@@ -232,7 +236,7 @@ describe("physical lines, line breaks and the byte order mark (R-DSL §2.1)", ()
       ["\u00a0", "\u00a0"],
     ]);
     expect(statementValues('"\u00a0"')).toEqual([["\u00a0"]]);
-    expect(codesOf(parseSound("workspace {\n/*\n\u00a0\n*/\n}\n"))).toEqual([]);
+    expect(new CstView(parseSound("workspace {\n/*\n\u00a0\n*/\n}\n")).codes()).toEqual([]);
   });
 
   it.each([

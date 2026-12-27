@@ -14,23 +14,24 @@ import type Modeling from "diagram-js/lib/features/modeling/Modeling";
 import type { Element, Shape } from "diagram-js/lib/model/Types";
 import type { ElementLike } from "diagram-js/lib/core/Types";
 import type { Injector } from "didi";
-import type WardleyCopyPaste from "../modeling/WardleyCopyPaste.js";
-import type WardleyElementFactory from "../model/WardleyElementFactory.js";
-import type EvolutionGrid from "../evolution-grid/EvolutionGrid.js";
-import type WardleyDrawTool from "../draw-tool/WardleyDrawTool.js";
-import type WardleyDrawingHandles from "../draw-tool/WardleyDrawingHandles.js";
-import type WardleyLabelEditing from "../label-editing/WardleyLabelEditing.js";
+import type { WardleyCopyPaste } from "../modeling/index.js";
+import type { WardleyElementFactory } from "../elements/index.js";
+import type { EvolutionGrid } from "../draw/index.js";
+import type { WardleyDrawTool } from "../draw-tool/index.js";
+import type { WardleyDrawingHandles } from "../draw-tool/index.js";
+import type { WardleyLabelEditing } from "../label-editing/index.js";
 import type { FreeRect } from "../free-rect/index.js";
 import type { ExploreDirection, WardleyExplore } from "../explore/index.js";
 import type { WardleyInteraction } from "../interaction/index.js";
-import { isReadOnly } from "../read-only/index.js";
-import { isCanvasKey } from "../a11y/index.js";
+import { WardleyReadOnly } from "../read-only/index.js";
+import { AimedKey } from "../a11y/index.js";
+import { ElementClipboard } from "./ElementClipboard.js";
 import {
   isWardleyConnection,
   isWardleyShape,
   type WardleyShape,
   type WardleyShapeType,
-} from "../model/di-types.js";
+} from "../model/index.js";
 
 /** Diagram config `wardleyKeyboard` (viewer option `undoRedoKeys`). */
 export interface WardleyKeyboardConfig {
@@ -64,11 +65,6 @@ const EXPLORE_ARROWS: Record<string, ExploreDirection> = {
   arrowdown: "dependencies",
   arrowup: "dependents",
 };
-
-/** The single-key tools C, U, N, P, A and L, pressed without Alt. */
-function isSingleKeyTool(e: KeyboardEvent, key: string): boolean {
-  return !e.altKey && (key in QUICK_CREATE || key === "a" || key === "l");
-}
 
 /** Keyboard-created shapes stay this far inside the plot edge. */
 const PLOT_INSET = 40;
@@ -128,6 +124,7 @@ export default class WardleyKeyboard {
   private readonly drawTool: WardleyDrawTool | null;
   private readonly explore: WardleyExplore | null;
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     private readonly canvas: Canvas,
     commandStack: CommandStack,
@@ -169,48 +166,13 @@ export default class WardleyKeyboard {
     // on keyup — their state is snapshotted before any of them runs.
     let escapeOwnedByOverlay = false;
     const onKeydownCapture = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      escapeOwnedByOverlay =
-        !!dragging?.context() ||
-        !!this.drawTool?.isActive() ||
-        this.pointDragged() ||
-        !!popupMenu?.isOpen() ||
-        !!container.querySelector(".wardley-color-picker");
+      if (e.key === "Escape") escapeOwnedByOverlay = this.#overlayOwnsEscape(dragging, popupMenu);
     };
 
-    const deleteSelection = (e: KeyboardEvent) => {
-      const selected = selection.get() as Element[];
-      if (!selected.length) return;
-      e.preventDefault();
-      modeling.removeElements(selected);
-    };
-
-    // The element clipboard lives in memory, so the browser cannot tell whether it or the system
-    // clipboard is newer. After the page lost focus or saw a text copy, the system clipboard may
-    // hold something newer (e.g. map text to import): let the browser's paste event reach the host
-    // first and only paste the copied elements when nobody consumed it.
-    let internalClipboardIsNewest = false;
-    let deferredPaste: ReturnType<typeof setTimeout> | undefined;
-    const markSystemClipboardNewer = () => (internalClipboardIsNewest = false);
-    const pasteFromInternalClipboard = (e: KeyboardEvent) => {
-      if (internalClipboardIsNewest) {
-        if (copyPaste.paste()) e.preventDefault();
-        return;
-      }
-      clearTimeout(deferredPaste);
-      deferredPaste = setTimeout(() => {
-        deferredPaste = undefined;
-        copyPaste.paste();
-      }, 0);
-    };
-    const onPaste = (e: ClipboardEvent) => {
-      if (deferredPaste === undefined || !e.defaultPrevented) return;
-      clearTimeout(deferredPaste);
-      deferredPaste = undefined;
-    };
+    const clipboard = new ElementClipboard(copyPaste);
 
     // A locked canvas (an invalid file in an IDE) keeps selection, copy and the lasso.
-    const locked = () => isReadOnly(injector);
+    const locked = () => WardleyReadOnly.isReadOnlyIn(injector);
     const onModifierShortcut = (e: KeyboardEvent, key: string) => {
       if (locked() && !["a", "c"].includes(key)) return;
       if (key === "z" || key === "y") {
@@ -222,18 +184,15 @@ export default class WardleyKeyboard {
         e.preventDefault();
         selection.select(this.selectableElements());
       } else if (key === "c") {
-        if (copyPaste.copy()) {
-          e.preventDefault();
-          internalClipboardIsNewest = true;
-        }
+        clipboard.copy(e);
       } else if (key === "v") {
         if (this.pointDragged() || this.drawTool?.holdsLine()) e.preventDefault();
-        else pasteFromInternalClipboard(e);
+        else clipboard.paste(e);
       } else if (key === "d") {
         e.preventDefault();
-        if (!this.pointDragged() && copyPaste.duplicate()) internalClipboardIsNewest = true;
+        if (!this.pointDragged()) clipboard.duplicate();
       } else if (key === "delete" || key === "backspace") {
-        deleteSelection(e);
+        this.#deleteSelection(e);
       }
     };
 
@@ -244,39 +203,29 @@ export default class WardleyKeyboard {
       // gesture owns the canvas keys as it owns the pointer: a tool started next to it would take
       // the next press or the release as well.
       if (this.takenByGesture(e, key)) return;
-      const toolKey = isSingleKeyTool(e, key);
+      const toolKey = WardleyKeyboard.#isSingleKeyTool(e, key);
       if (key === "escape") {
         if (!escapeOwnedByOverlay && selection.get().length) selection.select(null);
       } else if (key === "delete" || key === "backspace") {
-        deleteSelection(e);
+        this.#deleteSelection(e);
       } else if (toolKey && key in QUICK_CREATE) {
         e.preventDefault();
         const { type, label } = QUICK_CREATE[key]!;
         this.quickCreate(type, label);
       } else if (toolKey && key === "a") {
-        const source = this.singleSelectedShape();
-        if (!source || !connect || !rules?.allowed("connection.start", { source })) return;
-        e.preventDefault();
-        const center = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
-        connect.start(this.pointerEventOr(center), source as unknown as Element, center, true);
+        this.#connectFromSelection(e, connect, rules);
       } else if (toolKey && key === "l") {
         e.preventDefault();
         lassoTool.activateSelection(mouse.getLastMoveEvent(), true);
       } else if (key in ARROW_DELTAS) {
-        const selected = selection.get() as Element[];
-        if (!selected.length) return;
-        e.preventDefault();
-        if (this.pointDragged()) return;
-        const step = e.shiftKey ? NUDGE_STEP_COARSE : NUDGE_STEP;
-        const delta = ARROW_DELTAS[key]!;
-        modeling.moveElements(selected, { x: delta.x * step, y: delta.y * step });
+        this.#nudgeSelection(e, ARROW_DELTAS[key]!);
       }
     };
 
     // On the document, not the svg: a listener on the way up (a host's wrapper around the canvas)
     // runs first and can take a key (defaultPrevented) before the canvas acts on it.
     const onKeydown = (e: KeyboardEvent) => {
-      if (!isCanvasKey(e, canvas)) return;
+      if (!new AimedKey(e).isCanvasKey(canvas)) return;
       const key = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) onModifierShortcut(e, key);
       else onPlainKey(e, key);
@@ -284,21 +233,55 @@ export default class WardleyKeyboard {
 
     window.addEventListener("keydown", onKeydownCapture, true);
     document.addEventListener("keydown", onKeydown);
-    window.addEventListener("blur", markSystemClipboardNewer);
-    document.addEventListener("copy", markSystemClipboardNewer);
-    document.addEventListener("cut", markSystemClipboardNewer);
-    window.addEventListener("paste", onPaste);
+    clipboard.attach();
     eventBus.on("diagram.destroy", () => {
-      clearTimeout(deferredPaste);
+      clipboard.detach();
       window.removeEventListener("keydown", onKeydownCapture, true);
       document.removeEventListener("keydown", onKeydown);
-      window.removeEventListener("blur", markSystemClipboardNewer);
-      document.removeEventListener("copy", markSystemClipboardNewer);
-      document.removeEventListener("cut", markSystemClipboardNewer);
-      window.removeEventListener("paste", onPaste);
       container.removeEventListener("mousemove", onPointerMove);
       container.removeEventListener("mouseleave", onPointerLeave);
     });
+  }
+
+  #overlayOwnsEscape(
+    dragging: Dragging | null | undefined,
+    popupMenu: PopupMenu | null | undefined,
+  ): boolean {
+    return (
+      !!dragging?.context() ||
+      !!this.drawTool?.isActive() ||
+      this.pointDragged() ||
+      !!popupMenu?.isOpen() ||
+      !!this.canvas.getContainer().querySelector(".wardley-color-picker")
+    );
+  }
+
+  #deleteSelection(e: KeyboardEvent): void {
+    const selected = this.selection.get() as Element[];
+    if (!selected.length) return;
+    e.preventDefault();
+    this.modeling.removeElements(selected);
+  }
+
+  #connectFromSelection(
+    e: KeyboardEvent,
+    connect: Connect | null | undefined,
+    rules: Rules | null | undefined,
+  ): void {
+    const source = this.singleSelectedShape();
+    if (!source || !connect || !rules?.allowed("connection.start", { source })) return;
+    e.preventDefault();
+    const center = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+    connect.start(this.pointerEventOr(center), source as unknown as Element, center, true);
+  }
+
+  #nudgeSelection(e: KeyboardEvent, delta: { x: number; y: number }): void {
+    const selected = this.selection.get() as Element[];
+    if (!selected.length) return;
+    e.preventDefault();
+    if (this.pointDragged()) return;
+    const step = e.shiftKey ? NUDGE_STEP_COARSE : NUDGE_STEP;
+    this.modeling.moveElements(selected, { x: delta.x * step, y: delta.y * step });
   }
 
   /**
@@ -342,8 +325,8 @@ export default class WardleyKeyboard {
     };
     if (!bounds) return center;
     return {
-      x: clamp(center.x, bounds.left, bounds.right),
-      y: clamp(center.y, bounds.top, bounds.bottom),
+      x: WardleyKeyboard.#clamp(center.x, bounds.left, bounds.right),
+      y: WardleyKeyboard.#clamp(center.y, bounds.top, bounds.bottom),
     };
   }
 
@@ -445,7 +428,7 @@ export default class WardleyKeyboard {
    * nothing (#404).
    */
   private takenByGesture(e: KeyboardEvent, key: string): boolean {
-    if (!isSingleKeyTool(e, key)) return false;
+    if (!WardleyKeyboard.#isSingleKeyTool(e, key)) return false;
     if (!this.pointDragged() && !this.drawTool?.holdsLine()) return false;
     e.preventDefault();
     return true;
@@ -462,8 +445,13 @@ export default class WardleyKeyboard {
       clientY: rect.top + (canvasPoint.y - viewbox.y) * scale,
     });
   }
-}
 
-function clamp(value: number, min: number, max: number): number {
-  return min > max ? (min + max) / 2 : Math.min(Math.max(value, min), max);
+  /** The single-key tools C, U, N, P, A and L, pressed without Alt. */
+  static #isSingleKeyTool(e: KeyboardEvent, key: string): boolean {
+    return !e.altKey && (key in QUICK_CREATE || key === "a" || key === "l");
+  }
+
+  static #clamp(value: number, min: number, max: number): number {
+    return min > max ? (min + max) / 2 : Math.min(Math.max(value, min), max);
+  }
 }

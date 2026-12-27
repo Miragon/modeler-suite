@@ -6,3 +6,7 @@ export type {
   WebviewBundleRoute,
 } from "./testing/webview-bundle.js";
 export { WEBVIEW_BUNDLE_ORIGIN, openWebviewBundle } from "./testing/webview-bundle.js";
+export {
+  ShippedWebview,
+  type ShippedWebviewOptions,
+} from "./testing/playwright/shipped-webview.js";

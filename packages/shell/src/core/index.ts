@@ -50,15 +50,13 @@ export type {
   ShortcutKeyKind,
 } from "./keymap.js";
 export {
+  KeyPress,
   TEXT_FIELD_SELECTOR,
   ariaKeyShortcuts,
   ariaKeyShortcutsFromLabel,
   commandKeyLabel,
-  decideKey,
   detectPlatform,
   isTextField,
-  isUndoRedoKey,
-  matchChromeKey,
   shortcutKeyKind,
   shortcutLabel,
 } from "./keymap.js";
@@ -72,12 +70,12 @@ export type {
 } from "./appearance.js";
 export {
   REDUCED_MOTION_CLASS,
-  appearanceAttributes,
   appearanceFromBodyClasses,
   appearanceFromColorThemeKind,
   reducedMotionFromBodyClasses,
   requestedAppearance,
   resolveAppearance,
+  ShellAppearance,
 } from "./appearance.js";
 
 export type { ShellMessageOverrides, ShellMessages } from "./messages.js";
@@ -138,14 +136,14 @@ export type {
   DocumentMode,
   ThemeColors,
   WebModeScriptOptions,
-} from "./feedback/appearance.js";
+} from "./feedback/web-mode.js";
 export {
   APPEARANCE_STORAGE_KEY,
   documentMode,
   parseAppearanceChoice,
   webHeadMarkup,
   webModeScript,
-} from "./feedback/appearance.js";
+} from "./feedback/web-mode.js";
 export type { ProblemItem, ProblemSeverity } from "./feedback/problems.js";
 export { problemSummary } from "./feedback/problems.js";
 
@@ -153,21 +151,12 @@ export type { WebListing } from "./web-listing/listing.js";
 export {
   LISTING_IMAGE_FILE,
   MAX_DESCRIPTION_LENGTH,
-  listingImageUrl,
   parseWebListing,
-  robotsTxt,
-  sitemapXml,
-  softwareApplication,
-  webListingMarkup,
 } from "./web-listing/listing.js";
+export { WebListingSite } from "./web-listing/site.js";
 export type { NotFoundPageOptions } from "./web-listing/not-found-page.js";
-export { geistFontUrl, webNotFoundPage } from "./web-listing/not-found-page.js";
-export {
-  LISTING_MARKER,
-  NOT_FOUND_FILE,
-  webListingBuildProblems,
-  webListingFiles,
-} from "./web-listing/build.js";
+export { geistFontUrl } from "./web-listing/not-found-page.js";
+export { LISTING_MARKER, NOT_FOUND_FILE, webListingBuildProblems } from "./web-listing/build.js";
 export type { WebStartOptions } from "./web-listing/start.js";
 export {
   PRERENDERED_ATTRIBUTE,

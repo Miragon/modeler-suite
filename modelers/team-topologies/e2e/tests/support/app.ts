@@ -7,7 +7,7 @@ import type { DiagramJsConnection } from "@miragon/modeler-shell/diagram-js";
  * The web app's parts (apps/webapp/src/main.ts), published on window once its first diagram is in
  * place. Described structurally, so the suite never imports the renderer.
  */
-export interface TtApp {
+interface TtApp {
   readonly ready: boolean;
   readonly shell: ShellHandle;
   readonly connection: DiagramJsConnection;

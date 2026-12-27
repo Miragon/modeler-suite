@@ -8,5 +8,14 @@ export const vcDrawModule: ModuleDeclaration = {
 };
 
 export { default as VcRenderer } from "./VcRenderer.js";
-export { chevronPath, chevronPathAt, ellipsePathAt, notchDepth } from "./geometry.js";
+export {
+  chevronPath,
+  chevronPathAt,
+  ellipsePathAt,
+  notchDepth,
+  ShapeGeometry,
+} from "./geometry.js";
 export { COLORS, COLOR_OPTIONS, FONT } from "./styles.js";
+export { ICONS } from "./icons.js";
+export { LABEL_PADDING } from "./styles.js";
+export { ShapeFill } from "./fill.js";

@@ -17,31 +17,26 @@ export interface ModelerEditorPresenceOptions {
   cursors?: boolean | undefined;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isDocumentPresence(value: unknown): value is DesignIq.DocumentPresence {
-  return (
-    isRecord(value) &&
-    typeof value.publish === "function" &&
-    typeof value.onPeers === "function" &&
-    typeof value.dispose === "function"
-  );
-}
-
 /**
  * designIQ's handle on the room of `uri`, by the recipe of `design-iq-api.d.ts`: designIQ is
- * activated only for a `designiq:` document, an active designIQ is asked about any document, and
- * every miss (no extension, no exports, no `v1`, a rejected activation, no handle) is `undefined`.
+ * looked up, activated and asked only for a `designiq:` document, and every miss (another scheme,
+ * no extension, no exports, no `v1`, a rejected activation, no handle) is `undefined`.
  */
 export async function lookUpDesignIqPresence(
   vscode: Pick<VsCodeEditorLike, "extensions">,
   uri: UriLike,
 ): Promise<DesignIq.DocumentPresence | undefined> {
+  if (uri.scheme !== "designiq") return undefined;
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null;
+  const isDocumentPresence = (value: unknown): value is DesignIq.DocumentPresence =>
+    isRecord(value) &&
+    typeof value.publish === "function" &&
+    typeof value.onPeers === "function" &&
+    typeof value.dispose === "function";
   try {
     const extension = vscode.extensions?.getExtension(DESIGN_IQ_EXTENSION_ID);
-    if (!extension || (!extension.isActive && uri.scheme !== "designiq")) return undefined;
+    if (!extension) return undefined;
     const exported = extension.isActive
       ? extension.exports
       : await Promise.resolve(extension.activate()).then(undefined, () => undefined);
@@ -68,8 +63,8 @@ export interface PresenceBridge extends DisposableLike {
  * publishes while the panel is visible and withdraws (`publish(null)`) while it is hidden; losing
  * the focus withdraws nothing. The page's peers are posted while the panel is visible, again when
  * it becomes visible and after every `ready`, as a hidden or reloaded webview misses messages.
- * While the editor holds no handle it looks again whenever the panel becomes visible: a restored
- * window can open the editor before designIQ is active.
+ * While the editor holds no handle it looks again whenever the panel becomes visible: designIQ can
+ * have failed to activate the first time.
  */
 export function connectPresenceBridge(
   vscode: Pick<VsCodeEditorLike, "extensions">,

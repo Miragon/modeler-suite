@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { vsCodeStubSearch } from '@miragon/modeler-shell/testing';
+import { VsCodeWebviewPage } from '@miragon/modeler-shell/testing';
 
 /**
  * The webview keeps from VS Code only the keys guide §13.5 lists, so "?" is no key here: the Help
@@ -9,8 +9,7 @@ import { vsCodeStubSearch } from '@miragon/modeler-shell/testing';
 test('VS Code webview: "?" goes on to VS Code, the dialog opens from the menu', async ({
   page,
 }) => {
-  await page.goto(`/webview-test.html?${vsCodeStubSearch({ theme: 'light' })}`);
-  await page.waitForFunction(() => window.webviewReady === true);
+  await new VsCodeWebviewPage(page).open();
   await page.evaluate(() => {
     const keys: string[] = [];
     Object.assign(window, { keysAtWindow: keys });

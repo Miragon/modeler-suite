@@ -7,15 +7,9 @@ import type GraphicsFactory from "diagram-js/lib/core/GraphicsFactory";
 import type { Connection, Element, Shape } from "diagram-js/lib/model/Types";
 import { append as svgAppend, attr as svgAttr, create as svgCreate } from "tiny-svg";
 import type { Bounds } from "@miragon/value-chain-schema-model";
-import { SURROUND_LABEL, shapeColors } from "./fill.js";
-import {
-  chevronPath,
-  chevronPathAt,
-  ellipsePathAt,
-  labelInset,
-  shapeHoldsLine,
-} from "./geometry.js";
-import { labelLines, linesBox } from "./labelBox.js";
+import { SURROUND_LABEL, ShapeFill } from "./fill.js";
+import { chevronPath, chevronPathAt, ellipsePathAt, ShapeGeometry } from "./geometry.js";
+import { LabelBox } from "./labelBox.js";
 import { COLORS, FONT, LABEL_HALO_WIDTH, LABEL_PADDING, STROKE_WIDTH } from "./styles.js";
 import {
   isOrgUnit,
@@ -23,7 +17,8 @@ import {
   isVcShape,
   type VcConnection,
   type VcShape,
-} from "../model/di-types.js";
+} from "../model/index.js";
+import { IdSequence } from "@miragon/modeler-diagram-js";
 
 /** BaseRenderer default is 1000; 1500 wins the render.shape/render.connection event. */
 const VC_RENDER_PRIORITY = 1500;
@@ -31,7 +26,8 @@ const VC_RENDER_PRIORITY = 1500;
 /** Arrowhead geometry mirrors the bpmn-js sequence flow marker. */
 const ARROW_PATH = "M 1 5 L 11 10 L 1 15 Z";
 
-let rendererInstances = 0;
+/** Unique per renderer, so marker ids never collide across diagrams on one page. */
+const markerIds = new IdSequence("vc-arrow");
 
 export default class VcRenderer extends BaseRenderer {
   static $inject = ["eventBus", "elementRegistry", "graphicsFactory"];
@@ -45,11 +41,11 @@ export default class VcRenderer extends BaseRenderer {
     },
   });
 
-  /** Unique per instance so marker ids never collide across diagrams on one page. */
-  private readonly markerSuffix = `${(rendererInstances += 1)}`;
+  private readonly markerPrefix = markerIds.next();
 
   /** Each shape's label box as last drawn, relative to the shape. */
   private readonly labelBoxes = new WeakMap<Shape, Bounds>();
+  private readonly labelMeasure = new LabelBox();
 
   constructor(
     eventBus: EventBus,
@@ -60,10 +56,7 @@ export default class VcRenderer extends BaseRenderer {
     this.relayoutLabelsWhenTheFontArrives(eventBus);
   }
 
-  /**
-   * A label drawn before the web font arrived was measured in the fallback font: its lines sit off
-   * centre, and may wrap differently, once the font renders. Such labels are laid out again then.
-   */
+  /** A label measured in the fallback font is laid out again once the web font renders. */
   private relayoutLabelsWhenTheFontArrives(eventBus: EventBus): void {
     const fonts = typeof document === "undefined" ? undefined : document.fonts;
     const font = `${FONT.size}px ${FONT.family}`;
@@ -99,7 +92,7 @@ export default class VcRenderer extends BaseRenderer {
 
   override drawShape(visuals: SVGElement, element: Shape): SVGElement {
     const shape = element as VcShape;
-    const colors = shapeColors(shape.color);
+    const colors = new ShapeFill(shape.color).colors();
     const orgUnit = isOrgUnit(shape);
 
     const path = svgCreate("path");
@@ -117,7 +110,8 @@ export default class VcRenderer extends BaseRenderer {
 
     this.labelBoxes.delete(element);
     if (shape.vcLabel) {
-      const inset = orgUnit ? LABEL_PADDING + 5 : labelInset(shape.width, shape.height);
+      const geometry = new ShapeGeometry(shape.width, shape.height);
+      const inset = orgUnit ? LABEL_PADDING + 5 : geometry.labelInset();
       const label = this.textUtil.createText(shape.vcLabel, {
         box: { width: shape.width, height: shape.height },
         align: "center-middle",
@@ -136,13 +130,13 @@ export default class VcRenderer extends BaseRenderer {
         },
       });
       svgAppend(visuals, label);
-      const lines = labelLines(label as SVGTextElement);
+      const lines = this.labelMeasure.lines(label as SVGTextElement);
       for (const line of lines) {
-        if (!shapeHoldsLine(orgUnit, shape.width, shape.height, line.box)) {
+        if (!geometry.holdsLine(orgUnit, line.box)) {
           svgAttr(line.element, { fill: SURROUND_LABEL.label, stroke: SURROUND_LABEL.halo });
         }
       }
-      const box = linesBox(lines);
+      const box = LabelBox.linesBox(lines);
       if (box) this.labelBoxes.set(element, box);
     }
 
@@ -150,9 +144,8 @@ export default class VcRenderer extends BaseRenderer {
   }
 
   /**
-   * The box the shape's label covers in diagram coordinates, a long label on a small shape well
-   * past the shape; undefined without a label. Measured when the shape was last drawn, that is once
-   * per content change, so zoom and scroll leave it alone.
+   * The box the shape's label covers in diagram coordinates, also past the shape; undefined without
+   * a label. Measured at the last draw, so zoom and scroll leave it alone.
    */
   labelBounds(shape: Shape): Bounds | undefined {
     const box = this.labelBoxes.get(shape);
@@ -174,7 +167,6 @@ export default class VcRenderer extends BaseRenderer {
     if (connection.vcType === "sequence") {
       attrs["stroke-dasharray"] = "8, 5";
     }
-    // assignments (org unit ↔ step) are plain lines without an arrowhead
     if (connection.vcType !== "assignment") {
       const svg = visuals.ownerSVGElement;
       if (svg) {
@@ -203,7 +195,7 @@ export default class VcRenderer extends BaseRenderer {
   }
 
   private arrowMarker(svg: SVGSVGElement, color: string): string {
-    const id = `vc-arrow-${this.markerSuffix}-${color.replace(/[^a-zA-Z0-9]/g, "")}`;
+    const id = `${this.markerPrefix}-${color.replace(/[^a-zA-Z0-9]/g, "")}`;
     if (!svg.querySelector(`marker[id="${id}"]`)) {
       let defs = svg.querySelector("defs");
       if (!defs) {

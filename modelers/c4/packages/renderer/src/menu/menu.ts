@@ -5,8 +5,8 @@
  * pins the mirror. The Model group's entries read their state when the menu opens, so an app calls
  * `shell.menu.refresh()` after every import, command and `c4.view.changed`.
  */
-import type { C4ModelingMethods, C4Views } from "../services.js";
-import type C4Dialogs from "../navigation/C4Dialogs.js";
+import type { C4ModelingMethods, C4Views } from "../model/index.js";
+import type { C4Dialogs } from "../navigation/index.js";
 
 /** The icons the guide gives these entries (guide §5.14, the shell's common set). */
 export type DiagramMenuIcon = "file-image" | "file-code-corner" | "keyboard";
@@ -93,48 +93,159 @@ export const SHORTCUTS_KEY = "?";
 export const VIEWS_KEY = "G";
 export const PARENT_VIEW_KEY = "U";
 
-function exportEntry(id: string, label: string, action: DiagramExport, icon?: DiagramMenuIcon) {
+/** The Export and Help groups of one host's actions. */
+class DiagramMenuGroups {
+  readonly #actions: DiagramMenuActions;
+
+  constructor(actions: DiagramMenuActions) {
+    this.#actions = actions;
+  }
+
+  static #exportEntry(id: string, label: string, action: DiagramExport, icon?: DiagramMenuIcon) {
+    return {
+      kind: "action" as const,
+      id,
+      label,
+      ...(icon ? { icon } : {}),
+      ...(action.shortcut ? { shortcut: action.shortcut } : {}),
+      onSelect: () => action.onSelect(),
+    };
+  }
+
+  menu(): DiagramMenu {
+    const actions = this.#actions;
+    const { exports } = actions;
+    return {
+      export: [
+        DiagramMenuGroups.#exportEntry("export-png", "Export as PNG", exports.png, "file-image"),
+        DiagramMenuGroups.#exportEntry(
+          "export-svg",
+          "Export as SVG",
+          exports.svg,
+          "file-code-corner",
+        ),
+        ...(exports.text
+          ? [DiagramMenuGroups.#exportEntry("export-text", TEXT_EXPORT_LABEL, exports.text)]
+          : []),
+        ...(exports.structurizr
+          ? [
+              DiagramMenuGroups.#exportEntry(
+                "export-structurizr",
+                STRUCTURIZR_EXPORT_LABEL,
+                exports.structurizr,
+              ),
+            ]
+          : []),
+      ],
+      help: [
+        {
+          kind: "dialog",
+          id: "keyboard-shortcuts",
+          label: "Keyboard shortcuts…",
+          icon: "keyboard",
+          ...(actions.shortcutsKey ? { shortcut: actions.shortcutsKey } : {}),
+          onSelect: () => actions.showKeyboardShortcuts(),
+        },
+      ],
+    };
+  }
+}
+
+/** The Model group of one modeler. */
+class ModelMenuEntries {
+  readonly #modeler: C4MenuModeler;
+
+  constructor(modeler: C4MenuModeler) {
+    this.#modeler = modeler;
+  }
+
+  #dialogs(): C4Dialogs | undefined {
+    try {
+      return this.#modeler.diagram.get<C4Dialogs>("c4Dialogs");
+    } catch {
+      return undefined;
+    }
+  }
+
+  entries(): DiagramMenuEntry[] {
+    const modeler = this.#modeler;
+    const notEditable = () => !modeler.views.active().editable;
+    return [
+      {
+        kind: "dialog",
+        id: "views",
+        label: "Views…",
+        shortcut: VIEWS_KEY,
+        keepEnabledWhenReadOnly: true,
+        onSelect: () => void this.#dialogs()?.showViews(),
+      },
+      {
+        kind: "action",
+        id: "parent-view",
+        label: "Parent view",
+        shortcut: PARENT_VIEW_KEY,
+        keepEnabledWhenReadOnly: true,
+        disabled: () => modeler.views.parent() === undefined,
+        onSelect: () => {
+          const parent = modeler.views.parent();
+          if (parent) modeler.views.open(parent.key, { cause: "user" });
+        },
+      },
+      {
+        kind: "action",
+        id: "lay-out-automatically",
+        label: "Lay out automatically",
+        disabled: notEditable,
+        onSelect: () => void modeler.c4.layOutAutomatically(),
+      },
+      {
+        kind: "dialog",
+        id: "add-existing-element",
+        label: "Add existing element…",
+        disabled: notEditable,
+        onSelect: () => void this.#dialogs()?.showAddElement(),
+      },
+      {
+        kind: "dialog",
+        id: "add-relationship",
+        label: "Add relationship…",
+        disabled: notEditable,
+        onSelect: () => void this.#dialogs()?.showNewRelationship(),
+      },
+      {
+        kind: "dialog",
+        id: "view-settings",
+        label: "View settings…",
+        disabled: notEditable,
+        onSelect: () => void this.#dialogs()?.showViewSettings(),
+      },
+      {
+        kind: "dialog",
+        id: "workspace-settings",
+        label: "Workspace settings…",
+        onSelect: () => void this.#dialogs()?.showWorkspaceSettings(),
+      },
+      {
+        kind: "action",
+        id: "apply-c4-colours",
+        label: "Apply C4 colours",
+        onSelect: () => void modeler.c4.applyC4Colours(),
+      },
+    ];
+  }
+}
+
+/** The C4 Modeler's menu: the Model group, then Export and Help (`diagramMenu`). */
+export function c4Menu(actions: C4MenuActions): DiagramMenu {
   return {
-    kind: "action" as const,
-    id,
-    label,
-    ...(icon ? { icon } : {}),
-    ...(action.shortcut ? { shortcut: action.shortcut } : {}),
-    onSelect: () => action.onSelect(),
+    model: new ModelMenuEntries(actions.modeler).entries(),
+    ...new DiagramMenuGroups(actions).menu(),
   };
 }
 
 /** The Export and Help groups every host shows. */
 export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
-  const { exports } = actions;
-  return {
-    export: [
-      exportEntry("export-png", "Export as PNG", exports.png, "file-image"),
-      exportEntry("export-svg", "Export as SVG", exports.svg, "file-code-corner"),
-      ...(exports.text ? [exportEntry("export-text", TEXT_EXPORT_LABEL, exports.text)] : []),
-      ...(exports.structurizr
-        ? [exportEntry("export-structurizr", STRUCTURIZR_EXPORT_LABEL, exports.structurizr)]
-        : []),
-    ],
-    help: [
-      {
-        kind: "dialog",
-        id: "keyboard-shortcuts",
-        label: "Keyboard shortcuts…",
-        icon: "keyboard",
-        ...(actions.shortcutsKey ? { shortcut: actions.shortcutsKey } : {}),
-        onSelect: () => actions.showKeyboardShortcuts(),
-      },
-    ],
-  };
-}
-
-function dialogsOf(modeler: C4MenuModeler): C4Dialogs | undefined {
-  try {
-    return modeler.diagram.get<C4Dialogs>("c4Dialogs");
-  } catch {
-    return undefined;
-  }
+  return new DiagramMenuGroups(actions).menu();
 }
 
 /**
@@ -145,72 +256,5 @@ function dialogsOf(modeler: C4MenuModeler): C4Dialogs | undefined {
  * out automatically", which keeps the view and does nothing on a second run.
  */
 export function c4ModelMenu(modeler: C4MenuModeler): DiagramMenuEntry[] {
-  const notEditable = () => !modeler.views.active().editable;
-  return [
-    {
-      kind: "dialog",
-      id: "views",
-      label: "Views…",
-      shortcut: VIEWS_KEY,
-      keepEnabledWhenReadOnly: true,
-      onSelect: () => void dialogsOf(modeler)?.showViews(),
-    },
-    {
-      kind: "action",
-      id: "parent-view",
-      label: "Parent view",
-      shortcut: PARENT_VIEW_KEY,
-      keepEnabledWhenReadOnly: true,
-      disabled: () => modeler.views.parent() === undefined,
-      onSelect: () => {
-        const parent = modeler.views.parent();
-        if (parent) modeler.views.open(parent.key, { cause: "user" });
-      },
-    },
-    {
-      kind: "action",
-      id: "lay-out-automatically",
-      label: "Lay out automatically",
-      disabled: notEditable,
-      onSelect: () => void modeler.c4.layOutAutomatically(),
-    },
-    {
-      kind: "dialog",
-      id: "add-existing-element",
-      label: "Add existing element…",
-      disabled: notEditable,
-      onSelect: () => void dialogsOf(modeler)?.showAddElement(),
-    },
-    {
-      kind: "dialog",
-      id: "add-relationship",
-      label: "Add relationship…",
-      disabled: notEditable,
-      onSelect: () => void dialogsOf(modeler)?.showNewRelationship(),
-    },
-    {
-      kind: "dialog",
-      id: "view-settings",
-      label: "View settings…",
-      disabled: notEditable,
-      onSelect: () => void dialogsOf(modeler)?.showViewSettings(),
-    },
-    {
-      kind: "dialog",
-      id: "workspace-settings",
-      label: "Workspace settings…",
-      onSelect: () => void dialogsOf(modeler)?.showWorkspaceSettings(),
-    },
-    {
-      kind: "action",
-      id: "apply-c4-colours",
-      label: "Apply C4 colours",
-      onSelect: () => void modeler.c4.applyC4Colours(),
-    },
-  ];
-}
-
-/** The C4 Modeler's menu: the Model group, then Export and Help (`diagramMenu`). */
-export function c4Menu(actions: C4MenuActions): DiagramMenu {
-  return { model: c4ModelMenu(actions.modeler), ...diagramMenu(actions) };
+  return new ModelMenuEntries(modeler).entries();
 }

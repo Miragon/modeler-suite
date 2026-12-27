@@ -7,8 +7,7 @@ import {
   exportDocument,
   gotoApp,
   loadExample,
-  startBlankCanvas,
-  waitForApp,
+  webApp,
 } from "./support/modeler";
 
 /**
@@ -19,7 +18,7 @@ import {
 test.describe("annotations", () => {
   test("creates an annotation from the palette with multi-line text", async ({ page }) => {
     await gotoApp(page);
-    await startBlankCanvas(page);
+    await webApp(page).startNewDiagram();
     await createFromPalette(page, "annotation", { x: 0.45, y: 0.45 });
 
     const [annotation] = (await exportDocument(page)).annotations;
@@ -69,7 +68,7 @@ test.describe("annotations", () => {
     // The autosave is debounced; wait until the address bar carries the change.
     await page.waitForTimeout(900);
     await page.reload();
-    await waitForApp(page);
+    await webApp(page).waitUntilReady();
     expect((await exportDocument(page)).annotations).toContainEqual(
       expect.objectContaining({ id: created!.id, attachedTo: "team_fraud" }),
     );

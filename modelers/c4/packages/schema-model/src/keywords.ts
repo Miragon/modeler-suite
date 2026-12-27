@@ -1,8 +1,6 @@
 /*
- * Every bare word of Structurizr's token table (`StructurizrDslTokens`, 6.2.4, R-DSL §3): element
- * and view keywords, statement and style property names and the component finder's words; the
- * directives start with `!` and never clash. An identifier spelled like one of them reads as that
- * keyword at the start of a line, so `deriveIdentifier` never hands one out.
+ * Every bare word of `StructurizrDslTokens` (6.2.4, R-DSL §3). An identifier spelled like one reads
+ * as that keyword at the start of a line, so `deriveIdentifier` never hands one out.
  */
 const STRUCTURIZR_KEYWORDS: ReadonlySet<string> = new Set(
   [

@@ -7,9 +7,16 @@ import {
 import "@miragon/wardley-renderer/assets/wardley.css";
 import type { WardleyMap } from "@miragon/wardley-schema-model";
 
-/** Line endings and the whitespace around a map are no change of the canvas. */
-function sameMapText(a: string, b: string): boolean {
-  return a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
+/**
+ * The text of a Wardley map as the board compares it.
+ */
+class WardleyText {
+  constructor(private readonly text: string) {}
+
+  /** Line endings and the whitespace around a map are no change of the canvas. */
+  same(other: string): boolean {
+    return this.text.replace(/\r\n/g, "\n").trim() === other.replace(/\r\n/g, "\n").trim();
+  }
 }
 
 export const create: EditorModule["create"] = (options) => createCollaborativeModeler(options);
@@ -29,7 +36,8 @@ export const text: NonNullable<EditorModule["text"]> = (embedded): TextRules => 
       return patched;
     },
     same: (candidate, reconciled) =>
-      sameMapText(candidate, reconciled) || sameMapText(candidate, modeler.exportText()),
+      new WardleyText(candidate).same(reconciled) ||
+      new WardleyText(candidate).same(modeler.exportText()),
     imported() {
       lastMap = modeler.diagram.exportMap();
     },

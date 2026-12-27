@@ -4,16 +4,16 @@ import type {
   default as ContextPad,
   ContextPadTarget,
 } from "diagram-js/lib/features/context-pad/ContextPad";
-import { isKeyOnHiddenTarget } from "../keyboard/CanvasKeys.js";
-import { isRelationshipConnection } from "../scene/types.js";
+import { isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
+import { isRelationshipConnection } from "../model/index.js";
 import { PAD_FOCUS_DROPPED_EVENT, type PadFocusDroppedEvent } from "./C4ContextPad.js";
 
 /** The action every entry declares for Enter and Space (`C4ContextPadProvider`). */
 export const KEYBOARD_ACTION = "keyboard";
 
 const ENTRY_SELECTOR = ".entry[data-action]";
-const PREVIOUS_KEYS = new Set(["ArrowUp", "ArrowLeft"]);
-const NEXT_KEYS = new Set(["ArrowDown", "ArrowRight"]);
+const PREVIOUS_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "ArrowLeft"]);
+const NEXT_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "ArrowRight"]);
 
 interface PadCreated {
   readonly target: ContextPadTarget;
@@ -49,14 +49,14 @@ export default class PadKeyboard {
 
   private decoratePad({ target, pad }: PadCreated): void {
     pad.setAttribute("role", "toolbar");
-    pad.setAttribute("aria-label", toolbarName(target));
+    pad.setAttribute("aria-label", PadKeyboard.toolbarName(target));
     pad.addEventListener("keydown", (event) => this.onKey(event, pad));
   }
 
   /** diagram-js places the pad a task later; `C4ContextPad` then says whether it runs as a row. */
   private decorateEntries(pad: HTMLElement): void {
     if (!pad.hasAttribute("aria-orientation")) pad.setAttribute("aria-orientation", "vertical");
-    const entries = entriesOf(pad);
+    const entries = PadKeyboard.entriesOf(pad);
     for (const entry of entries) {
       entry.setAttribute("role", "button");
       entry.setAttribute("aria-label", entry.title);
@@ -86,7 +86,7 @@ export default class PadKeyboard {
     if (event.altKey || event.ctrlKey || event.metaKey || isKeyOnHiddenTarget(event)) return;
     const entry = (event.target as Element | null)?.closest?.<HTMLElement>(ENTRY_SELECTOR);
     if (!entry || !pad.contains(entry)) return;
-    const entries = entriesOf(pad);
+    const entries = PadKeyboard.entriesOf(pad);
     const index = entries.indexOf(entry);
     const next = this.entryFor(event.key, entries, index);
     if (next) {
@@ -131,13 +131,13 @@ export default class PadKeyboard {
     event.preventDefault();
     event.stopPropagation();
   }
-}
 
-function entriesOf(pad: HTMLElement): HTMLElement[] {
-  return [...pad.querySelectorAll<HTMLElement>(ENTRY_SELECTOR)];
-}
+  private static entriesOf(pad: HTMLElement): HTMLElement[] {
+    return [...pad.querySelectorAll<HTMLElement>(ENTRY_SELECTOR)];
+  }
 
-function toolbarName(target: ContextPadTarget): string {
-  if (Array.isArray(target)) return "Selection actions";
-  return isRelationshipConnection(target) ? "Relationship actions" : "Element actions";
+  private static toolbarName(target: ContextPadTarget): string {
+    if (Array.isArray(target)) return "Selection actions";
+    return isRelationshipConnection(target) ? "Relationship actions" : "Element actions";
+  }
 }

@@ -24,19 +24,15 @@ import { createReferenceModeler, type Flaws, type ReferenceModeler } from "./ref
 import {
   APPEARANCE_WITHOUT_DOM,
   CASE,
-  failingCases,
-  harness,
-  kitOutcome,
+  KitRun,
+  Reference,
   runCase,
-  runCases,
-  skippedCases,
   skippedWithoutDom,
   USER_ACTION_WITHOUT_DOM,
-  withoutBounds,
 } from "./support.js";
 
 describe("the conforming reference modeler", () => {
-  registerConformance(harness(), test, {
+  registerConformance(Reference.conforming().harness(), test, {
     onSkip: (name, reason) => {
       if (skippedWithoutDom(name, reason)) return;
       throw new Error(`the full harness must skip nothing — "${name}" skipped: ${reason}`);
@@ -55,21 +51,23 @@ describe("the conforming reference modeler", () => {
   });
 
   test("the conforming reference fails NOTHING and advises nothing", async () => {
-    const { failing, advisories } = await kitOutcome(harness());
+    const { failing, advisories } = await KitRun.of(Reference.conforming().harness()).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
   });
 
   test("a diagram-js style enriched view-state readback (scale/inner/outer, rounded) is NOT a violation, and advises nothing either: the pan case follows its numbers through a host's restore", async () => {
-    const { failing, advisories } = await kitOutcome(harness({ enrichedViewStateReadback: true }));
+    const { failing, advisories } = await KitRun.of(
+      Reference.withFlaws({ enrichedViewStateReadback: true }).harness(),
+    ).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
   });
 
   test("waiting imports run by a microtask queued when the action starts (as Value Chain does) are NOT a violation: nothing fails, skips or advises", async () => {
-    const { failing, advisories, skipped } = await kitOutcome(
-      harness({ flushQueuedAtTheActionsStart: true }),
-    );
+    const { failing, advisories, skipped } = await KitRun.of(
+      Reference.withFlaws({ flushQueuedAtTheActionsStart: true }).harness(),
+    ).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
     expect(skipped).toEqual([]);
@@ -77,7 +75,9 @@ describe("the conforming reference modeler", () => {
 
   test("without a DOM the keys case, the colour half of the appearance case and the delete of the user-action case report a skip that names it, and nothing else does", async () => {
     expect(typeof document).toBe("undefined");
-    const skips = (await runCases(harness())).filter((r) => r.outcome?.skipped !== undefined);
+    const skips = (await KitRun.of(Reference.conforming().harness()).results()).filter(
+      (r) => r.outcome?.skipped !== undefined,
+    );
     expect(skips.map((r) => [r.name, r.outcome?.skipped])).toEqual([
       [CASE.userAction, USER_ACTION_WITHOUT_DOM],
       [CASE.appearance, APPEARANCE_WITHOUT_DOM],
@@ -95,22 +95,25 @@ describe("the conforming reference modeler", () => {
         });
         (m as ReferenceModeler).addLine(`zz-${counter++}`);
       });
-    expect(await failingCases(harness({}, { mutate: waitsForItsEvent }))).toEqual([]);
     expect(
-      await failingCases(
-        harness({ ignoresCommandsBeforeImport: true }, { mutate: waitsForItsEvent }),
-      ),
+      await KitRun.of(Reference.conforming().harness({ mutate: waitsForItsEvent })).failingCases(),
+    ).toEqual([]);
+    expect(
+      await KitRun.of(
+        Reference.withFlaws({ ignoresCommandsBeforeImport: true }).harness({
+          mutate: waitsForItsEvent,
+        }),
+      ).failingCases(),
     ).toEqual([]);
   });
 
   test("an empty name in the session and an absent one after export → import are the same", async () => {
     let counter = 0;
-    const { failing, advisories } = await kitOutcome(
-      harness(
-        { blankNamesReadBackAbsent: true },
-        { mutate: (m) => (m as ReferenceModeler).addLine(`~zz-${counter++}`) },
-      ),
-    );
+    const { failing, advisories } = await KitRun.of(
+      Reference.withFlaws({ blankNamesReadBackAbsent: true }).harness({
+        mutate: (m) => (m as ReferenceModeler).addLine(`~zz-${counter++}`),
+      }),
+    ).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
   });
@@ -119,13 +122,16 @@ describe("the conforming reference modeler", () => {
     const sameElement = {
       mutate: (m: CollaborativeModeler) => (m as ReferenceModeler).addLine("zz"),
     };
-    const derived = await runCase(CASE.elementsCollision, harness({}, sameElement));
+    const derived = await runCase(
+      CASE.elementsCollision,
+      Reference.conforming().harness(sameElement),
+    );
     expect(derived?.advisories).toBeUndefined();
     expect(derived?.skipped).toMatch(/derived from that name .* inconclusive/);
     // a counter id names nothing of the content: the same advisory as for different elements
     const counter = await runCase(
       CASE.elementsCollision,
-      harness({ counterIds: true }, sameElement),
+      Reference.withFlaws({ counterIds: true }).harness(sameElement),
     );
     expect(counter?.skipped).toBeUndefined();
     expect(counter?.advisories).toEqual([
@@ -134,8 +140,8 @@ describe("the conforming reference modeler", () => {
   });
 
   test("a modeler without elements.bounds (optional) skips the bounds case and the covering half of the content-bounds case", async () => {
-    const h = harness({}, { create: withoutBounds() });
-    const { failing, skipped } = await kitOutcome(h);
+    const h = Reference.conforming().harness({ create: Reference.conforming().withoutBounds() });
+    const { failing, skipped } = await KitRun.of(h).outcome();
     expect(failing).toEqual([]);
     expect(skipped).toEqual([CASE.bounds, CASE.contentBounds].sort());
     const content = await runCase(CASE.contentBounds, h);
@@ -149,8 +155,8 @@ describe("the conforming reference modeler", () => {
       const { interaction: _dropped, ...m } = createReferenceModeler();
       return m;
     };
-    const h = harness({}, { create: withoutInteraction });
-    const { failing, advisories, skipped } = await kitOutcome(h);
+    const h = Reference.conforming().harness({ create: withoutInteraction });
+    const { failing, advisories, skipped } = await KitRun.of(h).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
     expect(skipped).toEqual([CASE.destroyFromListener, CASE.interaction].sort());
@@ -166,7 +172,7 @@ describe("the conforming reference modeler", () => {
       return m;
     };
     const run = (name: string, flaws: Flaws = {}) =>
-      runCase(name, harness(flaws, { create: withoutElements(flaws) }));
+      runCase(name, Reference.withFlaws(flaws).harness({ create: withoutElements(flaws) }));
     const userAction = await run(CASE.userAction);
     expect(userAction?.skipped).toBe(
       `${USER_ACTION_WITHOUT_DOM}; the modeler exposes no elements surface (optional) — imports from the selection listener during a delete, an undo and a redo were not checked`,
@@ -192,7 +198,7 @@ describe("the conforming reference modeler", () => {
   });
 
   test("a selection listener that hears nothing during the user's action reports a skip, not a pass", async () => {
-    const deaf = harness({ deadSelection: true });
+    const deaf = Reference.withFlaws({ deadSelection: true }).harness();
     const userAction = await runCase(CASE.userAction, deaf);
     expect(userAction?.skipped).toMatch(
       /the selection listener heard nothing during an undo of the create of the selected element 'zz-\d+' — that an import from it waits until the action has finished was not checked/,
@@ -216,8 +222,8 @@ describe("the conforming reference modeler", () => {
       const { appearance: _dropped, ...m } = createReferenceModeler();
       return m;
     };
-    const h = harness({}, { create: withoutAppearance });
-    const { failing, skipped } = await kitOutcome(h);
+    const h = Reference.conforming().harness({ create: withoutAppearance });
+    const { failing, skipped } = await KitRun.of(h).outcome();
     expect(failing).toEqual([]);
     expect(skipped).toEqual([CASE.appearance]);
     const outcome = await runCase(CASE.appearance, h);
@@ -227,15 +233,17 @@ describe("the conforming reference modeler", () => {
   });
 
   test("interaction listeners called newest first, an order the contract leaves open, fail nothing and advise nothing: a listener's call before the destroy or the unsubscribe counts for nothing", async () => {
-    const { failing, advisories } = await kitOutcome(
-      harness({ interactionDeliversNewestFirst: true }),
-    );
+    const { failing, advisories } = await KitRun.of(
+      Reference.withFlaws({ interactionDeliversNewestFirst: true }).harness(),
+    ).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
   });
 
   test("a modeler that lists dark and draws it fails nothing and advises nothing", async () => {
-    const { failing, advisories } = await kitOutcome(harness({ listsDark: true }));
+    const { failing, advisories } = await KitRun.of(
+      Reference.withFlaws({ listsDark: true }).harness(),
+    ).outcome();
     expect(failing).toEqual([]);
     expect(advisories).toEqual([]);
   });
@@ -245,13 +253,15 @@ describe("the conforming reference modeler", () => {
       const { contentBounds: _dropped, ...m } = createReferenceModeler();
       return m;
     };
-    const { failing, skipped } = await kitOutcome(harness({}, { create: withoutContentBounds }));
+    const { failing, skipped } = await KitRun.of(
+      Reference.conforming().harness({ create: withoutContentBounds }),
+    ).outcome();
     expect(failing).toEqual([]);
     expect(skipped).toEqual([CASE.contentBounds]);
   });
 
   test("a content box measured in float32 on fractional coordinates (getBBox on the live SVG) is NOT a violation", async () => {
-    const h = harness({ contentBoundsMeasuredInFloat32: true });
+    const h = Reference.withFlaws({ contentBoundsMeasuredInFloat32: true }).harness();
     const m = createReferenceModeler({ contentBoundsMeasuredInFloat32: true });
     await m.importText("alpha\nbeta\ngamma\n");
     m.addLine("zz-0");
@@ -262,25 +272,24 @@ describe("the conforming reference modeler", () => {
     });
     // the variant proves the tolerance only where float32 falls short by more than float64 noise
     expect(Math.max(...bottomShortfalls)).toBeGreaterThan(1e-6);
-    const { failing, skipped } = await kitOutcome(h);
+    const { failing, skipped } = await KitRun.of(h).outcome();
     expect(failing).toEqual([]);
     expect(skipped).toEqual([]);
   });
 
   test("a content box around a plot the notation always draws (Wardley), a box before the first import and on a document without elements, is NOT a violation", async () => {
-    const h = harness({ contentBoundsWithPlot: true });
+    const h = Reference.withFlaws({ contentBoundsWithPlot: true }).harness();
     const m = createReferenceModeler({ contentBoundsWithPlot: true });
     expect(m.contentBounds?.()).toBeDefined();
     await m.importText("title: Tea\n");
     expect(m.elements?.list()).toEqual([]);
     expect(m.contentBounds?.()).toBeDefined();
-    const { failing, skipped } = await kitOutcome(h);
+    const { failing, skipped } = await KitRun.of(h).outcome();
     expect(failing).toEqual([]);
     expect(skipped).toEqual([]);
-    const withoutElements = harness(
-      { contentBoundsWithPlot: true },
-      { canonicalTexts: ["title: Tea\n", "alpha\nbeta\ngamma\n"] },
-    );
+    const withoutElements = Reference.withFlaws({ contentBoundsWithPlot: true }).harness({
+      canonicalTexts: ["title: Tea\n", "alpha\nbeta\ngamma\n"],
+    });
     await expect(runCase(CASE.contentBounds, withoutElements)).resolves.toBeUndefined();
   });
 
@@ -320,30 +329,27 @@ describe("the conforming reference modeler", () => {
   });
 
   test("optional harness fields left undefined are reported as SKIPPED, never a silent green", async () => {
-    const sparse = await skippedCases(
-      harness(
-        {},
-        {
-          createReadonly: undefined,
-          looseTexts: undefined,
-          invalidTexts: undefined,
-          foreignTexts: undefined,
-          viewState: undefined,
-          configMutations: undefined,
-          undo: undefined,
-          redo: undefined,
-          moveElement: undefined,
-          probeTexts: undefined,
-          openInteraction: undefined,
-          interactionState: undefined,
-          commitInteraction: undefined,
-          startGesture: undefined,
-          armTool: undefined,
-          startPan: undefined,
-          exportImage: undefined,
-        },
-      ),
-    );
+    const sparse = await KitRun.of(
+      Reference.conforming().harness({
+        createReadonly: undefined,
+        looseTexts: undefined,
+        invalidTexts: undefined,
+        foreignTexts: undefined,
+        viewState: undefined,
+        configMutations: undefined,
+        undo: undefined,
+        redo: undefined,
+        moveElement: undefined,
+        probeTexts: undefined,
+        openInteraction: undefined,
+        interactionState: undefined,
+        commitInteraction: undefined,
+        startGesture: undefined,
+        armTool: undefined,
+        startPan: undefined,
+        exportImage: undefined,
+      }),
+    ).skippedCases();
     expect(sparse.ran).toBe(conformanceCases().length);
     expect(sparse.skipped).toEqual(
       [
@@ -371,7 +377,7 @@ describe("the conforming reference modeler", () => {
       ].sort(),
     );
     const skippedWithout = async (overrides: Partial<ConformanceHarness>) =>
-      (await kitOutcome(harness({}, overrides))).skipped;
+      (await KitRun.of(Reference.conforming().harness(overrides)).outcome()).skipped;
     // undo without redo: the undo half is verified, the redo half reports a skip, and so does the
     // redo of a delete
     expect(await skippedWithout({ redo: undefined })).toEqual(
@@ -393,12 +399,15 @@ describe("the conforming reference modeler", () => {
     // one canonical text (L4 fails it anyway): the interaction case says which leg it could not run
     const single = await runCase(
       CASE.l1Interaction,
-      harness({}, { canonicalTexts: ["alpha\nbeta\ngamma\n"] }),
+      Reference.conforming().harness({ canonicalTexts: ["alpha\nbeta\ngamma\n"] }),
     );
     expect(single?.skipped).toMatch(/one text — importing a DIFFERENT document/);
     // and so do the cases that import over a held gesture, a drop or a pan
     for (const name of [CASE.l1Gesture, CASE.drop, CASE.userAction, CASE.dragStart, CASE.pan]) {
-      const held = await runCase(name, harness({}, { canonicalTexts: ["alpha\nbeta\ngamma\n"] }));
+      const held = await runCase(
+        name,
+        Reference.conforming().harness({ canonicalTexts: ["alpha\nbeta\ngamma\n"] }),
+      );
       expect(held?.skipped, name).toMatch(
         /^canonicalTexts holds one text — .* of a DIFFERENT document/,
       );
@@ -445,7 +454,7 @@ describe("the conforming reference modeler", () => {
     const run = async (options: Parameters<typeof registerConformance>[2]) => {
       const pending: Promise<void>[] = [];
       registerConformance(
-        harness({ counterIds: true }),
+        Reference.withFlaws({ counterIds: true }).harness(),
         (_name, fn) => pending.push(fn()),
         options,
       );

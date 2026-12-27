@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** One notation of the suite with the example's model of it, in the order of the suffix table. */
-export interface BenchNotation {
+interface BenchNotation {
   readonly notation: string;
   /** the example's file, relative to the example folder */
   readonly source: string;
@@ -23,7 +23,7 @@ export interface BenchNotation {
   readonly suffix: string;
 }
 
-export const BENCH_NOTATIONS: readonly BenchNotation[] = [
+const BENCH_NOTATIONS: readonly BenchNotation[] = [
   { notation: "wardley", source: "models/tea.owm", stem: "tea", suffix: ".owm" },
   {
     notation: "event-storming",
@@ -57,7 +57,7 @@ export function readExample(folder: string): ExampleFiles {
   return Object.fromEntries(paths.map((path) => [path, readFileSync(join(folder, path), "utf8")]));
 }
 
-export interface BenchModelNode {
+interface BenchModelNode {
   readonly id: string;
   readonly file: string;
   readonly notation: string;
@@ -79,7 +79,7 @@ export interface BenchRepository {
   readonly arrowCount: number;
 }
 
-export interface BoardOptions {
+interface BoardOptions {
   /** how many model nodes */
   readonly models: number;
   /** one notation alone; absent: the seven in equal shares, one after the other */
@@ -180,7 +180,7 @@ function placeLead(placed: Placed, models: number): void {
  * with two notes and a picture, with one more note per thirty models beside the grid and an
  * arrow from every tenth model to its neighbour.
  */
-export function generateBoard(example: ExampleFiles, options: BoardOptions): BenchRepository {
+function generateBoard(example: ExampleFiles, options: BoardOptions): BenchRepository {
   const { models } = options;
   if (!Number.isInteger(models) || models < 1) throw new Error("a board has one model or more");
   const notations = notationsOf(options);
@@ -256,7 +256,7 @@ export function standardBoards(example: ExampleFiles): BenchRepository[] {
   ];
 }
 
-export interface LargeRepositoryOptions {
+interface LargeRepositoryOptions {
   /** how many model files, in equal shares of the seven notations */
   readonly models: number;
   /** how many files no board shows */
@@ -270,7 +270,7 @@ const OTHER_SUFFIXES = [".ts", ".md", ".txt", ".css", ".yaml", ".html", ".java",
  * the list a picker offers and a burst of file events. The models lie three folders deep, forty
  * to a folder, the others a hundred to a folder. The board shows the first seven models.
  */
-export function generateLargeRepository(
+function generateLargeRepository(
   example: ExampleFiles,
   options: LargeRepositoryOptions,
 ): BenchRepository {
@@ -316,7 +316,7 @@ export function generateLargeRepository(
 }
 
 /** Writes a repository into `folder`: the board file and every file its nodes show. */
-export function writeRepository(folder: string, repository: BenchRepository): void {
+function writeRepository(folder: string, repository: BenchRepository): void {
   const all = { ...repository.files, [repository.boardFile]: repository.board };
   for (const [path, text] of Object.entries(all)) {
     const file = join(folder, path);

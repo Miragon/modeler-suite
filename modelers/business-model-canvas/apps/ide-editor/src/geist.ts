@@ -5,10 +5,8 @@ import latinExt from "@fontsource-variable/geist/files/geist-latin-ext-wght-norm
 import vietnamese from "@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2?dataurl";
 import { GEIST_UNICODE_RANGES, type GeistFace } from "@miragon/modeler-shell/export";
 
-// The webview's CSP has no connect-src, so the shell cannot fetch the font files the stylesheet
-// names; the PNG export gets the faces inline instead, every subset the stylesheet ships, so a
-// label draws in Geist in the PNG wherever it does on the canvas. In fontsource's order, latin
-// last: of overlapping faces the last one declared draws a character.
+// The webview's CSP has no connect-src, so the PNG export gets every face inline. Latin last: of
+// overlapping faces the last one declared draws a character.
 export const GEIST_FACES: readonly GeistFace[] = [
   { src: cyrillicExt, unicodeRange: GEIST_UNICODE_RANGES.cyrillicExt },
   { src: cyrillic, unicodeRange: GEIST_UNICODE_RANGES.cyrillic },

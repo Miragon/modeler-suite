@@ -56,56 +56,68 @@ export interface ShortcutGroup {
 
 const ARROWS = "←↑→↓";
 
-function percentOfActualSize(lang: string): string {
-  try {
-    return new Intl.NumberFormat(lang, { style: "percent" }).format(1);
-  } catch {
-    return new Intl.NumberFormat("en", { style: "percent" }).format(1);
-  }
-}
+/** The rows of the shortcut overview of one chrome. */
+class ShortcutRows {
+  readonly #chrome: ShortcutsChrome;
+  readonly keys: ReturnType<typeof ShortcutRows.keysOf>;
 
-/** The chips of one platform: modifier symbols on macOS, names elsewhere. */
-function keysOf(platform: ShortcutPlatform, names: ShortcutKeyNames) {
-  if (platform === "mac") {
+  constructor(chrome: ShortcutsChrome) {
+    this.#chrome = chrome;
+    this.keys = ShortcutRows.keysOf(chrome.platform, chrome.messages.keyNames);
+  }
+
+  percentOfActualSize(): string {
+    try {
+      return new Intl.NumberFormat(this.#chrome.lang, { style: "percent" }).format(1);
+    } catch {
+      return new Intl.NumberFormat("en", { style: "percent" }).format(1);
+    }
+  }
+
+  fileGroup(): ShortcutGroup {
+    const { command } = this.keys;
     return {
-      command: (key: string) => `⌘${key}`,
-      shiftCommand: (key: string) => `⌘⇧${key}`,
-      shift: (what: string) => `⇧ ${what}`,
-      alt: (what: string) => `⌥ ${what}`,
-      zoomIn: "⌘+",
-      zoomOut: "⌘−",
-      zoomToActual: "⌘0",
-      fit: "⇧1",
-      remove: ["⌫"],
-      enter: "↵",
-      breakLine: "⇧↵",
+      title: "File",
+      rows: [
+        { action: this.#chrome.messages.openFile ?? "Open…", keys: [command("O")] },
+        { action: EXPORT_LABELS.wmap, keys: [command("S")] },
+        { action: "Paste OWM text or a share link", keys: [command("V")] },
+      ],
     };
   }
-  const { ctrl, shift, plus, minus } = names;
-  return {
-    command: (key: string) => `${ctrl}+${key}`,
-    shiftCommand: (key: string) => `${ctrl}+${shift}+${key}`,
-    shift: (what: string) => `${shift}+${what}`,
-    alt: (what: string) => `Alt+${what}`,
-    zoomIn: `${ctrl}+${plus}`,
-    zoomOut: `${ctrl}+${minus}`,
-    zoomToActual: `${ctrl}+0`,
-    fit: `${shift}+1`,
-    remove: ["Del", "Backspace"],
-    enter: "Enter",
-    breakLine: `${shift}+Enter`,
-  };
-}
 
-function fileGroup(chrome: ShortcutsChrome, command: (key: string) => string): ShortcutGroup {
-  return {
-    title: "File",
-    rows: [
-      { action: chrome.messages.openFile ?? "Open…", keys: [command("O")] },
-      { action: EXPORT_LABELS.wmap, keys: [command("S")] },
-      { action: "Paste OWM text or a share link", keys: [command("V")] },
-    ],
-  };
+  /** The chips of one platform: modifier symbols on macOS, names elsewhere. */
+  static keysOf(platform: ShortcutPlatform, names: ShortcutKeyNames) {
+    if (platform === "mac") {
+      return {
+        command: (key: string) => `⌘${key}`,
+        shiftCommand: (key: string) => `⌘⇧${key}`,
+        shift: (what: string) => `⇧ ${what}`,
+        alt: (what: string) => `⌥ ${what}`,
+        zoomIn: "⌘+",
+        zoomOut: "⌘−",
+        zoomToActual: "⌘0",
+        fit: "⇧1",
+        remove: ["⌫"],
+        enter: "↵",
+        breakLine: "⇧↵",
+      };
+    }
+    const { ctrl, shift, plus, minus } = names;
+    return {
+      command: (key: string) => `${ctrl}+${key}`,
+      shiftCommand: (key: string) => `${ctrl}+${shift}+${key}`,
+      shift: (what: string) => `${shift}+${what}`,
+      alt: (what: string) => `Alt+${what}`,
+      zoomIn: `${ctrl}+${plus}`,
+      zoomOut: `${ctrl}+${minus}`,
+      zoomToActual: `${ctrl}+0`,
+      fit: `${shift}+1`,
+      remove: ["Del", "Backspace"],
+      enter: "Enter",
+      breakLine: `${shift}+Enter`,
+    };
+  }
 }
 
 /**
@@ -118,16 +130,17 @@ export function mapShortcuts(
   options: MapShortcutOptions = {},
 ): ShortcutGroup[] {
   const { platform, messages } = chrome;
-  const keys = keysOf(platform, messages.keyNames);
+  const rows = new ShortcutRows(chrome);
+  const { keys } = rows;
   return [
-    ...(options.fileKeys ? [fileGroup(chrome, keys.command)] : []),
+    ...(options.fileKeys ? [rows.fileGroup()] : []),
     {
       title: "View",
       rows: [
         { action: messages.zoomIn, keys: [keys.zoomIn] },
         { action: messages.zoomOut, keys: [keys.zoomOut] },
         {
-          action: messages.zoomToActual(percentOfActualSize(chrome.lang)),
+          action: messages.zoomToActual(rows.percentOfActualSize()),
           keys: [keys.zoomToActual],
         },
         { action: messages.fit, keys: [keys.fit] },

@@ -1,6 +1,31 @@
-const { modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
+const { layered, modelerDependencyCruiserConfig } = require("../../tooling/dependency-cruiser.cjs");
 
 module.exports = modelerDependencyCruiserConfig(__dirname, {
+  layers: [
+    layered(
+      "packages/renderer",
+      [
+        ["theme", "model", "read-only"],
+        "draw",
+        [
+          "behaviors",
+          "chrome",
+          "copy-paste",
+          "io",
+          "keyboard",
+          "legend",
+          "modeling",
+          "rules",
+          "zorder",
+        ],
+        "label-editing",
+        ["context-pad", "palette"],
+        "viewer",
+        "collaborative",
+      ],
+      { entryOnly: ["collaborative"] },
+    ),
+  ],
   forbidden: [
     {
       name: "libraries-no-ui",

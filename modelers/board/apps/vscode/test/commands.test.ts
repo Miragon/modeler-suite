@@ -8,7 +8,6 @@ import {
   NEW_BOARD_FROM_EXAMPLE_COMMAND,
   NO_BOARD_MESSAGE,
   OPEN_SOURCE_COMMAND,
-  revealRestoredTab,
 } from "../src/commands.js";
 import { EXAMPLE } from "../src/example-files.js";
 import { openBoard, registerEditor } from "./support/panel.js";
@@ -232,49 +231,5 @@ describe("Open Source to the Side", () => {
     expect(vscodeMock.shownMessages()).toEqual([
       { severity: "info", message: NO_BOARD_MESSAGE, items: [], modal: false },
     ]);
-  });
-});
-
-describe("a restored tab of the board", () => {
-  const board = (name: string): TabInputCustom =>
-    new TabInputCustom(Uri.file(`/work/repo/${name}.board`), BOARD_VIEW_TYPE);
-
-  test("is looked for in the active group first, then among the tabs the groups show, then anywhere", async () => {
-    vscodeMock.setTabGroups([
-      { inputs: [board("hidden"), { text: true }], activeTab: 1 },
-      { inputs: [{ text: true }, board("active-group")], activeTab: 0, active: true },
-      { inputs: [board("shown")], activeTab: 0 },
-    ]);
-    expect((await revealRestoredTab(BOARD_VIEW_TYPE))?.path).toBe("/work/repo/active-group.board");
-    vscodeMock.setTabGroups([
-      { inputs: [board("hidden"), { text: true }], activeTab: 1, active: true },
-      { inputs: [board("shown")], activeTab: 0 },
-    ]);
-    expect((await revealRestoredTab(BOARD_VIEW_TYPE))?.path).toBe("/work/repo/hidden.board");
-    vscodeMock.setTabGroups([
-      { inputs: [{ text: true }], activeTab: 0, active: true },
-      { inputs: [board("behind"), { text: true }], activeTab: 1 },
-      { inputs: [{ text: true }, board("shown")], activeTab: 1 },
-    ]);
-    expect((await revealRestoredTab(BOARD_VIEW_TYPE))?.path).toBe("/work/repo/shown.board");
-    expect(opened().at(-1)).toEqual([
-      "vscode.openWith",
-      Uri.file("/work/repo/shown.board"),
-      BOARD_VIEW_TYPE,
-      3,
-    ]);
-    vscodeMock.setTabGroups([
-      { inputs: [{ text: true }], activeTab: 0, active: true },
-      { inputs: [board("behind"), { text: true }], activeTab: 1 },
-    ]);
-    expect((await revealRestoredTab(BOARD_VIEW_TYPE))?.path).toBe("/work/repo/behind.board");
-  });
-
-  test("is none where no tab is the board's", async () => {
-    vscodeMock.setTabGroups([
-      { inputs: [{ text: true }, new TabInputCustom(Uri.file("/a"), "x")] },
-    ]);
-    expect(await revealRestoredTab(BOARD_VIEW_TYPE)).toBeUndefined();
-    expect(opened()).toEqual([]);
   });
 });

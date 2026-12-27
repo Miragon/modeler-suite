@@ -11,14 +11,14 @@ import {
   isVcShape,
   type VcConnection,
   type VcShape,
-} from "../model/di-types.js";
-import { contextPadEntryHtml, ICONS } from "../draw/icons.js";
-import { COLOR_PICKER_PROVIDER_ID } from "../popup/VcColorPickerProvider.js";
-import { ALIGN_MENU_PROVIDER_ID } from "../popup/VcAlignMenuProvider.js";
-import type VcAppend from "../append/VcAppend.js";
-import type VcConnect from "../connect/VcConnect.js";
-import type VcModeling from "../modeling/VcModeling.js";
-import type VcReadOnly from "../read-only/VcReadOnly.js";
+} from "../model/index.js";
+import { ICONS } from "../draw/index.js";
+import { COLOR_PICKER_PROVIDER_ID } from "../popup/index.js";
+import { ALIGN_MENU_PROVIDER_ID } from "../popup/index.js";
+import type { VcAppend } from "../append/index.js";
+import type { VcConnect } from "../connect/index.js";
+import type { VcModeling } from "../modeling/index.js";
+import type { VcReadOnly } from "../read-only/index.js";
 
 interface ContextPadEntry {
   group: string;
@@ -40,6 +40,7 @@ export default class VcContextPadProvider {
     "vcReadOnly",
   ];
 
+  // oxlint-disable-next-line max-params -- didi injects the services by position
   constructor(
     contextPad: ContextPad,
     private readonly modeling: Modeling,
@@ -69,7 +70,7 @@ export default class VcContextPadProvider {
       entries["connect.assignment"] = {
         group: "connect",
         title: "Connect to step",
-        html: contextPadEntryHtml(ICONS.connectHierarchy, true),
+        html: VcContextPadProvider.entryHtml(ICONS.connectHierarchy, true),
         action: { click: startConnect, dragstart: startConnect },
       };
     }
@@ -78,7 +79,7 @@ export default class VcContextPadProvider {
       entries["set-color"] = {
         group: "edit",
         title: "Set color",
-        html: contextPadEntryHtml(ICONS.color),
+        html: VcContextPadProvider.entryHtml(ICONS.color),
         action: {
           click: (event: Event) => {
             const mouse = event as MouseEvent;
@@ -97,7 +98,7 @@ export default class VcContextPadProvider {
       entries["toggle-type"] = {
         group: "edit",
         title: `Switch to "${other === "sequence" ? "is predecessor of" : "is process-oriented superior"}"`,
-        html: contextPadEntryHtml(ICONS.toggleType),
+        html: VcContextPadProvider.entryHtml(ICONS.toggleType),
         action: { click: () => this.vcModeling.setConnectionType(connection, other) },
       };
     }
@@ -106,7 +107,7 @@ export default class VcContextPadProvider {
       entries["delete"] = {
         group: "edit",
         title: "Delete",
-        html: contextPadEntryHtml(ICONS.trash),
+        html: VcContextPadProvider.entryHtml(ICONS.trash),
         action: { click: () => this.modeling.removeElements([element]) },
       };
     }
@@ -124,7 +125,7 @@ export default class VcContextPadProvider {
       entries["align"] = {
         group: "edit",
         title: "Align / distribute",
-        html: contextPadEntryHtml(ICONS.align),
+        html: VcContextPadProvider.entryHtml(ICONS.align),
         action: {
           click: (event: Event) => {
             const mouse = event as MouseEvent;
@@ -140,7 +141,7 @@ export default class VcContextPadProvider {
     entries["delete"] = {
       group: "edit",
       title: "Delete",
-      html: contextPadEntryHtml(ICONS.trash),
+      html: VcContextPadProvider.entryHtml(ICONS.trash),
       action: { click: () => this.modeling.removeElements([...elements]) },
     };
 
@@ -161,36 +162,40 @@ export default class VcContextPadProvider {
     entries["append.step"] = {
       group: "model",
       title: "Append step (is predecessor of)",
-      html: contextPadEntryHtml(ICONS.appendStep, true),
+      html: VcContextPadProvider.entryHtml(ICONS.appendStep, true),
       action: { click: append("sequence"), dragstart: appendDrag("sequence") },
     };
 
     entries["append.sub-step"] = {
       group: "model",
       title: "Append sub-step (is process-oriented superior)",
-      html: contextPadEntryHtml(ICONS.appendSubStep, true),
+      html: VcContextPadProvider.entryHtml(ICONS.appendSubStep, true),
       action: { click: append("hierarchy"), dragstart: appendDrag("hierarchy") },
     };
 
     entries["append.org-unit"] = {
       group: "model",
       title: "Append organizational unit",
-      html: contextPadEntryHtml(ICONS.appendOrgUnit, true),
+      html: VcContextPadProvider.entryHtml(ICONS.appendOrgUnit, true),
       action: { click: append("assignment"), dragstart: appendDrag("assignment") },
     };
 
     entries["connect.sequence"] = {
       group: "connect",
       title: "Connect (is predecessor of)",
-      html: contextPadEntryHtml(ICONS.connectSequence, true),
+      html: VcContextPadProvider.entryHtml(ICONS.connectSequence, true),
       action: { click: connect("sequence"), dragstart: connect("sequence") },
     };
 
     entries["connect.hierarchy"] = {
       group: "connect",
       title: "Connect (is process-oriented superior)",
-      html: contextPadEntryHtml(ICONS.connectHierarchy, true),
+      html: VcContextPadProvider.entryHtml(ICONS.connectHierarchy, true),
       action: { click: connect("hierarchy"), dragstart: connect("hierarchy") },
     };
+  }
+
+  private static entryHtml(iconSvg: string, draggable = false): string {
+    return `<div class="entry vc-cp-entry"${draggable ? ' draggable="true"' : ""}>${iconSvg}</div>`;
   }
 }

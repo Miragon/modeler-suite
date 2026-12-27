@@ -7,11 +7,9 @@
  * errors and warnings under all semantic rules.
  */
 
-import { DOCUMENT_VERSION } from "./types";
-import type { CmDocument } from "./types";
-import { SUBDOMAIN_TYPE_SPECS } from "./notation";
-
-const size = (t: keyof typeof SUBDOMAIN_TYPE_SPECS) => ({ ...SUBDOMAIN_TYPE_SPECS[t].defaultSize });
+import { DOCUMENT_VERSION } from "./types.js";
+import type { CmDocument } from "./types.js";
+import { SUBDOMAIN_TYPE_SPECS } from "./notation-spec.js";
 
 export const SAMPLE_DOCUMENT: CmDocument = {
   version: DOCUMENT_VERSION,
@@ -24,7 +22,7 @@ export const SAMPLE_DOCUMENT: CmDocument = {
       team: "Platform Team",
       description: "Registration and authentication for speakers and attendees.",
       position: { x: 40, y: 300 },
-      size: size("generic"),
+      size: { ...SUBDOMAIN_TYPE_SPECS.generic.defaultSize },
     },
     {
       id: "ctx_cfp",
@@ -33,7 +31,7 @@ export const SAMPLE_DOCUMENT: CmDocument = {
       team: "Program Team",
       description: "Runs the call for papers and exposes the public submission API.",
       position: { x: 340, y: 120 },
-      size: size("supporting"),
+      size: { ...SUBDOMAIN_TYPE_SPECS.supporting.defaultSize },
     },
     {
       id: "ctx_submission",
@@ -42,7 +40,7 @@ export const SAMPLE_DOCUMENT: CmDocument = {
       team: "Program Team",
       description: "Owns proposals once submitted; the hub other contexts integrate with.",
       position: { x: 640, y: 300 },
-      size: size("supporting"),
+      size: { ...SUBDOMAIN_TYPE_SPECS.supporting.defaultSize },
     },
     {
       id: "ctx_evaluation",
@@ -51,7 +49,7 @@ export const SAMPLE_DOCUMENT: CmDocument = {
       team: "Review Team",
       description: "Scoring and selection of submitted sessions.",
       position: { x: 960, y: 140 },
-      size: size("core"),
+      size: { ...SUBDOMAIN_TYPE_SPECS.core.defaultSize },
     },
     {
       id: "ctx_schedule",
@@ -60,7 +58,7 @@ export const SAMPLE_DOCUMENT: CmDocument = {
       team: "Program Team",
       description: "Builds and publishes the conference schedule.",
       position: { x: 960, y: 440 },
-      size: size("core"),
+      size: { ...SUBDOMAIN_TYPE_SPECS.core.defaultSize },
     },
     {
       id: "ctx_notification",
@@ -69,7 +67,7 @@ export const SAMPLE_DOCUMENT: CmDocument = {
       team: "Platform Team",
       description: "Sends emails to speakers and attendees, conforming to the schedule events.",
       position: { x: 1280, y: 580 },
-      size: size("generic"),
+      size: { ...SUBDOMAIN_TYPE_SPECS.generic.defaultSize },
     },
   ],
   relationships: [

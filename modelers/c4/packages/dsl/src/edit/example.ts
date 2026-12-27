@@ -3,49 +3,54 @@
  * styles but the C4 colours New writes) becomes the example as one edit; anything else is refused,
  * so it never overwrites the user's work.
  */
-import { semanticDigest, type Workspace } from "@miragon/c4-schema-model";
+import { C4Workspace, type Workspace } from "@miragon/c4-schema-model";
 import { parseWorkspace } from "../parse.js";
 import type { Draft } from "./draft.js";
-import { refuse } from "./refusal.js";
-import { newWorkspaceText } from "./skeleton.js";
+import { EditRefused } from "./refusal.js";
+import { WorkspaceSkeleton } from "./skeleton.js";
 
-let newWorkspaceStyles: string | undefined;
+export class ExampleEdit {
+  constructor(private readonly draft: Draft) {}
 
-function hasSkeletonStyles(workspace: Workspace): boolean {
-  const { elements, relationships } = workspace.styles;
-  if (elements.length === 0 && relationships.length === 0) return true;
-  newWorkspaceStyles ??= semanticDigest(parseWorkspace(newWorkspaceText()).workspace).styles;
-  return semanticDigest(workspace).styles === newWorkspaceStyles;
-}
-
-export function isSkeletonOnly(draft: Draft): boolean {
-  if (draft.text.trim() === "") return true;
-  const { workspace, sources } = draft;
-  return (
-    draft.parse.ok &&
-    workspace.elements.length === 0 &&
-    workspace.relationships.length === 0 &&
-    workspace.views.length === 0 &&
-    workspace.opaqueTexts.length === 0 &&
-    hasSkeletonStyles(workspace) &&
-    sources.deploymentEnvironments().length === 0
-  );
-}
-
-export function insertExample(draft: Draft, exampleText: string): void {
-  if (!isSkeletonOnly(draft)) {
-    refuse(
-      "not-allowed",
-      "The example goes only into an empty workspace. Open a new diagram first.",
+  isSkeletonOnly(): boolean {
+    if (this.draft.text.trim() === "") return true;
+    const { workspace, sources } = this.draft;
+    return (
+      this.draft.parse.ok &&
+      workspace.elements.length === 0 &&
+      workspace.relationships.length === 0 &&
+      workspace.views.length === 0 &&
+      workspace.opaqueTexts.length === 0 &&
+      ExampleEdit.#hasSkeletonStyles(workspace) &&
+      sources.deploymentEnvironments().length === 0
     );
   }
-  if (!parseWorkspace(exampleText).ok) refuse("verification-failed", "The example doesn't import.");
-  const text =
-    draft.text.trim() !== "" && draft.lineBreak === "\r\n"
-      ? exampleText.replace(/\r?\n/g, "\r\n")
-      : exampleText;
-  draft.intent.replacesEverything = true;
-  draft.intent.checks.push((after) => (after.ok ? undefined : "the example doesn't import"));
-  draft.replaceText(text);
-  draft.chosenView = draft.catalog().defaultView().key;
+
+  insertExample(exampleText: string): void {
+    if (!this.isSkeletonOnly()) {
+      EditRefused.refuse(
+        "not-allowed",
+        "The example goes only into an empty workspace. Open a new diagram first.",
+      );
+    }
+    if (!parseWorkspace(exampleText).ok)
+      EditRefused.refuse("verification-failed", "The example doesn't import.");
+    const text =
+      this.draft.text.trim() !== "" && this.draft.lineBreak === "\r\n"
+        ? exampleText.replace(/\r?\n/g, "\r\n")
+        : exampleText;
+    this.draft.intent.replaceEverything();
+    this.draft.intent.check((after) => (after.ok ? undefined : "the example doesn't import"));
+    this.draft.replaceText(text);
+    this.draft.chooseView(this.draft.catalog().defaultView().key);
+  }
+
+  static #hasSkeletonStyles(workspace: Workspace): boolean {
+    const { elements, relationships } = workspace.styles;
+    if (elements.length === 0 && relationships.length === 0) return true;
+    const newWorkspaceStyles = C4Workspace.of(
+      parseWorkspace(WorkspaceSkeleton.blank().text()).workspace,
+    ).digest().styles;
+    return C4Workspace.of(workspace).digest().styles === newWorkspaceStyles;
+  }
 }

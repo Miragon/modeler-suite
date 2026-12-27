@@ -54,6 +54,10 @@ export default defineConfig({
           include: ["apps/vscode/test-smoke/**/*.test.ts"],
           fileParallelism: false,
           alias: {
+            "@miragon/event-storming-dsl/notation": new URL(
+              "./packages/dsl/src/notation/index.ts",
+              import.meta.url,
+            ).pathname,
             "@miragon/event-storming-dsl": sourceEntry("dsl"),
             "@miragon/event-storming-schema-model": sourceEntry("schema-model"),
           },

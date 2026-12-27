@@ -38,8 +38,8 @@ suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#dev-servers)). Its `dev:app` s
 `--host 127.0.0.1 --port ${PORT}` (Portless cannot proxy `::1`), and `vite.config.ts` allows
 `.localhost` hosts. `dev:webapp:plain` runs Vite directly on `:5181`.
 
-`build:webapp` builds what Netlify ships ([`netlify.toml`](netlify.toml): publish
-`apps/webapp/dist`, Node 22, SPA redirect); `npm run check:build -w modelers/team-topologies/apps/webapp`
+`build:webapp` builds what a release deploys to Netlify, `apps/webapp/dist`
+([docs/ci-and-releases.md](../../docs/ci-and-releases.md#web-apps-on-netlify)); `npm run check:build -w modelers/team-topologies/apps/webapp`
 checks what it ships.
 
 ## Browser & e2e tests
@@ -57,7 +57,7 @@ projects:
 
 In `vscode-webview` the kit's `csp` case walks the production bundle. With `?host` the page also
 runs `registerModelerEditor` with `DIAGRAM_EDITOR_OPTIONS` and the pill counts of
-`documentProblems`, so `document-sync.spec.ts` checks edits in both directions, a read-only
+the notation's `findings`, so `document-sync.spec.ts` checks edits in both directions, a read-only
 document and the pill. The WebKit projects run only `focus-hand-back.spec.ts`, since Safari does
 not focus a clicked button.
 

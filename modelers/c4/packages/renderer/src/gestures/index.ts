@@ -16,6 +16,6 @@ export const panAwareAutoScrollModule: ModuleDeclaration = {
   autoScroll: ["type", PanAwareAutoScroll],
 };
 
-export { C4CreateMoveSnapping, C4ResizeSnapping, snappingModule } from "./C4Snapping.js";
+export { snappingModule } from "./C4Snapping.js";
 export { default as Gestures, type GestureListener } from "./Gestures.js";
-export { default as PanAwareAutoScroll } from "./PanAwareAutoScroll.js";
+export { default as CanvasKeys } from "./CanvasKeys.js";

@@ -6,33 +6,19 @@ import type Scheduler from "diagram-js/lib/features/scheduler/Scheduler";
 import type Selection from "diagram-js/lib/features/selection/Selection";
 import type { Injector } from "didi";
 import type { Box, Point } from "@miragon/c4-schema-model";
-import type DocumentStore from "../document/DocumentStore.js";
-import type SceneLookup from "../draw/SceneLookup.js";
-import { readOnlyReason } from "../inspector/fields.js";
-import { isKeyOnHiddenTarget } from "../keyboard/CanvasKeys.js";
-import { refusedEvent } from "../modeling/refusalLevel.js";
-import type { SceneNotation } from "../scene/notation.js";
+import type { DocumentStore } from "../document/index.js";
+import { isImeCompositionKey, isKeyOnHiddenTarget } from "@miragon/modeler-diagram-js";
+import { RefusedEvent } from "../model/index.js";
+import { isElementShape, isRelationshipConnection } from "../model/index.js";
 import {
-  isElementShape,
-  isRelationshipConnection,
-  type C4Connection,
-  type C4ElementShape,
-} from "../scene/types.js";
-import { EDIT_REFUSED_EVENT, type C4ModelingMethods, type EditRefusedEvent } from "../services.js";
-import { bandAt, elementTextLayout, relationshipLabelLayout } from "../text/elementTextLayout.js";
-import { lineHeightOf, type TextFont } from "../text/textMetrics.js";
-import type { TextBand, TextBands } from "../text/types.js";
-import {
-  ELEMENT_FONTS,
-  ELEMENT_GAPS,
-  RELATIONSHIP_FONTS,
-  RELATIONSHIP_LABEL,
-} from "../text/typography.js";
+  EDIT_REFUSED_EVENT,
+  type C4ModelingMethods,
+  type EditRefusedEvent,
+} from "../model/index.js";
+import type { TextBand } from "../draw/index.js";
 import { editAtField } from "./fieldRefusal.js";
 import "./labelEditing.css";
-
-/** The fields the label editor writes (SPEC 5.5). */
-export type LabelField = "name" | "description" | "technology" | "metadata";
+import { BORDER, LabelFields, PADDING, type LabelField, type LabelTarget } from "./LabelFields.js";
 
 /** A label edit open right now: the document id, the text typed so far, not yet committed. */
 export interface OpenLabelEdit {
@@ -41,8 +27,6 @@ export interface OpenLabelEdit {
   text: string;
   field: LabelField;
 }
-
-export type LabelTarget = C4ElementShape | C4Connection;
 
 interface EditLock {
   isReadOnly(): boolean;
@@ -56,23 +40,13 @@ interface SuspendedEdit {
   readonly text: string;
 }
 
-interface FieldModel {
-  readonly value: string;
-  readonly editable: boolean;
-}
-
 const FIELD_CLASS = "diagram-label-editor";
 const ERROR_CLASS = "c4-label-error";
 const HINT_CLASS = "c4-label-hint";
 /** Before the canvas's key guard (10000), which stops a key on a hidden canvas. */
 const BEFORE_THE_KEY_GUARD = 20_000;
-/** The textarea's own padding and 1px border, which the box over the band leaves room for. */
-const PADDING = { x: 4, y: 2 };
-const BORDER = 1;
 /** Screen px between the field and its error message (the focus ring reaches 4px below). */
 const ERROR_GAP = 8;
-/** Screen px the focus ring reaches outside the field: 2px out, 3px wide in high contrast. */
-const FOCUS_RING_REACH = 5;
 const READ_ONLY_PLACEMENT = "C4LabelEditing#readOnlyPlacement";
 /** A band too narrow to type in still gets a field this wide (screen px). */
 const MINIMUM_WIDTH = 96;
@@ -90,42 +64,13 @@ const LABELS: Readonly<Record<LabelField, string>> = {
 /** Under the field while its text is longer than the canvas shows (the file keeps all of it). */
 const SHORTENED_NOTE = "Shortened on the canvas. The file keeps the full text.";
 
-function isLabelField(field: string | undefined): field is LabelField {
-  return (
-    field === "name" || field === "description" || field === "technology" || field === "metadata"
-  );
-}
-
-/** Whether Enter commits; in a description it does too, and Shift+Enter breaks the line. */
-function isMultiline(field: LabelField): boolean {
-  return field === "description";
-}
-
-/** What the DSL stores: one line for a name, line breaks kept in a description. */
-function normalized(text: string, field: LabelField): string {
-  if (isMultiline(field)) return text.replace(/\r\n?/g, "\n").trim();
-  return text.replace(/\s+/g, " ").trim();
-}
-
-function isImeCompositionKey(event: KeyboardEvent): boolean {
-  return event.isComposing || event.keyCode === 229;
-}
-
-function overlaps(a: DOMRect, b: DOMRect): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-}
-
 /**
- * In-place editing of a field's band (SPEC 5.5): one textarea over the band in the band's font,
- * size and wrapping, from the same `elementTextLayout` the drawing uses. Only the user's own
- * gestures commit (Enter, Tab, leaving the field, a click or drag on the canvas), and every commit
- * is one command. What a host does never commits (contract L1, L5): an import or a view switch
- * takes the open edit down without committing and reopens it on the same id with the text typed
- * so far; when the new view does not show the element, the edit stays parked for the host's
- * `setViewState` to bring the view back. A value the DSL cannot store shows its reason under the
- * field and commits nothing; dropped by a click away, it goes to the app as `c4.edit.refused`.
- * A field that cannot be edited here names its reason at its band instead of opening. While a
- * relationship's field is open, its context pad, which lies beside the label, stays closed.
+ * In-place editing of a field's band (SPEC 5.5): one textarea over the band, laid out as the
+ * drawing lays it out. Only the user's own gestures commit, each as one command. An import or a
+ * view switch never commits (contract L1, L5): it takes the edit down and reopens it on the same
+ * id with the text typed so far, parked while the view does not show the element. A refused value
+ * shows its reason under the field; dropped by a click away, it goes out as `c4.edit.refused`.
+ * While a relationship's field is open, its context pad stays closed.
  */
 export default class LabelEditing {
   static $inject = ["canvas", "eventBus", "elementRegistry", "injector"];
@@ -140,6 +85,7 @@ export default class LabelEditing {
   private committing = false;
   private restoresPad = true;
   private errors = 0;
+  readonly #fields: LabelFields;
 
   constructor(
     private readonly canvas: Canvas,
@@ -147,6 +93,7 @@ export default class LabelEditing {
     private readonly elementRegistry: ElementRegistry,
     private readonly injector: Injector,
   ) {
+    this.#fields = new LabelFields(canvas, injector);
     eventBus.on("element.dblclick", (event: { element?: unknown; originalEvent?: Event }) =>
       this.onDoubleClick(event.element, event.originalEvent),
     );
@@ -191,7 +138,7 @@ export default class LabelEditing {
   activate(target: LabelTarget, field?: LabelField): boolean {
     if (this.injector.get<EditLock>("readOnly", false)?.isReadOnly()) return false;
     const chosen = field ?? (isRelationshipConnection(target) ? "description" : "name");
-    const model = this.fieldModel(target, chosen);
+    const model = this.#fields.fieldModel(target, chosen);
     if (!model?.editable) return false;
     this.complete();
     if (this.field) return false;
@@ -236,7 +183,11 @@ export default class LabelEditing {
   openEdit(): OpenLabelEdit | undefined {
     const { field, target } = this;
     if (!field || !target) return undefined;
-    return { elementId: documentIdOf(target), text: field.value, field: this.fieldName };
+    return {
+      elementId: LabelEditing.documentIdOf(target),
+      text: field.value,
+      field: this.fieldName,
+    };
   }
 
   /**
@@ -253,8 +204,8 @@ export default class LabelEditing {
       return true;
     }
     const fieldName = this.fieldName;
-    const text = normalized(field.value, fieldName);
-    const model = this.fieldModel(target, fieldName);
+    const text = LabelEditing.normalized(field.value, fieldName);
+    const model = this.#fields.fieldModel(target, fieldName);
     const confirmsFreshName =
       fieldName === "name" && isElementShape(target) && this.isFresh(target.c4.id);
     if (!model?.editable || (text === model.value && !confirmsFreshName)) {
@@ -282,14 +233,13 @@ export default class LabelEditing {
     }
     if (options.dropRefused) {
       this.close();
-      this.eventBus.fire(EDIT_REFUSED_EVENT, refusedEvent(reason, refusal));
+      this.eventBus.fire(EDIT_REFUSED_EVENT, new RefusedEvent(reason, refusal));
       return true;
     }
     this.showError(refusal);
     return false;
   }
 
-  /** Closes the field without writing anything. */
   cancel(): void {
     this.close();
   }
@@ -305,7 +255,7 @@ export default class LabelEditing {
     if (field && target) {
       this.suspended = {
         canvasId: target.id,
-        documentId: documentIdOf(target),
+        documentId: LabelEditing.documentIdOf(target),
         relationship: isRelationshipConnection(target),
         field: this.fieldName,
         text: field.value,
@@ -381,57 +331,17 @@ export default class LabelEditing {
     if (!isElementShape(element) && !isRelationshipConnection(element)) return;
     if (this.isLocked()) return;
     const point = this.diagramPoint(originalEvent);
-    const layout = this.layoutOf(element);
-    const band: TextBand | undefined = point && layout ? bandAt(layout, point) : undefined;
-    const pointed = isLabelField(band?.field) ? band.field : undefined;
+    const layout = this.#fields.layoutOf(element);
+    const band: TextBand | undefined = point && layout ? layout.bandAt(point) : undefined;
+    const pointed = LabelEditing.isLabelField(band?.field) ? band.field : undefined;
     const field = pointed ?? (isRelationshipConnection(element) ? "description" : "name");
-    if (this.fieldModel(element, field)?.editable) {
+    if (this.#fields.fieldModel(element, field)?.editable) {
       this.activate(element, field);
       return;
     }
-    const reason = this.readOnlyReasonOf(element, field);
+    const reason = this.#fields.readOnlyReasonOf(element, field);
     if (reason !== undefined) this.showReadOnly(element, field, reason);
     else if (pointed) this.activate(element);
-  }
-
-  private readOnlyReasonOf(target: LabelTarget, field: LabelField): string | undefined {
-    const parse = this.injector.get<DocumentStore>("c4Document").current().parse;
-    const { workspace } = parse;
-    if (isElementShape(target)) {
-      const element = workspace.elements.find((candidate) => candidate.id === target.c4.id);
-      if (!element) return undefined;
-      const fits =
-        field === "technology"
-          ? element.kind === "container" || element.kind === "component"
-          : field === "metadata"
-            ? element.kind === "custom"
-            : true;
-      return fits
-        ? readOnlyReason(parse, element.id, field, element.fields[field], undefined)
-        : undefined;
-    }
-    const relationship = workspace.relationships.find(
-      (candidate) => candidate.canvasKey === target.c4.key,
-    );
-    if (!relationship) return undefined;
-    if (relationship.implied) {
-      const origin = workspace.relationships.find(
-        (candidate) => candidate.key !== undefined && candidate.key === relationship.impliedBy,
-      );
-      const name = (id: string) =>
-        workspace.elements.find((element) => element.id === id)?.name ?? id;
-      return origin
-        ? `Comes from ${name(origin.sourceId)} → ${name(origin.destinationId)}. Edit it there.`
-        : "Comes from a relationship between the elements inside. Edit it there.";
-    }
-    if (field !== "description" && field !== "technology") return undefined;
-    return readOnlyReason(
-      parse,
-      undefined,
-      field,
-      relationship.fields[field],
-      relationship.bulk ? "relationship" : undefined,
-    );
   }
 
   private isLocked(): boolean {
@@ -446,7 +356,7 @@ export default class LabelEditing {
     if (isKeyOnHiddenTarget(event)) return;
     event.stopPropagation();
     if (isImeCompositionKey(event)) return;
-    if (event.key === "Enter" && (!event.shiftKey || !isMultiline(this.fieldName))) {
+    if (event.key === "Enter" && (!event.shiftKey || !LabelEditing.isMultiline(this.fieldName))) {
       event.preventDefault();
       if (this.complete()) this.canvas.focus();
     } else if (event.key === "Escape") {
@@ -465,7 +375,7 @@ export default class LabelEditing {
     const current = this.fieldName;
     if (!target || !this.complete()) return;
     const order = isRelationshipConnection(target) ? RELATIONSHIP_ORDER : ELEMENT_ORDER;
-    const fields = order.filter((field) => this.fieldModel(target, field)?.editable);
+    const fields = order.filter((field) => this.#fields.fieldModel(target, field)?.editable);
     const index = fields.indexOf(current);
     const following = index < 0 ? undefined : fields[index + step];
     if (following && this.elementRegistry.get(target.id) === target) {
@@ -473,101 +383,6 @@ export default class LabelEditing {
     } else {
       this.canvas.focus();
     }
-  }
-
-  private fieldModel(target: LabelTarget, field: LabelField): FieldModel | undefined {
-    const { workspace } = this.injector.get<DocumentStore>("c4Document").current().parse;
-    if (isElementShape(target)) {
-      const element = workspace.elements.find((candidate) => candidate.id === target.c4.id);
-      if (!element) return undefined;
-      const fits =
-        field === "technology"
-          ? element.kind === "container" || element.kind === "component"
-          : field === "metadata"
-            ? element.kind === "custom"
-            : true;
-      return { value: element[field], editable: fits && element.fields[field].editable };
-    }
-    const relationship = workspace.relationships.find(
-      (candidate) => candidate.canvasKey === target.c4.key,
-    );
-    if (!relationship || relationship.implied || relationship.bulk) return undefined;
-    if (field !== "description" && field !== "technology") return undefined;
-    return { value: relationship[field], editable: relationship.fields[field].editable };
-  }
-
-  private layoutOf(target: LabelTarget): TextBands | undefined {
-    const lookup = this.injector.get<SceneLookup>("c4SceneLookup", false);
-    if (!lookup) return undefined;
-    if (isElementShape(target)) {
-      const element = lookup.element(target);
-      return element && elementTextLayout(element);
-    }
-    const relationship = lookup.relationship(target);
-    return relationship && relationshipLabelLayout(relationship);
-  }
-
-  /** The band the field shows, or where it would go when it shows nothing yet. */
-  private fieldBox(target: LabelTarget, field: LabelField): { box: Box; font: TextFont } {
-    const layout = this.layoutOf(target);
-    const bandName =
-      field === "technology" || field === "metadata"
-        ? isElementShape(target)
-          ? "type"
-          : "technology"
-        : field;
-    const font = this.fontOf(target, field);
-    const band = layout?.bands.find((candidate) => candidate.band === bandName);
-    if (band) return { box: band.box, font: band.font };
-    const height = lineHeightOf(font);
-    if (!layout) {
-      const { x, y, width } = this.canvas.getAbsoluteBBox(target);
-      const scale = this.canvas.viewbox().scale;
-      const viewbox = this.canvas.viewbox();
-      return {
-        box: { x: viewbox.x + x / scale, y: viewbox.y + y / scale, width: width / scale, height },
-        font,
-      };
-    }
-    const { area } = layout;
-    const last = layout.bands.at(-1);
-    if (isRelationshipConnection(target))
-      return { box: this.labelSlot(layout, field, height), font };
-    const below = last ? last.box.y + last.box.height + ELEMENT_GAPS.beforeDescription : area.y;
-    const y = Math.min(below, area.y + area.height - height);
-    return { box: { x: area.x, y: Math.max(area.y, y), width: area.width, height }, font };
-  }
-
-  /**
-   * Where a relationship's empty field goes: next to the band it has, which stays readable (the
-   * description above the technology), else in the middle of the label box. Unlike an element's,
-   * a label box is no bound: the field may reach past it. The field's padding, border and focus
-   * ring keep clear of the band, at every zoom.
-   */
-  private labelSlot(layout: TextBands, field: LabelField, height: number): Box {
-    const { area } = layout;
-    const { gap, padding } = RELATIONSHIP_LABEL;
-    const shown = layout.bands[0];
-    const x = shown?.box.x ?? area.x + padding;
-    const width = shown?.box.width ?? area.width - 2 * padding;
-    if (!shown) return { x, y: area.y + (area.height - height) / 2, width, height };
-    const clearance = gap + (PADDING.y + BORDER + FOCUS_RING_REACH) / this.canvas.viewbox().scale;
-    const technology = layout.bands.find((band) => band.band === "technology");
-    if (field === "description" && technology) {
-      return { x, y: technology.box.y - clearance - height, width, height };
-    }
-    const last = layout.bands.at(-1)!;
-    return { x, y: last.box.y + last.box.height + clearance, width, height };
-  }
-
-  private fontOf(target: LabelTarget, field: LabelField): TextFont {
-    if (isRelationshipConnection(target)) {
-      return field === "technology"
-        ? RELATIONSHIP_FONTS.technology
-        : RELATIONSHIP_FONTS.description;
-    }
-    if (field === "name") return ELEMENT_FONTS.name;
-    return field === "description" ? ELEMENT_FONTS.description : ELEMENT_FONTS.type;
   }
 
   private diagramPoint(event: Event | undefined): Point | undefined {
@@ -604,11 +419,10 @@ export default class LabelEditing {
     if (this.field) this.place();
   }
 
-  /** Over the band, in screen coordinates of the current view, at the current zoom. */
   private place(): void {
     const { field, target } = this;
     if (!field || !target) return;
-    const { box, font } = this.fieldBox(target, this.fieldName);
+    const { box, font } = this.#fields.fieldBox(target, this.fieldName);
     const viewbox = this.canvas.viewbox();
     const { scale } = viewbox;
     const inset = { x: PADDING.x + BORDER, y: PADDING.y + BORDER };
@@ -646,8 +460,8 @@ export default class LabelEditing {
   private updateShortenedNote(): void {
     const { field, target } = this;
     if (!field || !target) return;
-    const text = normalized(field.value, this.fieldName);
-    if (this.error || !this.wouldBeShortened(target, this.fieldName, text)) {
+    const text = LabelEditing.normalized(field.value, this.fieldName);
+    if (this.error || !this.#fields.wouldBeShortened(target, this.fieldName, text)) {
       this.hideHint();
       return;
     }
@@ -656,40 +470,15 @@ export default class LabelEditing {
     this.placeError();
   }
 
-  /** Whether the drawing would end `text` in an ellipsis, by the layout the drawing uses. */
-  private wouldBeShortened(target: LabelTarget, field: LabelField, text: string): boolean {
-    const lookup = this.injector.get<SceneLookup>("c4SceneLookup", false);
-    if (!lookup || text === "") return false;
-    if (isRelationshipConnection(target)) {
-      const relationship = lookup.relationship(target);
-      if (!relationship || (field !== "description" && field !== "technology")) return false;
-      const layout = relationshipLabelLayout({ ...relationship, [field]: text });
-      return layout.bands.some((band) => band.field === field && band.truncated);
-    }
-    const element = lookup.element(target);
-    if (!element) return false;
-    if (field === "name" || field === "description") {
-      const layout = elementTextLayout({ ...element, [field]: text });
-      return layout.bands.some((band) => band.band === field && band.truncated);
-    }
-    const { workspace } = this.injector.get<DocumentStore>("c4Document").current().parse;
-    const model = workspace.elements.find((candidate) => candidate.id === element.id);
-    const notation = this.injector.get<SceneNotation>("c4Notation", false);
-    if (!model || !notation) return false;
-    const typeLine = notation.typeLine({ ...model, [field]: text }, workspace.terminology);
-    const layout = elementTextLayout({ ...element, typeLine });
-    return layout.bands.some((band) => band.band === "type" && band.truncated);
-  }
-
   /** A field that cannot be edited here: its reason, at its band, until the next action. */
   private showReadOnly(target: LabelTarget, field: LabelField, reason: string): void {
-    const { box } = this.fieldBox(target, field);
+    const { box } = this.#fields.fieldBox(target, field);
     const hint = this.showHint(reason);
     hint.classList.add("c4-label-hint--alone");
     this.placeReadOnly(hint, box);
     // The double-click's second press may just have opened the pad, which diagram-js positions
     // in a task of its own.
-    this.injector.get<Scheduler>("scheduler", false)?.schedule(() => {
+    void this.injector.get<Scheduler>("scheduler", false)?.schedule(() => {
       if (this.hint === hint) this.placeReadOnly(hint, box);
     }, READ_ONLY_PLACEMENT);
   }
@@ -707,9 +496,9 @@ export default class LabelEditing {
     placeAt(centre, below);
     const pad = this.canvas.getContainer().querySelector(".djs-context-pad.open");
     const entries = pad?.getBoundingClientRect();
-    if (!entries || !overlaps(hint.getBoundingClientRect(), entries)) return;
+    if (!entries || !LabelEditing.overlaps(hint.getBoundingClientRect(), entries)) return;
     placeAt(centre, (box.y - y) * scale - ERROR_GAP - hint.offsetHeight);
-    if (!overlaps(hint.getBoundingClientRect(), entries)) return;
+    if (!LabelEditing.overlaps(hint.getBoundingClientRect(), entries)) return;
     placeAt(centre, below);
     const note = hint.getBoundingClientRect();
     const padOnTheRight = entries.left + entries.width / 2 >= note.left + note.width / 2;
@@ -781,9 +570,29 @@ export default class LabelEditing {
       maxWidth: `${Math.max(field.offsetWidth, 240)}px`,
     });
   }
-}
 
-/** The element's id, or the relationship's canvas key. */
-function documentIdOf(target: LabelTarget): string {
-  return isElementShape(target) ? target.c4.id : target.c4.key;
+  private static documentIdOf(target: LabelTarget): string {
+    return isElementShape(target) ? target.c4.id : target.c4.key;
+  }
+
+  private static isLabelField(field: string | undefined): field is LabelField {
+    return (
+      field === "name" || field === "description" || field === "technology" || field === "metadata"
+    );
+  }
+
+  /** Whether Enter commits; in a description it does too, and Shift+Enter breaks the line. */
+  private static isMultiline(field: LabelField): boolean {
+    return field === "description";
+  }
+
+  /** What the DSL stores: one line for a name, line breaks kept in a description. */
+  private static normalized(text: string, field: LabelField): string {
+    if (LabelEditing.isMultiline(field)) return text.replace(/\r\n?/g, "\n").trim();
+    return text.replace(/\s+/g, " ").trim();
+  }
+
+  private static overlaps(a: DOMRect, b: DOMRect): boolean {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  }
 }

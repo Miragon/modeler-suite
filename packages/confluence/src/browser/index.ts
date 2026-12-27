@@ -1,5 +1,28 @@
 /** The browser side: a modeler's editor in a Confluence frame, and the model chooser. */
-export * from "../core/index.js";
+export {
+  AgentModelSave,
+  ContentType,
+  ModelId,
+  ModelPicture,
+  ModelSync,
+  ModelVersion,
+  PictureLoader,
+  PictureRefresh,
+  StoredModel,
+  VersionConflictError,
+  type AgentModelSaveOptions,
+  type AgentSaveResult,
+  ConfluenceNotation,
+  type ConfluenceNotationOptions,
+  type ModelCanvas,
+  type ModelChannel,
+  type ModelPictures,
+  type ModelRepository,
+  type ModelSyncOptions,
+  type PictureLoaderOptions,
+  type PictureRefreshOptions,
+  type SyncNotices,
+} from "../core/index.js";
 export {
   ConfluenceClient,
   ConfluenceSpaces,

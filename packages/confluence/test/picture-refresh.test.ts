@@ -5,10 +5,7 @@ describe("PictureRefresh", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  function setup(
-    render = vi.fn(async () => new Blob(["png"])),
-    shown: ModelVersion | undefined = undefined,
-  ) {
+  function setup(render = vi.fn(async () => new Blob(["png"])), shown?: ModelVersion) {
     const uploaded: { png: Blob; version: number }[] = [];
     const preview = new PictureRefresh({
       render,

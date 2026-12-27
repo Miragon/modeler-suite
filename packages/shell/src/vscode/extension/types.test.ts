@@ -10,7 +10,6 @@ import type {
 import type { DesignIqStub } from "../../testing/design-iq-stub.js";
 import {
   IMAGE_EXPORT_KINDS,
-  createNewDocument,
   exportToFile,
   registerModelerEditor,
   registerNewDocumentCommand,
@@ -60,9 +59,6 @@ describe("structural vscode types", () => {
       filters: { "Wardley Map": ["wmap", "owm"] },
       defaultFileName: "wardley-map.wmap",
     };
-    const created = (vscodeNamespace: typeof vscode) =>
-      createNewDocument(vscodeNamespace, newDocument);
-    expectTypeOf(created).returns.toEqualTypeOf<Promise<vscode.Uri | undefined>>();
     const registered = (vscodeNamespace: typeof vscode, context: vscode.ExtensionContext) =>
       context.subscriptions.push(
         registerNewDocumentCommand(vscodeNamespace, "modeler.newDiagram", newDocument),

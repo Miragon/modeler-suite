@@ -1,7 +1,7 @@
 /** Pure layout helpers for the free Event Storming canvas (no persistence, no DOM). */
 
-import { compareCodeUnits } from "./order.js";
-import type { BoardElement, EventStormingBoard } from "./types.js";
+import { CodeUnitOrder } from "./order.js";
+import type { BoardElement } from "./types.js";
 
 /**
  * Default framing for an empty board in board pixels. Single source of truth for the
@@ -10,22 +10,22 @@ import type { BoardElement, EventStormingBoard } from "./types.js";
  */
 export const DEFAULT_BOARD_SIZE = { width: 1080, height: 680 } as const;
 
-export function timelineOrder(
-  first: Pick<BoardElement, "id" | "position">,
-  second: Pick<BoardElement, "id" | "position">,
-): number {
-  return (
-    first.position.x - second.position.x ||
-    first.position.y - second.position.y ||
-    compareCodeUnits(first.id, second.id)
-  );
-}
+type PlacedElement = Pick<BoardElement, "id" | "position">;
 
-/**
- * Elements in timeline order: sorted by `position.x`, then `position.y`, then `id` (by UTF-16 code
- * unit, not by locale, so `spreadTimeline` places stickies on the same spot alike on every
- * machine). Pure and deterministic; mirrors how a facilitator reads a board left to right.
- */
-export function sortByTimeline(board: EventStormingBoard): BoardElement[] {
-  return [...board.elements].sort(timelineOrder);
+/** The order a facilitator reads the board in: left to right, then top to bottom, then by id. */
+export class TimelineOrder<T extends PlacedElement> {
+  readonly #elements: Iterable<T>;
+
+  constructor(elements: Iterable<T>) {
+    this.#elements = elements;
+  }
+
+  sorted(): T[] {
+    return [...this.#elements].sort(
+      (first, second) =>
+        first.position.x - second.position.x ||
+        first.position.y - second.position.y ||
+        CodeUnitOrder.compareIds(first, second),
+    );
+  }
 }

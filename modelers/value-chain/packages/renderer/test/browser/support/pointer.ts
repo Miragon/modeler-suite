@@ -132,37 +132,32 @@ export class CanvasPointer {
     if (!entry) throw new Error(`no context pad entry ${action}`);
     return entry;
   }
-}
-
-/**
- * The kit's harness field `startGesture(modeler, kind)`, for this file's fixture: holds a gesture the way a user does and
- * returns while it runs. A move presses the first listed element and moves past the drag
- * threshold; a create picks the palette's step and holds its preview over the canvas, or over the
- * palette (`createOffCanvas`).
- */
-export function startGesture(
-  modeler: CollaborativeValueChainModeler,
-  kind: GestureKind,
-): HeldGesture {
-  const pointer = new CanvasPointer(modeler);
-  if (kind === "move") {
-    const [first] = modeler.elements.list();
-    if (!first) throw new Error("the diagram has no element to move");
-    const start = pointer.centreOf(first.id);
-    pointer.press(pointer.graphics(first.id), start);
-    pointer.moveTo({ x: start.x + 20, y: start.y });
-    pointer.moveTo({ x: start.x + 40, y: start.y });
-  } else {
-    const { at } = pointer.pickFromPalette("create.step");
-    if (kind === "create") pointer.hover(pointer.canvasSvg(), FREE_SPOT);
-    else pointer.moveTo({ x: at.x, y: at.y + 8 });
+  /**
+   * The kit's harness field `startGesture(modeler, kind)`, for this file's fixture: holds a gesture
+   * the way a user does and returns while it runs. A move presses the first listed element and moves
+   * past the drag threshold; a create picks the palette's step and holds its preview over the
+   * canvas, or over the palette (`createOffCanvas`).
+   */
+  startGesture(kind: GestureKind): HeldGesture {
+    if (kind === "move") {
+      const [first] = this.modeler.elements.list();
+      if (!first) throw new Error("the diagram has no element to move");
+      const start = this.centreOf(first.id);
+      this.press(this.graphics(first.id), start);
+      this.moveTo({ x: start.x + 20, y: start.y });
+      this.moveTo({ x: start.x + 40, y: start.y });
+    } else {
+      const { at } = this.pickFromPalette("create.step");
+      if (kind === "create") this.hover(this.canvasSvg(), FREE_SPOT);
+      else this.moveTo({ x: at.x, y: at.y + 8 });
+    }
+    return { drop: () => this.release(), cancel: () => this.escape() };
   }
-  return { drop: () => pointer.release(), cancel: () => pointer.escape() };
-}
 
-/** The kit's harness field `armTool(modeler)`: arms the palette's lasso without a press. */
-export function armTool(modeler: CollaborativeValueChainModeler): void {
-  new CanvasPointer(modeler).pickFromPalette("lasso-tool");
+  /** The kit's harness field `armTool(modeler)`: arms the palette's lasso without a press. */
+  armTool(): void {
+    this.pickFromPalette("lasso-tool");
+  }
 }
 
 /** The kit's harness field `exportImage(modeler)`: the SVG export a host saves. */

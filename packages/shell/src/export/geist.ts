@@ -1,4 +1,4 @@
-import { createSvgElement, parseSvg } from "./svg.js";
+import { SvgDocument } from "./svg.js";
 
 /** The family `@fontsource-variable/geist` registers, first in every renderer's text font-family. */
 const GEIST_FAMILY = "Geist Variable";
@@ -38,16 +38,9 @@ export const GEIST_UNICODE_RANGES = {
 export function pageGeistFaces(): GeistFace[] {
   const faces: GeistFace[] = [];
   const seen = new Set<string>();
-  for (const rule of fontFaceRules(Array.from(document.styleSheets))) {
-    if (unquote(rule.style.getPropertyValue("font-family")) !== GEIST_FAMILY) continue;
-    const src = firstUrl(rule.style.getPropertyValue("src"));
-    if (src === undefined) continue;
-    const face: GeistFace = {
-      src: new URL(src, rule.parentStyleSheet?.href ?? document.baseURI).href,
-      unicodeRange: descriptor(rule, "unicode-range"),
-      weight: descriptor(rule, "font-weight"),
-      style: descriptor(rule, "font-style"),
-    };
+  for (const rule of new StylesheetFontFaces(Array.from(document.styleSheets)).rules()) {
+    const face = new PageFontFace(rule).geistFace();
+    if (face === undefined) continue;
     const key = `${face.src} ${face.unicodeRange ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -66,19 +59,19 @@ export async function embedGeist(
   svg: string,
   faces: readonly GeistFace[] = pageGeistFaces(),
 ): Promise<string> {
-  const parsed = parseSvg(svg);
-  const root = parsed.documentElement;
-  const codePoints = textCodePoints(root);
+  const parsed = new SvgDocument(svg);
+  const root = parsed.root;
+  const codePoints = parsed.textCodePoints();
   const used = faces
-    .map((face) => ({ face, ranges: parseUnicodeRange(face.unicodeRange) }))
-    .filter(({ ranges }) => codePoints.some((codePoint) => inRanges(ranges, codePoint)));
+    .map((face) => new EmbeddableFace(face))
+    .filter((face) => codePoints.some((codePoint) => face.ranges.includes(codePoint)));
   if (used.length === 0) return svg;
 
   const rules = await Promise.all(
-    used.map(async ({ face }) => fontFaceRule(face, await inlineFontFile(face.src))),
+    used.map(async (face) => face.fontFaceRule(await face.inlinedFontFile())),
   );
-  const defs = createSvgElement(parsed, "defs");
-  const style = createSvgElement(parsed, "style");
+  const defs = parsed.createElement("defs");
+  const style = parsed.createElement("style");
   style.textContent = rules.join("");
   defs.append(style);
 
@@ -87,33 +80,40 @@ export async function embedGeist(
   // text comes out in the system sans. A hidden text up front, one per face in that face's style
   // and weight and in a character only that face draws, makes every subset load first. Its font
   // goes in as a style, which a rule of the SVG's own stylesheet cannot override.
-  const preload = createSvgElement(parsed, "g");
+  const preload = parsed.createElement("g");
   preload.setAttribute("visibility", "hidden");
-  used.forEach(({ face, ranges }, index) => {
-    const laterRanges = used
-      .slice(index + 1)
-      .filter((later) => sameStyleAndWeight(later.face, face))
-      .map((later) => later.ranges);
-    const sample = sampleCharacter(ranges, laterRanges, codePoints);
+  used.forEach((face, index) => {
+    const laterFaces = used.slice(index + 1).filter((later) => later.sameStyleAndWeight(face));
+    const sample = face.sampleCharacter(laterFaces, codePoints);
     if (sample === undefined) return;
-    const text = createSvgElement(parsed, "text");
-    text.setAttribute("style", preloadTextStyle(face));
+    const text = parsed.createElement("text");
+    text.setAttribute("style", face.preloadTextStyle());
     text.textContent = sample;
     preload.append(text);
   });
   root.insertBefore(preload, root.firstChild);
   root.insertBefore(defs, preload);
-  return new XMLSerializer().serializeToString(parsed);
+  return parsed.serialize();
 }
 
 type CodePointRange = readonly [low: number, high: number];
 
 const EVERY_CODE_POINT: readonly CodePointRange[] = [[0, 0x10ffff]];
 
-/** `U+0-FF, U+131, U+4??` as the CSSOM or fontsource writes it; none is every code point. */
-function parseUnicodeRange(unicodeRange: string | undefined): readonly CodePointRange[] {
-  if (!unicodeRange?.trim()) return EVERY_CODE_POINT;
-  return unicodeRange.split(",").flatMap((part): CodePointRange[] => {
+/**
+ * The code points of a CSS `unicode-range`.
+ */
+class UnicodeRanges {
+  readonly #ranges: readonly CodePointRange[];
+
+  /** `U+0-FF, U+131, U+4??` as the CSSOM or fontsource writes it; none is every code point. */
+  constructor(unicodeRange: string | undefined) {
+    this.#ranges = unicodeRange?.trim()
+      ? unicodeRange.split(",").flatMap(UnicodeRanges.#parsePart)
+      : EVERY_CODE_POINT;
+  }
+
+  static #parsePart(this: void, part: string): CodePointRange[] {
     const match = /^\s*u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?\s*$/i.exec(part);
     if (!match) return [];
     const [, start = "", end] = match;
@@ -126,11 +126,162 @@ function parseUnicodeRange(unicodeRange: string | undefined): readonly CodePoint
       ];
     }
     return [[Number.parseInt(start, 16), Number.parseInt(end ?? start, 16)]];
-  });
+  }
+
+  includes(codePoint: number): boolean {
+    return this.#ranges.some(([low, high]) => codePoint >= low && codePoint <= high);
+  }
+
+  /** The code points of each range in order, at most `limit` + 1 of each. */
+  *leadingCodePoints(limit: number): Generator<number> {
+    for (const [low, high] of this.#ranges) {
+      const last = Math.min(high, low + limit);
+      for (let codePoint = low; codePoint <= last; codePoint++) yield codePoint;
+    }
+  }
 }
 
-function inRanges(ranges: readonly CodePointRange[], codePoint: number): boolean {
-  return ranges.some(([low, high]) => codePoint >= low && codePoint <= high);
+/**
+ * A Geist face to embed in an SVG: the characters it draws and its inline `@font-face` rule.
+ */
+class EmbeddableFace {
+  readonly ranges: UnicodeRanges;
+
+  constructor(private readonly face: GeistFace) {
+    this.ranges = new UnicodeRanges(face.unicodeRange);
+  }
+
+  /**
+   * A visible character that this face draws and no later face of its style and weight does: of
+   * faces with the same style and weight whose ranges overlap, the last one declared draws the
+   * character (CSS Fonts 4, `unicode-range`); a face of another style or weight never takes it. One
+   * of the text first; for a face the text uses only for white space, one of its own ranges.
+   */
+  sampleCharacter(
+    laterFaces: readonly EmbeddableFace[],
+    textCodePoints: readonly number[],
+  ): string | undefined {
+    const drawsAlone = (codePoint: number): boolean =>
+      VISIBLE.test(String.fromCodePoint(codePoint)) &&
+      this.ranges.includes(codePoint) &&
+      !laterFaces.some((later) => later.ranges.includes(codePoint));
+    const fromText = textCodePoints.find(drawsAlone);
+    if (fromText !== undefined) return String.fromCodePoint(fromText);
+    for (const codePoint of this.ranges.leadingCodePoints(SAMPLE_SEARCH_LIMIT)) {
+      if (drawsAlone(codePoint)) return String.fromCodePoint(codePoint);
+    }
+    return undefined;
+  }
+
+  get #style(): string {
+    return EmbeddableFace.#normalizedDescriptor(this.face.style) || "normal";
+  }
+
+  get #weight(): string {
+    return EmbeddableFace.#normalizedDescriptor(this.face.weight) || "100 900";
+  }
+
+  static #normalizedDescriptor(value: string | undefined): string {
+    return value?.trim().replace(/\s+/g, " ").toLowerCase() ?? "";
+  }
+
+  sameStyleAndWeight(other: EmbeddableFace): boolean {
+    return this.#style === other.#style && this.#weight === other.#weight;
+  }
+
+  /**
+   * Font properties that pick this face: its style and weight, where a descriptor's range
+   * (`100 900`, `oblique 0deg 10deg`), which no property takes, gives its first value.
+   */
+  preloadTextStyle(): string {
+    const style = EmbeddableFace.#leadingWords(this.#style, 2);
+    const weight = EmbeddableFace.#leadingWords(this.#weight, 1);
+    return `font-family:'${GEIST_FAMILY}';font-style:${style};font-weight:${weight}`;
+  }
+
+  static #leadingWords(descriptor: string, count: number): string {
+    return descriptor.split(" ").slice(0, count).join(" ");
+  }
+
+  fontFaceRule(dataUrl: string): string {
+    const descriptors = [
+      `font-family:'${GEIST_FAMILY}'`,
+      `font-style:${this.#style}`,
+      `font-weight:${this.#weight}`,
+      // swap: a face still loading when the image is drawn shows its text in the system sans,
+      // where block would leave the text out of the PNG.
+      "font-display:swap",
+      `src:url("${dataUrl.replace(/["\\\n]/g, encodeURIComponent)}")`,
+    ];
+    if (this.face.unicodeRange?.trim()) descriptors.push(`unicode-range:${this.face.unicodeRange}`);
+    return `@font-face{${descriptors.join(";")}}`;
+  }
+
+  inlinedFontFile(): Promise<string> {
+    const src = this.face.src;
+    if (src.startsWith("data:")) return Promise.resolve(EmbeddableFace.#asFontDataUrl(src));
+    return inlinedFontFiles.read(new URL(src, document.baseURI).href);
+  }
+
+  static #asFontDataUrl(dataUrl: string): string {
+    return /^data:font\//i.test(dataUrl)
+      ? dataUrl
+      : dataUrl.replace(/^data:[^;,]*/, "data:font/woff2");
+  }
+}
+
+/**
+ * The `@font-face` rules of stylesheets, also inside `@media`, `@supports`, `@layer` and `@import`.
+ */
+class StylesheetFontFaces {
+  constructor(private readonly sheets: readonly CSSStyleSheet[]) {}
+
+  *rules(): Generator<CSSFontFaceRule> {
+    for (const sheet of this.sheets) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      yield* StylesheetFontFaces.#fontFaceRulesIn(rules);
+    }
+  }
+
+  static *#fontFaceRulesIn(rules: CSSRuleList): Generator<CSSFontFaceRule> {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSFontFaceRule) yield rule;
+      else if (rule instanceof CSSImportRule)
+        yield* new StylesheetFontFaces(rule.styleSheet ? [rule.styleSheet] : []).rules();
+      else if (rule instanceof CSSGroupingRule)
+        yield* StylesheetFontFaces.#fontFaceRulesIn(rule.cssRules);
+    }
+  }
+}
+
+/**
+ * One `@font-face` rule of the page, read as a Geist face.
+ */
+class PageFontFace {
+  constructor(private readonly rule: CSSFontFaceRule) {}
+
+  /** The face, if the rule declares Geist with a `url()` source. */
+  geistFace(): GeistFace | undefined {
+    const family = this.rule.style.getPropertyValue("font-family").trim();
+    if (family.replace(/^(["'])(.*)\1$/, "$2") !== GEIST_FAMILY) return undefined;
+    const src = /url\(\s*(["']?)(.*?)\1\s*\)/.exec(this.rule.style.getPropertyValue("src"))?.[2];
+    if (!src) return undefined;
+    return {
+      src: new URL(src, this.rule.parentStyleSheet?.href ?? document.baseURI).href,
+      unicodeRange: this.#descriptor("unicode-range"),
+      weight: this.#descriptor("font-weight"),
+      style: this.#descriptor("font-style"),
+    };
+  }
+
+  #descriptor(name: string): string | undefined {
+    return this.rule.style.getPropertyValue(name).trim() || undefined;
+  }
 }
 
 const VISIBLE = /[\p{L}\p{M}\p{N}\p{P}\p{S}]/u;
@@ -138,149 +289,33 @@ const VISIBLE = /[\p{L}\p{M}\p{N}\p{P}\p{S}]/u;
 /** How far a face's own ranges are searched for a character when the text has none of its own. */
 const SAMPLE_SEARCH_LIMIT = 256;
 
-/**
- * A visible character that this face draws and no later face of its style and weight does: of
- * faces with the same style and weight whose ranges overlap, the last one declared draws the
- * character (CSS Fonts 4, `unicode-range`); a face of another style or weight never takes it. One
- * of the text first; for a face the text uses only for white space, one of its own ranges.
- */
-function sampleCharacter(
-  ranges: readonly CodePointRange[],
-  laterRanges: readonly (readonly CodePointRange[])[],
-  textCodePoints: readonly number[],
-): string | undefined {
-  const drawsAlone = (codePoint: number): boolean =>
-    VISIBLE.test(String.fromCodePoint(codePoint)) &&
-    inRanges(ranges, codePoint) &&
-    !laterRanges.some((later) => inRanges(later, codePoint));
-  const fromText = textCodePoints.find(drawsAlone);
-  if (fromText !== undefined) return String.fromCodePoint(fromText);
-  for (const [low, high] of ranges) {
-    const last = Math.min(high, low + SAMPLE_SEARCH_LIMIT);
-    for (let codePoint = low; codePoint <= last; codePoint++) {
-      if (drawsAlone(codePoint)) return String.fromCodePoint(codePoint);
-    }
-  }
-  return undefined;
-}
-
-/** The characters the SVG draws as text, each once, in document order. */
-function textCodePoints(root: Element): number[] {
-  const text = Array.from(
-    root.querySelectorAll("text, foreignObject"),
-    (element) => element.textContent ?? "",
-  ).join("");
-  return [...new Set(Array.from(text, (character) => character.codePointAt(0) ?? 0))];
-}
-
-function faceStyle(face: GeistFace): string {
-  return normalizedDescriptor(face.style) || "normal";
-}
-
-function faceWeight(face: GeistFace): string {
-  return normalizedDescriptor(face.weight) || "100 900";
-}
-
-function normalizedDescriptor(value: string | undefined): string {
-  return value?.trim().replace(/\s+/g, " ").toLowerCase() ?? "";
-}
-
-function sameStyleAndWeight(face: GeistFace, other: GeistFace): boolean {
-  return faceStyle(face) === faceStyle(other) && faceWeight(face) === faceWeight(other);
-}
-
-/**
- * Font properties that pick this face: its style and weight, where a descriptor's range
- * (`100 900`, `oblique 0deg 10deg`), which no property takes, gives its first value.
- */
-function preloadTextStyle(face: GeistFace): string {
-  const style = leadingWords(faceStyle(face), 2);
-  const weight = leadingWords(faceWeight(face), 1);
-  return `font-family:'${GEIST_FAMILY}';font-style:${style};font-weight:${weight}`;
-}
-
-function leadingWords(descriptor: string, count: number): string {
-  return descriptor.split(" ").slice(0, count).join(" ");
-}
-
-function fontFaceRule(face: GeistFace, dataUrl: string): string {
-  const descriptors = [
-    `font-family:'${GEIST_FAMILY}'`,
-    `font-style:${faceStyle(face)}`,
-    `font-weight:${faceWeight(face)}`,
-    // swap: a face still loading when the image is drawn shows its text in the system sans,
-    // where block would leave the text out of the PNG.
-    "font-display:swap",
-    `src:url("${dataUrl.replace(/["\\\n]/g, encodeURIComponent)}")`,
-  ];
-  if (face.unicodeRange?.trim()) descriptors.push(`unicode-range:${face.unicodeRange}`);
-  return `@font-face{${descriptors.join(";")}}`;
-}
-
 /** Each fetched font file as a `data:` URL, once per page; a failed read is tried again next time. */
-const inlinedFiles = new Map<string, Promise<string>>();
+class InlinedFontFiles {
+  readonly #reads = new Map<string, Promise<string>>();
 
-function inlineFontFile(src: string): Promise<string> {
-  if (src.startsWith("data:")) return Promise.resolve(asFontDataUrl(src));
-  const href = new URL(src, document.baseURI).href;
-  let reading = inlinedFiles.get(href);
-  if (!reading) {
-    reading = readAsDataUrl(href);
-    inlinedFiles.set(href, reading);
-    reading.catch(() => inlinedFiles.delete(href));
+  read(href: string): Promise<string> {
+    const known = this.#reads.get(href);
+    if (known) return known;
+    const reading = InlinedFontFiles.#readAsDataUrl(href);
+    this.#reads.set(href, reading);
+    reading.catch(() => this.#reads.delete(href));
+    return reading;
   }
-  return reading;
-}
 
-async function readAsDataUrl(href: string): Promise<string> {
-  const response = await fetch(href);
-  if (!response.ok) throw new Error(`@miragon/modeler-shell: ${href} answered ${response.status}.`);
-  const file = await response.blob();
-  const type = file.type.startsWith("font/") ? file.type : "font/woff2";
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () =>
-      reject(reader.error ?? new Error(`@miragon/modeler-shell: could not read ${href}.`));
-    reader.readAsDataURL(new Blob([file], { type }));
-  });
-}
-
-function asFontDataUrl(dataUrl: string): string {
-  return /^data:font\//i.test(dataUrl)
-    ? dataUrl
-    : dataUrl.replace(/^data:[^;,]*/, "data:font/woff2");
-}
-
-function* fontFaceRules(sheets: readonly CSSStyleSheet[]): Generator<CSSFontFaceRule> {
-  for (const sheet of sheets) {
-    let rules: CSSRuleList;
-    try {
-      rules = sheet.cssRules;
-    } catch {
-      continue;
-    }
-    yield* fontFaceRulesIn(rules);
+  static async #readAsDataUrl(href: string): Promise<string> {
+    const response = await fetch(href);
+    if (!response.ok)
+      throw new Error(`@miragon/modeler-shell: ${href} answered ${response.status}.`);
+    const file = await response.blob();
+    const type = file.type.startsWith("font/") ? file.type : "font/woff2";
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () =>
+        reject(reader.error ?? new Error(`@miragon/modeler-shell: could not read ${href}.`));
+      reader.readAsDataURL(new Blob([file], { type }));
+    });
   }
 }
 
-function* fontFaceRulesIn(rules: CSSRuleList): Generator<CSSFontFaceRule> {
-  for (const rule of Array.from(rules)) {
-    if (rule instanceof CSSFontFaceRule) yield rule;
-    else if (rule instanceof CSSImportRule)
-      yield* fontFaceRules(rule.styleSheet ? [rule.styleSheet] : []);
-    else if (rule instanceof CSSGroupingRule) yield* fontFaceRulesIn(rule.cssRules);
-  }
-}
-
-function descriptor(rule: CSSFontFaceRule, name: string): string | undefined {
-  return rule.style.getPropertyValue(name).trim() || undefined;
-}
-
-function firstUrl(src: string): string | undefined {
-  return /url\(\s*(["']?)(.*?)\1\s*\)/.exec(src)?.[2] || undefined;
-}
-
-function unquote(value: string): string {
-  return value.trim().replace(/^(["'])(.*)\1$/, "$2");
-}
+const inlinedFontFiles = new InlinedFontFiles();

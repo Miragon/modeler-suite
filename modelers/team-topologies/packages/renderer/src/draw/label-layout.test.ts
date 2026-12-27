@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { TtElement } from "../model/di-types.js";
-import { labelLayout, labelTextBox, wrapLabel } from "./label-layout.js";
+import { ALL_INTERACTION_SPECS, ALL_TEAM_SPECS } from "@miragon/team-topologies-schema-model";
+import { CANVAS_GROUND, TEXT_CONTRAST } from "../../test/support/notation-contrast.js";
+import type { TtElement } from "../model/index.js";
+import { Colour } from "./colour.js";
+import { LabelPlacement } from "./label-layout.js";
 
 function team(label: string, width = 240, height = 96): TtElement {
   return {
@@ -32,15 +35,18 @@ const tenPerCharacter = (line: string) => line.length * 10;
 
 describe("wrapLabel", () => {
   it("breaks a line only when its next word no longer fits", () => {
-    expect(wrapLabel("aaaa bbbb cc dd", 100, tenPerCharacter)).toEqual(["aaaa bbbb", "cc dd"]);
+    expect(LabelPlacement.wrap("aaaa bbbb cc dd", 100, tenPerCharacter)).toEqual([
+      "aaaa bbbb",
+      "cc dd",
+    ]);
   });
 
   it("keeps a line that fills the width exactly", () => {
-    expect(wrapLabel("aaaa bbbbb", 100, tenPerCharacter)).toEqual(["aaaa bbbbb"]);
+    expect(LabelPlacement.wrap("aaaa bbbbb", 100, tenPerCharacter)).toEqual(["aaaa bbbbb"]);
   });
 
   it("puts a word wider than a line on a line of its own", () => {
-    expect(wrapLabel("a reconciliation b", 50, tenPerCharacter)).toEqual([
+    expect(LabelPlacement.wrap("a reconciliation b", 50, tenPerCharacter)).toEqual([
       "a",
       "reconciliation",
       "b",
@@ -48,18 +54,22 @@ describe("wrapLabel", () => {
   });
 
   it("keeps explicit line breaks and drops blank lines around the text", () => {
-    expect(wrapLabel("\nfirst\n\nsecond\n", 100, tenPerCharacter)).toEqual(["first", "", "second"]);
+    expect(LabelPlacement.wrap("\nfirst\n\nsecond\n", 100, tenPerCharacter)).toEqual([
+      "first",
+      "",
+      "second",
+    ]);
   });
 });
 
 describe("labelTextBox", () => {
   it("is undefined without text", () => {
-    expect(labelTextBox(team(""))).toBeUndefined();
-    expect(labelTextBox(team("  \n "))).toBeUndefined();
+    expect(new LabelPlacement(team("")).textBox()).toBeUndefined();
+    expect(new LabelPlacement(team("  \n ")).textBox()).toBeUndefined();
   });
 
   it("stays inside a shape whose label fits", () => {
-    const box = labelTextBox(team("Checkout & Payments"));
+    const box = new LabelPlacement(team("Checkout & Payments")).textBox();
     expect(box).toBeDefined();
     if (!box) return;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -69,7 +79,9 @@ describe("labelTextBox", () => {
   });
 
   it("reaches past both sides of the shape, centred, for a word longer than a line", () => {
-    const box = labelTextBox(team("reconciliationservicesforallregionalmarketplaces", 160, 64));
+    const box = new LabelPlacement(
+      team("reconciliationservicesforallregionalmarketplaces", 160, 64),
+    ).textBox();
     expect(box).toBeDefined();
     if (!box) return;
     expect(box.x).toBeLessThan(0);
@@ -78,12 +90,56 @@ describe("labelTextBox", () => {
 
   it("flows down from the top-left of an annotation past its bottom", () => {
     const note = annotation(Array.from({ length: 12 }, (_, index) => `Line ${index}`).join("\n"));
-    const box = labelTextBox(note);
-    const layout = labelLayout(note);
+    const box = new LabelPlacement(note).textBox();
+    const layout = new LabelPlacement(note).layout();
     expect(box).toBeDefined();
     if (!box) return;
     expect(box.x).toBe(layout.box.x);
     expect(box.y).toBe(layout.box.y);
     expect(box.y + box.height).toBeGreaterThan(40);
+  });
+});
+
+function contrast(first: string, second: string): number {
+  const hexColour = (colour: string): Colour => {
+    const parsed = Colour.ofHex(colour);
+    if (!parsed) throw new Error(`expected a hex colour, got ${colour}`);
+    return parsed;
+  };
+  return hexColour(first).contrastWith(hexColour(second));
+}
+
+function notationElement(fields: Record<string, unknown>): TtElement {
+  return { id: "element", x: 0, y: 0, width: 240, height: 96, ...fields } as unknown as TtElement;
+}
+
+describe("label text on the notation", () => {
+  it.each(ALL_TEAM_SPECS.map((spec) => [spec.type, spec] as const))(
+    "reaches 4.5:1 on the %s team fill",
+    (_type, spec) => {
+      const label = new LabelPlacement(
+        notationElement({ ttKind: "team", teamType: spec.type }),
+      ).layout();
+      expect(contrast(label.fill, spec.fill)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    },
+  );
+
+  // Interactions are drawn opaque, their fill premixed over white (guide §10.6), so their labels
+  // sit on that fill whatever lies below: the ground or a team.
+  it.each(ALL_INTERACTION_SPECS.map((spec) => [spec.mode, spec] as const))(
+    "reaches 4.5:1 on the %s interaction's premixed fill",
+    (_mode, spec) => {
+      const label = new LabelPlacement(
+        notationElement({ ttKind: "interaction", mode: spec.mode }),
+      ).layout();
+      expect(contrast(label.fill, Colour.interactionPaint(spec).fill)).toBeGreaterThanOrEqual(
+        TEXT_CONTRAST,
+      );
+    },
+  );
+
+  it.each(["flow", "annotation"])("reaches 4.5:1 for a %s on the canvas ground", (ttKind) => {
+    const label = new LabelPlacement(notationElement({ ttKind })).layout();
+    expect(contrast(label.fill, CANVAS_GROUND)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   });
 });

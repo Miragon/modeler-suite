@@ -4,9 +4,11 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vscode"],
-    "baseUrl": ".",
     "paths": {
       "@miragon/value-chain-renderer": ["../../packages/renderer/src/index.ts"],
+      "@miragon/value-chain-schema-model/notation": [
+        "../../packages/schema-model/src/notation/index.ts"
+      ],
       "@miragon/value-chain-schema-model": ["../../packages/schema-model/src/index.ts"]
     }
   },

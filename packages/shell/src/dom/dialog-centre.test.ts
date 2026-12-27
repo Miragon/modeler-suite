@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanup, installFakes, setBox } from "../../test/support/dom.js";
-import { centreOverContainer } from "./dialog-centre.js";
+import { DialogCentre } from "./dialog-centre.js";
 
 beforeEach(installFakes);
 afterEach(cleanup);
@@ -38,11 +38,11 @@ function translateOf(dialog: HTMLElement): string {
   return dialog.style.getPropertyValue("translate");
 }
 
-describe("centreOverContainer (guide §5.1, §8)", () => {
+describe("DialogCentre.follow (guide §5.1, §8)", () => {
   it("shifts the dialog from the window's centre to the container's centre", () => {
     const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     // The container's centre is (550, 430), the window's (640, 450).
     expect(translateOf(dialog)).toBe("-90px -20px");
@@ -51,39 +51,39 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
   it("leaves a container that is as large as the window where the top layer puts it", () => {
     const { element, dialog } = setup({ left: 0, top: 0, ...WINDOW });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     expect(translateOf(dialog)).toBe("");
   });
 
   it("falls back to the window's centre when the container is too small, in either axis", () => {
     const narrow = setup({ left: 100, top: 80, width: 500, height: 700 });
-    centreOverContainer(narrow.dialog, narrow.element);
+    new DialogCentre(narrow.dialog, narrow.element).follow();
     expect(translateOf(narrow.dialog)).toBe("");
 
     const low = setup({ left: 100, top: 80, width: 900, height: 300 });
-    centreOverContainer(low.dialog, low.element);
+    new DialogCentre(low.dialog, low.element).follow();
     expect(translateOf(low.dialog)).toBe("");
   });
 
   it("asks for the 16px band of guide §8 around the dialog, give or take a rounded pixel", () => {
     const exact = setup({ left: 100, top: 100, width: 592, height: 432 });
-    centreOverContainer(exact.dialog, exact.element);
+    new DialogCentre(exact.dialog, exact.element).follow();
     expect(translateOf(exact.dialog)).toBe("-244px -134px");
 
     const rounded = setup({ left: 100, top: 100, width: 591, height: 431 });
-    centreOverContainer(rounded.dialog, rounded.element);
+    new DialogCentre(rounded.dialog, rounded.element).follow();
     expect(translateOf(rounded.dialog)).toBe("-244px -134px");
 
     const short = setup({ left: 100, top: 100, width: 590, height: 432 });
-    centreOverContainer(short.dialog, short.element);
+    new DialogCentre(short.dialog, short.element).follow();
     expect(translateOf(short.dialog)).toBe("");
   });
 
   it("centres over the part of the container inside the window", () => {
     const { element, dialog } = setup({ left: -300, top: 200, width: 1100, height: 900 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     // Visible: x 0 to 800, y 200 to 900.
     expect(translateOf(dialog)).toBe("-240px 100px");
@@ -92,18 +92,18 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
   it("falls back when too little of the container shows in the window", () => {
     const { element, dialog } = setup({ left: -300, top: 200, width: 700, height: 900 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     expect(translateOf(dialog)).toBe("");
   });
 
   it("falls back when nothing of the container shows", () => {
     const hidden = setup({ left: 0, top: 0, width: 0, height: 0 });
-    centreOverContainer(hidden.dialog, hidden.element);
+    new DialogCentre(hidden.dialog, hidden.element).follow();
     expect(translateOf(hidden.dialog)).toBe("");
 
     const below = setup({ left: 100, top: 1000, width: 900, height: 700 });
-    centreOverContainer(below.dialog, below.element);
+    new DialogCentre(below.dialog, below.element).follow();
     expect(translateOf(below.dialog)).toBe("");
   });
 
@@ -118,7 +118,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     Object.defineProperty(panel, "clientWidth", { configurable: true, value: 885 });
     Object.defineProperty(panel, "clientHeight", { configurable: true, value: 700 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     // Inside the panel's padding box, which its scrollbar narrows: x 100 to 985, y 80 to 780.
     expect(translateOf(dialog)).toBe("-97px -20px");
@@ -134,7 +134,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     panel.append(element);
     setBox(panel, { left: 0, top: 0, width: 10, height: 10 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     expect(translateOf(dialog)).toBe("-90px -20px");
   });
@@ -143,7 +143,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
     Object.defineProperty(dialog, "offsetWidth", { configurable: true, value: 448 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     // The dialog is 560px wide on screen and was laid out 448px wide: zoom 1.25.
     expect(translateOf(dialog)).toBe("-72px -16px");
@@ -153,7 +153,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
     Object.defineProperty(dialog, "offsetWidth", { configurable: true, value: 559 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     expect(translateOf(dialog)).toBe("-90px -20px");
   });
@@ -183,7 +183,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       const { element, dialog } = setup(container);
       clippingAround(element, {});
 
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       expect(translateOf(dialog)).toBe(CLIPPED_BY_PANEL);
     });
@@ -193,7 +193,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       element.style.position = "absolute";
       clippingAround(element, {});
 
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       expect(translateOf(dialog)).toBe(UNCLIPPED);
     });
@@ -203,7 +203,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       element.style.position = "absolute";
       clippingAround(element, { position: "relative" });
 
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       expect(translateOf(dialog)).toBe(CLIPPED_BY_PANEL);
     });
@@ -218,7 +218,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       setBox(positioning, container);
       clippingAround(positioning, {});
 
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       expect(translateOf(dialog)).toBe(CLIPPED_BY_PANEL);
     });
@@ -227,13 +227,13 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       const escaping = setup(container);
       escaping.element.style.position = "fixed";
       clippingAround(escaping.element, { position: "relative" });
-      centreOverContainer(escaping.dialog, escaping.element);
+      new DialogCentre(escaping.dialog, escaping.element).follow();
       expect(translateOf(escaping.dialog)).toBe(UNCLIPPED);
 
       const held = setup(container);
       held.element.style.position = "fixed";
       clippingAround(held.element, { transform: "translateZ(0)" });
-      centreOverContainer(held.dialog, held.element);
+      new DialogCentre(held.dialog, held.element).follow();
       expect(translateOf(held.dialog)).toBe(CLIPPED_BY_PANEL);
     });
   });
@@ -246,7 +246,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     Object.defineProperty(document.body, "clientHeight", { configurable: true, value: 900 });
 
     try {
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
     } finally {
       Reflect.deleteProperty(document, "compatMode");
       Reflect.deleteProperty(document.body, "clientWidth");
@@ -265,7 +265,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     );
     Object.defineProperty(dialog, "offsetWidth", { configurable: true, value: 466 });
 
-    centreOverContainer(dialog, element);
+    new DialogCentre(dialog, element).follow();
 
     // The container's centre is (760, 480), the window's (640, 450); the shift is in laid-out px.
     expect(translateOf(dialog)).toBe("150px 38px");
@@ -285,7 +285,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       Object.defineProperty(element, "clientWidth", { configurable: true, value: 478 });
       Object.defineProperty(element, "clientHeight", { configurable: true, value: 898 });
 
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       expect(sizeOf(dialog)).toEqual({ width: "462px", height: "890px" });
     });
@@ -293,7 +293,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     it("leaves the size to dialog.css for a container without a box", () => {
       const { element, dialog } = setup({ left: 0, top: 0, width: 0, height: 0 });
 
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       expect(sizeOf(dialog)).toEqual({ width: "", height: "" });
     });
@@ -306,7 +306,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
 
     it("follows a move of the container that changes no size, in the next frame", () => {
       const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       setBox(element, { left: 0, top: 80, width: 900, height: 700 });
       expect(translateOf(dialog)).toBe("-90px -20px");
@@ -317,7 +317,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
 
     it("follows a resize of the container, of the dialog and of the window", () => {
       const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       setBox(element, { left: 100, top: 80, width: 1000, height: 700 });
       vi.advanceTimersToNextFrame();
@@ -342,7 +342,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
       setBox(panel, { left: 100, top: 80, width: 900, height: 700 });
       Object.defineProperty(panel, "clientWidth", { configurable: true, value: 900 });
       Object.defineProperty(panel, "clientHeight", { configurable: true, value: 700 });
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
       expect(translateOf(dialog)).toBe("-90px -20px");
 
       Object.defineProperty(panel, "clientWidth", { configurable: true, value: 700 });
@@ -353,7 +353,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
 
     it("writes nothing in a frame that changes nothing", () => {
       const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
       const writes: MutationRecord[] = [];
       const observer = new MutationObserver((records) => writes.push(...records));
       observer.observe(dialog, { attributes: true });
@@ -368,7 +368,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
 
     it("stops following when told to", () => {
       const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
-      const stop = centreOverContainer(dialog, element);
+      const stop = new DialogCentre(dialog, element).follow();
 
       stop();
       setBox(element, { left: 0, top: 0, ...WINDOW });
@@ -380,7 +380,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
 
     it("stops following a dialog that left the document without closing", () => {
       const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
-      centreOverContainer(dialog, element);
+      new DialogCentre(dialog, element).follow();
 
       element.remove();
       vi.advanceTimersToNextFrame();
@@ -393,7 +393,7 @@ describe("centreOverContainer (guide §5.1, §8)", () => {
     const { element, dialog } = setup({ left: 100, top: 80, width: 900, height: 700 });
     vi.stubGlobal("requestAnimationFrame", undefined);
 
-    const stop = centreOverContainer(dialog, element);
+    const stop = new DialogCentre(dialog, element).follow();
 
     expect(translateOf(dialog)).toBe("-90px -20px");
     expect(stop).not.toThrow();

@@ -1,11 +1,9 @@
 import type { ModuleDeclaration } from "didi";
 import PaletteModule from "diagram-js/lib/features/palette";
+import { PaletteTooltip, hoverTooltipTeardownModule } from "@miragon/modeler-diagram-js";
 import WardleyPaletteProvider from "./WardleyPaletteProvider.js";
-import WardleyPaletteKeyboard from "./WardleyPaletteKeyboard.js";
-import WardleyPaletteArmedTool from "./WardleyPaletteArmedTool.js";
-import WardleyPaletteTooltip from "./WardleyPaletteTooltip.js";
+import WardleyPaletteToolbar from "./WardleyPaletteToolbar.js";
 import WardleyPaletteReadOnly from "./WardleyPaletteReadOnly.js";
-import { wardleyHoverTooltipTeardownModule } from "./WardleyHoverTooltipTeardown.js";
 
 /**
  * Tool palette (drag-to-create, keyboard-operable toolbar). `paletteTooltip` overrides the
@@ -13,24 +11,18 @@ import { wardleyHoverTooltipTeardownModule } from "./WardleyHoverTooltipTeardown
  * even where a host lists it after this one, and cannot put its own tooltip back.
  */
 export const wardleyPaletteModule: ModuleDeclaration = {
-  __depends__: [PaletteModule, wardleyHoverTooltipTeardownModule],
+  __depends__: [PaletteModule, hoverTooltipTeardownModule],
   __init__: [
     "wardleyPaletteProvider",
-    "wardleyPaletteKeyboard",
-    "wardleyPaletteArmedTool",
+    "wardleyPaletteToolbar",
     "wardleyPaletteReadOnly",
     "paletteTooltip",
   ],
   wardleyPaletteProvider: ["type", WardleyPaletteProvider],
-  wardleyPaletteKeyboard: ["type", WardleyPaletteKeyboard],
-  wardleyPaletteArmedTool: ["type", WardleyPaletteArmedTool],
+  wardleyPaletteToolbar: ["type", WardleyPaletteToolbar],
   wardleyPaletteReadOnly: ["type", WardleyPaletteReadOnly],
-  paletteTooltip: ["type", WardleyPaletteTooltip],
+  paletteTooltip: ["type", PaletteTooltip],
 };
 
 export { default as WardleyPaletteProvider, EXPLORE_ENTRY } from "./WardleyPaletteProvider.js";
 export type { PaletteToolSpec } from "./WardleyPaletteProvider.js";
-export { default as WardleyPaletteKeyboard } from "./WardleyPaletteKeyboard.js";
-export { default as WardleyPaletteArmedTool } from "./WardleyPaletteArmedTool.js";
-export { default as WardleyPaletteTooltip } from "./WardleyPaletteTooltip.js";
-export { default as WardleyPaletteReadOnly } from "./WardleyPaletteReadOnly.js";

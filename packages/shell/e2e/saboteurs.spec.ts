@@ -5,7 +5,7 @@ import {
   type ShellConformanceCase,
   type ShellConformanceHarness,
 } from "../src/testing.js";
-import { createWebCases } from "../src/testing/web-cases.js";
+import { WEB_CASES } from "../src/testing/web-cases.js";
 import { demoHarness, type DemoHarnessOptions } from "./demo-harness.js";
 import { webDemoHarness, type WebDemoHarnessOptions } from "./web-harness.js";
 
@@ -23,7 +23,7 @@ function allCases(): ShellConformanceCase[] {
   const names = new Set(registered.map((conformanceCase) => conformanceCase.name));
   return [
     ...registered,
-    ...createWebCases().filter((conformanceCase) => !names.has(conformanceCase.name)),
+    ...WEB_CASES.filter((conformanceCase) => !names.has(conformanceCase.name)),
   ];
 }
 

@@ -38,31 +38,50 @@ export function setContainerSize(root: HTMLElement, width: number, height: numbe
 }
 
 export class FakeResizeObserver {
-  static readonly instances: FakeResizeObserver[] = [];
-  readonly observed = new Set<Element>();
-  disconnected = false;
+  static readonly #instances: FakeResizeObserver[] = [];
+  readonly #observed = new Set<Element>();
+  #disconnected = false;
+  readonly #callback: ResizeObserverCallback;
 
-  constructor(private readonly callback: ResizeObserverCallback) {
-    FakeResizeObserver.instances.push(this);
+  constructor(callback: ResizeObserverCallback) {
+    this.#callback = callback;
+    FakeResizeObserver.#instances.push(this);
+  }
+
+  static get instances(): readonly FakeResizeObserver[] {
+    return FakeResizeObserver.#instances;
+  }
+
+  /** Forgets the observers of an earlier test. */
+  static reset(): void {
+    FakeResizeObserver.#instances.length = 0;
+  }
+
+  get observed(): ReadonlySet<Element> {
+    return this.#observed;
+  }
+
+  get disconnected(): boolean {
+    return this.#disconnected;
   }
 
   observe(element: Element): void {
-    this.observed.add(element);
+    this.#observed.add(element);
   }
 
   unobserve(element: Element): void {
-    this.observed.delete(element);
+    this.#observed.delete(element);
   }
 
   disconnect(): void {
-    this.disconnected = true;
-    this.observed.clear();
+    this.#disconnected = true;
+    this.#observed.clear();
   }
 
   static resize(element: Element): void {
-    for (const observer of FakeResizeObserver.instances) {
-      if (observer.observed.has(element)) {
-        observer.callback([], observer as unknown as ResizeObserver);
+    for (const observer of FakeResizeObserver.#instances) {
+      if (observer.#observed.has(element)) {
+        observer.#callback([], observer as unknown as ResizeObserver);
       }
     }
   }
@@ -154,7 +173,7 @@ export function mount(
 }
 
 export function installFakes(): void {
-  FakeResizeObserver.instances.length = 0;
+  FakeResizeObserver.reset();
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
 }
 

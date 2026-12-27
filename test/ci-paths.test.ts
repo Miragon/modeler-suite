@@ -20,14 +20,18 @@ const MODELERS = ["board", "event-storming", "wardley-maps"];
 const MODELERS_WITH_ORCA_PLUGIN = ["event-storming"];
 /** The modelers with an `apps/confluence`, whose notation the Confluence app bundles. */
 const MODELERS_IN_CONFLUENCE = ["event-storming"];
+/** The modelers with a `netlify.toml`, whose web app is deployed. */
+const MODELERS_WITH_DEPLOYED_WEBAPP = ["event-storming", "wardley-maps"];
 
 interface Reach {
   shared: boolean;
   template: boolean;
   docs: boolean;
   confluence: boolean;
+  operations: boolean;
   modelers: string[];
   orcaModelers: string[];
+  webapps: string[];
 }
 
 const NOTHING: Reach = {
@@ -35,8 +39,10 @@ const NOTHING: Reach = {
   template: false,
   docs: false,
   confluence: false,
+  operations: false,
   modelers: [],
   orcaModelers: [],
+  webapps: [],
 };
 const DOCS: Reach = { ...NOTHING, docs: true };
 const TEMPLATE_ONLY: Reach = { ...NOTHING, template: true };
@@ -45,13 +51,18 @@ const EVERYTHING: Reach = {
   template: true,
   docs: true,
   confluence: true,
+  operations: true,
   modelers: MODELERS,
   orcaModelers: MODELERS_WITH_ORCA_PLUGIN,
+  webapps: MODELERS_WITH_DEPLOYED_WEBAPP,
 };
+/** Every check runs, and no web app changed: CI itself, the root's files. */
+const EVERY_CHECK: Reach = { ...EVERYTHING, webapps: [] };
 const modeler = (name: string): Reach => ({
   ...NOTHING,
   modelers: [name],
   orcaModelers: MODELERS_WITH_ORCA_PLUGIN.filter((withPlugin) => withPlugin === name),
+  webapps: MODELERS_WITH_DEPLOYED_WEBAPP.filter((deployed) => deployed === name),
 });
 /**
  * The board shows the other modelers' files in place, so its jobs run with a change to what it
@@ -63,13 +74,18 @@ const withTheBoard = (name: string): Reach => ({
 });
 /** The Confluence app bundles a notation's apps/confluence, its IDE editor and its packages. */
 const inConfluence = (reach: Reach): Reach => ({ ...reach, confluence: true });
+/**
+ * The operations packages' tests run on Windows too: the kit's and each modeler's, whose tests read
+ * its schema model's sources and its Vitest config. No app bundles such a package.
+ */
+const withOperations = (reach: Reach): Reach => ({ ...reach, operations: true });
 
 /** Edits only: the base commit holds each of these files. */
 const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["docs/guide.md", DOCS],
   ["docs/.miragon/brand.json", DOCS],
   ["docs/modelers/wardley-maps.md", DOCS],
-  ["docs/modelers/wardley-maps/format.md", { ...modeler("wardley-maps"), docs: true }],
+  ["docs/modelers/wardley-maps/format.md", { ...modeler("wardley-maps"), docs: true, webapps: [] }],
   ["docs/modelers/capability-map/format.md", DOCS],
   [".github/workflows/docs.yml", NOTHING],
   ["README.md", NOTHING],
@@ -95,7 +111,7 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["modelers/wardley-maps/docs/example/tea.owm", NOTHING],
   ["modelers/wardley-maps/vitest.config.ts", modeler("wardley-maps")],
   ["modelers/wardley-maps/package.json", modeler("wardley-maps")],
-  ["modelers/wardley-maps/eslint.config.js", modeler("wardley-maps")],
+  ["modelers/wardley-maps/oxlint.config.ts", modeler("wardley-maps")],
   [
     "modelers/wardley-maps/plugins/wardley-maps-modeler/.claude-plugin/plugin.json",
     modeler("wardley-maps"),
@@ -127,14 +143,34 @@ const REACH_OF_AN_EDIT: [string, Reach][] = [
   ["modelers/board/example/example.board", modeler("board")],
   ["modelers/board/apps/vscode/package.json", modeler("board")],
   ["packages/api/src/index.ts", EVERYTHING],
+  ["packages/operations/src/index.ts", EVERY_CHECK],
+  ["packages/confluence/src/index.ts", EVERY_CHECK],
+  ["modelers/wardley-maps/netlify.toml", modeler("wardley-maps")],
+  [
+    "modelers/event-storming/packages/operations/src/index.ts",
+    withOperations({ ...modeler("event-storming"), webapps: [] }),
+  ],
+  [
+    "modelers/event-storming/packages/operations/package.json",
+    withOperations({ ...modeler("event-storming"), webapps: [] }),
+  ],
+  [
+    "modelers/event-storming/packages/schema-model/src/index.ts",
+    withOperations(inConfluence(withTheBoard("event-storming"))),
+  ],
+  ["modelers/event-storming/vitest.config.ts", withOperations(modeler("event-storming"))],
+  ["modelers/wardley-maps/packages/schema-model/src/index.ts", withTheBoard("wardley-maps")],
+  ["modelers/wardley-maps/docs/packages/operations/notes.md", NOTHING],
+  ["modelers/wardley-maps/apps/operations/src/index.ts", modeler("wardley-maps")],
   ["packages/shell/README.md", EVERYTHING],
-  [".github/workflows/ci.yml", EVERYTHING],
-  [".github/workflows/vscode-smoke.yml", EVERYTHING],
-  [".github/workflows/orca-smoke.yml", EVERYTHING],
-  [".github/scripts/ci-gate.sh", EVERYTHING],
-  [".github/actions/setup/action.yml", EVERYTHING],
-  ["package-lock.json", EVERYTHING],
-  ["modelers/capability-map/src/index.ts", EVERYTHING],
+  ["packages/diagram-js/src/index.ts", EVERYTHING],
+  [".github/workflows/ci.yml", EVERY_CHECK],
+  [".github/workflows/vscode-smoke.yml", EVERY_CHECK],
+  [".github/workflows/orca-smoke.yml", EVERY_CHECK],
+  [".github/scripts/ci-gate.sh", EVERY_CHECK],
+  [".github/actions/setup/action.yml", EVERY_CHECK],
+  ["package-lock.json", EVERY_CHECK],
+  ["modelers/capability-map/src/index.ts", EVERY_CHECK],
 ];
 
 describe("the paths a change reaches in CI", () => {
@@ -191,6 +227,9 @@ describe("the paths a change reaches in CI", () => {
     ...Object.fromEntries(
       MODELERS_IN_CONFLUENCE.map((name) => [`modelers/${name}/apps/confluence/package.json`, "{}"]),
     ),
+    ...Object.fromEntries(
+      MODELERS_WITH_DEPLOYED_WEBAPP.map((name) => [`modelers/${name}/netlify.toml`, "a"]),
+    ),
   });
   afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
 
@@ -229,8 +268,10 @@ describe("the paths a change reaches in CI", () => {
       template: flag("template"),
       docs: flag("docs"),
       confluence: flag("confluence"),
+      operations: flag("operations"),
       modelers: list("modelers"),
       orcaModelers: list("orca-modelers"),
+      webapps: list("webapps"),
     };
   };
   const afterCommitting = (files: Record<string, string | null>) => {
@@ -265,6 +306,7 @@ describe("the paths a change reaches in CI", () => {
       ...DOCS,
       modelers: MODELERS,
       orcaModelers: MODELERS_WITH_ORCA_PLUGIN,
+      webapps: MODELERS_WITH_DEPLOYED_WEBAPP,
     });
   });
 
@@ -298,9 +340,11 @@ describe("the verdict of ci-ok", () => {
   const otherJobs = Object.keys(workflow.jobs).filter((job) => job !== "ci-ok");
 
   it("lets a job need changes alone, so a skip after a failure comes with that failure", () => {
-    for (const job of otherJobs.filter((name) => workflow.jobs[name]?.needs !== undefined)) {
-      expect(workflow.jobs[job]?.needs, job).toBe("changes");
+    const { "webapp-preview": preview, ...checks } = workflow.jobs;
+    for (const job of otherJobs.filter((name) => checks[name]?.needs !== undefined)) {
+      expect(checks[job]?.needs, job).toBe("changes");
     }
+    expect(preview?.needs).toEqual(["changes", "modeler-check"]);
   });
 
   const verdict = (results: Record<string, string>, leftOut: string[] = []) => {

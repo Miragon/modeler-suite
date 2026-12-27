@@ -1,8 +1,3 @@
-/**
- * High-level Team Topologies mutations that go through the command stack
- * (undo/redo). Registers the generic property command handler.
- */
-
 import type CommandStack from "diagram-js/lib/command/CommandStack";
 import type Canvas from "diagram-js/lib/core/Canvas";
 import type Modeling from "diagram-js/lib/features/modeling/Modeling";
@@ -14,19 +9,24 @@ import {
   type TtElement,
   type TtInteraction,
   type TtTeam,
-} from "../model/di-types.js";
-import type TtElementFactory from "../model/TtElementFactory.js";
-import UpdatePropertiesHandler from "./cmd/UpdatePropertiesHandler.js";
-import UpdateTitleHandler from "./cmd/UpdateTitleHandler.js";
+} from "../model/index.js";
+import type { TtElementFactory } from "../model/index.js";
+import { PropertyCommands } from "@miragon/modeler-diagram-js";
+import UpdateTitleHandler from "./UpdateTitleHandler.js";
 
-const UPDATE_PROPERTIES = "element.updateProperties";
 const UPDATE_TITLE = "tt.title.update";
 
 /** Gap between an element and an annotation appended to it. */
 const ANNOTATION_GAP = 40;
 
+/**
+ * The Team Topologies changes of the diagram, each one undo step on the command stack. It is the
+ * only writer of an element's properties, with one method per intent.
+ */
 export default class TtModeling {
   static $inject = ["commandStack", "modeling", "ttElementFactory", "canvas"];
+
+  readonly #properties: PropertyCommands;
 
   constructor(
     private readonly commandStack: CommandStack,
@@ -34,7 +34,7 @@ export default class TtModeling {
     private readonly factory: TtElementFactory,
     private readonly canvas: Canvas,
   ) {
-    commandStack.registerHandler(UPDATE_PROPERTIES, UpdatePropertiesHandler);
+    this.#properties = new PropertyCommands(commandStack);
     commandStack.registerHandler(UPDATE_TITLE, UpdateTitleHandler);
   }
 
@@ -43,21 +43,17 @@ export default class TtModeling {
     this.commandStack.execute(UPDATE_TITLE, { title });
   }
 
-  updateProperties(element: TtElement, properties: Record<string, unknown>): void {
-    this.commandStack.execute(UPDATE_PROPERTIES, { element, properties });
-  }
-
   /** Rename / relabel any element. */
   updateLabel(element: TtElement, label: string): void {
-    this.updateProperties(element, { ttLabel: label || undefined });
+    this.#properties.set(element, { ttLabel: label || undefined });
   }
 
   setTeamType(team: TtTeam, teamType: TeamType): void {
-    this.updateProperties(team, { teamType });
+    this.#properties.set(team, { teamType });
   }
 
   setInteractionMode(interaction: TtInteraction, mode: InteractionMode): void {
-    this.updateProperties(interaction, { mode });
+    this.#properties.set(interaction, { mode });
   }
 
   /** Set or clear per-element colour overrides (`undefined` reverts to default). */
@@ -66,11 +62,11 @@ export default class TtModeling {
     fill: string | undefined,
     stroke: string | undefined,
   ): void {
-    this.updateProperties(element, { fill, stroke });
+    this.#properties.set(element, { fill, stroke });
   }
 
   setDescription(team: TtTeam, description: string | undefined): void {
-    this.updateProperties(team, { description });
+    this.#properties.set(team, { description });
   }
 
   /** Places a new annotation to the upper right of `element`, attached to it, as one undo step. */

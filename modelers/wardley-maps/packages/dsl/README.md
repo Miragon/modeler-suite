@@ -108,9 +108,9 @@ children span their range, `urlReferences` how an element's line referred to its
 
 ### A new map
 
-`newModelText(title)` is the text of a new, empty map with that title, exactly as `serializeDSL`
-writes it, so the first save of a map created from it changes nothing: `newModelText("Tea Shop")`
-is `"title Tea Shop\n"`. The title becomes one line (each run of white space and control
+`wardleyNotation.newModelText(title)` (from `@miragon/wardley-dsl/notation`) is the text of a new,
+empty map with that title, exactly as `serializeDSL` writes it, so the first save of a map created
+from it changes nothing: `wardleyNotation.newModelText("Tea Shop")` is `"title Tea Shop\n"`. The title becomes one line (each run of white space and control
 characters one space, the ends trimmed), and its comment markers are written as `serializeDSL`
 writes them (`//` as `∕∕`).
 
@@ -175,6 +175,24 @@ import { locateUrlAddresses } from "@miragon/wardley-dsl";
 
 locateUrlAddresses("title Shop\nurl Payment [details/payment.wmap]\n");
 // [{ name: 'Payment', address: 'details/payment.wmap', line: 2, start: 13, end: 33 }]
+```
+
+### The notation, for a host without a canvas
+
+`@miragon/wardley-dsl/notation` exports `wardleyNotation`, the `NotationDescriptor` of
+[`@miragon/modeler-api`](../../../../packages/api/README.md#the-notation-descriptor) that
+Confluence, the VS Code extension, the Orca plugin and agents read instead of the renderer: its
+names, the `.wmap` and `.owm` suffixes, the themes the canvas draws in (light only), the Tea Shop
+example and `withExampleInserted`, `newModelText`, the three-way merge of two edits (the map's
+settings field by field, the elements by the id their name derives, dependencies and flows by their
+ends; a conflict throws a `MergeConflictError`), the parser's findings as warnings with their
+codes, and the outline (the anchors, the components by evolution stage, the dependencies).
+
+```ts
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
+
+wardleyNotation.findings(text); // [{ code: "line-unreadable", severity: "warning", line, … }]
+wardleyNotation.merge(lastSynced, external, draft); // the merged OWM text
 ```
 
 Part of the [Wardley Maps Modeler](https://github.com/Miragon/modeler-suite/tree/main/modelers/wardley-maps) in the [Miragon modeler suite](https://github.com/Miragon/modeler-suite).

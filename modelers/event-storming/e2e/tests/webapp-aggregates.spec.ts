@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { encodeMapCompressed } from "../../apps/webapp/src/share.js";
+import { DeflateLinkCodec } from "@miragon/modeler-shell/web";
 import {
   AGGREGATES_BOARD,
   AGGREGATES_TABLE,
@@ -16,7 +16,10 @@ import {
   stickyInView,
   tableRows,
 } from "./support/aggregates.js";
-import { closeDialog, exportDSL, openMenu, waitForViewer } from "./support/viewer.js";
+import { exportDSL, webApp } from "./support/viewer.js";
+
+/** The web app's share link: the board compressed in the address's hash. */
+const shareLink = new DeflateLinkCodec();
 
 /**
  * Issue #116 in the web app: "Aggregates…" in the Model group while the board has a named
@@ -27,18 +30,18 @@ import { closeDialog, exportDSL, openMenu, waitForViewer } from "./support/viewe
  */
 
 async function link(board: string): Promise<string> {
-  return `#mz=${await encodeMapCompressed(board)}`;
+  return shareLink.hashOf(board);
 }
 
 async function openBoard(page: Page, board: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/${await link(board)}`);
-  await waitForViewer(page);
+  await webApp(page).waitUntilReady();
   await expect(page.locator(".cd-shell-canvas .djs-shape").first()).toBeVisible();
 }
 
 async function openAggregates(page: Page): Promise<void> {
-  await openMenu(page);
+  await webApp(page).openMenu();
   await aggregatesEntryInMenu(page).click();
   await expect(aggregatesDialog(page)).toBeVisible();
 }
@@ -60,7 +63,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
     page,
   }) => {
     await openBoard(page, PLAIN_BOARD);
-    expect(await menuLayout(await openMenu(page))).toEqual([
+    expect(await menuLayout(await webApp(page).openMenu())).toEqual([
       "new-diagram",
       "open",
       "show-example",
@@ -80,7 +83,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
 
     await page.evaluate((hash) => (location.hash = hash), await link(AGGREGATES_BOARD));
     await expect(page.locator('[data-element-id="agg_payment"]')).toBeAttached();
-    const dropdown = await openMenu(page);
+    const dropdown = await webApp(page).openMenu();
     expect((await menuLayout(dropdown)).slice(4, 8)).toEqual([
       "level",
       "type-captions",
@@ -107,7 +110,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
         .get("modeling")
         .removeElements(registry.filter((element) => element.eventStormingType === "aggregate"));
     });
-    await openMenu(page);
+    await webApp(page).openMenu();
     await expect(aggregatesEntryInMenu(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.evaluate(() =>
@@ -115,7 +118,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
         .get("commandStack")
         .undo(),
     );
-    await openMenu(page);
+    await webApp(page).openMenu();
     await expect(aggregatesEntryInMenu(page)).toBeVisible();
   });
 
@@ -123,7 +126,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
     page,
   }) => {
     await openBoard(page, PLACEHOLDER_BOARD);
-    await openMenu(page);
+    await webApp(page).openMenu();
     await expect(
       page.locator('.cd-shell-menu[role="menu"] [data-menu-id="type-captions"]'),
     ).toBeVisible();
@@ -139,7 +142,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
         .get("eventStormingModeling")
         .updateLabel(viewer.get("elementRegistry").get("agg_new"), "Order");
     });
-    await openMenu(page);
+    await webApp(page).openMenu();
     await aggregatesEntryInMenu(page).click();
     expect(await tableRows(page)).toEqual([["Place Order", "Order", "Order Placed"]]);
   });
@@ -226,7 +229,7 @@ test.describe("webapp: commands and events grouped by aggregate", () => {
     await expect(aggregatesName(page, "Place Order")).toBeFocused();
     expect(await focusRing(page)).toMatchObject({ width: "2px", offset: "-2px" });
 
-    await closeDialog(dialog, () => page.keyboard.press("Escape"));
+    await webApp(page).closeDialog(dialog, () => page.keyboard.press("Escape"));
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
     expect(await selectedIds(page)).toEqual([]);

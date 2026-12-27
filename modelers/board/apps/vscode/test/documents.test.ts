@@ -1,13 +1,8 @@
 import { WriteRefusal } from "@miragon/board-files";
 import { describe, expect, test } from "vitest";
 
-import {
-  exceedsBytes,
-  openDocumentText,
-  TEXT_LIMIT_BYTES,
-  type DocumentText,
-} from "../src/files/documents.js";
-import { createMemoryVsCode, MemoryUri, type MemoryVsCode } from "../src/files/memory-vscode.js";
+import { type DocumentText, DocumentTexts, TEXT_LIMIT_BYTES } from "../src/files/documents.js";
+import { createMemoryVsCode, MemoryUri, type MemoryVsCode } from "./__mocks__/memory-vscode.js";
 
 /**
  * A model's text over VS Code's text documents, against the fake VS Code. The files server is
@@ -30,7 +25,7 @@ interface Opened {
 
 async function opened(files: Record<string, string> = { [FILE]: TEA }): Promise<Opened> {
   const memory = createMemoryVsCode(files, { workspaceFolders: ["/repo"] });
-  const text = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE));
+  const text = await new DocumentTexts(memory.vscode, PATH).open(MemoryUri.file(FILE));
   const changes: string[] = [];
   let gone = 0;
   text.onChange((changed) => changes.push(changed));
@@ -149,7 +144,7 @@ describe("a model's text in VS Code", () => {
 
   test("is two texts for two pages on one file: what one writes, the other is told", async () => {
     const { memory, text, changes } = await opened();
-    const other = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE));
+    const other = await new DocumentTexts(memory.vscode, PATH).open(MemoryUri.file(FILE));
     const told: string[] = [];
     other.onChange((changed) => told.push(changed));
     await text.write(MINE, TEA);
@@ -350,9 +345,7 @@ describe("a file VS Code names in another way than the board's path", () => {
     const openTextDocument = workspace.openTextDocument;
     workspace.fs.stat = (uri) => stat(folded(uri));
     workspace.openTextDocument = (uri) => openTextDocument(folded(uri));
-    const text = await openDocumentText(
-      memory.vscode,
-      "models/Tea.owm",
+    const text = await new DocumentTexts(memory.vscode, "models/Tea.owm").open(
       MemoryUri.file("/repo/models/Tea.owm"),
     );
     const changes: string[] = [];
@@ -392,7 +385,7 @@ describe("a file a board does not open as a model", () => {
       { workspaceFolders: ["/repo"] },
     );
     prepare(memory);
-    const message = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE)).then(
+    const message = await new DocumentTexts(memory.vscode, PATH).open(MemoryUri.file(FILE)).then(
       () => "opened",
       (error: Error) => error.message,
     );
@@ -442,7 +435,7 @@ describe("a file a board does not open as a model", () => {
     const memory = createMemoryVsCode({ [FILE]: TEA });
     memory.vscode.workspace.openTextDocument = () =>
       Promise.reject(new Error("cannot open file:///repo/models/tea.owm. Detail: binary"));
-    await expect(openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE))).rejects.toThrow(
+    await expect(new DocumentTexts(memory.vscode, PATH).open(MemoryUri.file(FILE))).rejects.toThrow(
       /^models\/tea\.owm cannot be read as a text$/,
     );
   });
@@ -450,7 +443,7 @@ describe("a file a board does not open as a model", () => {
   test("is read-only where the file's permissions say so", async () => {
     const memory = createMemoryVsCode({ [FILE]: TEA });
     memory.disk.readOnly(FILE);
-    const text = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE));
+    const text = await new DocumentTexts(memory.vscode, PATH).open(MemoryUri.file(FILE));
     expect(text.readOnly).toBe(true);
   });
 
@@ -463,7 +456,7 @@ describe("a file a board does not open as a model", () => {
     memory.disk.link("/repo/linked", "/outside");
     for (const path of ["linked/secret.owm", "linked/deep/er/secret.owm"]) {
       await expect(
-        openDocumentText(memory.vscode, path, MemoryUri.file(`/repo/${path}`)),
+        new DocumentTexts(memory.vscode, path).open(MemoryUri.file(`/repo/${path}`)),
       ).rejects.toThrow(`${path} is behind a link, and a board opens no link`);
     }
     expect(memory.calls.stat).toEqual(["/repo/linked", "/repo/linked"]);
@@ -478,17 +471,13 @@ describe("a file a board does not open as a model", () => {
     });
     memory.disk.link("/repo/a/b/linked", "/outside");
     await expect(
-      openDocumentText(
-        memory.vscode,
-        "a/b/linked/secret.owm",
+      new DocumentTexts(memory.vscode, "a/b/linked/secret.owm").open(
         MemoryUri.file("/repo/a/b/linked/secret.owm"),
       ),
     ).rejects.toThrow("a/b/linked/secret.owm is behind a link, and a board opens no link");
     expect(memory.calls.stat).toEqual(["/repo/a", "/repo/a/b", "/repo/a/b/linked"]);
     // its neighbour behind the same plain folders opens
-    const text = await openDocumentText(
-      memory.vscode,
-      "a/b/c.owm",
+    const text = await new DocumentTexts(memory.vscode, "a/b/c.owm").open(
       MemoryUri.file("/repo/a/b/c.owm"),
     );
     expect(text.text()).toBe(TEA);
@@ -497,7 +486,7 @@ describe("a file a board does not open as a model", () => {
   test("is not one whose folder is not there: that file does not exist, and no link is made up", async () => {
     const memory = createMemoryVsCode({});
     await expect(
-      openDocumentText(memory.vscode, "none/tea.owm", MemoryUri.file("/repo/none/tea.owm")),
+      new DocumentTexts(memory.vscode, "none/tea.owm").open(MemoryUri.file("/repo/none/tea.owm")),
     ).rejects.toThrow("none/tea.owm does not exist");
   });
 });
@@ -506,7 +495,7 @@ describe("a folder that turns into a link under an open text", () => {
   test("ends the text's writes once VS Code let go of the document: it is not opened again through the link", async () => {
     // the file behind the link has the very text the write was made on: only the way tells them apart
     const memory = createMemoryVsCode({ [FILE]: TEA, "/outside/tea.owm": TEA });
-    const text = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE));
+    const text = await new DocumentTexts(memory.vscode, PATH).open(MemoryUri.file(FILE));
     memory.closeDocument(FILE);
     memory.disk.remove("/repo/models");
     memory.disk.link("/repo/models", "/outside");
@@ -553,8 +542,9 @@ describe("the documents a text wrote into", () => {
   test("are told to whoever opened the text: the document of each write that landed, and of none that did not", async () => {
     const memory = createMemoryVsCode({ [FILE]: TEA }, { workspaceFolders: ["/repo"] });
     const wrote: string[] = [];
-    const text = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE), (document) =>
-      wrote.push(`${document.uri.toString()} ${document.getText().split("\n")[1]}`),
+    const text = await new DocumentTexts(memory.vscode, PATH).open(
+      MemoryUri.file(FILE),
+      (document) => wrote.push(`${document.uri.toString()} ${document.getText().split("\n")[1]}`),
     );
     expect(wrote).toEqual([]);
     expect(await text.write(MINE, TEA)).toBe(true);
@@ -570,8 +560,9 @@ describe("the documents a text wrote into", () => {
   test("are the live document after VS Code let go of one: the write opens it again and names the new one", async () => {
     const memory = createMemoryVsCode({ [FILE]: TEA }, { workspaceFolders: ["/repo"] });
     const wrote: unknown[] = [];
-    const text = await openDocumentText(memory.vscode, PATH, MemoryUri.file(FILE), (document) =>
-      wrote.push(document),
+    const text = await new DocumentTexts(memory.vscode, PATH).open(
+      MemoryUri.file(FILE),
+      (document) => wrote.push(document),
     );
     memory.closeDocument(FILE);
     expect(await text.write(MINE, TEA)).toBe(true);
@@ -618,7 +609,7 @@ describe("a write that would make a model larger than a board opens", () => {
     ["\ud83d\ude00", 4],
     ["a\u00e9\u20ac\ud83d\ude00", 10],
   ])("counts %j as %i bytes", (value, bytes) => {
-    expect(exceedsBytes(value, bytes)).toBe(false);
-    if (bytes > 0) expect(exceedsBytes(value, bytes - 1)).toBe(true);
+    expect(DocumentTexts.exceedsBytes(value, bytes)).toBe(false);
+    if (bytes > 0) expect(DocumentTexts.exceedsBytes(value, bytes - 1)).toBe(true);
   });
 });

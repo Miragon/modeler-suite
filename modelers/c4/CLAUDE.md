@@ -35,7 +35,7 @@ library build, so dagre is bundled once, by the apps.
 **DOM boundary (P1):** `schema-model`, `dsl` and `layout` (named in
 `modelerSuite.domFreePackages` of `package.json`) never import `diagram-js`, `tiny-svg`, `min-dom`
 or use `window`/`document`, and take only types from `@miragon/modeler-api`. No package under
-`packages/` imports `@miragon/modeler-shell`. ESLint and dependency-cruiser enforce both through the
+`packages/` imports `@miragon/modeler-shell`. Oxlint and dependency-cruiser enforce both through the
 suite's presets in `tooling/`. `@dagrejs/dagre` 3.1.1 (MIT; its ESM build inlines graphlib and uses
 no `eval`, so it runs under the webview CSP; about 17 KB gzipped) is the only third-party runtime
 dependency, and it lives in `layout` alone: the packages the extension host bundles (`dsl` and
@@ -49,16 +49,16 @@ React, no `packages/ui`.
   `packages/dsl/src/syntax/`) holds every byte, and `printCst(parseCst(text)) === text` for every
   text, pinned on the vendored fixtures and 10 000 seeded mutations of them.
 - Every change, from a canvas gesture, the inspector, a dialog or the menu, is one `C4Edit` that
-  `applyEdit` (`packages/dsl/src/edit/`) turns into `TextEdit`s against the current text, with
+  `C4Document.applyEdit` (`packages/dsl/src/edit/`) turns into `TextEdit`s against the current text, with
   their inverse. Before it answers, it parses the result and verifies it: the text still imports;
   no new error diagnostic (compared by code and statement, not by offset); the frame condition
-  (`semanticDigest` of the result equals the expected change of the input's, so nothing else
+  (`C4Workspace.digest()` of the result equals the expected change of the input's, so nothing else
   changed and no other element's id moved); implied relationships change only between the ends of
   what the edit added or removed; a created element exists and is a member of the view, a new
   relationship resolves both ends backwards. Otherwise it refuses with a reason and a message
   (`EditRefusal`), and nothing happens: no command, no event, a drag snaps back, and
   `c4.edit.refused` carries the message to the app, with its `level` (`refusalLevel(reason)`,
-  `modeling/refusalLevel.ts`): `info` for every reason that explains a rule, `danger` only for
+  `model/refusalLevel.ts`): `info` for every reason that explains a rule, `danger` only for
   `verification-failed`, a splice that failed its own verification. A refused value in the label
   editor or the inspector shows as a field error instead. Where a new statement goes (`place.ts`,
   `write.ts`) is pinned by the golden before/after pairs in `packages/dsl/test/edit/golden/`.
@@ -126,7 +126,7 @@ React, no `packages/ui`.
   in the same edit; every import empties the
   fresh set. The factory option `identifiers: "collision-free"` keeps a random suffix after the
   first name, for hosts where peers edit one text.
-- Views (`viewCatalog`, `packages/schema-model/src/views/`): written views (a keyless one under
+- Views (`C4Workspace.catalog()`, `packages/schema-model/src/views/`): written views (a keyless one under
   Structurizr's generated key, `SystemLandscape-001` …), implicit views (only while the workspace
   has no view at all: Structurizr's default views) and drafts (drill-down and parent targets not in
   the file yet, `include *`, listed as "Not in the file yet"). Implicit views and drafts carry the
@@ -155,7 +155,7 @@ React, no `packages/ui`.
   what the reference parser makes of them and of the builder's own cases
   (`test/fixtures/snapshots/*.json`), which the builder tests compare with.
   `edit-acceptance.json` records that Structurizr accepts every golden after-file and 200 edit-fuzz
-  outputs, and `acceptance.test.ts` fails once a golden or the edit layer changed without a new
+  outputs, and the edit acceptance of `edit/document.test.ts` fails once a golden or the edit layer changed without a new
   run: after any change under `packages/dsl/src/edit/`, run the commands in
   [`packages/dsl/test/README.md`](packages/dsl/test/README.md).
 
@@ -193,7 +193,7 @@ React, no `packages/ui`.
   guarded by text hashes, the view before and after and the id changes, never a shape. A hash that
   does not match is a `C4HistoryMismatchError`, a bug: between imports only this handler changes
   the text. Undoing a change made in another view switches back to it inside the revert and
-  selects what the change shows differently there (`modeling/changedItems.ts`), revealed once the
+  selects what the change shows differently there (`SceneChange` in `modeling/sceneChange.ts`), revealed once the
   host has restored or fitted the view's place; so does such a redo. The web
   app's history crosses views; in VS Code the document owns undo (`undoRedoKeys: false`) and every
   import clears the stack.
@@ -208,9 +208,9 @@ React, no `packages/ui`.
   selected, dragging) reaches it, and `restoreOrder` keeps the labels in the lines' order.
   diagram-js's previews know only the primary graphics: a move's preview gets the label of each
   relationship it carries whole, and the previews of a move, a create and a resize go into the layer
-  `c4-drag` right above the labels, so no label covers what is dragged. `buildScene` (`scene/`,
-  service `c4Scene`, memoised per text hash and view) turns `(parse, view)` into the `Scene`
-  everything draws from.
+  `c4-drag` right above the labels, so no label covers what is dragged. `SceneService` (`scene/`,
+  service `c4Scene`, memoised per text hash and view; `ofParse(parse, view)` for another parse)
+  turns `(parse, view)` into the `Scene` everything draws from.
 - `ViewService` (service `c4Views`, `views/`): `open(key, { cause })` switches the view and fires
   `c4.view.changed { view, previous, cause }` (`VIEW_CHANGED_EVENT`), with the causes `user`,
   `reveal`, `host`, `undo`, `redo`, `rekey` (an edit renamed the scope of the draft shown) and
@@ -238,14 +238,14 @@ React, no `packages/ui`.
   holds the current view's elements in document order, then its boundaries; `elements.reveal(id)`
   may switch to the first written view that shows the element; `contentBounds()` comes from the
   scene (boxes, frames, route points, label boxes and, for a label with text, its 240 × 72 reach,
-  the title of fixed height and of the width the title can be drawn at most, `text/estimate.ts`),
+  the title of fixed height and of the width the title can be drawn at most, `draw/estimate.ts`),
   `undefined` for a view that draws nothing. `isModelEmpty()` drives the empty-file hint: the hint
   is about the file, not the view. The kit runs in
   [`conformance.browser.test.ts`](packages/renderer/test/browser/conformance.browser.test.ts) on the
   fixtures in `test/browser/fixtures/` (the canonical `bookshop.dsl` and `library.dsl`, written by
   the edit layer and reviewed byte by byte, and a loose and a foreign variant); a skip or an
   advisory fails it. The harness waits for the Geist faces before it creates a modeler, so no font
-  relayout changes wrapped lines between two exports. `invariant.browser.test.ts` imports
+  relayout changes wrapped lines between two exports. `DocumentChangeHandler.browser.test.ts` (the invariant) imports
   `exportText()` into a fresh instance after every step, and in a seeded fuzz, and compares ids,
   references and boxes.
 - `Viewer` holds the store, engine, scene, reconciler, views and drawing without a command stack;
@@ -346,14 +346,14 @@ React, no `packages/ui`.
   other fields, by Tab) goes on to the relationship's description, Tab to its technology; Escape,
   a click away or another key ends the chain. The relationship comes before the include, so an
   element the view's `include *` takes through it gets no `include` line.
-- Delete and Backspace are the smart delete (`planSmartDelete` in the dsl): an element or explicit
+- Delete and Backspace are the smart delete (the dsl's `smartDelete` edit, planned by `SmartDelete`): an element or explicit
   relationship that no other written view shows, and that no dynamic step, deployment instance or
   scoped view needs, goes from the model, anything else from this view; an implied relationship
   always from the view. Shift+Delete, the pad and the inspector delete from the model, after a
   confirmation when the cascade reaches beyond the selection (descendants, other views, dynamic
   steps, deployment instances; `navigation/impact.ts`).
 - Label editing (`label-editing/`): one textarea over the band of the field under the pointer
-  (`elementTextLayout` gives the drawing, the editor and the hit test the same bands). Fields:
+  (`TextLayout.ofElement` gives the drawing, the editor and the hit test the same bands). Fields:
   name, description, technology, metadata, and a relationship's description and technology. E
   opens the name (a relationship's description), Tab commits and opens the next band (an empty one
   of a relationship next to the band it has), Shift+Enter breaks a description line (written as
@@ -374,14 +374,14 @@ React, no `packages/ui`.
   keyboard's way to draw one), Workspace settings… and the Delete from model confirmation; a form
   dialog starts on its first field, Add existing element on its search. What Add existing element
   adds ends up selected and scrolled into the free area, zoomed out where it does not fit there
-  (`navigation/reveal.ts`, also after an undo across views). All open on the
+  (`views/reveal.ts`, also after an undo across views). All open on the
   shell's dialog, which the apps hand in with `connectDialogs(modeler, { container, openDialog })`.
   A container or component view whose scope frame holds nothing shows "No containers yet" (or
   components) and "Add one from the palette." inside the frame, in the modeler and while it is
   editable (`navigation/EmptyScopeHint.ts`): a diagram-js overlay, so never in an export, without
   pointer events, hidden while a palette create is dragged.
 - Hidden relationships (`navigation/HiddenRelationshipsHint.ts`, `MoveRelationshipDialog.ts`,
-  `hiddenScopeRelationships` in the schema-model's `views/hiddenRelationships.ts`): a container or
+  `hiddenScopeRelationships` of the schema model's `C4Workspace`): a container or
   component view counts the explicit relationships written on its scope itself whose other end E
   lies outside it, unless the view draws the same direction between an element inside the scope
   and E (or an element inside E), explicit or implied. With at least one, in the modeler, while
@@ -414,7 +414,7 @@ React, no `packages/ui`.
   the shell's order before it stays. 24 high under the menu trigger on the free line (64, below a
   second-row palette 116), ending on the fit's top inset; glass like the web app's legal line. It
   ends 8px before a shell island beside it and steps aside while one covers its start (`data-chrome`
-  islands of the shell's root, observed); a path too wide gives way by `fitCrumbs`: the names above,
+  islands of the shell's root, observed); a path too wide gives way by `BreadcrumbFit`: the names above,
   the current name, the levels above, the current level. No drill-up badge on a boundary: the
   breadcrumb is the one way up a pointer, a keyboard and a screen reader share. `setTrailing`
   places an element on its line right after it (the hidden relationships' chip): the path leaves
@@ -507,19 +507,19 @@ React, no `packages/ui`.
   ([`schema-model/src/notation.ts`](packages/schema-model/src/notation.ts), between
   `// brand-lint-disable` and `// brand-lint-enable`): the classic C4 palette tuned to text 4.5:1
   and lines 3:1, none of it the interaction blue. New workspaces carry the block from the start,
-  as every modeler of the suite shows its notation colours: `newWorkspaceText()` (New diagram, New
+  as every modeler of the suite shows its notation colours: `c4Notation.newModelText("")` (New diagram, New
   Empty C4 Diagram, and the skeleton the first edit of a blank file writes) is the text "Apply C4
   colours" makes of an empty workspace (a blank one as well), so that entry changes nothing on it,
   and both "Insert example" paths take it for empty. The example ships with the block too.
-  `newModelText(title)` is that text with the title as the workspace's name, as Workspace
+  `c4Notation.newModelText(title)` is that text with the title as the workspace's name, as Workspace
   settings writes it, for a host that creates a named workspace.
-  `packages/schema-model/test/notation-contrast.test.ts` pins the values and the derived-stroke
-  rule, `notation-contrast.browser.test.ts` measures every text and line the canvas draws.
+  `packages/schema-model/test/notation.test.ts` pins the values and the derived-stroke
+  rule, `colour.browser.test.ts` measures every text and line the canvas draws.
 - Shapes (`draw/shapes.ts`): Box, RoundedBox, Person, Cylinder, Pipe, WebBrowser, Window, the
   mobile devices, Hexagon, Folder, Component, Ellipse, Circle, Diamond; Robot, Bucket, Terminal and
   Shell are drawn as a substitute (info `shape-substituted`). Default sizes are Structurizr's ×
   8/15 (a box 240 × 160, a person 216 × 216).
-- Text (`text/`): Geist on every text node, measured on one shared 2D canvas; name 15/600, the type
+- Text (`draw/`, the text layout beside the shapes): Geist on every text node, measured on one shared 2D canvas; name 15/600, the type
   line 12 (`[Container: Kotlin]`), description 13; laid out again once the font arrives
   (`draw/FontRelayout.ts`); nothing is drawn outside its box. The type line takes up to two balanced
   lines. A relationship's label is centred on its fixed 160 × 48 slot: up to three description and
@@ -541,45 +541,21 @@ React, no `packages/ui`.
   containers (Enter)"). Icons are Lucide (`draw/lucide.ts`).
 - Legend (`legend/`): one row per element look, boundary kind, the groups and relationship look of
   the view, rendered into the shell's live legend body by `connectLegend`.
-- `THEMES` is `["light"]` ([`themes.ts`](packages/renderer/src/themes.ts); Node code reads
-  `@miragon/c4-renderer/themes`).
+- `THEMES` is `["light"]`, the themes of the notation's descriptor (`c4Notation.themes` of
+  `@miragon/c4-dsl/notation`, which hosts read; the renderer keeps `@miragon/c4-renderer/themes`).
 - Still open: the design-system amendment for the Model entries, the drill badge, the title block,
   the open chevron, the C4 palette and the hidden relationships' chip after the breadcrumb.
 
 ## Apps
 
-- Web app ([`apps/webapp/src/main.ts`](apps/webapp/src/main.ts)):
-  `createCollaborativeModeler({ additionalModules: [shellModule], fitOnImport: false, freeArea })`,
-  then `mountShell` on the `web` host with `c4Menu`, the dialogs, the inspector, the legend, the
-  shortcuts dialog and `connectDiagramJs(…, { isEmpty: () => modeler.isModelEmpty() })`. File
-  group: New diagram (`newWorkspaceText()`), Open… and the drop zone (`.c4`, `.dsl`, `.txt`), Show
-  example ([`example/bookshop.c4`](example/bookshop.c4), imported raw). The native file is `.c4`,
-  its content Structurizr DSL: Export as .c4 downloads `<workspace slug or "workspace">.c4`, Export
-  as Structurizr DSL (.dsl) the same bytes as `workspace.dsl` for Structurizr's own tools. The URL
-  holds the workspace (Event Storming's behaviour, `createLinkWriter` in `link.ts`): every open,
-  edit and view switch writes `#mz=<deflate-raw, base64url>&v=<view>` with `replaceState` (no
-  history step, no `hashchange`), the writes of a burst (a held arrow key) at most every
-  `LINK_WRITE_INTERVAL_MS` (250 ms; WebKit throws on the 101st history write within 10 s) and a
-  refused one again a second later. An empty workspace drops the hash, and a link that inflates past 5 MiB reads as broken. A pasted link
-  (`hashchange`) replaces the workspace, or only opens the view it names when the text is the
-  same; a broken one toasts and stays in the address bar until the next change. A start takes the
-  link before the autosave, and a link whose text the autosave holds is a restore, without a
-  toast. Share copies that URL (an empty workspace gets its hash then). The autosave keeps
-  `c4-modeler.document`, `c4-modeler.view` and `c4-modeler.legend` in `localStorage`, every access
-  in try/catch. A replaced workspace stays an Undo away (toast, Cmd/Ctrl+Z). Cmd/Ctrl+O opens a
-  file and Cmd/Ctrl+S exports the `.c4` (Value Chain's keys, in the capture phase, since the label
-  editor keeps its keys from the page), chips on Open… and Export as .c4 and in the File group of
-  the shortcuts dialog. Cmd/Ctrl+S first commits what is being typed, as the webview's save flush
-  does: an inspector draft keeps its field, a label hands the focus to the canvas as on Enter (a
-  blur would leave it on `<body>`). `c4.delete.done` becomes an info toast with Undo ("Removed E-mail System
-  from this view. It stays in the model."), withdrawn by the next change and by every import.
-  `c4.edit.refused` becomes a toast at its level (`refusalToast`: info for a rule it explains,
+- Web app ([`apps/webapp/src/main.ts`](apps/webapp/src/main.ts)): the shell's `startWebModeler` (`@miragon/modeler-shell/web`, as Event Storming's) around `C4WebCanvas` ([`c4-canvas.ts`](apps/webapp/src/c4-canvas.ts)): `createCollaborativeModeler({ additionalModules: [shellModule], fitOnImport: false, freeArea })`. The shell brings the File group, the start screen, the drop zone, the link, the autosave's timing, Share, the downloads, the problems pill, the replace's Undo and the file keys; the canvas keeps what is C4's own and fills the chrome once the app runs (`connectApp`: the dialogs, the inspector, the legend's rows, the shortcuts dialog, and `CanvasFeedback` in [`canvas-feedback.ts`](apps/webapp/src/canvas-feedback.ts): the toasts of a refused edit and a notice, `c4.delete.done` as an info toast with Undo ("Removed E-mail System from this view. It stays in the model."), withdrawn by the next change and by every import, and the fit after "Lay out automatically"). File group: New diagram (`c4Notation.newModelText("")`), Open… and the drop zone (`.c4`, `.dsl`, `.txt`), Show example (`c4Notation.exampleText`, the text of [`example/bookshop.c4`](example/bookshop.c4)). The native file is `.c4`, its content Structurizr DSL: Export as .c4 downloads `<workspace slug or "workspace">.c4`, Export as Structurizr DSL (.dsl) the same bytes as `workspace.dsl` for Structurizr's own tools, a picture `<workspace>-<view>.png` (`canvas.downloadName`, `FileNames.downloadFileName` in `files.ts`). The canvas gives the shell its views (`shownView`, `showView`, `chrome.viewShown()`): every open, edit and view switch writes `#mz=<deflate-raw, base64url>&v=<view>` with `replaceState`, the writes of a burst (a held arrow key) at most every 250 ms (`link.leastIntervalMs`; WebKit throws on the 101st history write within 10 s) and a refused one again a second later. An empty workspace drops the hash, and a link that inflates past 5 MiB reads as broken. A pasted link (`hashchange`) replaces the workspace, or only opens the view it names when the text is the same; a broken one toasts, a refused one ("Couldn't open the workspace in this link. …") leaves the workspace. A start takes the link before the autosave, and a link whose text the autosave holds is a restore, without a toast. Share copies the address with its query (`link.shareWithQuery`). The autosave (`BrowserWorkspaceStore` in `storage.ts`) keeps `c4-modeler.document`, `c4-modeler.view` and `c4-modeler.legend` in `localStorage`, every access in try/catch; a stored workspace the renderer refuses shows the start screen with "Couldn't restore the workspace of your last visit. …" and stays stored until the next change. The problems are live (`problems: "live"`): the parser's errors first, then warnings, infos out (`new WorkspaceProblems(diagnostics, text).findings()` in `problems.ts`), a row reveals an element of any written view (`canRevealElement`), and the toast after an open counts errors and warnings ("Opened with 2 errors and 1 warning. …"). Cmd/Ctrl+O and Cmd/Ctrl+S run in the capture phase (`fileKeysBeforeCanvas`, since the label editor keeps its keys from the page), chips on Open… and Export as .c4 and in the File group of the shortcuts dialog. Cmd/Ctrl+S first commits what is being typed (`commitPendingEdits`), as the webview's save flush does: an inspector draft keeps its field, a label hands the focus to the canvas as on Enter. The viewport fits clear of the breadcrumb (`canvas.fitInsets`), and a view switch fits, or restores the place a view the user left had. A broken link at a fresh start stays in the address bar under the start screen until a document opens (`link.keepsBrokenLink`), to copy or report.
+  `c4.edit.refused` becomes a toast at its level (`new RefusalToast(event)`: info for a rule it explains,
   danger for a failed edit or a refusal without a level), `c4.edit.notice` an info toast (in the
   event's own `message` where it has one, the canvas notice's); the problems pill lists the
   parser's diagnostics, and a row reveals its element, switching views when needed. `window.app`
   is the e2e handle. Port 5182 (`dev:app`, `PORT` overrides it), Portless name `c4`.
 - VS Code ([`apps/vscode`](apps/vscode)): `.c4` files open in the custom editor `c4.editor`
-  (priority `default`); New Empty C4 Diagram (`c4.newDiagram`, `newWorkspaceText()`) and New C4
+  (priority `default`); New Empty C4 Diagram (`c4.newDiagram`, `c4Notation.newModelText("")`) and New C4
   Diagram from Example (`c4.newDiagramFromExample`) save a new file, `workspace.c4` by default (a
   name without `.c4` or `.dsl` gets `.c4`), also under File › New File…. VS Code takes one
   priority per editor, so `.dsl`, which belongs to other tools too, has its own view type
@@ -596,10 +572,13 @@ React, no `packages/ui`.
   view types. Language `structurizr-dsl` for `.c4`, `.dsl` and `workspace.dsl` (an id of its own:
   LikeC4 has `likec4`, another extension `c4` or `structurizr`), `language-configuration.json`,
   the TextMate grammar `syntaxes/structurizr-dsl.tmLanguage.json`.
-  Diagnostics run `parseWorkspace` in the extension host for every open `.c4` and `.dsl` whose
-  first statement is `workspace` or a directive (ACPI sources and LikeC4 models are left alone),
-  whatever language it has, and for the document of every open C4 editor, source "C4 Modeler",
-  code `c4.<code>`. C4: Go to View… parses in the host, lists the catalog in
+  Diagnostics are the shell's `NotationDiagnostics` on `c4Notation` (`C4Diagnostics` in
+  [`diagnostics.ts`](apps/vscode/src/diagnostics.ts)), with its options `codePrefix: "c4."`,
+  `informationFindings` (the parser's infos, in the Problems view and off the pill) and
+  `checkOpenDocuments`: every open `.c4` and `.dsl` whose first statement is `workspace` or a
+  directive (ACPI sources and LikeC4 models are left alone), whatever language it has, and the
+  document of every open C4 editor, source and collection "C4 Modeler", code `c4.<code>`; a fault
+  of the parser is an error of its own (`c4.workspace-unreadable`), so the diagram still opens. C4: Go to View… parses in the host, lists the catalog in
   a QuickPick under the Views… dialog's headings (`VIEW_TYPE_LABELS`, pinned by `menu.sync.test.ts`)
   and posts `c4.showView`. The host bundles only `dsl` and `schema-model`, the webview
   the renderer and the shell.
@@ -625,7 +604,7 @@ React, no `packages/ui`.
   edit notice as an info notification (the canvas notice in its own `message`).
   `THIRD_PARTY_NOTICES.md` is generated
   (`npm run notices -w modelers/c4/apps/vscode`: dagre and graphlib, Geist, Lucide, diagram-js) and
-  checked by `notices.test.ts`.
+  checked by `notices.sync.test.ts`.
 - Icons: the C4 modeler icon of the Miragon modeler icon set (skill `miragon-brand:icon-design`,
   id `c4`), copied byte for byte from `docs/public/modeler-icons/` of Miragon/corporate-identity,
   never redrawn, recoloured, cropped or optimised here: to update one, copy it again and `cmp` it.
@@ -635,11 +614,66 @@ React, no `packages/ui`.
   `workspace.dsl` file VS Code gives that language carries it, and a `.c4` LikeC4 model in `likec4`
   does not; the web app's `public/favicon.svg` (`favicon/c4.svg`) and `public/apple-touch-icon.png`
   (`png/c4-180.png`), linked from `index.html`. The start screen keeps the Miragon comet
-  (`public/miragon-komet-blau.svg`). `contributions.test.ts` checks the manifest's icons and that
-  the VSIX ships them, `apps/webapp/test/icons.test.ts` the links and their files, and
+  (`public/miragon-komet-blau.svg`). `contributions.sync.test.ts` checks the manifest's icons and that
+  the VSIX ships them, `apps/webapp/test/icons.sync.test.ts` the links and their files, and
   `check:build` that the build carries them and the comet.
 - `miragon-gmbh.c4-modeler` is in the extension pack `extensions/modeler-collection`, with its
   walkthrough step and `media/c4.md`; `test/modeler-collection.test.ts` requires both.
+
+## Architecture
+
+The modeler follows the suite's [architecture rules](../../docs/architecture/rules.md) with no
+exception: a new break of a rule fails lint, dependency-cruiser or the
+scans of `test/encapsulation.test.ts`. What it looks like:
+
+- The schema model's data is read-only; `C4Workspace` (`C4Workspace.of(workspace)`) answers what a
+  workspace means: its view catalog, a view's members, the digest, an element by its identifier
+  and its kind's words, an element's children and the relationships a level down cannot draw. It
+  builds its index once per workspace.
+- The DSL's `./notation` entry is the `NotationDescriptor` (`c4Notation`): names, the `.c4` and
+  `.dsl` suffixes, the themes, the Bookshop example and "Insert example", `newModelText`, the
+  merge, the findings (errors and warnings, an info is none) and the outline. Hosts take what they
+  know of the notation from there, never from the renderer. The kit's case "inserting the example
+  keeps what the text held" is pinned as failing: a workspace is one block, so the example goes
+  into a new workspace's model and views instead of after it.
+- The DSL's folders stand in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs):
+  syntax ← semantic ← edit ← notation.
+- The semantic builder's readers are classes around the build, one per kind of statement (`WorkspaceStatements`, `ElementStatements`, `ArchetypeStatements`, `GroupStatements`, `RelationshipStatements`, `DeploymentStatements`, `ViewStatements`, `ViewContentStatements`, `StyleStatements`, `StatementFallback`, …); `Build` (`state.ts`) holds the records and the register, `WorkspaceHead` what the `workspace` statements give, and `sites.ts` the types of what the build reads.
+- The edit layer's operations are classes around the draft: `ElementEdits` (create, the checks of a rename), `ElementFieldEdits` (an element's fields), `IdentifierRename` (the refactor of SPEC 3.3), `RelationshipEdits`, `RelationshipEndMove`, `ViewEdits`, `ViewMembershipEdits` (include and exclude), `ViewProperties` (a view's `properties`), `Placement`, …; `Build`, `Draft` and the
+  edit's `Intent` (`intent.ts`) change their own state through one method per intent, while the records a
+  build holds (elements, relationships, views, styles) are filled in by the readers as it runs. `C4Document.of(parse)` is
+  the DSL's API around a parse: `applyEdit`, `planSmartDelete` and `deleteImpact` (through
+  `SmartDelete`), `definitionLine` and `substitutedConstant`; the checks of what the modeler keeps
+  unread are an `UninterpretedFrame` of one edit.
+- No class of the schema model, the DSL or the layout holds static members alone, `static #` ones included (`encapsulation/no-static-only-class`): a helper is an instance holding what its methods share. In the schema model `Colour(hex)`, `ExpressionTerm(text)`, `ViewKeys(workspace)` and, on a workspace's index, `ModelIndexing(workspace)`, `ViewCatalogBuilder(index)` and `ViewMembership(index, view)`; in the DSL `Characters(text)`, `PhysicalLines(text)`, `LogicalLines(text, lines)`, `Tokenizer(text, line)`, `CstWalk(nodes)`, `SyntaxDiagnostics(text)`, `TagList(text)`, `DslValue(value)` (quoting and text blocks), `OperandEdits(raw, start)`, `ParentContext(context)`, `TextEdits(text)` (apply, diff, invert), `WorkspaceSkeleton(head)`, `ExampleInsertion(text)` ("Insert example") and `C4TextMerge(lastSynced, external, draft)`, and on one build `StatementWalk`, `StatementHandlers` and `ModelFinish`; in the layout `Coordinate(value)` (rounding and the grid), `Polyline(points)`, `Rect(box)`, `ItemSlots(size)` (the slots a placement tries), `Clusters(members)`, `DagreLayout(graph)`, `RelationshipRoutes(boxes)`, `Frames(tree)`, `ViewLayout(input)`. Five parameters or more are one parameter object (`Arity`, `DiagnosticSite`, `VerifiedEdit`, …); `deriveIdentifier` keeps its five under a ceiling in [`oxlint.config.ts`](oxlint.config.ts), as published API. Their sources keep to complexity 25, 100 lines a function and 500 a file.
+- The renderer's folders stand in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs):
+  engine ← document ← model (services, scene types, canvas ids, refusal level) ← theme ←
+  geometry ← draw (shapes and text) ← legend ← scene ← read-only, gestures, io ← reconcile ←
+  views ← modeling ← rules ← label-editing ← navigation ← keyboard, inspector ← context pad ←
+  frame preview ← palette ← menu ← viewer ← collaborative. A folder is used through its
+  `index.ts`; a new folder needs its place in a layer. The read-only lock, the hover tooltip
+  teardown, the key helpers, the shortcut types and the contract adapter's parts come from
+  `@miragon/modeler-diagram-js`.
+- What the renderer asks of its plain data lives on small classes: `Rectangle.of(box)` (centre,
+  where a line leaves it, equality, the pan that shows a box), `SceneChange(before, after)` (the
+  items a change shows differently, whether an appended element's frames reach nothing new),
+  `DrillBadgeLayout.of(element)`, `ShapeGeometry.ofShape(shape)` (an element's outline),
+  `ModelDeletion` ("Delete from model…": its impact and its question) and `ViewDialogs` and
+  `SettingsDialogs` (the dialogs on one target, opened through the `c4Dialogs` service).
+- Large services are split by what they do: `C4Modeling` runs every edit, `DryRunPlaces`
+  (`modeling/appendPlace.ts`) pins what an append, an include or a moved end brings into the view
+  from a dry run of the same edit; `LabelEditing` keeps the open edit, `LabelFields` knows each
+  field's value, editability, band and font; `Inspector` keeps the panel and its fields,
+  `InspectorContent` builds what a target shows, `InspectorActions` its buttons and `TagChoices`
+  (`inspector/fields.ts`) the tags' choices, on an `InspectorContext`. `SceneBuild` is an instance
+  of the view it builds, `NewViewBody` the body of "New view…".
+- Every function of the renderer and the apps has an owner (C11), and no class there holds static members alone, `static #` ones included (`encapsulation/no-static-only-class`): a helper is an instance of what its functions share (`new Svg(parent)`, `new Paints(node)`, `new TextMetrics(font)`, `new TextWrap(font)`, `new LinePath(points)`, `new Waypoints(vertices).docked(source, target)`, `new Colour(value)`, `new FreeSpot(query)`, `new PadIcon(name)`, `new Forms(document)`, `new FileNames(workspaceName)`, `new StoredValue(key)`, `new LikeC4(installed)`), the value it computes (`TextLayout.ofElement(element)` is the layout, `bandAt` its method), a static or private method of a class with state that uses it (`Waypoints.dockOn`, `BreadcrumbPath.crumbText`, `C4Diagnostics`, …), or a method of the instance whose state it works on (`C4Webview`, the webview's glue between the host and the mounted parts; each dialog on its target, `new AddRelationshipDialog(target).show()`). A factory that kept state in closures is a class instance: the contract surface `CollaborativeMount` and its `C4ElementsSurface` (their functions own properties, as an object literal's were), `ShortcutsDialogMount`, `HostNotifications` (the notices one editor showed), `SelectionVisibility` (the inspector's pan out from under its panel) and `C4DiagramEditor` (the open editors, their save flushes and the view type focused last). The constructors didi injects by position keep more than four parameters behind an `oxlint-disable` for `max-params`; every other function takes at most four, a parameter object where it needs more. Only the entries stay free: the renderer's root `index.ts` exports, which delegate to a class where they had helpers (`saveSVG`, `legendRows`, `diagramMenu`, `deleteDoneText`, …) or hold their body themselves (`diagramShortcuts`), `activate` and the webview's `webview`. Each test is named after the file it tests (T1); the browser suites go by the class they drive (`Gestures`, `Reconciler`, `ViewService`, …), and the stylesheet, manifest, notices and grammar checks are `*.sync.test.ts`.
+- The extension's diagnostics are the shell's `NotationDiagnostics` on `c4Notation` with its
+  options `codePrefix`, `informationFindings` and `checkOpenDocuments` (see [Apps](#apps)).
+- The web app runs on the shell's `startWebModeler` around `C4WebCanvas`, which keeps C4's views,
+  inspector, dialogs, legend, delete Undo and the fit on a view change (see [Apps](#apps)). The
+  e2e suite reaches the extension and the renderer through their package exports and builds links
+  with the shell's `DeflateLinkCodec`.
 
 ## Commands
 
@@ -653,14 +687,14 @@ React, no `packages/ui`.
   default 5182, and `E2E_WEBVIEW_PORT`, default 5192)
 - `npm run c4 test:vscode:docker`: the packed VSIX in a real VS Code inside a Linux container.
   Never run `test:vscode` on the user's Mac (it opens a window that takes the focus).
-- `npm run c4 lint` (ESLint and every tsconfig) · `npm run c4 depcruise` · `npm run c4 format`
+- `npm run c4 lint` (Oxlint and every tsconfig) · `npm run c4 depcruise` · `npm run c4 format`
 - `npm run c4 dev:webapp`: the web app through Portless at `https://<branch>.c4.localhost`
   (Node 24.15.0 or later); `npm run c4 dev:webapp:plain` serves plain Vite on `127.0.0.1:5182`.
   `npm run c4 dev:vscode` watches the extension's bundles; `.vscode/launch.json` runs it.
 - The reference runs (Java, not in CI), from `modelers/c4`: see
   [`packages/dsl/test/README.md`](packages/dsl/test/README.md) and
   [`packages/dsl/scripts/structurizr-snapshots/README.md`](packages/dsl/scripts/structurizr-snapshots/README.md).
-  `UPDATE_GOLDENS=1 npx vitest run --project=unit packages/dsl/test/edit/golden.test.ts` rewrites
+  `UPDATE_GOLDENS=1 npx vitest run --project=unit packages/dsl/test/edit/place.test.ts` rewrites
   the golden after-files; review the diff byte by byte.
 
 ## Tests
@@ -674,11 +708,10 @@ React, no `packages/ui`.
   acceptance); layout (determinism, text independence, placement without overlap and in the clear of
   other lines in a crowded view, its frames' room from strangers, its room from a frame it does not
   belong to and its label off that frame's edge, frames, the fan of a pair's lines and the label
-  slide, `relationshipRoutes.test.ts`); the renderer (menu, shortcuts, legend rows,
+  slide, `relationships.test.ts`); the renderer (menu, shortcuts, legend rows,
   the engine seam, the scene's group frames by scope, the theme, peer and pre-bundling drift, the
   breadcrumb's path, fit and stylesheet, the level of every refusal reason, the delete text, the
-  warning chip's place, the hidden relationships on the example and the notice's words
-  (`hiddenRelationships.test.ts`), the chip's stylesheet); the web app (example, files, icons,
+  warning chip's place, the notice's words (`levelNotice.test.ts`), the chip's stylesheet); the web app (example, files, icons,
   link, notices, problems, storage);
   the extension (contributions and icons, grammar, diagnostics, commands, examples, the editor of
   either file type and its save flush, LikeC4 next to it, the webview's state and messages, the
@@ -688,31 +721,32 @@ React, no `packages/ui`.
   identity, view switches, refused edits, the invariant, the drawing (label layout, contrast,
   appearance, content bounds, the export with and without a selection), interaction, context pad,
   the connect and bendpoint feedback (preview line, marks, refusals, handles, hover, label ground),
-  focus and label editing around the pad (`keyboard-editing`: the focus after an entry, the editor
+  focus and label editing around the pad (`KeyboardBindings`: the focus after an entry, the editor
   of a new relationship, Escape, a confirmed default name, read-only reasons, the placeholder and
-  the shortened note), the appends (`append`: the entries per view type, a click's place and frame,
+  the shortened note), the appends (`C4Append`: the entries per view type, a click's place and frame,
   its line on the source's axis unless a frame would reach a stranger, its line clear of other boxes
   and labels in a crowded view, the one undo step, the chain to the relationship's description, a
   drag's line and drop, also over an element, the pad at the canvas's edge), the pad by keyboard
-  (`pad-keyboard`: the toolbar's names and tab stop, its place after the canvas, the arrows, Home,
+  (`PadKeyboard`: the toolbar's names and tab stop, its place after the canvas, the arrows, Home,
   End and Escape, each entry's Enter or Space, the focus over a rebuilt pad, a pointer press on a
   focusable entry, the focus ring), inspector (a rebase too), legend, dialogs, canvas keys,
   hidden-chrome keys, the palette tooltip, move and create feedback (frames, snapping, auto-scroll,
   palette looks, the keyboard create's spot, out from under a stand-in inspector and above its
-  bottom sheet), layout stability and navigation (`document-navigation`: Add existing element's
+  bottom sheet), layout stability and navigation (`Navigation`: Add existing element's
   pins, selection and gap, the selection after an undo across views, the context level, the draft
   note, the empty scope hint, the frames' captions and warning chip, the chip clear of the
   breadcrumb and a stand-in island, a keyboard create in a crowded zoomed view), the shortcuts
   dialog and the breadcrumb (path, clicks, undo, import, the viewer, clearance of a stand-in shell,
-  truncation), the routes of a pair's lines (`relationship-routes`: the bends no pin or bendpoint
+  truncation), the routes of a pair's lines (`C4Layouter`: the bends no pin or bendpoint
   gesture writes, the cursor of a connect over a line or a boundary, the view title), the labels
-  layer (`label-layering`: a crossing line under a label, a click, a double-click and the markers on
+  layer (`RelationshipLabels`: a crossing line under a label, a click, a double-click and the markers on
   it, its order and removal, a drag's preview with the labels it carries above every label, the
   fan's bend without a handle or a floating one, a selected relationship's label kept clear of the
   inspector, the export's cut-outs on a white page and on the ground), the level each place that
-  refuses fires with (`refusal-levels`), the apps' feedback (`app-feedback`: the layout and
-  delete events, the Model menu's Add relationship…, the fit's clearance of the breadcrumb), and
-  the hidden relationships (`hidden-relationships`: the chip's count and words per view, its
+  refuses fires with (`refusalLevel`), the apps' feedback (`C4Modeling`: the layout and
+  delete events; `C4Dialogs`: the Model menu's Add relationship…; `breadcrumbClearance`: the fit's
+  clearance of the breadcrumb), and the hidden relationships (`HiddenRelationshipsHint`: the
+  chip's count and words per view, on the example both apps ship too, its
   updates and undo, its place after the breadcrumb, Tab and Enter, out of the export, hidden while
   read-only, without dialogs or without a child to assign to, compact when narrow, clear of a
   stand-in island; the dialog's words, rows and choices, its note on a scope without children,

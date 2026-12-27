@@ -23,7 +23,7 @@ exact `dependency` of the package that imports it. Should a package ever be publ
 ranged peers of the other modelers first.
 
 Exact pinning is enforced in CI by
-[`miragon/pin-npm-dependencies`](https://github.com/Miragon/pin-npm-dependencies).
+[`Miragon/actions/pin-npm-dependencies`](https://github.com/Miragon/actions/tree/main/pin-npm-dependencies).
 
 When adding a dependency: install it with `npm install <pkg> -w <workspace>` from the repository
 root (the root `.npmrc` sets `save-exact=true`), then check the installed version with

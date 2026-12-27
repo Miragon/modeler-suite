@@ -25,7 +25,7 @@ npm run test:browser   # the renderer in Chromium, with the modeler-api conforma
 npm run test:e2e       # Playwright: web app, VS Code webview and Orca editor, with the shell kit
 npm run test:vscode:docker   # the extension in a real VS Code, in Docker (no window on the host)
 npm run test:orca:docker     # the plugin in a real Orca, in Docker (no window on the host)
-npm run lint           # ESLint and every tsconfig
+npm run lint           # Oxlint and every tsconfig
 npm run dev:webapp     # the web app through Portless, at a named .localhost URL
 npm run dev:webapp:plain     # the web app on plain Vite, http://127.0.0.1:5180
 ```

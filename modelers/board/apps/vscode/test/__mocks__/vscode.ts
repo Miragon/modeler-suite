@@ -5,7 +5,7 @@
  * registers and an event a test fires share one state.
  *
  * The workspace half (files, text documents and their saves, edits, the search, watchers, the
- * folders, the commands, the diagnostics) is the fake of `src/files/memory-vscode.ts`, the same
+ * folders, the commands, the diagnostics) is the fake of `memory-vscode.ts` beside it, the same
  * one the backend's own tests run against. What is added here is the half the shell's plumbing
  * needs: the window with its dialogs, notifications and tabs, the custom editor registration,
  * the theme and the settings. The extension's sources stay typed against the real
@@ -21,7 +21,7 @@ import {
   MemoryWorkspaceEdit,
   type MemoryDiagnosticCollection,
   type MemoryVsCode,
-} from "../../src/files/memory-vscode.js";
+} from "./memory-vscode.js";
 
 export {
   MemoryDiagnostic as Diagnostic,

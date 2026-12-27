@@ -63,7 +63,6 @@ export default class WardleyAppendBehavior {
     ) as ConnectionPreviewLike | null;
     const labelEditing = injector.get("wardleyLabelEditing", false) as LabelEditingLike | null;
 
-    // (1) arrow preview
     if (connectionPreview) {
       eventBus.on("create.move", (event: CreateEvent) => {
         const { context } = event;
@@ -86,7 +85,6 @@ export default class WardleyAppendBehavior {
       );
     }
 
-    // (2) automatically open the label editor after placing a named element
     if (labelEditing) {
       // A host may destroy the modeler from the change listener of the drop (#380): the editor
       // then has no map left to open on.

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
 import { openWebviewBundle } from "@miragon/modeler-shell/testing/webview-bundle";
-import { boardEditorOptions } from "../../../apps/vscode/src/boardEditorOptions.js";
+import { boardEditorOptions } from "board-modeler/board-editor-options";
 import {
   arm,
   centreAtRest,

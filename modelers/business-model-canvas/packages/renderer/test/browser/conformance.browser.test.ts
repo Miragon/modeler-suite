@@ -2,7 +2,6 @@ import { afterAll, afterEach, describe, expect, test } from "vitest";
 import {
   attachedHost,
   registerConformance,
-  registerMergeConformance,
   type ConformanceHarness,
   type GestureKind,
   type HeldGesture,
@@ -17,7 +16,6 @@ import type { Shape } from "diagram-js/lib/model/Types";
 import {
   createCollaborativeModeler,
   createCollaborativeViewer,
-  mergeCanvasText,
   type CanvasModeling,
   type CollaborativeDiagram,
   type LabelEditing,
@@ -28,7 +26,6 @@ import orders from "./fixtures/orders.bmc?raw";
 import ordersLoose from "./fixtures/orders.loose.bmc?raw";
 import ordersForeign from "./fixtures/orders.foreign.bmc?raw";
 import payments from "./fixtures/payments.bmc?raw";
-import { CANVAS_MERGE_FIXTURES } from "../support/merge-fixtures.js";
 
 const hosts: HTMLElement[] = [];
 
@@ -305,9 +302,4 @@ describe("the renderer implements the collaborative-modeler contract", () => {
   afterAll(() => {
     expect(advisories).toEqual([]);
   });
-});
-
-// The merge an IDE host (Orca) calls when an agent writes the file under the user's unsaved edits.
-describe("Business Model Canvas merges an outside write into a draft", () => {
-  registerMergeConformance(mergeCanvasText, CANVAS_MERGE_FIXTURES, test);
 });

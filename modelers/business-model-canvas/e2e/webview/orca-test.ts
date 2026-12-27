@@ -1,25 +1,14 @@
-import { installOrcaEditorStub } from "@miragon/modeler-shell/testing/orca-stub";
-import { EMPTY_DOCUMENT, EXAMPLE_DOCUMENT } from "../../apps/ide-editor/src/examples.js";
+import { OrcaEditorTestPage } from "@miragon/modeler-shell/testing/orca-stub";
+import {
+  NEW_CANVAS_TITLE,
+  businessModelCanvasNotation,
+} from "@miragon/business-model-canvas-dsl/notation";
 
-const DOCUMENTS: Record<string, string> = {
-  example: EXAMPLE_DOCUMENT,
-  empty: EMPTY_DOCUMENT,
-  blank: "",
-};
-const search = new URLSearchParams(location.search);
-const text =
-  search.get("text") ?? DOCUMENTS[search.get("diagram") ?? "example"] ?? EXAMPLE_DOCUMENT;
-
-// The stub stands in for Orca's editor tab and frame, and must be in place before the editor runs.
-installOrcaEditorStub({
-  text,
-  colorScheme: search.get("theme") === "dark" ? "dark" : "light",
-});
-const { editor } = await import("../../apps/orca/src/main.js");
-
-window.shell = editor.shell;
-window.modeler = editor.modeler;
-window.connection = editor.connection;
-void editor.ready.then(() => {
-  window.editorReady = true;
-});
+await new OrcaEditorTestPage({
+  documents: {
+    example: businessModelCanvasNotation.exampleText,
+    empty: businessModelCanvasNotation.newModelText(NEW_CANVAS_TITLE),
+    blank: "",
+  },
+  loadEditor: async () => (await import("business-model-canvas-orca/editor")).editor,
+}).start();

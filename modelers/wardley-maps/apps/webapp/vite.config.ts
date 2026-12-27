@@ -1,20 +1,19 @@
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import {
+  WebListingSite,
   LISTING_IMAGE_FILE,
   geistFontUrl,
   LISTING_MARKER,
   START_MARKER,
   parseWebListing,
   webHeadMarkup,
-  webListingFiles,
-  webListingMarkup,
   webStartMarkup,
 } from "@miragon/modeler-shell/core";
 import { defineConfig, type Plugin } from "vite";
-import { WARDLEY_THEMES } from "../../packages/renderer/src/appearance/index.ts";
-import tokens from "../../packages/renderer/src/theme/cd-tokens.generated.json" with { type: "json" };
-import workspace from "../../package.json" with { type: "json" };
+import { wardleyNotation } from "@miragon/wardley-dsl/notation";
+import tokens from "@miragon/wardley-renderer/theme/cd-tokens.generated.json" with { type: "json" };
+import workspace from "@miragon/wardley-maps-modeler-workspace/package.json" with { type: "json" };
 import { START_SCREEN, STORED_DOCUMENT_KEYS } from "./src/start-screen.ts";
 
 const r = (p: string): string => resolve(import.meta.dirname, p);
@@ -35,14 +34,14 @@ const portlessBanner = (url: string): Plugin => ({
 
 const TOKENS_CSS = "../../packages/renderer/src/theme/cd-tokens.generated.css";
 const modeOptions = {
-  themes: WARDLEY_THEMES,
+  themes: wardleyNotation.themes,
   themeColors: { light: tokens.fest["--cd-blau"], dark: tokens.dunkel["--cd-ui-grund"] },
 };
 
 /**
  * The web app's mode before the first paint (guide §13.3): a light-only map writes
  * `data-cd-theme="light"` statically in index.html, one theme-color and the contrast line of the
- * guide's script. With the joint dark-mode release WARDLEY_THEMES gains "dark" and the same call
+ * guide's script. With the joint dark-mode release the notation's themes gain "dark" and the same call
  * writes the whole script with both theme-colors (index.html then says `data-cd-theme="system"`).
  */
 const modeMarkup = (): Plugin => ({
@@ -60,7 +59,7 @@ const listing = parseWebListing(workspace.modelerSuite.listing);
 const listingFiles = (): Plugin => ({
   name: "miragon-listing",
   transformIndexHtml: (html) =>
-    html.replace(LISTING_MARKER, webListingMarkup(listing)).replace(
+    html.replace(LISTING_MARKER, WebListingSite.of(listing).headMarkup()).replace(
       START_MARKER,
       webStartMarkup({
         ...START_SCREEN,
@@ -78,7 +77,7 @@ const listingFiles = (): Plugin => ({
       komet: "/miragon-komet-blau.svg",
       font: geistFontUrl(Object.keys(bundle)),
     };
-    for (const [fileName, source] of Object.entries(webListingFiles(listing, notFound))) {
+    for (const [fileName, source] of Object.entries(WebListingSite.of(listing).files(notFound))) {
       this.emitFile({ type: "asset", fileName, source });
     }
     if (listing.image !== undefined) {
@@ -100,11 +99,11 @@ export default defineConfig({
         find: "@miragon/wardley-schema-model",
         replacement: r("../../packages/schema-model/src/index.ts"),
       },
-      { find: "@miragon/wardley-dsl", replacement: r("../../packages/dsl/src/index.ts") },
       {
-        find: "@miragon/wardley-transforms",
-        replacement: r("../../packages/transforms/src/index.ts"),
+        find: "@miragon/wardley-dsl/notation",
+        replacement: r("../../packages/dsl/src/notation/index.ts"),
       },
+      { find: "@miragon/wardley-dsl", replacement: r("../../packages/dsl/src/index.ts") },
     ],
   },
   plugins: [modeMarkup(), listingFiles(), ...(portlessUrl ? [portlessBanner(portlessUrl)] : [])],

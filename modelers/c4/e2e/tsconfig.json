@@ -8,9 +8,10 @@
     "paths": {
       "@miragon/c4-schema-model": ["../packages/schema-model/src/index.ts"],
       "@miragon/c4-dsl": ["../packages/dsl/src/index.ts"],
+      "@miragon/c4-dsl/notation": ["../packages/dsl/src/notation/index.ts"],
       "@miragon/c4-layout": ["../packages/layout/src/index.ts"],
-      "@miragon/c4-renderer": ["../packages/renderer/src/index.ts"],
-      "@miragon/c4-renderer/themes": ["../packages/renderer/src/themes.ts"]
+      "@miragon/c4-renderer/shortcuts": ["../packages/renderer/src/menu/shortcuts.ts"],
+      "@miragon/c4-renderer": ["../packages/renderer/src/index.ts"]
     }
   },
   "include": ["tests/**/*.ts", "webview/**/*.ts", "playwright.config.ts"]

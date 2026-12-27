@@ -13,8 +13,11 @@ const EXTERNAL = [
   'zod',
   '@miragon/__NOTATION__-schema-model',
   '@miragon/__NOTATION__-dsl',
+  /^@miragon\/__NOTATION__-dsl\//,
   '@miragon/modeler-api',
   /^@miragon\/modeler-api\//,
+  '@miragon/modeler-diagram-js',
+  /^@miragon\/modeler-diagram-js\//,
 ];
 
 export default defineConfig({
@@ -23,10 +26,11 @@ export default defineConfig({
     sourcemap: true,
     cssCodeSplit: false,
     lib: {
-      // `themes` stays an entry of its own without the diagram, for Node code (`./themes`).
+      // `menu` stays an entry of its own without diagram-js or the stylesheet: the menu entries and
+      // the shortcut rows, which the e2e suite loads in Node.
       entry: {
         index: resolve(import.meta.dirname, 'src/index.ts'),
-        themes: resolve(import.meta.dirname, 'src/themes.ts'),
+        menu: resolve(import.meta.dirname, 'src/menu/index.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,

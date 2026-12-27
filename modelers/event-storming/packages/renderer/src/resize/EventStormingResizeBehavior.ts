@@ -1,6 +1,6 @@
 import type EventBus from "diagram-js/lib/core/EventBus";
-import { isNote } from "../model/di-types.js";
-import { NOTE_MIN_RESIZE } from "../draw/styles.js";
+import { NOTE_SHAPES } from "../model/index.js";
+import { NOTE_MIN_RESIZE } from "../draw/index.js";
 
 interface ResizeStartEvent {
   context: {
@@ -21,7 +21,7 @@ export default class EventStormingResizeBehavior {
   constructor(eventBus: EventBus) {
     eventBus.on("resize.start", 1500, (event: ResizeStartEvent) => {
       const context = event.context;
-      if (isNote(context.shape)) {
+      if (NOTE_SHAPES.is(context.shape)) {
         context.minDimensions = NOTE_MIN_RESIZE;
       }
     });

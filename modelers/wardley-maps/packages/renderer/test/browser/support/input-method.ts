@@ -2,7 +2,7 @@
 import { cdp } from "vitest/browser";
 
 /** An input method composing in the focused field, driven through Chromium's own IME input. */
-export const inputMethod = {
+export const inputMethod = Object.freeze({
   async compose(text: string): Promise<void> {
     await cdp().send("Input.imeSetComposition", {
       text,
@@ -31,7 +31,7 @@ export const inputMethod = {
   async keyAfterComposition(key: "Enter" | "Escape"): Promise<void> {
     await typeKey(key, 229);
   },
-};
+});
 
 /** A key as the browser types it: Enter with the keypress that submits a form. */
 export async function typeKey(

@@ -1,6 +1,6 @@
 {
   "name": "@miragon/team-topologies-e2e",
-  "version": "0.24.1",
+  "version": "0.26.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,11 +11,15 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@miragon/modeler-shell": "0.17.0",
+    "@miragon/modeler-shell": "0.19.0",
+    "@miragon/team-topologies-renderer": "0.26.1",
+    "@miragon/team-topologies-schema-model": "0.26.1",
     "@playwright/test": "1.65.2",
+    "team-topologies-modeler": "0.26.1",
+    "team-topologies-orca": "0.26.1",
     "lz-string": "1.5.0",
-    "typescript": "6.0.3",
-    "vite": "8.4.1"
+    "typescript": "7.1.2",
+    "vite": "8.4.3"
   },
   "dependencies": {
     "playwright-core": "1.65.2"

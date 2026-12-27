@@ -9,13 +9,13 @@ import { connectBackend, createMemoryBackend, type BoardFiles } from "@miragon/b
 import type { ToastHandle } from "@miragon/modeler-shell";
 import { mountBoardEditor, type BoardEditor, type KeptState } from "board-ide-editor";
 import { SUITE_EDITORS } from "board-suite-editors";
-import { BOARD_SUFFIX, holdsNothing } from "./board-file.js";
+import { BOARD_SUFFIX, BoardFile } from "./board-file.js";
 import { EXAMPLE } from "./example.js";
-import { keeping } from "./keeping.js";
-import { noRepository } from "./no-repository.js";
+import { KeepingBackend } from "./keeping.js";
+import { NoRepository } from "./no-repository.js";
 import { REACH } from "./reach.js";
-import { picturesOf, type AppStorage, type OpenStorage } from "./storage.js";
-import { webEditorHost, type WebColumn } from "./web-host.js";
+import type { AppStorage, OpenStorage } from "./storage.js";
+import { type WebColumn, WebEditorHost } from "./web-host.js";
 
 export const RESET_LABEL = "Reset the example";
 const EXAMPLE_NAME = `example${BOARD_SUFFIX}`;
@@ -57,106 +57,117 @@ export interface BoardDocument {
   readonly text: string;
 }
 
-function offers(): Pick<Session, "offer"> & { withdraw(): void } {
-  let shown: ToastHandle | undefined;
-  const withdraw = (): void => {
-    shown?.dismiss();
-    shown = undefined;
-  };
-  return {
-    offer(toast) {
-      withdraw();
-      shown = toast;
-    },
-    withdraw,
-  };
-}
+/**
+ * The sessions of the web app: the example repository, or a board opened from a file.
+ */
+export class AppSessions {
+  constructor(private readonly page: SessionPage) {}
 
-/** A board without an element is not worth a reload: the next start shows the start screen. */
-export const keepBoard = (opened: OpenStorage, document: BoardDocument): boolean =>
-  holdsNothing(document.text) ? opened.forget() : opened.keep({ kind: "board", ...document });
-
-export async function mountExample(page: SessionPage): Promise<Session> {
-  const { kept, saved } = page;
-  const board = kept.board();
-  const pictures = picturesOf(board);
-  // Before the files are read: a picture no node shows any more is not a file of the repository
-  // again, and its name is free.
-  if (pictures !== undefined) kept.forgetPictures(pictures);
-  const repository = kept.files();
-  // A picture the browser had no room for was drawn until the page went. Its node is on the
-  // kept board, and without a word it would be a hole nobody can explain.
-  let missing = [...(pictures ?? [])].some((path) => !Object.hasOwn(repository, path));
-  let unreadable = false;
-  const files = connectBackend(keeping(createMemoryBackend(repository), kept, saved), REACH);
-  const { offer, withdraw } = offers();
-  const host = webEditorHost(
-    {
-      text: board,
-      // A text another program left under the board's key. The example takes its place on the
-      // canvas; the kept text stays until the first gesture on the board replaces it.
-      fallback: EXAMPLE.board,
-      refused: () => void (unreadable = true),
-      changed(text) {
+  static #offers(): Pick<Session, "offer"> & { withdraw(): void } {
+    let shown: ToastHandle | undefined;
+    const withdraw = (): void => {
+      shown?.dismiss();
+      shown = undefined;
+    };
+    return {
+      offer(toast) {
         withdraw();
-        saved(kept.keepBoard(text));
-        unreadable = false;
-        // the line goes with the node it is about
-        if (missing) {
-          missing = [...(picturesOf(text) ?? [])].some((path) => !files.paths().includes(path));
-        }
-        page.say();
+        shown = toast;
       },
-    },
-    page.column("example", false),
-    page.state,
-  );
-  const editor = await mountBoardEditor(host, {
-    root: page.root,
-    files,
-    editors: SUITE_EDITORS,
-    containHistoryKeys: false,
-    invalidText: INVALID,
-    fileKeys: true,
-    // a browser hands the page every dropped file; a board without a repository keeps none
-    pictures: "drop",
-  });
-  return {
-    kind: "example",
-    name: EXAMPLE_NAME,
-    editor,
-    files,
-    state: () => (unreadable ? UNREADABLE : missing ? MISSING : undefined),
-    offer,
-  };
-}
+      withdraw,
+    };
+  }
 
-export async function mountBoard(
-  page: SessionPage,
-  document: BoardDocument,
-  startScreen: boolean,
-): Promise<Session> {
-  const { name } = document;
-  const files = connectBackend(noRepository(), REACH);
-  const { offer, withdraw } = offers();
-  const host = webEditorHost(
-    {
-      text: document.text,
-      changed(text) {
-        withdraw();
-        page.saved(keepBoard(page.opened, { name, text }));
-        page.say();
+  /** A board without an element is not worth a reload: the next start shows the start screen. */
+  static keepBoard(opened: OpenStorage, document: BoardDocument): boolean {
+    return new BoardFile(document.text).holdsNothing()
+      ? opened.forget()
+      : opened.keep({ kind: "board", ...document });
+  }
+
+  async mountExample(): Promise<Session> {
+    const { page } = this;
+    const { kept, saved } = page;
+    const board = kept.board();
+    const pictures = new BoardFile(board).pictures();
+    // Before the files are read: a picture no node shows any more is not a file of the repository
+    // again, and its name is free.
+    if (pictures !== undefined) kept.forgetPictures(pictures);
+    const repository = kept.files();
+    // A picture the browser had no room for was drawn until the page went. Its node is on the
+    // kept board, and without a word it would be a hole nobody can explain.
+    let missing = [...(pictures ?? [])].some((path) => !Object.hasOwn(repository, path));
+    let unreadable = false;
+    const files = connectBackend(
+      new KeepingBackend(createMemoryBackend(repository), kept, saved),
+      REACH,
+    );
+    const { offer, withdraw } = AppSessions.#offers();
+    const host = new WebEditorHost(
+      {
+        text: board,
+        // A text another program left under the board's key. The example takes its place on the
+        // canvas; the kept text stays until the first gesture on the board replaces it.
+        fallback: EXAMPLE.board,
+        refused: () => void (unreadable = true),
+        changed(text) {
+          withdraw();
+          saved(kept.keepBoard(text));
+          unreadable = false;
+          // the line goes with the node it is about
+          if (missing) {
+            missing = [...(new BoardFile(text).pictures() ?? [])].some(
+              (path) => !files.paths().includes(path),
+            );
+          }
+          page.say();
+        },
       },
-    },
-    page.column("board", startScreen),
-    page.state,
-  );
-  const editor = await mountBoardEditor(host, {
-    root: page.root,
-    files,
-    editors: SUITE_EDITORS,
-    containHistoryKeys: false,
-    fileKeys: true,
-  });
-  return { kind: "board", name, editor, files, state: () => undefined, offer };
+      page.column("example", false),
+    ).host(page.state);
+    const editor = await mountBoardEditor(host, {
+      root: page.root,
+      files,
+      editors: SUITE_EDITORS,
+      containHistoryKeys: false,
+      invalidText: INVALID,
+      fileKeys: true,
+      // a browser hands the page every dropped file; a board without a repository keeps none
+      pictures: "drop",
+    });
+    return {
+      kind: "example",
+      name: EXAMPLE_NAME,
+      editor,
+      files,
+      state: () => (unreadable ? UNREADABLE : missing ? MISSING : undefined),
+      offer,
+    };
+  }
+
+  async mountBoard(document: BoardDocument, startScreen: boolean): Promise<Session> {
+    const { page } = this;
+    const { name } = document;
+    const files = connectBackend(new NoRepository(), REACH);
+    const { offer, withdraw } = AppSessions.#offers();
+    const host = new WebEditorHost(
+      {
+        text: document.text,
+        changed(text) {
+          withdraw();
+          page.saved(AppSessions.keepBoard(page.opened, { name, text }));
+          page.say();
+        },
+      },
+      page.column("board", startScreen),
+    ).host(page.state);
+    const editor = await mountBoardEditor(host, {
+      root: page.root,
+      files,
+      editors: SUITE_EDITORS,
+      containHistoryKeys: false,
+      fileKeys: true,
+    });
+    return { kind: "board", name, editor, files, state: () => undefined, offer };
+  }
 }

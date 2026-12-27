@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allowClipboardWrite, clickButtonsLikeSafari } from "./support/safari.js";
+import { BrowserEngine } from "@miragon/modeler-shell/testing";
 import {
   canvasSlot,
   diagramPoint,
@@ -14,7 +14,7 @@ import {
 
 /**
  * The canvas keys act only while the canvas `<svg>` has the focus. Under Safari's click model
- * (support/safari.ts) a click on zoom in, zoom out or Share hands the focus to the canvas (guide
+ * (`BrowserEngine.clickButtonsLikeSafari`) a click on zoom in, zoom out or Share hands the focus to the canvas (guide
  * §5.8, §5.7), so Cmd/Ctrl+Z and Cmd/Ctrl+A act at once; Enter on Share leaves it on the button. A dialog of
  * the menu returns the focus to the menu trigger (§5.4), so for it the spec checks where the focus
  * went and that the keys act once a click on the canvas has given it the focus back. Every project
@@ -79,9 +79,10 @@ const HAND_BACK_CASES: readonly HandBackCase[] = [
   },
 ];
 
-test.beforeEach(async ({ page, context, browserName }) => {
-  await clickButtonsLikeSafari(page);
-  await allowClipboardWrite(context, browserName);
+test.beforeEach(async ({ page, browserName }) => {
+  const engine = new BrowserEngine(page, browserName);
+  await engine.clickButtonsLikeSafari();
+  await engine.allowClipboardWrite();
   await openApp(page);
   await openExample(page);
 });

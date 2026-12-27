@@ -20,16 +20,20 @@ export const NO_MODELS_TO_ADD =
   "This board has no repository behind it, so there is no model to add. Show the example to try models on a board.";
 
 const NO_PATHS: readonly string[] = Object.freeze([]);
-const never = (): (() => void) => () => undefined;
+/**
+ * The files of a board opened from a file: none but the board itself.
+ */
+export class NoRepository implements FilesBackend {
+  // Own properties, as the object literal had them: a host may spread or detach a backend's members.
+  readonly list: FilesBackend["list"] = () => NO_PATHS;
+  readonly onListChanged: FilesBackend["onListChanged"] = () => NoRepository.#never();
+  readonly openText: FilesBackend["openText"] = () => Promise.reject(new Error(NO_MODEL));
+  readonly readBytes: FilesBackend["readBytes"] = () => Promise.resolve(undefined);
+  readonly createFile: FilesBackend["createFile"] = () => Promise.reject(new Error(NO_PICTURE));
+  readonly onBytesChanged: FilesBackend["onBytesChanged"] = () => NoRepository.#never();
+  readonly onMoved: FilesBackend["onMoved"] = () => NoRepository.#never();
 
-export function noRepository(): FilesBackend {
-  return {
-    list: () => NO_PATHS,
-    onListChanged: never,
-    openText: () => Promise.reject(new Error(NO_MODEL)),
-    readBytes: () => Promise.resolve(undefined),
-    createFile: () => Promise.reject(new Error(NO_PICTURE)),
-    onBytesChanged: never,
-    onMoved: never,
-  };
+  static #never(): () => void {
+    return () => undefined;
+  }
 }

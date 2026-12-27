@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 
 import { type CaseOutcome, type ConformanceHarness, type HeldGesture } from "../src/conformance.js";
 import type { ReferenceModeler } from "./reference-modeler.js";
-import { CASE, mounted, runCase } from "./support.js";
+import { CASE, Reference, runCase } from "./support.js";
 
 /** holds the gesture inside a pointer handler, as a browser harness does */
 const startInAPointerHandler: NonNullable<ConformanceHarness["startGesture"]> = (m, kind) => {
@@ -30,10 +30,9 @@ const startInAPointerHandler: NonNullable<ConformanceHarness["startGesture"]> = 
 };
 
 test("a teardown inside the listener of a drag's start throws from the pointer handler: the interaction case keeps the error from the page and passes, and the destroy case advises it", async () => {
-  const h = mounted(
-    { destroyTearsDownInsideTheAction: true },
-    { startGesture: startInAPointerHandler },
-  );
+  const h = Reference.withFlaws({ destroyTearsDownInsideTheAction: true }).mounted({
+    startGesture: startInAPointerHandler,
+  });
   const reachedTheWindow: ErrorEvent[] = [];
   const record = (event: ErrorEvent): void => {
     reachedTheWindow.push(event);

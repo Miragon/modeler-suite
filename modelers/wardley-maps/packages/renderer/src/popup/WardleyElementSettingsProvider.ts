@@ -5,8 +5,8 @@ import type {
   PopupMenuEntries,
   default as PopupMenuProvider,
 } from "diagram-js/lib/features/popup-menu/PopupMenuProvider";
-import { isComponent, type WardleyShape } from "../model/di-types.js";
-import type WardleyModeling from "../modeling/WardleyModeling.js";
+import { isComponent, type WardleyShape } from "../model/index.js";
+import type { WardleyModeling } from "../modeling/index.js";
 import { isKeyOnHiddenTarget, leaveKeysOnHiddenMenuToPage } from "../a11y/index.js";
 
 export const POPUP_PROVIDER_ID = "wardley-element-settings";
@@ -14,19 +14,6 @@ export const POPUP_PROVIDER_ID = "wardley-element-settings";
 const TYPE_GROUP = { id: "type", name: "Type" };
 const METHOD_GROUP = { id: "method", name: "Sourcing" };
 const PROP_GROUP = { id: "props", name: "Properties" };
-
-/**
- * The menu handles its own keys (arrows select, Enter picks), so no listener further up acts on
- * them too. Escape must still bubble: diagram-js closes the menu from a document listener. A key
- * on a menu the host made inert or hid is the page's. Explore mode's start menu uses it too.
- */
-export function keepKeysInsidePopup(event: KeyboardEvent): void {
-  if (event.key !== "Escape" && !isKeyOnHiddenTarget(event)) event.stopPropagation();
-}
-
-function mark(active: boolean, label: string): string {
-  return active ? `✓ ${label}` : label;
-}
 
 /**
  * Popup submenu (opened via the context pad gear) for directly setting type (normal/market/
@@ -47,7 +34,7 @@ export default class WardleyElementSettingsProvider implements PopupMenuProvider
       const container = (popupMenu as unknown as { _current?: { container?: HTMLElement } })
         ._current?.container;
       if (container?.getAttribute("data-popup") !== POPUP_PROVIDER_ID) return;
-      container.addEventListener("keydown", keepKeysInsidePopup);
+      container.addEventListener("keydown", WardleyElementSettingsProvider.keepKeysInsidePopup);
     });
   }
 
@@ -64,45 +51,58 @@ export default class WardleyElementSettingsProvider implements PopupMenuProvider
 
     return {
       "type-normal": {
-        label: mark(kind === "normal", "Normal"),
+        label: WardleyElementSettingsProvider.#mark(kind === "normal", "Normal"),
         group: TYPE_GROUP,
         action: () => this.modeling.setMarketEcosystem(shape, undefined),
       },
       "type-market": {
-        label: mark(kind === "market", "Market"),
+        label: WardleyElementSettingsProvider.#mark(kind === "market", "Market"),
         group: TYPE_GROUP,
         action: () => this.modeling.setMarketEcosystem(shape, "market"),
       },
       "type-ecosystem": {
-        label: mark(kind === "ecosystem", "Ecosystem"),
+        label: WardleyElementSettingsProvider.#mark(kind === "ecosystem", "Ecosystem"),
         group: TYPE_GROUP,
         action: () => this.modeling.setMarketEcosystem(shape, "ecosystem"),
       },
       "method-none": {
-        label: mark(!method, "None"),
+        label: WardleyElementSettingsProvider.#mark(!method, "None"),
         group: METHOD_GROUP,
         action: () => this.modeling.setMethod(shape, undefined),
       },
       "method-build": {
-        label: mark(method === "build", "Build"),
+        label: WardleyElementSettingsProvider.#mark(method === "build", "Build"),
         group: METHOD_GROUP,
         action: () => this.modeling.setMethod(shape, "build"),
       },
       "method-buy": {
-        label: mark(method === "buy", "Buy"),
+        label: WardleyElementSettingsProvider.#mark(method === "buy", "Buy"),
         group: METHOD_GROUP,
         action: () => this.modeling.setMethod(shape, "buy"),
       },
       "method-outsource": {
-        label: mark(method === "outsource", "Outsource"),
+        label: WardleyElementSettingsProvider.#mark(method === "outsource", "Outsource"),
         group: METHOD_GROUP,
         action: () => this.modeling.setMethod(shape, "outsource"),
       },
       "prop-inertia": {
-        label: mark(!!dec.inertia, "Inertia"),
+        label: WardleyElementSettingsProvider.#mark(!!dec.inertia, "Inertia"),
         group: PROP_GROUP,
         action: () => this.modeling.toggleInertia(shape),
       },
     };
+  }
+
+  /**
+   * The menu handles its own keys (arrows select, Enter picks), so no listener further up acts on
+   * them too. Escape must still bubble: diagram-js closes the menu from a document listener. A key
+   * on a menu the host made inert or hid is the page's. Explore mode's start menu uses it too.
+   */
+  static keepKeysInsidePopup(event: KeyboardEvent): void {
+    if (event.key !== "Escape" && !isKeyOnHiddenTarget(event)) event.stopPropagation();
+  }
+
+  static #mark(active: boolean, label: string): string {
+    return active ? `✓ ${label}` : label;
   }
 }

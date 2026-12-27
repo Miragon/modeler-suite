@@ -2,20 +2,18 @@ import type { Shape, Connection } from "diagram-js/lib/model/Types";
 import {
   ATTACHABLE_STICKY_KINDS,
   HOST_STICKY_KINDS,
+  STICKY_ELEMENT_TYPES,
   type BoardEdge,
   type BoardElement,
   type DrawingStrokeStyle,
   type NoteAlignHorizontal,
   type NoteAlignVertical,
+  type StickyElementType,
 } from "@miragon/event-storming-schema-model";
 
-/**
- * diagram-js runtime model with Event Storming extensions.
- *
- * The positional truth while editing is the diagram-js pixel geometry (`x`/`y`/`width`/`height`)
- * — there is no second coordinate system. `businessObject` is the identity/metadata backref to
- * the original model element; every editable field lives as a flat DI property.
- */
+// The diagram-js model with Event Storming's properties: the pixel geometry is the one position
+// while editing, every editable field a flat property, `businessObject` the model element it came
+// from.
 
 /** ID of the diagram-js root element of the Event Storming board. */
 export const ROOT_ID = "event-storming-root";
@@ -51,8 +49,7 @@ export interface EventStormingShape extends Shape {
   /** note only: vertical text-block anchoring, mirrored from `NoteElement.align` — absent = 'top'. */
   alignVertical?: NoteAlignVertical;
   /**
-   * Blank append sticky awaiting its kind (chosen in the change-type popup after placing).
-   * Renderer-only: never exported, never copied, never persisted — cleared by the retype.
+   * A blank append sticky awaiting its kind; renderer only, never exported, cleared by the retype.
    */
   provisional?: boolean;
   businessObject?: BoardElement;
@@ -65,32 +62,39 @@ export interface EventStormingConnection extends Connection {
   businessObject?: BoardEdge;
 }
 
-function isObject(el: unknown): el is Record<string, unknown> {
-  return typeof el === "object" && el !== null;
+/** The fields of a diagram-js element that tell an Event Storming shape from a connection. */
+class ElementFields {
+  readonly #fields: Readonly<Record<string, unknown>> | undefined;
+
+  constructor(el: unknown) {
+    this.#fields =
+      typeof el === "object" && el !== null ? (el as Record<string, unknown>) : undefined;
+  }
+
+  hasEventStormingType(): boolean {
+    return typeof this.#fields?.["eventStormingType"] === "string";
+  }
+
+  hasWaypoints(): boolean {
+    return this.#fields !== undefined && "waypoints" in this.#fields;
+  }
 }
 
 /** Shapes and connections both carry `eventStormingType` — only connections have waypoints. */
 export function isEventStormingShape(el: unknown): el is EventStormingShape {
-  return isObject(el) && typeof el["eventStormingType"] === "string" && !("waypoints" in el);
+  const fields = new ElementFields(el);
+  return fields.hasEventStormingType() && !fields.hasWaypoints();
 }
 
 export function isEventStormingConnection(el: unknown): el is EventStormingConnection {
-  return isObject(el) && typeof el["eventStormingType"] === "string" && "waypoints" in el;
+  const fields = new ElementFields(el);
+  return fields.hasEventStormingType() && fields.hasWaypoints();
 }
 
 /** The eight sticky kinds — connectable, retypeable, always fixed-size (not note/drawing). */
-export const STICKY_KINDS = [
-  "event",
-  "command",
-  "actor",
-  "aggregate",
-  "policy",
-  "readmodel",
-  "external",
-  "hotspot",
-] as const;
+export const STICKY_KINDS = STICKY_ELEMENT_TYPES;
 
-export type StickyKind = (typeof STICKY_KINDS)[number];
+export type StickyKind = StickyElementType;
 
 export function isStickyKind(type: string): type is StickyKind {
   return (STICKY_KINDS as readonly string[]).includes(type);
@@ -118,10 +122,21 @@ export function isHostSticky(el: unknown): el is EventStormingShape {
   return isEventStormingShape(el) && isHostKind(el.eventStormingType);
 }
 
-export function isDrawing(el: unknown): el is EventStormingShape {
-  return isEventStormingShape(el) && el.eventStormingType === "drawing";
+/** The shapes of one type on the canvas. */
+class ShapesOfType {
+  readonly #type: EventStormingShapeType;
+
+  constructor(type: EventStormingShapeType) {
+    this.#type = type;
+  }
+
+  is(el: unknown): el is EventStormingShape {
+    return isEventStormingShape(el) && el.eventStormingType === this.#type;
+  }
 }
 
-export function isNote(el: unknown): el is EventStormingShape {
-  return isEventStormingShape(el) && el.eventStormingType === "note";
-}
+/** The freeform drawings on the canvas. */
+export const DRAWING_SHAPES = new ShapesOfType("drawing");
+
+/** The free-text notes on the canvas. */
+export const NOTE_SHAPES = new ShapesOfType("note");

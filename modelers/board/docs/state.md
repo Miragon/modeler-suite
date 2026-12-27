@@ -16,10 +16,10 @@ here. The public API: `BoardImages.taken`, a `BoardImages.store` that may return
 has the type `HeldMoves` and two optional callbacks in the pattern of `onFlow`, `onArming` and
 `onHeldMoves`, through which the factory asks whether the board moves to arm a node and ends an
 arrow-key move that still rests (`useBoard` reads `onHeldMoves` from the board context, so it
-runs only under `BoardProvider`); `placeHost` takes the board's log and `createImportQueue` an
-`ImportCanvas` as a fifth parameter; `surface/place-host.ts` exports `contained` and
-`callEditor`, and `gestures/images.ts` exports `setBoardEnded`, which the factory's `destroy()`
-calls.
+runs only under `BoardProvider`); `HostPlace` holds the board's log with the flow and the node, and `ImportQueue` takes an
+`ImportCanvas` as a fifth parameter; `surface/place-host.ts` exports `Guarded`, an instance over
+the board's log with `run` and `editorCall`, and the store knows that its board ended (`BoardStore.end()` and `ended`), which the
+factory's `destroy()` calls and the image import reads.
 
 ## What was run
 
@@ -50,7 +50,7 @@ the tree as the round left it:
   versions ([the review in a real VS Code](vscode.md#the-review-of-the-fourth-increment-in-a-real-vs-code)).
 - Of 38 single edits of what the round wrote, each made in a file, run against the tests and
   taken back with the file's checksum compared, 37 fail a test (36 a unit test, one the e2e
-  test of a kept view between the nodes, and one of the 36 the browser file `moves` as well).
+  test of a kept view between the nodes, and one of the 36 the browser file `follow-moves` as well).
   The one that passes takes the record of a clean document along when its file is renamed,
   which the document's next change event removes again.
 - Against the third increment's commit no file differs under `packages/renderer/src`,
@@ -376,15 +376,17 @@ machine allows, not by a CI run: no pull request is open.
 below record the time before it: the merge and the release 0.1.0 published nothing of the board,
 as they say. From its next release on, the extension goes to the VS Code Marketplace and Open VSX.
 
-**Two packages for npm.** `@miragon/board-schema-model` and `@miragon/board-renderer` are public
-since the pull request that built them for npm; `@miragon/board-files`, `@miragon/board-host` and
+**Three packages for npm.** `@miragon/board-schema-model` and `@miragon/board-renderer` are public
+since the pull request that built them for npm, and on npm; `@miragon/board-operations` came later
+and is not there yet. `@miragon/board-files`, `@miragon/board-host` and
 every app stay `private`. `release-plan.mjs` lists a public workspace below a released component for
-npm, so a release of `board-schema-model` or `board-renderer` builds that package (`build / npm`:
+npm, so a release of one of the three builds that package (`build / npm`:
 `npm run build:shared`, `npm run board build`, `npm pack`) and publishes the very tarball
-(`publish / npm`). Neither name is on npm yet: the first publish of each fails with the workflow's
+(`publish / npm`). The first publish of a new name fails with the workflow's
 hint until a maintainer publishes that version once by hand and binds the trusted publisher
 ([the suite's steps](../../../docs/ci-and-releases.md#the-first-release-of-a-new-npm-package)). What
-that pull request ran on its tree, on 2026-11-16 on the Miragon agent VM (Node 24.22.3), with
+the pull request of the first two ran on its tree, on 2026-11-16 on the Miragon agent VM (Node
+24.22.3), with
 Chromium's sandbox on: `npm run board build` with both `dist` folders read (the files, the sheet
 without an `@import`, no sheet imported by a script, every relative import of a declaration
 resolved, the nine lazy parts as chunks), `npm pack --dry-run` of both, the board's lint, depcruise,
@@ -416,7 +418,7 @@ or an Orca plugin added later is held as well. Only the dry run lists the board,
 smoke-test it; inside a workflow run that takes the `dry_run` input, because the workflow passes
 `--all` whenever the released paths come out empty. `test/release-workflow.test.ts` runs the
 script (it fails with the script of the third increment) and also fails when a held modeler gets a
-`netlify.toml`, a page under `docs/modelers/`, an entry of the extension pack or a plugin in the
+page under `docs/modelers/`, an entry of the extension pack or a plugin in the
 Claude marketplace. Not stopped, and not meant to be: the components' versions, changelogs, tags
 and GitHub releases, which a squash title that releases nothing only delays, since a release of
 the contract, the shell or a pinned renderer gives the board's components a patch release. The
