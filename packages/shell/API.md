@@ -3199,14 +3199,13 @@ const PRESENCE_PUBLISH_MESSAGE_TYPE = "presence.publish"; // page to host: { can
   Topologies, Event Storming, Context Maps, Value Chain) pass `presence: {}`, the board
   `presence: { cursors: true }`. A path designIQ holds no room for gets a handle that delivers no
   peers or no handle at all; nothing is special-cased.
-- **`lookUpDesignIqPresence`** follows the recipe of the `.d.ts`: designIQ is activated only for a
-  `designiq:` document, an already active designIQ is asked about any document, and every miss (no
-  `vscode.extensions`, no extension, no exports as from designIQ 5.22.0 and older, no `v1`, a
-  rejected activation, no handle, a handle without `publish`, `onPeers` and `dispose`, a throw) is
-  `undefined`.
+- **`lookUpDesignIqPresence`** follows the recipe of the `.d.ts`: designIQ is activated and
+  asked only for a `designiq:` document, and every miss (another scheme, no `vscode.extensions`, no
+  extension, no exports as from designIQ 6.0.0 and older, no `v1`, a rejected activation, no
+  handle, a handle without `publish`, `onPeers` and `dispose`, a throw) is `undefined`.
 - **`connectPresenceBridge`** holds one handle per editor. It looks the handle up at once and,
-  while it holds none, again whenever the panel becomes visible (a restored window can open the
-  editor before designIQ is active); a handle that arrives after the editor closed is disposed.
+  while it holds none, again whenever the panel becomes visible (designIQ can have failed to
+  activate the first time); a handle that arrives after the editor closed is disposed.
   It subscribes with `{ cursors: true }` or `{}`. It adds no message listener of its own:
   `registerModelerEditor` hands it every message of the page through `receive`, after answering
   the message itself (so `init` goes out before the peers), and a panel or a test's fake that keeps

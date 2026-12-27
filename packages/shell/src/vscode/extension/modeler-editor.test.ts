@@ -679,13 +679,15 @@ describe("registerModelerEditor: designIQ's presence", () => {
     expect(host.designIq?.handles[0]?.disposed).toBe(true);
   });
 
-  it("asks an active designIQ again about a file: document when its editor shows again", async () => {
-    const { host, panel } = await openWith({ presence: {} }, { scheme: "file" });
-    await host.designIq?.extension.activate();
+  it("never asks an active designIQ about a file: document, also when its editor shows again", async () => {
+    const { host, panel } = await openWith(
+      { presence: {} },
+      { scheme: "file", stub: { active: true } },
+    );
     panel.setActive(false);
     panel.setVisible(false);
     panel.setVisible(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(host.designIq?.asked).toEqual(["file:///maps/a.wmap"]);
+    expect(host.designIq?.asked).toEqual([]);
   });
 });

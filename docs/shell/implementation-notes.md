@@ -283,11 +283,11 @@ The extension owns file, document, history and mode; the webview shows canvas an
   designIQ's VS Code extension owns the room, its connection, the sharing setting and the
   sanitizing; the shell only carries its versioned API (`design-iq-api.d.ts`, vendored with its
   declarations unchanged) between the extension host and the page.
-  - _The lookup_ is the `.d.ts`'s recipe: activate designIQ only for a `designiq:` document, ask an
-    already active designIQ about any document (a later designIQ may answer a `file:` document with
-    its local agents), and take every miss as "no presence", never as an error. While an editor
-    holds no handle it looks again when its panel becomes visible: a restored window can open the
-    editor before designIQ is active. No `extensionDependencies`: designIQ is private and VSIX-only.
+  - _The lookup_ is the `.d.ts`'s recipe: activate and ask designIQ only for a `designiq:` document,
+    and take every miss as "no presence", never as an error. Agents that designIQ local runs on a
+    `file:` document are not part of this API. While an editor holds no handle it looks again when
+    its panel becomes visible: designIQ can have failed to activate the first time. No
+    `extensionDependencies`: designIQ is private and VSIX-only.
   - _Visibility, not focus._ The handle publishes while the panel is visible, `publish(null)` when
     it is hidden and `dispose()` when it closes. Losing the focus withdraws nothing: a person who
     clicks into a terminal still has the diagram in front of them.

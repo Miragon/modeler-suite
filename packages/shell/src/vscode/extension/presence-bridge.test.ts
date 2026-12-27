@@ -146,30 +146,19 @@ describe("lookUpDesignIqPresence: the recipe of design-iq-api.d.ts", () => {
     expect(stub.activations).toBe(0);
   });
 
-  it("never activates designIQ for a file: document", async () => {
-    const stub = createDesignIqStub();
-    expect(await lookUpDesignIqPresence(namespaceWith(stub.extension), LOCAL)).toBeUndefined();
+  it.each<[string, UriLike, boolean]>([
+    ["a file: document and an inactive designIQ", LOCAL, false],
+    ["a file: document and an active designIQ", LOCAL, true],
+    ["a git: document and an active designIQ", uriOf("git", "/repo/a.wmap"), true],
+  ])("neither activates nor asks designIQ for %s", async (_name, uri, active) => {
+    const stub = createDesignIqStub({ active });
+    expect(await lookUpDesignIqPresence(namespaceWith(stub.extension), uri)).toBeUndefined();
     expect(stub.activations).toBe(0);
     expect(stub.asked).toEqual([]);
   });
 
-  it("asks an active designIQ about a file: document, without filtering it out first", async () => {
-    const stub = createDesignIqStub({ active: true });
-    expect(await lookUpDesignIqPresence(namespaceWith(stub.extension), LOCAL)).toBeUndefined();
-    expect(stub.asked).toEqual(["file:///repo/a.wmap"]);
-  });
-
-  it("takes a handle for a file: document from a designIQ that gives one (v1.1)", async () => {
-    const handle = recordingHandle();
-    const presence = vi.fn(() => handle);
-    const extension = { isActive: true, exports: { v1: { presence } }, activate: vi.fn() };
-    expect(await lookUpDesignIqPresence(namespaceWith(extension), LOCAL)).toBe(handle);
-    expect(presence).toHaveBeenCalledWith(LOCAL);
-    expect(extension.activate).not.toHaveBeenCalled();
-  });
-
   it.each<[string, Parameters<typeof createDesignIqStub>[0]]>([
-    ["designIQ 5.22.0 and older, which exports nothing", { exports: "nothing" }],
+    ["designIQ 6.0.0 and older, which exports nothing", { exports: "nothing" }],
     ["exports without v1", { exports: "no-v1" }],
     ["an activation that rejects", { failsToActivate: true }],
   ])("finds nothing and throws nothing for %s", async (_name, options) => {
@@ -224,7 +213,6 @@ describe("lookUpDesignIqPresence: the recipe of design-iq-api.d.ts", () => {
       extensions: { getExtension: (id: string) => ({ id }) as unknown as ExtensionLike },
     };
     await expect(lookUpDesignIqPresence(vscode, LIVE)).resolves.toBeUndefined();
-    await expect(lookUpDesignIqPresence(vscode, LOCAL)).resolves.toBeUndefined();
   });
 
   it("finds nothing when getExtension, exports or activate throw", async () => {
@@ -489,32 +477,13 @@ describe("connectPresenceBridge: publishing by visibility, not focus", () => {
 });
 
 describe("connectPresenceBridge: looking again on visibility", () => {
-  it("asks again about a file: document once designIQ became active while it was hidden", async () => {
-    const { stub, panel } = await bridge(LOCAL);
-    expect(stub.asked).toEqual([]);
-    await stub.extension.activate();
-    panel.setActive(false);
-    expect(stub.asked).toEqual([]);
+  it("never asks an active designIQ about a file: document, also when the panel shows again", async () => {
+    const { stub, panel } = await bridge(LOCAL, {}, createDesignIqStub({ active: true }));
     panel.setVisible(false);
     panel.setVisible(true);
     await settle();
-    expect(stub.asked).toEqual(["file:///repo/a.wmap"]);
-    expect(stub.activations).toBe(1);
-  });
-
-  it("takes the handle a later designIQ gives a file: document when the panel shows again", async () => {
-    const handle = recordingHandle();
-    const extension = { isActive: false, exports: undefined as unknown, activate: vi.fn() };
-    const panel = await panelOf();
-    connect(namespaceWith(extension), LOCAL, panel, {});
-    await settle();
-    Object.assign(extension, { isActive: true, exports: { v1: { presence: () => handle } } });
-    panel.setVisible(false);
-    panel.setVisible(true);
-    await settle();
-    expect(extension.activate).not.toHaveBeenCalled();
-    expect(handle.published).toEqual([null]);
-    expect(peersPosted(panel)).toEqual([[]]);
+    expect(stub.asked).toEqual([]);
+    expect(peersPosted(panel)).toEqual([]);
   });
 
   it("retries a designiq: document whose activation failed", async () => {
@@ -585,12 +554,13 @@ describe("connectPresenceBridge: looking again on visibility", () => {
   });
 
   it("stops looking once the editor closed", async () => {
-    const { stub, panel, dispose } = await bridge(LOCAL);
-    await stub.extension.activate();
+    const refusing = createDesignIqStub({ failsToActivate: true });
+    const { stub, panel, dispose } = await bridge(LIVE, {}, refusing);
+    expect(stub.activations).toBe(1);
     dispose();
     panel.setVisible(false);
     panel.setVisible(true);
     await settle();
-    expect(stub.asked).toEqual([]);
+    expect(stub.activations).toBe(1);
   });
 });

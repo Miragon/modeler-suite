@@ -10,7 +10,7 @@ export interface DesignIqStubOptions {
   /** Whether designIQ is active before anyone activates it; default `false`. */
   active?: boolean | undefined;
   /**
-   * What `activate()` resolves to: `"v1"` (default), `"nothing"` (designIQ 5.22.0 and older),
+   * What `activate()` resolves to: `"v1"` (default), `"nothing"` (designIQ 6.0.0 and older),
    * `"no-v1"` (exports without `v1`).
    */
   exports?: "v1" | "nothing" | "no-v1" | undefined;
