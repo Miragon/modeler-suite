@@ -89,7 +89,7 @@ describe("connectVsCodePresence: what the page shares", () => {
 
   it("posts every canvas once the extension has spoken, `null` included", () => {
     const { presence, posted } = connect();
-    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [] });
+    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [], cursors: true });
     expect(posted).toEqual([]);
 
     presence.setLocal({ selection: ["a"], cursor: { x: 1, y: 2 } });
@@ -117,8 +117,31 @@ describe("connectVsCodePresence: what the page shares", () => {
     presence.setLocal({ selection, cursor });
     selection.push("b");
     cursor.x = 9;
-    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [] });
+    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [], cursors: true });
     expect(posted).toEqual([published({ selection: ["a"], cursor: { x: 1, y: 2 } })]);
+  });
+
+  it("posts no pointer, and nothing for a pointer alone, while the extension shares none", () => {
+    const { presence, posted } = connect();
+    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [] });
+    presence.setLocal({ selection: ["a"], cursor: { x: 1, y: 2 } });
+    presence.setLocal({ selection: ["a"], cursor: { x: 3, y: 4 } });
+    presence.setLocal({ selection: ["a"] });
+    presence.setLocal({ selection: ["b"], cursor: { x: 5, y: 6 } });
+    expect(posted).toEqual([published({ selection: ["a"] }), published({ selection: ["b"] })]);
+  });
+
+  it("posts a canvas equal to the one posted last only once", () => {
+    const { presence, posted } = connect();
+    fromExtension({ type: PRESENCE_PEERS_MESSAGE_TYPE, peers: [], cursors: true });
+    presence.setLocal({ selection: ["a"], cursor: { x: 1, y: 2 } });
+    presence.setLocal({ selection: ["a"], cursor: { x: 1, y: 2 } });
+    presence.setLocal(null);
+    presence.setLocal(null);
+    expect(posted).toEqual([
+      published({ selection: ["a"], cursor: { x: 1, y: 2 } }),
+      published(null),
+    ]);
   });
 });
 

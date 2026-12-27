@@ -11,6 +11,6 @@ export const DIAGRAM_EDITOR_OPTIONS = Object.freeze({
   viewType: DIAGRAM_VIEW_TYPE,
   title: "Team Topologies Diagram",
   themes: teamTopologiesNotation.themes,
-  presence: {},
+  presence: { cursors: true },
   insertExample: teamTopologiesNotation.withExampleInserted,
 } satisfies ModelerEditorOptions);

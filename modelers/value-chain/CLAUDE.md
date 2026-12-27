@@ -311,7 +311,7 @@ passed on the VSIX it uploads) is in the suite's
   the findings of `valueChainNotation` through the shell's `NotationDiagnostics` (`diagnostics.ts`,
   each one an error with its code on the pill, dropped from the Problems view
   when the editor closes), the export and
-  `presence: {}` (designIQ's live presence, the shell's API.md), and registers the commands with it (fit and export from
+  `presence: { cursors: true }` (designIQ's live presence with pointers, the shell's API.md), and registers the commands with it (fit and export from
   an editor title button go to that button's diagram, from the Command Palette to the focused
   one). The webview's half is `connectDocumentSync`, whose `exportText` writes the canonical JSON,
   or keeps the document's own text while the canvas shows the diagram it describes, so a formatted

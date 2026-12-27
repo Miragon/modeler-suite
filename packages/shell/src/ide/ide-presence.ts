@@ -2,6 +2,8 @@ import {
   PRESENCE_MAX_SELECTION,
   presenceColor,
   presenceLabel,
+  type Point,
+  type PresenceCanvas,
   type PresencePeer,
   type PresenceSurface,
 } from "../core/index.js";
@@ -33,6 +35,11 @@ const PRESENCE_LAYER_CLASS = "cd-shell-presence";
 const REDRAW_EVENTS = ["import.done", "elements.changed", "canvas.viewbox.changed"];
 /** The outline's distance from the element's box, on screen, as designIQ's web draws it. */
 const OUTLINE_GAP = 3;
+/** A pointer move goes out at most this often: the room repeats the whole canvas with every one. */
+const PRESENCE_POINTER_MS = 33;
+/** designIQ's pointer glyph, the one its web canvases and the board draw. */
+const ARROW = "M0,0 L0,14 L4,10.5 L6.5,16 L9,15 L6.5,9.5 L11,9.5 Z";
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 interface ScreenBox {
   readonly left: number;
@@ -47,11 +54,14 @@ interface View {
   readonly scale: number;
 }
 
+type ClientPoint = Pick<PointerEvent, "clientX" | "clientY">;
+
 /**
- * The peers' selections over the canvas: an outline per element in the peer's colour, dashed for an
- * agent, and the peer's name above the first one, since a peer that shares its selection only has
- * no pointer to carry it. The layer is HTML beside the canvas's SVG, so no export of the diagram
- * can take it along. Ids the surface has no box for are left out.
+ * The peers over the canvas: an outline per selected element in the peer's colour, dashed for an
+ * agent, and the peer's pointer with the name beside it. A peer without a pointer (an agent, an
+ * editor that shares its selection only, a pointer off the canvas) is named above its first outline
+ * instead. The layer is HTML beside the canvas's SVG, so no export of the diagram can take it
+ * along. Ids the surface has no box for are left out.
  */
 class PeersLayer {
   readonly #canvas: CanvasLike;
@@ -115,11 +125,9 @@ class PeersLayer {
   #drawn(peer: PresencePeer, view: View): HTMLElement | undefined {
     const element = PeersLayer.#peerElement(peer);
     const outlines = this.#outlines(peer, view);
-    const [first] = outlines;
-    if (!first) return undefined;
-    const name = PeersLayer.#placed("name", first);
-    name.textContent = presenceLabel(peer.user.name);
-    element.append(...outlines.map((box) => PeersLayer.#outline(box)), name);
+    const label = PeersLayer.#pointer(peer, view) ?? PeersLayer.#nameAbove(peer, outlines[0]);
+    if (!label) return undefined;
+    element.append(...outlines.map((box) => PeersLayer.#outline(box)), label);
     return element;
   }
 
@@ -150,6 +158,43 @@ class PeersLayer {
     return element;
   }
 
+  static #pointer(peer: PresencePeer, view: View): HTMLElement | undefined {
+    const cursor = peer.canvas?.cursor;
+    if (!cursor || !Number.isFinite(cursor.x) || !Number.isFinite(cursor.y)) return undefined;
+    const pointer = PeersLayer.#placed("cursor", {
+      left: (cursor.x - view.x) * view.scale,
+      top: (cursor.y - view.y) * view.scale,
+    });
+    // the stylesheet sets the name beside the arrow
+    pointer.append(PeersLayer.#arrow(), PeersLayer.#name(peer));
+    return pointer;
+  }
+
+  static #arrow(): SVGElement {
+    const arrow = document.createElementNS(SVG_NAMESPACE, "svg");
+    arrow.setAttribute("class", `${PRESENCE_LAYER_CLASS}__arrow`);
+    arrow.setAttribute("width", "12");
+    arrow.setAttribute("height", "17");
+    arrow.setAttribute("viewBox", "0 0 12 17");
+    const path = document.createElementNS(SVG_NAMESPACE, "path");
+    path.setAttribute("d", ARROW);
+    arrow.append(path);
+    return arrow;
+  }
+
+  static #nameAbove(peer: PresencePeer, outline: ScreenBox | undefined): HTMLElement | undefined {
+    if (!outline) return undefined;
+    const name = PeersLayer.#name(peer);
+    PeersLayer.#place(name, outline);
+    return name;
+  }
+
+  static #name(peer: PresencePeer): HTMLElement {
+    const name = PeersLayer.#part("name");
+    name.textContent = presenceLabel(peer.user.name);
+    return name;
+  }
+
   static #outline(box: ScreenBox): HTMLElement {
     const outline = PeersLayer.#placed("outline", box);
     outline.style.width = `${box.width}px`;
@@ -157,12 +202,90 @@ class PeersLayer {
     return outline;
   }
 
-  static #placed(part: string, { left, top }: Pick<ScreenBox, "left" | "top">): HTMLElement {
+  static #placed(part: string, position: Pick<ScreenBox, "left" | "top">): HTMLElement {
+    const element = PeersLayer.#part(part);
+    PeersLayer.#place(element, position);
+    return element;
+  }
+
+  static #part(part: string): HTMLElement {
     const element = document.createElement("div");
     element.className = `${PRESENCE_LAYER_CLASS}__${part}`;
+    return element;
+  }
+
+  static #place(element: HTMLElement, { left, top }: Pick<ScreenBox, "left" | "top">): void {
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;
-    return element;
+  }
+}
+
+/** This editor's pointer over the canvas, in diagram coordinates. */
+class CanvasPointer {
+  readonly #canvas: CanvasLike;
+  readonly #eventBus: EventBusLike;
+  readonly #container: HTMLElement;
+  readonly #onMove: () => void;
+  readonly #onLeave: () => void;
+  #client: ClientPoint | null = null;
+  #point: Point | null = null;
+
+  constructor(diagram: InjectorLike, onMove: () => void, onLeave: () => void) {
+    this.#canvas = diagram.get<CanvasLike>("canvas");
+    this.#eventBus = diagram.get<EventBusLike>("eventBus");
+    this.#container = this.#canvas.getContainer();
+    this.#onMove = onMove;
+    this.#onLeave = onLeave;
+    this.#eventBus.on("canvas.viewbox.changed", this.#viewMoved);
+    this.#container.addEventListener("pointermove", this.#moved, { passive: true });
+    this.#container.addEventListener("pointerleave", this.#left);
+  }
+
+  /** `null` while the pointer is off the canvas. */
+  get point(): Point | null {
+    return this.#point;
+  }
+
+  destroy(): void {
+    this.#eventBus.off("canvas.viewbox.changed", this.#viewMoved);
+    this.#container.removeEventListener("pointermove", this.#moved);
+    this.#container.removeEventListener("pointerleave", this.#left);
+  }
+
+  readonly #moved = ({ clientX, clientY }: PointerEvent): void => {
+    this.#client = { clientX, clientY };
+    this.#locate(this.#client);
+  };
+
+  // a wheel, a key or the fit moves the diagram under a pointer that stands still
+  readonly #viewMoved = (): void => {
+    if (this.#point && this.#client) this.#locate(this.#client);
+  };
+
+  readonly #left = (): void => {
+    this.#client = null;
+    if (!this.#point) return;
+    this.#point = null;
+    this.#onLeave();
+  };
+
+  #locate(client: ClientPoint): void {
+    try {
+      this.#point = this.#diagramPoint(client);
+    } catch {
+      this.#point = null;
+    }
+    this.#onMove();
+  }
+
+  /** To a tenth, as designIQ's web rounds it. */
+  #diagramPoint({ clientX, clientY }: ClientPoint): Point | null {
+    const view = this.#canvas.viewbox();
+    const scale = view.scale || 1;
+    const frame = this.#container.getBoundingClientRect();
+    const x = Math.round((view.x + (clientX - frame.left) / scale) * 10) / 10;
+    const y = Math.round((view.y + (clientY - frame.top) / scale) * 10) / 10;
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
   }
 }
 
@@ -171,11 +294,14 @@ class EditorPresence implements IdePresence {
   readonly #elements: IdeElementsSurface;
   readonly #presence: PresenceSurface;
   readonly #eventBus: EventBusLike;
+  readonly #pointer: CanvasPointer;
   readonly #peers: PeersLayer;
   readonly #stopSelection: () => void;
   #quiet = 0;
   #destroyed = false;
   #published: string | undefined;
+  #publishedAt = Number.NEGATIVE_INFINITY;
+  #trailing: ReturnType<typeof setTimeout> | undefined;
 
   constructor(diagram: InjectorLike, elements: IdeElementsSurface, presence: PresenceSurface) {
     this.#elements = elements;
@@ -184,6 +310,7 @@ class EditorPresence implements IdePresence {
     this.#stopSelection = elements.onSelection(this.#publish);
     // A rename gives the selected element another id without a new selection.
     this.#eventBus.on("commandStack.changed", this.#publish);
+    this.#pointer = new CanvasPointer(diagram, this.#publishThrottled, this.#publish);
     this.#peers = new PeersLayer(diagram, elements, presence);
     this.#publish();
   }
@@ -201,13 +328,23 @@ class EditorPresence implements IdePresence {
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    clearTimeout(this.#trailing);
     this.#stopSelection();
     this.#eventBus.off("commandStack.changed", this.#publish);
+    this.#pointer.destroy();
     this.#peers.destroy();
     this.#presence.setLocal(null);
   }
 
+  readonly #publishThrottled = (): void => {
+    const due = this.#publishedAt + PRESENCE_POINTER_MS - Date.now();
+    if (due <= 0) this.#publish();
+    else this.#trailing ??= setTimeout(this.#publish, due);
+  };
+
   readonly #publish = (): void => {
+    clearTimeout(this.#trailing);
+    this.#trailing = undefined;
     if (this.#quiet > 0 || this.#destroyed) return;
     let selection: string[];
     try {
@@ -215,16 +352,20 @@ class EditorPresence implements IdePresence {
     } catch {
       return;
     }
-    const key = JSON.stringify(selection);
+    const cursor = this.#pointer.point;
+    const canvas: PresenceCanvas = cursor ? { selection, cursor } : { selection };
+    const key = JSON.stringify(canvas);
     if (key === this.#published) return;
     this.#published = key;
-    this.#presence.setLocal({ selection });
+    this.#publishedAt = Date.now();
+    this.#presence.setLocal(canvas);
   };
 }
 
 /**
- * Live presence for an IDE editor on diagram-js: publishes the element surface's selection (no
- * pointer) and draws the peers. Nothing without a host's `presence` or a modeler's `elements`.
+ * Live presence for an IDE editor on diagram-js: publishes the element surface's selection and
+ * the pointer over the canvas, and draws the peers. Nothing without a host's `presence` or a
+ * modeler's `elements`.
  */
 export function attachIdePresence(
   diagram: InjectorLike,

@@ -8,6 +8,6 @@ export const DIAGRAM_EDITOR_OPTIONS = {
   viewType: DIAGRAM_VIEW_TYPE,
   title: "Value Chain Diagram",
   themes: valueChainNotation.themes,
-  presence: {},
+  presence: { cursors: true },
   insertExample: valueChainNotation.withExampleInserted,
 } as const satisfies ModelerEditorOptions;

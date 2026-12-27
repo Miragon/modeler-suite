@@ -204,7 +204,7 @@ renderer README's licence notice, in the VSIX's `THIRD_PARTY_NOTICES.md` (writte
   `NotationDiagnostics` on `contextMapsNotation`, whose findings carry their ranges and codes; the
   schema model's notation entry scans a text too deep for jsonc-parser) as `diagnostics.refresh`
   and `clear`, the export,
-  `presence: {}` (designIQ's live presence, the shell's API.md) and an
+  `presence: { cursors: true }` (designIQ's live presence with pointers, the shell's API.md) and an
   `onDidOpen` that reports the panel to `ActivePanels`. The `.cm.png` editor
   (`CmPngEditorProvider.ts`, a binary custom document with its own undo, save and backup) stays
   outside the plumbing (#170), reports to the same `ActivePanels` and speaks the same messages.

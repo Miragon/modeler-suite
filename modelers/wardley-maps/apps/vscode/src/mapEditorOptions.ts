@@ -11,6 +11,6 @@ export const MAP_EDITOR_OPTIONS = Object.freeze({
   viewType: MAP_VIEW_TYPE,
   title: "Wardley Map",
   themes: wardleyNotation.themes,
-  presence: {},
+  presence: { cursors: true },
   insertExample: wardleyNotation.withExampleInserted,
 }) satisfies ModelerEditorOptions;
