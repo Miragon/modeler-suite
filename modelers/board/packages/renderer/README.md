@@ -16,9 +16,6 @@ of this package.
 
 ## Install
 
-A release of the suite publishes this package to npm under this name. Its first publish is still
-to come; until then it is used from this repository.
-
 ```bash
 npm install @miragon/board-renderer react react-dom yjs @xyflow/react@~12.12.1
 ```

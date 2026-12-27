@@ -65,10 +65,10 @@ browser:
   `.react-flow__edge-text`); every selector of the base has the scoped form, with
   pseudo-elements behind the `:not()`. It checks where a selector starts, not what it reaches.
 - `peer-dependencies.sync.test.ts`: the published renderer's ranged peers (`yjs`, `react`,
-  `react-dom`, `@xyflow/react`) are the only peers of the board, each mirrored by an exact
-  devDependency inside its range, and every workspace that depends on the renderer
-  (`packages/host`, `apps/ide-editor`, `apps/vscode`, `apps/webapp`) pins a version each range
-  accepts. npm and `pin-check` see neither; a host that pins such a version hits ERESOLVE.
+  `react-dom`, `@xyflow/react`) and the `zod` of an operations package are the only peers of the
+  board, each mirrored by an exact devDependency inside its range, and every workspace that
+  depends on the renderer (`packages/host`, `apps/ide-editor`, `apps/vscode`, `apps/webapp`) pins a
+  version each range accepts. npm and `pin-check` see neither; a host that pins such a version hits ERESOLVE.
 - `notices.test.ts`: `THIRD_PARTY_NOTICES.md`, which the build puts into `dist`, against what the
   built sheet carries. It follows `board.css` through its imports (the tokens, React Flow's
   sheet, the base) and finds one package of npm, `@xyflow/react`, whose installed `LICENSE` the
