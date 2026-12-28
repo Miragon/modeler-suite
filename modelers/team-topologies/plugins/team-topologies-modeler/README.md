@@ -12,7 +12,7 @@ Two skills that teach Claude [Team Topologies](https://teamtopologies.com/) and 
 `tt-format` ships a dependency-free checker (`scripts/check.mjs`, Node 18 or later) that validates
 a file like the modeler does, spells out which teams each interaction connects, flags layout
 mistakes and rewrites the file in canonical form, so Claude can check a diagram it cannot see.
-Examples live in `skills/tt-format/examples/`.
+Examples live in `skills/tt-format/assets/examples/`.
 
 ## Install and use
 

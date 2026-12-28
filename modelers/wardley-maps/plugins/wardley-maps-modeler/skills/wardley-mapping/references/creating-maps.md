@@ -114,7 +114,7 @@ drops or rewrites (a misspelt keyword like `Unknown statement "componnet"`, a da
 duplicate name, words after a note's coordinates), but swapped `[maturity, visibility]` pairs and a
 link to the wrong (existing) component look fine to it.
 
-**With Node available**, run `check-map.mjs` from the `owm-dsl` skill (`reference/api.md`, "As a
+**With Node available**, run `check-map.mjs` from the `owm-dsl` skill (`references/api.md`, "As a
 script") on the file. It must report no diagnostics and nothing as "not understood" (non-comment
 `rawPassthrough`), and a second serialize pass must change nothing.
 
@@ -191,12 +191,12 @@ it.
 
 ## Worked examples
 
-Three complete maps ship in `examples/`. Each parses with zero diagnostics and is already
+Three complete maps ship in `assets/examples/`. Each parses with zero diagnostics and is already
 canonical text (a parse/serialize round-trip returns it unchanged). Start from the closest one when
 the user's domain is similar. A linked set, an online grocer's overview with two detail maps, ships
-in `examples/online-grocery/`; `linked-maps.md` walks through it.
+in `assets/examples/online-grocery/`; `linked-maps.md` walks through it.
 
-### Tea shop: `examples/tea-shop.wmap`
+### Tea shop: `assets/examples/tea-shop.wmap`
 
 Simon Wardley's canonical example: a tea shop serving business and public customers.
 
@@ -240,7 +240,7 @@ product alternatives exist: a clear candidate to evolve to Product. **Action:** 
 bespoke kettle with a product and spend the freed attention on the cup of tea itself. Standardised
 power is what lets the kettle market evolve faster (purple note).
 
-### SaaS analytics platform: `examples/saas-platform.wmap`
+### SaaS analytics platform: `assets/examples/saas-platform.wmap`
 
 A mid-stage B2B SaaS company deciding where to focus engineering and what to buy.
 
@@ -265,7 +265,7 @@ A mid-stage B2B SaaS company deciding where to focus engineering and what to buy
 | Billing         | Buy                 | Standardised subscription billing.                       |
 | Cloud Compute   | Outsource (utility) | Not negotiable.                                          |
 
-### AI coding agent: `examples/ai-startup.wmap`
+### AI coding agent: `assets/examples/ai-startup.wmap`
 
 A start-up building an autonomous coding agent. AI placements date quickly, so the title carries
 the date (`AI Coding Agent (2026-10)`).

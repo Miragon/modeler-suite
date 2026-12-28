@@ -33,7 +33,7 @@ drag and drop) or a `#mz=` share link. It has no field to paste map text into.
   decorators, layout, diagnostics, round-trip. Load it whenever you read or write a file.
 - A scope too big for one map becomes an overview plus detail maps, each its own file, linked by a
   relative address (`details/fulfilment.wmap`) so the user clicks through
-  (`reference/linked-maps.md`). Whether a click follows the link depends on the host: the VS Code
+  (`references/linked-maps.md`). Whether a click follows the link depends on the host: the VS Code
   extension does, the web app does not.
 
 ## The two axes (always check these first)
@@ -51,20 +51,20 @@ is the most common way to get a map wrong.
 
 ## Handling requests
 
-| The user says…                        | Do this                                                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "What is evolution / doctrine / PST?" | Explain from `reference/concepts.md` or `reference/doctrine.md`. Show a tiny example as a fenced block in chat; never write it into the open map. |
-| "Explain X on my map"                 | Explain X, then point at named components in the file. If X is absent (no `inertia` marked), say where it likely sits. Edit only when asked.      |
-| "Create a Wardley map for X"          | Full workflow in `reference/creating-maps.md` → write the `.wmap` → commentary in chat.                                                           |
-| "Review / critique this map"          | `reference/review-playbook.md` → add notes to the file → written assessment.                                                                      |
-| "This map is too big" / "Split it"    | `reference/linked-maps.md`: an overview plus detail maps, linked by relative address.                                                             |
-| A map that links to other maps        | Ask for the whole set; review every map, then the set checks in `reference/linked-maps.md`.                                                       |
-| "What stage is X at?"                 | `reference/evolution-assessment.md`: stage, maturity value, evidence.                                                                             |
-| "Compare our map with the industry"   | Check placements against the usual suspects (`review-playbook.md` §3) and the context heuristics (`evolution-assessment.md`).                     |
-| "Build or buy X?"                     | Assess the stage first; software components also `reference/ai-era-patterns.md`.                                                                  |
-| "Add / move / rename X"               | Edit the file in place (`owm-dsl` rules), keep every other line as it was; re-check links.                                                        |
-| "Explain this map to me"              | Read the file and narrate top-down: user, need, chain, stages, movement, inertia.                                                                 |
-| A screenshot or image of a map        | Ask for the file. If there is none, transcribe it into a `.wmap`, then confirm positions with the user before drawing conclusions.                |
+| The user says…                        | Do this                                                                                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "What is evolution / doctrine / PST?" | Explain from `references/concepts.md` or `references/doctrine.md`. Show a tiny example as a fenced block in chat; never write it into the open map. |
+| "Explain X on my map"                 | Explain X, then point at named components in the file. If X is absent (no `inertia` marked), say where it likely sits. Edit only when asked.        |
+| "Create a Wardley map for X"          | Full workflow in `references/creating-maps.md` → write the `.wmap` → commentary in chat.                                                            |
+| "Review / critique this map"          | `references/review-playbook.md` → add notes to the file → written assessment.                                                                       |
+| "This map is too big" / "Split it"    | `references/linked-maps.md`: an overview plus detail maps, linked by relative address.                                                              |
+| A map that links to other maps        | Ask for the whole set; review every map, then the set checks in `references/linked-maps.md`.                                                        |
+| "What stage is X at?"                 | `references/evolution-assessment.md`: stage, maturity value, evidence.                                                                              |
+| "Compare our map with the industry"   | Check placements against the usual suspects (`review-playbook.md` §3) and the context heuristics (`evolution-assessment.md`).                       |
+| "Build or buy X?"                     | Assess the stage first; software components also `references/ai-era-patterns.md`.                                                                   |
+| "Add / move / rename X"               | Edit the file in place (`owm-dsl` rules), keep every other line as it was; re-check links.                                                          |
+| "Explain this map to me"              | Read the file and narrate top-down: user, need, chain, stages, movement, inertia.                                                                   |
+| A screenshot or image of a map        | Ask for the file. If there is none, transcribe it into a `.wmap`, then confirm positions with the user before drawing conclusions.                  |
 
 If the strategic question or the user is unclear, ask: the map's value comes from the user's
 domain knowledge. If they want a quick draft anyway, state your assumptions in the commentary.
@@ -75,14 +75,14 @@ domain knowledge. If they want a quick draft anyway, state your assumptions in t
    needs, the scope.
 2. **Value chain backwards** from each need down to commodities. 8–15 components, noun names, every
    component linked, the chain ends in things you buy or rent. A scope that needs more becomes an
-   overview with linked detail maps (`reference/linked-maps.md`).
+   overview with linked detail maps (`references/linked-maps.md`).
 3. **Evolution, with evidence:** place each component by its market characteristics and write a
-   one-sentence rationale per placement (`reference/evolution-assessment.md`).
+   one-sentence rationale per placement (`references/evolution-assessment.md`).
 4. **Movement:** `evolve` arrows for expected moves (always rightward), `inertia` where resistance
    is real, `(build)`/`(buy)`/`(outsource)` where sourcing matters.
 5. **Write and validate the file**, then **run the review below on your own map** before
    presenting it.
-6. **Reply with a short strategic commentary**, with the template in `reference/creating-maps.md`.
+6. **Reply with a short strategic commentary**, with the template in `references/creating-maps.md`.
 
 ## Reviewing a map (the core job)
 
@@ -93,20 +93,20 @@ domain knowledge. If they want a quick draft anyway, state your assumptions in t
    `rawPassthrough`) are all review findings, not noise.
 2. **Structure:** user and need at the top? Dependencies pointing down? Links to names that don't
    exist, orphans, cycles? Does the chain reach commodities? Does the map link to other maps
-   (`url` lines with a relative address)? Then review the set (`reference/linked-maps.md`).
+   (`url` lines with a relative address)? Then review the set (`references/linked-maps.md`).
 3. **Evolution:** is each stage realistic? Commodities placed too far left (compute, storage,
    payments, identity) are the classic error; differentiators drawn as commodities the dangerous
    one.
-4. **Climate** (`reference/concepts.md`): what will evolve, where inertia sits, what
+4. **Climate** (`references/concepts.md`): what will evolve, where inertia sits, what
    commoditisation will enable, which practices must co-evolve.
-5. **Doctrine** (`reference/doctrine.md`): user focus, appropriate methods per stage, duplication,
+5. **Doctrine** (`references/doctrine.md`): user focus, appropriate methods per stage, duplication,
    inertia management, team structure (PST).
 6. **Gameplay:** 1–3 concrete plays tied to specific components and their stage.
 7. **Deliver two ways:** a short written assessment (**Strengths**, **Weaknesses & risks**,
    **Potential & plays**) and colour-coded notes in the file, next to the component they comment
    on.
 
-`reference/review-playbook.md` has every check, how to detect it and how to word the note.
+`references/review-playbook.md` has every check, how to detect it and how to word the note.
 
 ## Colour convention for feedback notes
 
@@ -145,18 +145,18 @@ note Expose as API: platform play [0.57, 0.7] (color #6A3DB8)
 
 ## Reference files (read on demand)
 
-| File                                | Read when                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `reference/creating-maps.md`        | Creating a map: workflow, validation checklist, commentary template, worked examples |
-| `reference/review-playbook.md`      | Reviewing a map: every check, note placement and wording, a worked review            |
-| `reference/evolution-assessment.md` | Placing or questioning any component on the evolution axis                           |
-| `reference/concepts.md`             | Explaining the method; climatic patterns, strategy cycle, PST, gameplay              |
-| `reference/doctrine.md`             | Doctrine checks in a review; explaining doctrine                                     |
-| `reference/ai-era-patterns.md`      | Maps with software or AI components; build-vs-buy for software                       |
-| `reference/linked-maps.md`          | Splitting a map into an overview and detail maps; creating or reviewing such a set   |
-| `examples/*.wmap`                   | Tea shop, SaaS platform, AI coding agent: complete maps to start from                |
-| `examples/online-grocery/`          | A linked set: an overview and two detail maps in `details/`                          |
-| The **`owm-dsl` skill**             | Every time you read or write a `.wmap`/`.owm` file                                   |
+| File                                 | Read when                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `references/creating-maps.md`        | Creating a map: workflow, validation checklist, commentary template, worked examples |
+| `references/review-playbook.md`      | Reviewing a map: every check, note placement and wording, a worked review            |
+| `references/evolution-assessment.md` | Placing or questioning any component on the evolution axis                           |
+| `references/concepts.md`             | Explaining the method; climatic patterns, strategy cycle, PST, gameplay              |
+| `references/doctrine.md`             | Doctrine checks in a review; explaining doctrine                                     |
+| `references/ai-era-patterns.md`      | Maps with software or AI components; build-vs-buy for software                       |
+| `references/linked-maps.md`          | Splitting a map into an overview and detail maps; creating or reviewing such a set   |
+| `assets/examples/*.wmap`             | Tea shop, SaaS platform, AI coding agent: complete maps to start from                |
+| `assets/examples/online-grocery/`    | A linked set: an overview and two detail maps in `details/`                          |
+| The **`owm-dsl` skill**              | Every time you read or write a `.wmap`/`.owm` file                                   |
 
 Read only what the current step needs.
 

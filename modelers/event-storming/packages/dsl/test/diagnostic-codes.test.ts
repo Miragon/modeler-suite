@@ -375,7 +375,7 @@ describe("diagnostic codes", () => {
     expect(documentedCodes("../README.md")).toEqual([...PARSE_DIAGNOSTIC_CODES]);
     expect(
       documentedCodes(
-        "../../../plugins/event-storming-modeler/skills/storm-dsl/reference/grammar.md",
+        "../../../plugins/event-storming-modeler/skills/storm-dsl/references/grammar.md",
       ),
     ).toEqual([...PARSE_DIAGNOSTIC_CODES]);
   });
