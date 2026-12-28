@@ -116,7 +116,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   | --------------------- | ------------------------------------- |
   | Wardley Maps          | `schema-model`, `dsl`                 |
   | Event Storming        | `schema-model`, `dsl`                 |
-  | Team Topologies       | `schema-model`                        |
+  | Team Topologies       | `schema-model`, `operations`          |
   | Context Maps          | `schema-model`, `cml`, `operations`   |
   | Value Chain           | `schema-model`, `operations`          |
   | C4 model              | `schema-model`, `dsl`, `layout`       |
@@ -175,13 +175,14 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   ([its README](packages/operations/README.md#moved-as-measured)).
   The operations packages' tests also run on Windows (CI job `operations-windows`).
 - **Operations packages.** A modeler's `packages/operations` is its notation's engine and reading
-  for a host without a canvas, on the kit and the modeler's schema model: Context Maps'
-  `@miragon/context-maps-operations`, Value Chain's `@miragon/value-chain-operations` and the
-  board's `@miragon/board-operations`. It is DOM-free, ESM only and copied from designIQ as the kit
-  was, under the same rule. Its `src` imports no Node builtin and never the kit's `./conformance`,
-  nothing in it imports designIQ, and no other workspace of the modeler imports it (S8, in the
-  modeler preset, probed by `test/operations-boundaries.test.ts`). Its tests run the kit's checks on
-  its engine. A new one joins the CI job `operations-windows`.
+  for a host without a canvas, on the kit and the modeler's schema model: Team Topologies'
+  `@miragon/team-topologies-operations`, Context Maps' `@miragon/context-maps-operations`, Value
+  Chain's `@miragon/value-chain-operations` and the board's `@miragon/board-operations`. It is
+  DOM-free, ESM only and copied from designIQ as the kit was, under the same rule. Its `src` imports
+  no Node builtin and never the kit's `./conformance`, nothing in it imports designIQ, and no other
+  workspace of the modeler imports it (S8, in the modeler preset, probed by
+  `test/operations-boundaries.test.ts`). Its tests run the kit's checks on its engine. A new one
+  joins the CI job `operations-windows`.
 - **A change to a modeler reaches the board.** `modelers/board/apps/editors` is the one workspace
   that imports other modelers: it bundles the seven renderers from source, and the board's tests
   read the other modelers' example files and the suffixes their VS Code extensions open. A change

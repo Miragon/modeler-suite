@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
  * replaced). Every other place that carries the shared version has to be listed in `extra-files`,
  * or the release PR leaves it behind and the next `npm install` drags the correction into an
  * unrelated pull request. A path starting with `/` is release-please's path from the suite root.
+ * A workspace that is a component of its own (`packages/operations`) has its own version and lists
+ * that itself; its pins on the modeler's packages are the modeler's to bump like any other.
  */
 
 interface PackageManifest {
@@ -42,9 +44,10 @@ const workspaceDirectories = Object.keys(readJson<{ packages: object }>(LOCKFILE
   .map((path) => path.slice(modeler.length + 1));
 
 const releasedVersion = readJson<Record<string, string>>("/.release-please-manifest.json")[modeler];
-const extraFiles = readJson<{ packages: Record<string, { "extra-files": ExtraFileEntry[] }> }>(
+const components = readJson<{ packages: Record<string, { "extra-files": ExtraFileEntry[] }> }>(
   "/release-please-config.json",
-).packages[modeler]!["extra-files"];
+).packages;
+const extraFiles = components[modeler]!["extra-files"];
 const jsonExtraFiles = extraFiles.filter(
   (entry): entry is JsonLocation & { type: "json" } =>
     typeof entry === "object" && entry.type === "json" && !entry.glob,
@@ -62,8 +65,12 @@ function jsonLocation(path: string, jsonpath: string): JsonLocation {
 
 function sharedVersionLocations(): JsonLocation[] {
   return workspaces.flatMap(({ directory, manifest }) => [
-    jsonLocation(`${directory}/package.json`, "$.version"),
-    jsonLocation(LOCKFILE, `$.packages['${modeler}/${directory}'].version`),
+    ...(`${modeler}/${directory}` in components
+      ? []
+      : [
+          jsonLocation(`${directory}/package.json`, "$.version"),
+          jsonLocation(LOCKFILE, `$.packages['${modeler}/${directory}'].version`),
+        ]),
     ...dependencySections.flatMap((section) =>
       Object.keys(manifest[section] ?? {})
         .filter((dependencyName) => internalPackageNames.has(dependencyName))

@@ -113,15 +113,16 @@ still links them to the local workspace); how a release keeps them in step is in
 | Package                                 | Purpose                                                                                                                                                                                                            | DOM |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
 | `@miragon/team-topologies-schema-model` | Types, `Topology`, the notation spec, Zod validation, migrations, JSON serialization, the PNG embedding; `./notation`: the descriptor; `./interactions`: the teams an interaction connects, without zod and nanoid | no  |
+| `@miragon/team-topologies-operations`   | The engine and reading of a `.tt` for a host without a canvas, from designIQ; `./reading` without zod and nanoid, `./findings`                                                                                     | no  |
 | `@miragon/team-topologies-renderer`     | diagram-js bootstrap, renderer, viewer/modeler, import/export, CSS, menu, legend rows, dialogs                                                                                                                     | yes |
 | `@miragon/team-topologies-ui` (private) | the React inspector for the chrome's inspector slot                                                                                                                                                                | yes |
 | `apps/webapp`                           | Vite demo editor on the modeler shell's `startWebModeler`                                                                                                                                                          | yes |
 | `apps/vscode`                           | VS Code extension: custom editor for `.tt`/`.ttm.json`                                                                                                                                                             | yes |
 
-**P1, the DOM boundary:** the DOM-free package (`schema-model`) must **never** import `diagram-js`/DOM
-libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`). Enforced twice, by Oxlint
-(`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`, so a violating import
-fails `npm run team-topologies lint` and `npm run team-topologies depcruise`.
+**P1, the DOM boundary:** the DOM-free packages (`schema-model`, `operations`) must **never** import
+`diagram-js`/DOM libraries (`tiny-svg`, `min-dom`) or use the DOM (`window`/`document`). Enforced
+twice, by Oxlint (`no-restricted-imports`/`no-restricted-globals`) **and** `dependency-cruiser`, so a
+violating import fails `npm run team-topologies lint` and `npm run team-topologies depcruise`.
 
 What the modeler puts into a host's chrome, apart from the inspector, is the renderer's, so every
 host gets it from npm (designIQ as well as the two apps): `diagramMenu` (Model, Export, Help),
@@ -165,6 +166,18 @@ exception: every break counts. What it looks like:
   from the renderer. Its tests run the contract's merge kit and the notation kit but for the case
   that asks an inserted example to start with the text it went into, which a canonical JSON file
   cannot do: that case is pinned as failing in `packages/schema-model/test/notation.test.ts`.
+- The operations package ([README](packages/operations/README.md)) edits a diagram with operations and
+  reads it, on the kit `@miragon/modeler-operations` and the schema model. Its engine, reading and
+  copied tests came from designIQ, so a line of them changes only for a reason of
+  [moved as measured](packages/operations/README.md#moved-as-measured). Which teams an interaction
+  connects is the schema model's `./interactions` alone: neither the engine nor the reading holds a
+  copy, so a change of that rule changes the engine's answers and this package's goldens with it.
+  `src/reading` stands below `src/engine`; the `./reading` entry loads the kit and `./interactions`,
+  neither zod nor nanoid, and the findings, which need the whole schema model, are the `./findings`
+  entry's. Neither loads the engine (`test/built-entries.sync.test.ts` loads the built files). It
+  takes nothing of the renderer, and neither the renderer nor an app imports it (S8). Its Vitest
+  project `operations` runs in plain Node with the kit, the contract and the schema model from
+  source, and the kit's checks run on the engine in `test/engine.conformance.test.ts`.
 - The renderer builds on `@miragon/modeler-diagram-js` (the edit lock, the palette toolbar and
   tooltip, the property command, the key scope, the shortcut chips, the contract's plumbing). Its
   folders stand in layers, named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs): theme,
@@ -197,7 +210,7 @@ exception: every break counts. What it looks like:
 
 ## Commands
 
-- `npm run team-topologies build`: packages (schema-model, then renderer) ·
+- `npm run team-topologies build`: packages (schema-model, operations, then renderer) ·
   `npm run team-topologies build:webapp` · `npm run team-topologies build:vscode`
 - `npm run team-topologies build:orca`: the Orca plugin into `apps/orca/plugin/` (the editor
   definition the VS Code webview mounts too, `createDiagramEditor` in the private workspace
@@ -213,8 +226,9 @@ exception: every break counts. What it looks like:
   the one-time setup in the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md#dev-servers)).
   `npm run team-topologies dev:webapp:plain` for plain Vite on `:5181`. ·
   `npm run team-topologies dev:vscode`
-- `npm run team-topologies test`: Vitest (unit) · `npm run team-topologies test:browser`:
-  renderer and the contract kit in Chromium · `npm run team-topologies test:e2e`: Playwright,
+- `npm run team-topologies test`: Vitest (unit, and the operations package) ·
+  `npm run team-topologies test:browser`: renderer and the contract kit in Chromium ·
+  `npm run team-topologies test:e2e`: Playwright,
   projects `webapp` and `vscode-webview` (ports `E2E_PORT`, `E2E_WEBVIEW_PORT`), and
   `webapp-webkit` and `vscode-webview-webkit` with the focus hand-back cases in WebKit
   (`npx playwright install chromium webkit` once)
@@ -242,8 +256,9 @@ The packages are consumed from **source** (Vite/esbuild/tsconfig aliases), so th
 ## Releases
 
 The packages and the extension (`miragon-gmbh.team-topologies-modeler`) are released through the
-suite's release PR; how they are versioned, what a new internal dependency edge or workspace needs
-in the release configuration, and where they are published is in
+suite's release PR, all at one version but `packages/operations`, a component of its own that every
+release of the modeler releases too; how they are versioned and why, what a new internal dependency
+edge or workspace needs in the release configuration, and where they are published is in
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). The jobs that publish the extension run
 the VS Code smoke on the VSIX they upload (`VSCODE_SMOKE_VSIX`) before `vsce publish` /
 `ovsx publish`. [`CHANGELOG.md`](CHANGELOG.md) in this folder holds the releases of the modeler's
@@ -251,7 +266,7 @@ shared version up to 0.13.2.
 
 ## Conventions
 
-- Keep the core package (`schema-model`) strictly DOM-free (P1, above).
+- Keep `schema-model` and `operations` strictly DOM-free (P1, above).
 - JSON serialization must stay deterministic (sorted, rounded, version-stamped) so diffs and share
   URLs stay stable.
 - Pins follow the suite's rule, the `peerDependencies` exception included. See
