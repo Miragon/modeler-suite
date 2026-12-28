@@ -89,8 +89,8 @@ that cannot be fetched run everything; so does any path no rule names.
   template against the sources.
 - **Operations on Windows** (`operations-windows`, on `windows-latest`): the unit tests of
   `@miragon/modeler-operations` and of each modeler's operations package
-  (`@miragon/context-maps-operations`, `@miragon/board-operations`), on the sources with nothing
-  built, at the floor of the root's
+  (`@miragon/context-maps-operations`, `@miragon/value-chain-operations`,
+  `@miragon/board-operations`), on the sources with nothing built, at the floor of the root's
   `engines.node`, after a checkout that keeps the line endings as committed (the runner's Git
   writes CRLF otherwise). designIQ local runs the engines on Windows too, and the kit's tests spawn
   Node on its sources, read its fixture by URL and time its walks with Windows' own bound. The
@@ -199,6 +199,8 @@ npm package; remove that key once 0.1.0 has been released.
 `@miragon/context-maps-operations` (`modelers/context-maps/packages/operations`), Context Maps' engine
 and reading, publishes to npm, ESM only like the kit. Its component `context-maps-operations` starts
 the same way, with `initial-version` 0.1.0 and the manual step for its first publish.
+`@miragon/value-chain-operations` (`modelers/value-chain/packages/operations`), Value Chain's, does
+as well, as the component `value-chain-operations`.
 
 A component that was never released stands at 0.0.0 in `.release-please-manifest.json` and needs an
 `initial-version`: without one release-please proposes 1.0.0 for its first release.

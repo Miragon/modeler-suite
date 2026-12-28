@@ -64,6 +64,11 @@ const TEST_CODES = [
   'import "diagram-js";',
 ];
 const SHELL_CODES = ['import "@miragon/modeler-shell";'];
+const TYPE_IMPORT_CODES = [
+  'import { type ZodType } from "zod";\nexport type Schema = ZodType;',
+  'import type { ZodType } from "zod";\nexport type Schema = ZodType;',
+];
+const TYPE_IMPORT_SOURCE = "packages/operations/src/type-import-probe.ts";
 
 /** One probe per code at the path, each in a file of its own beside it. */
 function probesAt(relativePath: string, codes: readonly string[]) {
@@ -90,6 +95,7 @@ function modelerProbes(boundaries: ModelerBoundaries, packageNames: readonly str
       ...probesAt(testSource(packageName), TEST_CODES),
     ]),
     ...packageNames.flatMap((packageName) => probesAt(shellSource(packageName), SHELL_CODES)),
+    ...(packageNames.includes("operations") ? probesAt(TYPE_IMPORT_SOURCE, TYPE_IMPORT_CODES) : []),
   ];
 }
 
@@ -190,6 +196,17 @@ describe.each(modelers)("$name boundaries", ({ root, boundaries, packageNames })
       expect(ruleCovers(forbiddenRule(root, "packages-no-shell"), source), source).toBe(true);
     }
   });
+
+  it.runIf(packageNames.includes("operations"))(
+    "has its operations package import a type with `import type`, which the build erases",
+    () => {
+      const [inline, erased] = probesAt(TYPE_IMPORT_SOURCE, TYPE_IMPORT_CODES).map(({ file }) =>
+        reported.get(file),
+      );
+      expect(inline).toEqual(["typescript/no-import-type-side-effects"]);
+      expect(erased).toEqual([]);
+    },
+  );
 
   it("keeps the renderer outside the DOM-free rules", () => {
     const source = "packages/renderer/src/boundary-probe.ts";

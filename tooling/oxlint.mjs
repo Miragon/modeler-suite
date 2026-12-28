@@ -253,6 +253,13 @@ export function modelerOxlintConfig(modelerRoot, { plugins = [], overrides = [] 
       },
       { files: ["apps/vscode/**/*.{ts,tsx}"], env: { browser: true, node: true } },
       { files: ["**/*.{js,mjs,cjs}", ...TEST_FILES], env: { node: true } },
+      {
+        // An operations package's light entries load no schema model and no zod. `import { type X }`
+        // stays in the build as an import for its side effects and loads the module after all;
+        // `import type { X }` is erased.
+        files: ["packages/operations/src/**/*.ts"],
+        rules: { "typescript/no-import-type-side-effects": "error" },
+      },
       ...overrides,
       ...encapsulationOverrides(modelerRoot),
       {

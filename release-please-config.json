@@ -1624,6 +1624,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/packages/operations'].dependencies['@miragon/value-chain-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/value-chain/packages/renderer'].dependencies['@miragon/value-chain-schema-model']"
         },
         {
@@ -1650,6 +1655,17 @@
           "type": "json",
           "path": "/modelers/value-chain/e2e/package.json",
           "jsonpath": "$.devDependencies['@miragon/value-chain-schema-model']"
+        }
+      ]
+    },
+    "modelers/value-chain/packages/operations": {
+      "component": "value-chain-operations",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/packages/operations'].version"
         }
       ]
     },
@@ -2458,6 +2474,11 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/packages/operations'].dependencies['@miragon/modeler-operations']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/packages/operations'].dependencies['@miragon/modeler-operations']"
         }
       ]
     },

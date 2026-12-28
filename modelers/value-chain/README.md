@@ -36,6 +36,8 @@ Diagrams are plain JSON files, so they fit into Git, reviews and diffs like any 
   your own app.
 - [`@miragon/value-chain-schema-model`](packages/schema-model/README.md): the file format and its
   validation.
+- [`@miragon/value-chain-operations`](packages/operations/README.md): edit a value chain with
+  operations and read it, without a canvas.
 - [CONTRIBUTING.md](CONTRIBUTING.md): build, run and test the modeler.
 
 Part of the [Miragon modeler suite](../../README.md). Issues go to
