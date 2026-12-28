@@ -31,8 +31,8 @@ packages/
 modelers/<modeler>/      wardley-maps, event-storming, team-topologies, context-maps, value-chain, c4,
                          business-model-canvas, board (a preview, in progress)
   packages/              the npm libraries: schema-model, dsl / cml / layout / transforms, renderer;
-                         in Context Maps and the board also operations, the engine and reading
-                         from designIQ;
+                         in Context Maps, Value Chain and the board also operations, the engine
+                         and reading from designIQ;
                          in the board also files and host, which stay private
   apps/webapp            the web app
   apps/vscode            the VS Code extension
@@ -311,7 +311,8 @@ the checks that came from designIQ, K4, K5, K8, K9, K10 and K17 have one; K1, K2
 K13, K14, K15 and K18 do not yet.
 
 A modeler's operations package (`modelers/<modeler>/packages/operations`, so far
-[`@miragon/context-maps-operations`](modelers/context-maps/packages/operations/README.md) and
+[`@miragon/context-maps-operations`](modelers/context-maps/packages/operations/README.md),
+[`@miragon/value-chain-operations`](modelers/value-chain/packages/operations/README.md) and
 [`@miragon/board-operations`](modelers/board/packages/operations/README.md)) builds on
 the kit and binds its checks to its own engine in `test/engine.conformance.test.ts`. Its engine,
 reading and tests are copied from designIQ under the same rule.

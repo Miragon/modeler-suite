@@ -13,17 +13,18 @@ adds what is special to value chains. Run its scripts from the repository root a
 
 ## Packages
 
-| Package                             | Purpose                                                                        | DOM |
-| ----------------------------------- | ------------------------------------------------------------------------------ | --- |
-| `@miragon/value-chain-schema-model` | Metamodel, Zod validation, migrations, stable JSON serialization; `./notation` | no  |
-| `@miragon/value-chain-renderer`     | diagram-js bootstrap, renderer, modeler, import/export, CSS                    | yes |
-| `apps/webapp`                       | Vite editor app on the shell's web host                                        | yes |
-| `apps/ide-editor`                   | The diagram's IDE editor, mounted by `apps/vscode` and `apps/orca`             | yes |
-| `apps/vscode`                       | VS Code extension: `*.vc`/`*.vc.json` custom editor (esbuild)                  | yes |
-| `apps/orca`                         | Orca plugin: the same editor as an Orca custom editor                          | yes |
-| `e2e`                               | Playwright: the webapp and the VS Code webview (shell kit, both)               | yes |
+| Package                             | Purpose                                                                           | DOM |
+| ----------------------------------- | --------------------------------------------------------------------------------- | --- |
+| `@miragon/value-chain-schema-model` | Metamodel, Zod validation, migrations, stable JSON serialization; `./notation`    | no  |
+| `@miragon/value-chain-operations`   | The engine and reading of a `.vc.json` for a host without a canvas, from designIQ | no  |
+| `@miragon/value-chain-renderer`     | diagram-js bootstrap, renderer, modeler, import/export, CSS                       | yes |
+| `apps/webapp`                       | Vite editor app on the shell's web host                                           | yes |
+| `apps/ide-editor`                   | The diagram's IDE editor, mounted by `apps/vscode` and `apps/orca`                | yes |
+| `apps/vscode`                       | VS Code extension: `*.vc`/`*.vc.json` custom editor (esbuild)                     | yes |
+| `apps/orca`                         | Orca plugin: the same editor as an Orca custom editor                             | yes |
+| `e2e`                               | Playwright: the webapp and the VS Code webview (shell kit, both)                  | yes |
 
-**DOM boundary (P1):** `schema-model` must never import diagram-js/DOM libraries
+**DOM boundary (P1):** `schema-model` and `operations` must never import diagram-js/DOM libraries
 (`tiny-svg`, `min-dom`) or use `window`/`document`. Enforced twice: Oxlint
 (`no-restricted-imports`/`no-restricted-globals`) and `dependency-cruiser`. The same two tools
 keep `@miragon/modeler-shell` out of every package (only the apps mount the chrome) and let
@@ -213,6 +214,20 @@ with no exception: keep it that way. What it looks like:
   merge, the findings with their ranges (`json-unreadable` for a text that is no JSON) and the
   outline. Hosts take what they know of the notation from there, never from the renderer. Its
   unit tests run the notation kit, every case.
+- The operations package ([README](packages/operations/README.md)) edits a chain with operations and
+  reads it, on the kit `@miragon/modeler-operations` and the schema model. Its engine, reading and
+  copied tests came from designIQ, so a line of them changes only for a reason of
+  [moved as measured](packages/operations/README.md#moved-as-measured). `src/reading` stands below
+  `src/engine`; the `./reading` entry loads the kit alone, neither the schema model nor zod, and the
+  findings, which need both, are the `./findings` entry's. Neither loads the engine. It takes
+  nothing of the renderer, and neither the renderer nor an app imports it (S8), so
+  `src/engine/layout.ts` is a port of `VcLayouter` and of the outlines it crops at. A change of how
+  the canvas routes a connection needs the same change there. No test here notices: designIQ's
+  browser test of the engine's outputs does, once it takes the changed renderer.
+  `src/engine/place.ts` and `src/engine/sweep.ts` port the append rules (`VcAutoPlaceBehavior`), and
+  no test in either repository compares them with the renderer's: change both sides together. Its
+  Vitest project `operations` runs in plain Node with the kit and the schema model from source, and
+  the kit's checks run on the engine in `test/engine.conformance.test.ts`.
 - The renderer builds on `@miragon/modeler-diagram-js` (the edit lock, the palette toolbar and
   tooltip, the key scope, the property command, the shortcut chips). Its folders stand in layers,
   named in [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs): types, theme, model, appearance,
@@ -234,14 +249,14 @@ with no exception: keep it that way. What it looks like:
 
 ## Commands
 
-- `npm run value-chain build`: schema-model (tsup) + renderer (vite lib) ·
+- `npm run value-chain build`: schema-model and operations (tsup) + renderer (vite lib) ·
   `npm run value-chain build:webapp` · `npm run value-chain build:vscode` (esbuild, bundles
   packages from source)
 - `npm run value-chain dev:webapp`: editor at http://localhost:5181 ·
   `npm run value-chain dev:vscode`: watch build
 - `npm run value-chain test`: unit (node; `packages/*/test` and `apps/*/test`, with a `vscode`
-  mock) · `npm run value-chain test:browser`: Chromium (vitest browser mode; jsdom lacks
-  `getBBox`, so renderer integration tests must be browser tests) · `npm run value-chain test:e2e`:
+  mock) and the operations package · `npm run value-chain test:browser`: Chromium (vitest browser
+  mode; jsdom lacks `getBBox`, so renderer integration tests must be browser tests) · `npm run value-chain test:e2e`:
   Playwright in `e2e/`, project `webapp` (port `E2E_PORT`, default 5181) and `vscode-webview`
   (the webview inside the shell's VS Code stub, port `E2E_WEBVIEW_PORT`, default 5191), and
   `webapp-webkit` with the web app's Share and focus hand-back specs in WebKit
@@ -286,8 +301,8 @@ passed on the VSIX it uploads) is in the suite's
 
 - Pins follow the suite's rule; workspace cross-deps use the exact current workspace version
   (the release bumps them). The one exception:
-  the runtime libs a host shares are ranged `peerDependencies` (`zod` in schema-model and
-  renderer, `diagram-js`/`didi`/`tiny-svg` in the renderer), so a host dedupes them; a second
+  the runtime libs a host shares are ranged `peerDependencies` (`zod` in schema-model, operations
+  and renderer, `diagram-js`/`didi`/`tiny-svg` in the renderer), so a host dedupes them; a second
   copy breaks `instanceof`, schema identity and the diagram-js injector. Each is mirrored by an
   exact devDependency, and the apps take them as exact dependencies. See
   `.claude/rules/package-json-fixed-versions.md`.

@@ -118,7 +118,7 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   | Event Storming        | `schema-model`, `dsl`                 |
   | Team Topologies       | `schema-model`                        |
   | Context Maps          | `schema-model`, `cml`, `operations`   |
-  | Value Chain           | `schema-model`                        |
+  | Value Chain           | `schema-model`, `operations`          |
   | C4 model              | `schema-model`, `dsl`, `layout`       |
   | Business Model Canvas | `schema-model`, `dsl`                 |
   | Modeler Board         | `schema-model`, `files`, `operations` |
@@ -176,8 +176,8 @@ Requirements: Node `^22.22.2 || >=24.15.0`, npm. Everything runs from the reposi
   The operations packages' tests also run on Windows (CI job `operations-windows`).
 - **Operations packages.** A modeler's `packages/operations` is its notation's engine and reading
   for a host without a canvas, on the kit and the modeler's schema model: Context Maps'
-  `@miragon/context-maps-operations` and the board's `@miragon/board-operations`. It is DOM-free,
-  ESM only and copied from designIQ as the kit
+  `@miragon/context-maps-operations`, Value Chain's `@miragon/value-chain-operations` and the
+  board's `@miragon/board-operations`. It is DOM-free, ESM only and copied from designIQ as the kit
   was, under the same rule. Its `src` imports no Node builtin and never the kit's `./conformance`,
   nothing in it imports designIQ, and no other workspace of the modeler imports it (S8, in the
   modeler preset, probed by `test/operations-boundaries.test.ts`). Its tests run the kit's checks on

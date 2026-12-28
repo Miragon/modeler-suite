@@ -14,9 +14,9 @@ This applies to `dependencies` and `devDependencies`, including internal
 bumps them on release (see the suite's [docs/ci-and-releases.md](../../../../docs/ci-and-releases.md)).
 
 **Exception: `peerDependencies`.** The runtime libs a host shares with the packages are declared
-as **ranged** peers (`zod` in `schema-model` and `renderer`, `diagram-js`, `didi` and `tiny-svg`
-in `renderer`), so a host such as Design IQ dedupes them against its own copy instead of getting
-a second, exact-pinned one: duplicate `zod`/diagram-js instances break `instanceof`, schema
+as **ranged** peers (`zod` in `schema-model`, `operations` and `renderer`, `diagram-js`, `didi` and
+`tiny-svg` in `renderer`), so a host such as Design IQ dedupes them against its own copy instead of
+getting a second, exact-pinned one: duplicate `zod`/diagram-js instances break `instanceof`, schema
 identity and the diagram-js DI injector. Every ranged peer is mirrored by an **exact**
 `devDependency` that satisfies the range (for local build and test), and the bundling apps
 (`webapp`, `vscode`) declare it as an exact `dependency`. The `Miragon/actions/pin-npm-dependencies`
