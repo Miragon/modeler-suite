@@ -9,7 +9,7 @@ import { build } from "vite";
 import { CD_TOKENS, MIRAGON } from "./palette.js";
 
 /**
- * Drift guard for the design system (CLAUDE.md § "Design system (mandatory)"): the three vendored
+ * Drift guard for the design system (AGENTS.md § "Design system (mandatory)"): the three vendored
  * files are unchanged copies of one design-system release, `palette.ts` mirrors their values, and
  * the renderer stylesheet takes every colour from the `--cd-ui-*` roles, so the canvas chrome
  * follows the mode with the host's chrome. The tokens ship in a cascade layer, so a host page's own

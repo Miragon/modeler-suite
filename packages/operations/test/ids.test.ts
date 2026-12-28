@@ -1,7 +1,7 @@
 /**
  * The slug's final trim takes linear time on any input. CodeQL (js/polynomial-redos) flagged it on
  * a run of `-`. It changed after the copy from designIQ 88f47b9: a fix beyond "moved as measured"
- * (modelers/board/CLAUDE.md, reason 5), and this is its test. The slug's results are designIQ's
+ * (modelers/board/AGENTS.md, reason 5), and this is its test. The slug's results are designIQ's
  * processIdFromName's, as before.
  */
 import { expect, test } from "vitest";

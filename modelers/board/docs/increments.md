@@ -1,8 +1,8 @@
 # The increments of the board's apps
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 Where an increment differs from its plan, what its lead decided and what it found and did not
 change is written here, one increment after the other.
 
@@ -76,7 +76,7 @@ is the owner's yes.
 - **L3, the renderer stays as it is.** `BoardHandle.onViewChanged` waits for the owner's yes;
   `apps/ide-editor` polls the view once per animation frame. No file of `packages/renderer/src` or
   `packages/schema-model/src` changed, and the arming traces are the bytes they were. Of the
-  renderer's work package only one test case was written (see [DOM contract](../CLAUDE.md#dom-contract)).
+  renderer's work package only one test case was written (see [DOM contract](../AGENTS.md#dom-contract)).
 - **L4, saving.** Built on a model as a dirty document of its own that the person saves. The lead's
   recommendation to the owner, that saving the board's tab also saves the models the board made
   dirty, is not decided and not built; what it would need was measured in a real VS Code
@@ -94,7 +94,7 @@ is the owner's yes.
   `board.boardEditor`, `engines.vscode` `^1.96.0`, a preview. The owner's to fix before a first
   publish.
 - **L8, the dependency on other modelers** stays as built: in `apps/editors` alone
-  ([Packages](../CLAUDE.md#packages)).
+  ([Packages](../AGENTS.md#packages)).
 
 **Where the tree differs from the plan, and why:**
 
@@ -180,11 +180,11 @@ is the owner's yes.
   `miragon-gmbh`, view type `board.boardEditor`, `engines.vscode` `^1.96.0`, `preview: true`. They
   are fixed with the first publish.
 - **M3, release components** in the Business Model Canvas pattern: eight, one per workspace the
-  extension or the web app bundles ([Packages](../CLAUDE.md#packages)).
+  extension or the web app bundles ([Packages](../AGENTS.md#packages)).
 - **M4, the path rule.** A change under another modeler's `packages/` also runs the board's jobs.
   Built wider than the decision's words: the rule also takes a modeler's `example/` and its
   `apps/vscode/package.json`, the two other things the board's tests read of a modeler
-  ([Commands](../CLAUDE.md#commands)). Cutting it back is one line of `.github/scripts/ci-paths.sh` and three
+  ([Commands](../AGENTS.md#commands)). Cutting it back is one line of `.github/scripts/ci-paths.sh` and three
   rows of `test/ci-paths.test.ts`.
 - **M5, the extension pack.** `board` is in `PENDING_FIRST_PUBLISH` of
   `test/modeler-collection.test.ts`; the pack and its walkthrough are untouched.
@@ -195,7 +195,7 @@ is the owner's yes.
   fails when a build names a licence file it does not hold
   ([The suite's editors](editors.md#the-suites-editors-appseditors)).
 - **M8, the root's documents.** The board's rows, and the sentences that were untrue with the
-  board in the tree, in the suite's `CLAUDE.md`, `CONTRIBUTING.md`, `README.md` and the three issue
+  board in the tree, in the suite's `AGENTS.md`, `CONTRIBUTING.md`, `README.md` and the three issue
   templates; the board is marked as in progress and unpublished there.
 - **M9, an icon.** The extension has one, the Miragon comet, copied and not drawn
   ([The webview half](vscode.md#the-webview-half-srcwebview), the papers). The web app's `favicon.svg`
@@ -334,7 +334,7 @@ is the owner's yes.
   increment's list under
   [Found while the increments were built](#found-while-the-increments-were-built-and-not-changed),
   each with the exact change.
-- **N11, the guide is split.** Each part's section is a document of its own, and `CLAUDE.md`
+- **N11, the guide is split.** Each part's section is a document of its own, and `AGENTS.md`
   keeps what every change needs, in 900 lines or so. Built into `docs/` and not into a README
   of each part's folder, which the decision named: Markdown under `docs/` runs no job of CI
   (`classify` answers `modeler board` for a README in `packages/files`, `apps/vscode` or `e2e`),
@@ -436,7 +436,7 @@ the round left is in this increment's list below, each with its change.
 
 ## Found while the increments were built, and not changed
 
-The board's standing list is under [Deferred](../CLAUDE.md#deferred). These are the lists of the
+The board's standing list is under [Deferred](../AGENTS.md#deferred). These are the lists of the
 increments, moved here from there; an increment adds its own.
 
 **Found while the first increment of the apps was built, and not changed.** In the renderer, in
@@ -518,7 +518,7 @@ and the extension stands in their own sections.
 - **Three pixels.** The toolbar's top edge is at 15 px (React Flow's panel margin), the shell's
   menu trigger at 12 px. A cure is a fourth rule of the app's sheet, which moves the band the arm
   rules read, or a change of the renderer.
-- **No end signal**, as under Not built ([Deferred](../CLAUDE.md#deferred)): `mountBoardEditor` knows that the editors are gone only by
+- **No end signal**, as under Not built ([Deferred](../AGENTS.md#deferred)): `mountBoardEditor` knows that the editors are gone only by
   queueing a microtask behind the one `destroy()` queues. A change of that timing in the renderer
   breaks the order for every host, and the order test of `apps/ide-editor` fails then.
 - **A board file whose lines are not in the canonical order** is shown as it is and rewritten in

@@ -1,8 +1,8 @@
 # The board's web app
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed in `apps/webapp` and in `example/` is written here.
 
 ## The web app and the example (`apps/webapp`, `example/`, `e2e/`)
@@ -299,7 +299,7 @@ no drop zone: the board takes a dropped picture itself.
 
 ## Tests of this part
 
-The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
+The two projects and their rules are under [Tests](../AGENTS.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
   - `apps/webapp/test` (10 files, 145 tests): `storage` (what is kept, what is left out, a storage

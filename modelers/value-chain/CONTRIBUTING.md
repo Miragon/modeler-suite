@@ -4,7 +4,7 @@ The modeler lives in `modelers/value-chain` of the Miragon modeler suite. Setup,
 pre-commit hook, tests in general, commits and pull requests are in the suite's
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md), CI and releases in
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). This file adds what is special to this
-modeler. AI agents: start with [`CLAUDE.md`](CLAUDE.md).
+modeler. AI agents: start with [`AGENTS.md`](AGENTS.md).
 
 ## Packages
 
