@@ -1,6 +1,6 @@
 {
   "name": "business-model-canvas-orca",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "The Business Model Canvas Modeler as an Orca custom editor for .bmc files.",
   "license": "MIT",
@@ -17,8 +17,8 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/business-model-canvas-dsl": "0.5.0",
-    "@miragon/modeler-shell": "0.19.0",
-    "business-model-canvas-ide-editor": "0.2.0"
+    "@miragon/modeler-shell": "0.20.0",
+    "business-model-canvas-ide-editor": "0.2.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

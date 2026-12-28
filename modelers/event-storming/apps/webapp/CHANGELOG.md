@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.1](https://github.com/Miragon/modeler-suite/compare/event-storming-webapp-v0.10.0...event-storming-webapp-v0.10.1) (2026-12-28)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.19.0 to 0.20.0
+
 ## [0.10.0](https://github.com/Miragon/modeler-suite/compare/event-storming-webapp-v0.9.2...event-storming-webapp-v0.10.0) (2026-12-22)
 
 

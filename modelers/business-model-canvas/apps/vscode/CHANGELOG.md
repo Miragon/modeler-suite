@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.2](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-vscode-v0.3.1...business-model-canvas-vscode-v0.3.2) (2026-12-28)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-shell bumped from 0.19.0 to 0.20.0
+    * business-model-canvas-ide-editor bumped from 0.2.0 to 0.2.1
+
 ## [0.3.1](https://github.com/Miragon/modeler-suite/compare/business-model-canvas-vscode-v0.3.0...business-model-canvas-vscode-v0.3.1) (2026-12-22)
 
 
