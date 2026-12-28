@@ -1,6 +1,6 @@
 {
   "name": "context-maps-confluence",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Context Maps in Confluence: the notation for Miragon Modelers, the Confluence app (extensions/confluence) and its editor entry, on @miragon/modeler-confluence.",
   "license": "MIT",
@@ -21,9 +21,9 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/context-maps-schema-model": "0.7.0",
-    "@miragon/modeler-confluence": "0.2.0",
-    "@miragon/modeler-shell": "0.19.0",
-    "context-maps-ide-editor": "0.2.0",
+    "@miragon/modeler-confluence": "0.2.1",
+    "@miragon/modeler-shell": "0.20.0",
+    "context-maps-ide-editor": "0.2.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

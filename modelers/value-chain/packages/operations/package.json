@@ -1,6 +1,6 @@
 {
   "name": "@miragon/value-chain-operations",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Edit a value chain with operations and read what it holds: an engine that applies a list of operations or a layout mode to the text of a .vc.json file, and a reading with the chain's graph, summary, outline and findings.",
   "keywords": [
     "value chain",

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.1](https://github.com/Miragon/modeler-suite/compare/value-chain-confluence-v0.2.0...value-chain-confluence-v0.2.1) (2026-12-28)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/modeler-confluence bumped from 0.2.0 to 0.2.1
+    * @miragon/modeler-shell bumped from 0.19.0 to 0.20.0
+    * value-chain-ide-editor bumped from 0.2.0 to 0.2.1
+
 ## [0.2.0](https://github.com/Miragon/modeler-suite/compare/value-chain-confluence-v0.1.0...value-chain-confluence-v0.2.0) (2026-12-22)
 
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0](https://github.com/Miragon/modeler-suite/compare/board-vscode-v0.5.1...board-vscode-v0.6.0) (2026-12-28)
+
+
+### Features
+
+* **shell:** share designIQ co-writers' pointers in the diagram-js editors ([#763](https://github.com/Miragon/modeler-suite/issues/763)) ([0ddb337](https://github.com/Miragon/modeler-suite/commit/0ddb3374c255215f9152bb369886f765bc3504a7))
+* **shell:** show designIQ co-writers' selections in the VS Code editors ([#762](https://github.com/Miragon/modeler-suite/issues/762)) ([69f4fff](https://github.com/Miragon/modeler-suite/commit/69f4fff58f5dc5d6190e9d10e3a3f17682a36164))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/board-host bumped from 0.4.0 to 0.4.1
+    * @miragon/board-renderer bumped from 0.4.0 to 0.5.0
+    * @miragon/modeler-shell bumped from 0.19.0 to 0.20.0
+    * board-ide-editor bumped from 0.3.0 to 0.4.0
+    * board-suite-editors bumped from 0.4.0 to 0.4.1
+
 ## [0.5.1](https://github.com/Miragon/modeler-suite/compare/board-vscode-v0.5.0...board-vscode-v0.5.1) (2026-12-22)
 
 
