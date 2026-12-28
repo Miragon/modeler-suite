@@ -7,6 +7,9 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "paths": {
+      "@miragon/team-topologies-schema-model/interactions": [
+        "../packages/schema-model/src/interactions.ts"
+      ],
       "@miragon/team-topologies-schema-model/notation": [
         "../packages/schema-model/src/notation/index.ts"
       ],

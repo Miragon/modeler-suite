@@ -1,24 +1,14 @@
 import { DocumentIdRules, type DocumentIdProblem } from "./ids.js";
+import { interactionEnds } from "./interactions.js";
 import { DocumentParser } from "./schema.js";
 import { canonicalize } from "./serialize.js";
 import { DOCUMENT_VERSION } from "./types.js";
-import type {
-  InteractionShape,
-  Position,
-  Size,
-  TeamNode,
-  TeamType,
-  TextAnnotation,
-  TtDocument,
-} from "./types.js";
-
-interface Placed {
-  readonly position: Position;
-  readonly size: Size;
-}
+import type { InteractionShape, TeamNode, TeamType, TextAnnotation, TtDocument } from "./types.js";
 
 /** A diagram and what it can do; the data stays the read-only `document`, a change returns a new one. */
 export class Topology {
+  #parties: ReadonlyMap<InteractionShape, readonly TeamNode[]> | undefined;
+
   private constructor(readonly document: TtDocument) {}
 
   static of(document: TtDocument): Topology {
@@ -79,9 +69,17 @@ export class Topology {
     return this.document.nodes.filter((node) => node.type === type);
   }
 
-  /** An interaction is a shape on the teams' boundary: the teams it overlaps are its parties. */
+  /**
+   * The teams an interaction relates, read from where it lies (`interactionEnds`): the two it
+   * connects, the upper or the left one first. Where that names no two, the teams it overlaps, in the
+   * file's order and without one drawn around another of them.
+   */
   partiesOf(interaction: InteractionShape): readonly TeamNode[] {
-    return this.document.nodes.filter((node) => Topology.#overlaps(node, interaction));
+    // read for every interaction at once: sorting the teams anew for each would cost far more
+    this.#parties ??= this.#partiesOfEach(this.document.interactions);
+    return (
+      this.#parties.get(interaction) ?? this.#partiesOfEach([interaction]).get(interaction) ?? []
+    );
   }
 
   /**
@@ -127,12 +125,16 @@ export class Topology {
     return new Topology({ ...this.document, title });
   }
 
-  static #overlaps(first: Placed, second: Placed): boolean {
-    return (
-      first.position.x < second.position.x + second.size.width &&
-      second.position.x < first.position.x + first.size.width &&
-      first.position.y < second.position.y + second.size.height &&
-      second.position.y < first.position.y + first.size.height
+  #partiesOfEach(
+    interactions: readonly InteractionShape[],
+  ): ReadonlyMap<InteractionShape, readonly TeamNode[]> {
+    const { nodes } = this.document;
+    const teamById = new Map(nodes.map((team) => [team.id, team]));
+    return new Map(
+      interactionEnds({ nodes, interactions }).map(({ index, between, overlaps }) => [
+        interactions[index]!,
+        (between ?? overlaps).flatMap((id) => teamById.get(id) ?? []),
+      ]),
     );
   }
 }

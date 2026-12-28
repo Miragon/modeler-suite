@@ -99,8 +99,8 @@ dashed connector to that element. Default 200 × 64, minimum 60 × 30. No colour
 
 ## Interactions are overlap
 
-An interaction relates exactly the two teams its bounding box overlaps. Place it **on the gap
-between them**, overlapping each by roughly 10–20 px:
+An interaction relates the two teams its bounding box overlaps. Place it **on the gap between
+them**, overlapping each by roughly 10–20 px:
 
 - **Side by side** (A left of B, overlapping vertically), for collaboration and facilitating:
   `x = (A.right + B.left) / 2 − w / 2`, `y = centre of the vertical overlap of A and B − h / 2`.
@@ -110,6 +110,10 @@ between them**, overlapping each by roughly 10–20 px:
 - With the default glyph sizes, a **60 px horizontal gap** gives the glyphs a 12–26 px bite into
   both teams, the **54 px gap** above a platform gives the triangle 12 px, and the **30 px gap**
   between stacked lanes gives 21–27 px.
+
+A grouping does not count when the glyph also overlaps a team inside it: a glyph between two inner
+teams relates those two. A glyph that overlaps no team but lies in the gap between two facing teams
+still relates them; the checker reads the pair and warns, so stretch the glyph over both.
 
 **X-as-a-Service has a fixed direction.** The triangle cannot be rotated; its tip points up at the
 consumer and its base sits on the provider. So the provider must be **below** the consumer, which
@@ -246,12 +250,12 @@ It reports:
 - **warnings:** what opens but reads wrong: stream-aligned teams one after the other along the
   flow (side by side or staggered, sharing less than half their width and at most 60 px apart
   vertically; a hand-off; once per neighbouring pair, on the right-hand team; not inside a platform
-  grouping); an interaction overlapping zero, one or more than two teams; an X-as-a-Service
-  triangle between side-by-side teams or pointing from a stream-aligned team up at a platform;
-  partly overlapping teams; a grouping that hides or covers its inner teams; annotations or
-  interactions covering other shapes; text that overflows its shape, including a label running
-  over the triangle's slanted edges; sizes below the minimum; unknown fields (the modeler ignores
-  them and keeps them on save);
+  grouping); an interaction overlapping zero, one or more than two teams (a grouping around another
+  of them does not count); an X-as-a-Service triangle between side-by-side teams or pointing from a
+  stream-aligned team up at a platform; partly overlapping teams; a grouping that hides or covers
+  its inner teams; annotations or interactions covering other shapes; text that overflows its
+  shape, including a label running over the triangle's slanted edges; sizes below the minimum;
+  unknown fields (the modeler ignores them and keeps them on save);
   `attachedTo` pointing nowhere; a missing title or a version other than 3;
 - **readings:** one line per interaction (`x-as-a-service  "Cloud Platform" → "Checkout"`,
   `collaboration  "A" ↔ "B"`), grouping and annotation, plus one line per lane a platform serves
@@ -275,10 +279,10 @@ file. Writing canonical files keeps diffs minimal when the user later saves from
 - `version` is `3`; every element has a unique `id`, a `position` and a positive `size`.
 - `type` and `mode` values are spelled exactly as in the tables; colours (if any) are hex.
 - Stream-aligned teams are stacked as parallel lanes, never side by side or staggered.
-- Every interaction overlaps exactly the two teams it relates; every X-as-a-Service provider sits
-  below its consumer; the platform sits under the stack with one triangle into the lowest lane, and
-  the readings list every lane it should serve; a platform shared by several areas keeps them in
-  one stack.
+- Every interaction overlaps exactly the two teams it relates, besides a grouping around them; every
+  X-as-a-Service provider sits below its consumer; the platform sits under the stack with one
+  triangle into the lowest lane, and the readings list every lane it should serve; a platform
+  shared by several areas keeps them in one stack.
 - Every enabling team spans exactly the lanes it facilitates, with one glyph per lane.
 - No two teams partly overlap; groupings sort before their inner teams and keep their middle free.
 - Labels fit their shapes; explanations live in annotations, not in labels.

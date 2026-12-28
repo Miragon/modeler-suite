@@ -30,6 +30,7 @@ npm install @miragon/team-topologies-schema-model
 
 A diagram is a single JSON object. Interactions are **placed shapes** that overlap the teams they
 relate to (spatial overlap, the Team Topologies convention); there is no source/target reference.
+[`./interactions`](#the-teams-an-interaction-connects) reads the two teams from where a shape lies.
 
 ```jsonc
 {
@@ -135,7 +136,7 @@ console.log(Topology.parse(teamTopologiesNotation.exampleText).document.title);
 
 | Export                                                                                                   | Purpose                                                                                                                                                                                                                                                                      |
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Topology` (`Topology.of(document)`, `Topology.parse(text)`, `Topology.empty(title)`)                    | The diagram with what it can do: its text (`text(pretty)`), its id problems (`idProblems()`), its teams by type, the teams an interaction lies on, a changed copy. `parse` validates **and migrates** a text and throws on an invalid one; a blank text is an empty diagram. |
+| `Topology` (`Topology.of(document)`, `Topology.parse(text)`, `Topology.empty(title)`)                    | The diagram with what it can do: its text (`text(pretty)`), its id problems (`idProblems()`), its teams by type, the teams an interaction relates, a changed copy. `parse` validates **and migrates** a text and throws on an invalid one; a blank text is an empty diagram. |
 | `TtDocument`, `TeamNode`, `InteractionShape`, `FlowShape`, `TextAnnotation`, `Position`, `Size`          | The document model types, read-only.                                                                                                                                                                                                                                         |
 | `TeamType`, `InteractionMode`, `TEAM_TYPES`, `INTERACTION_MODES`                                         | The notation's discriminator unions + their value lists.                                                                                                                                                                                                                     |
 | `TEAM_TYPE_SPECS`, `INTERACTION_MODE_SPECS`, `FLOW_SPEC`, `ANNOTATION_SPEC`, `dashArray()`               | The visual notation spec (shapes, colours, strokes) as data.                                                                                                                                                                                                                 |
@@ -157,7 +158,7 @@ that Confluence, the VS Code extension and agents read instead of the renderer: 
 field one by one, teams, interactions, flows and annotations by id; a conflict throws a
 `MergeConflictError`), the findings with their codes and ranges (errors where the text is no valid
 diagram, warnings where an annotation's connector is dropped) and the outline (the teams by type,
-each interaction with the teams it lies on).
+each interaction with the teams it connects).
 
 ```ts
 import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
@@ -170,6 +171,29 @@ The codes of the findings: `json-unreadable`, `document-unreadable`, `nesting-ou
 `field-missing`, `team-type-unknown`, `interaction-mode-unknown`, `colour-unreadable`,
 `value-unreadable`, `id-duplicate`, `id-reserved` (errors), `annotation-target-not-found` and
 `annotation-target-not-allowed` (warnings).
+
+### The teams an interaction connects
+
+`@miragon/team-topologies-schema-model/interactions` reads them from the geometry. It takes any
+parsed JSON and loads neither zod nor nanoid:
+
+```ts
+import { interactionEnds } from "@miragon/team-topologies-schema-model/interactions";
+
+interactionEnds(JSON.parse(text));
+// [{ id: "int_platform_checkout", seating: "seated", between: ["team_checkout", "team_platform"],
+//    arrangement: "stacked", provider: "team_platform", overlaps: ["team_checkout", "team_platform"], … }]
+```
+
+| `seating`    | Where the interaction lies                                                                                          | `between` |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | --------- |
+| `seated`     | It overlaps two teams. A team drawn around another one it overlaps, such as a platform grouping, does not count.    | both      |
+| `corridor`   | It overlaps none and lies in the gap between two teams that face each other; the narrower gap where it lies in two. | both      |
+| `unresolved` | Anywhere else: on one team, on three or more, or in no gap.                                                         | not set   |
+
+`between` names the upper or the left team first. An X-as-a-Service between stacked teams has the
+lower one as its `provider`, because the triangle points up. `Topology.partiesOf()`, the outline and
+the `tt-format` skill's checker follow the same rule.
 
 ## Determinism & migrations
 

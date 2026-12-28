@@ -1,7 +1,7 @@
 import { ModelOutline, type Finding } from "@miragon/modeler-api";
 import { INTERACTION_MODE_SPECS, TEAM_TYPE_SPECS } from "../notation.js";
 import { Topology } from "../topology.js";
-import { TEAM_TYPES } from "../types.js";
+import { TEAM_TYPES, type TeamNode } from "../types.js";
 import { TextProblems } from "./text-problems.js";
 
 /** A place in a text, its line and column counted from 1. */
@@ -13,7 +13,7 @@ interface TextPosition {
 /**
  * A diagram's `.tt` text (JSON), read once: what makes it no valid diagram or loses something on
  * the canvas, and what a reader sees in the diagram (the teams by type, each interaction with the
- * teams its shape lies on).
+ * teams it connects).
  */
 export class TopologyReading {
   readonly #text: string;
@@ -72,18 +72,21 @@ export class TopologyReading {
     });
   }
 
-  /** An interaction is a shape on the teams' boundary: the teams it overlaps are its parties. */
   #interactions(): string[] {
     const topology = this.#topology;
     if (!topology) return [];
     return topology.document.interactions.map((interaction) => {
       const mode = INTERACTION_MODE_SPECS[interaction.mode].label;
-      const parties = topology.partiesOf(interaction);
-      const between =
-        parties.length > 0 ? ` between ${parties.map(TopologyReading.#name).join(" and ")}` : "";
+      const place = TopologyReading.#place(topology.partiesOf(interaction));
       const label = interaction.label ? ` (${interaction.label})` : "";
-      return `${mode}${between}${label}`;
+      return `${mode}${place}${label}`;
     });
+  }
+
+  static #place(parties: readonly TeamNode[]): string {
+    const names = parties.map(TopologyReading.#name);
+    if (names.length === 0) return "";
+    return names.length === 1 ? ` on ${names[0]} only` : ` between ${names.join(" and ")}`;
   }
 
   /** A team without a label still shows up, so the outline leaves no gap in a list of names. */
