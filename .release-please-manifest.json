@@ -17,6 +17,7 @@
   "modelers/event-storming/apps/webapp": "0.10.1",
   "modelers/event-storming/apps/orca": "0.5.1",
   "modelers/team-topologies": "0.27.0",
+  "modelers/team-topologies/packages/operations": "0.0.0",
   "modelers/context-maps/packages/schema-model": "0.7.0",
   "modelers/context-maps/packages/cml": "0.2.0",
   "modelers/context-maps/packages/operations": "0.1.0",

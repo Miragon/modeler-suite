@@ -176,10 +176,10 @@ jobs:
 
   # The operations packages' tests on Windows, where designIQ local runs their engines (#755,
   # decision 10): the kit, @miragon/modeler-operations, and each modeler's operations package, so
-  # far Context Maps', Value Chain's and the board's (the next one's workspace joins the step).
-  # Vitest on the sources, so nothing is built; Node is the engines floor, as in every job. The
-  # runner checks out with core.autocrlf true, and the tests hold their fixtures' bytes and canonical
-  # form as committed (LF).
+  # far Team Topologies', Context Maps', Value Chain's and the board's (the next one's workspace
+  # joins the step). Vitest on the sources, so nothing is built; Node is the engines floor, as in
+  # every job. The runner checks out with core.autocrlf true, and the tests hold their fixtures'
+  # bytes and canonical form as committed (LF).
   operations-windows:
     needs: changes
     if: needs.changes.outputs.operations == 'true'
@@ -190,7 +190,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: npm run test -w @miragon/modeler-operations -w @miragon/context-maps-operations -w @miragon/value-chain-operations -w @miragon/board-operations
+      - run: npm run test -w @miragon/modeler-operations -w @miragon/team-topologies-operations -w @miragon/context-maps-operations -w @miragon/value-chain-operations -w @miragon/board-operations
 
   # The per-modeler jobs run once for each modeler the change reaches. Every one builds the shared
   # packages first: the modelers resolve @miragon/modeler-api and @miragon/modeler-shell from their

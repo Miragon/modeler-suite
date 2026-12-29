@@ -31,8 +31,8 @@ packages/
 modelers/<modeler>/      wardley-maps, event-storming, team-topologies, context-maps, value-chain, c4,
                          business-model-canvas, board (a preview, in progress)
   packages/              the npm libraries: schema-model, dsl / cml / layout / transforms, renderer;
-                         in Context Maps, Value Chain and the board also operations, the engine
-                         and reading from designIQ;
+                         in Team Topologies, Context Maps, Value Chain and the board also
+                         operations, the engine and reading from designIQ;
                          in the board also files and host, which stay private
   apps/webapp            the web app
   apps/vscode            the VS Code extension
@@ -311,6 +311,7 @@ the checks that came from designIQ, K4, K5, K8, K9, K10 and K17 have one; K1, K2
 K13, K14, K15 and K18 do not yet.
 
 A modeler's operations package (`modelers/<modeler>/packages/operations`, so far
+[`@miragon/team-topologies-operations`](modelers/team-topologies/packages/operations/README.md),
 [`@miragon/context-maps-operations`](modelers/context-maps/packages/operations/README.md),
 [`@miragon/value-chain-operations`](modelers/value-chain/packages/operations/README.md) and
 [`@miragon/board-operations`](modelers/board/packages/operations/README.md)) builds on
@@ -336,10 +337,10 @@ several notations (a validator, the Confluence app) sorts their findings alike:
 | `unreadable`       | something that is there but does not read: a number, a line, an id, a size         | `number-unreadable`, `line-unreadable`              |
 | `missing`          | a part the statement needs is absent                                               | `link-name-missing`, `pipeline-range-missing`       |
 | `not-found`        | a reference whose target is not in the model                                       | `link-element-not-found`, `url-reference-not-found` |
-| `duplicate`        | a name or an id used twice where it must be unique                                 | `name-duplicate`, `id-duplicate`                    |
+| `duplicate`        | a name or an id used twice, or a pair connected twice, where it must be unique     | `id-duplicate`, `interaction-duplicate`             |
 | `repeated`         | a statement given again where only one counts                                      | `config-repeated`, `evolve-repeated`                |
 | `not-allowed`      | allowed elsewhere, not here, so the parser leaves it out                           | `pin-not-allowed`                                   |
-| `misplaced`        | allowed elsewhere, not here, so the parser reads it as something else              | `suffix-misplaced`, `block-component-misplaced`     |
+| `misplaced`        | allowed elsewhere, not here: read as something else, or as if it were in its place | `suffix-misplaced`, `interaction-misplaced`         |
 | `ignored`          | text the parser reads past                                                         | `text-before-ignored`, `block-open-ignored`         |
 | `unclosed`         | a block or a comment without its end                                               | `pipeline-block-unclosed`                           |
 | `clamped`          | a value outside its range, read as the nearest value inside it                     | `coordinate-clamped`                                |

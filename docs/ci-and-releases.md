@@ -91,11 +91,12 @@ that cannot be fetched run everything; so does any path no rule names.
   template against the sources.
 - **Operations on Windows** (`operations-windows`, on `windows-latest`): the unit tests of
   `@miragon/modeler-operations` and of each modeler's operations package
-  (`@miragon/context-maps-operations`, `@miragon/value-chain-operations`,
-  `@miragon/board-operations`), on the sources with nothing built, at the floor of the root's
-  `engines.node`, after a checkout that keeps the line endings as committed (the runner's Git
-  writes CRLF otherwise). designIQ local runs the engines on Windows too, and the kit's tests spawn
-  Node on its sources, read its fixture by URL and time its walks with Windows' own bound. The
+  (`@miragon/team-topologies-operations`, `@miragon/context-maps-operations`,
+  `@miragon/value-chain-operations`, `@miragon/board-operations`), on the sources with nothing
+  built, at the floor of the root's `engines.node`, after a checkout that keeps the line endings as
+  committed (the runner's Git writes CRLF otherwise). designIQ local runs the engines on Windows
+  too, and the kit's tests spawn Node on its sources, read its fixture by URL and time its walks
+  with Windows' own bound. The
   next modeler's operations package joins the job's step as it lands; a change under
   `packages/operations/` or `modelers/<m>/packages/operations/` starts it (decision 10 of
   [#755](https://github.com/Miragon/modeler-suite/issues/755)).
@@ -163,6 +164,7 @@ for `<m>` in event-storming, context-maps, value-chain and c4; Wardley Maps live
 `wardley-webapp`. Team Topologies stays in
 lockstep: one component whose `extra-files` move every one of its packages, the plugin and the
 marketplace entry to the same version, with its changelog in `modelers/team-topologies/CHANGELOG.md`.
+Its operations package alone is a component of its own, `team-topologies-operations` (below).
 Every other changelog stays in its package.
 
 A web app is deployed only where the modeler has a `netlify.toml`: Value Chain and the board have none, so their `-webapp` components publish nothing.
@@ -203,6 +205,19 @@ and reading, publishes to npm, ESM only like the kit. Its component `context-map
 the same way, with `initial-version` 0.1.0 and the manual step for its first publish.
 `@miragon/value-chain-operations` (`modelers/value-chain/packages/operations`), Value Chain's, does
 as well, as the component `value-chain-operations`.
+
+`@miragon/team-topologies-operations` (`modelers/team-topologies/packages/operations`), Team
+Topologies', starts the same way as the component `team-topologies-operations`, inside the folder of
+the modeler's one component: a commit that touches only its files releases it alone. The other way
+round takes a pin. release-please knows no workspace `@miragon/team-topologies-schema-model`, only
+the modeler's `@miragon/team-topologies-modeler-workspace`, so a new schema model alone would leave
+the published package on the old one. The package therefore names that workspace as a
+`devDependency`, which nothing in it imports (`knip.ts` lets it pass): the `node-workspace` plugin
+counts it as a dependent, and every release of the modeler releases it too. Its pins on the schema
+model are `extra-files` entries of `modelers/team-topologies`. Its first release differs from that of
+the packages before it in one point: 0.1.0 pins a schema model that the same run publishes. So the
+run is approved first, and 0.1.0 is published [by hand](#the-first-release-of-a-new-npm-package) once
+that schema model is on npm.
 
 A component that was never released stands at 0.0.0 in `.release-please-manifest.json` and needs an
 `initial-version`: without one release-please proposes 1.0.0 for its first release.

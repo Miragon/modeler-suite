@@ -11,20 +11,23 @@ agent notes are in [`AGENTS.md`](AGENTS.md).
 | Package                                 | Purpose                                                                     | DOM      |
 | --------------------------------------- | --------------------------------------------------------------------------- | -------- |
 | `@miragon/team-topologies-schema-model` | Types, notation spec, Zod validation, migrations, deterministic JSON        | DOM-free |
+| `@miragon/team-topologies-operations`   | Edits a diagram with operations and reads it, without a canvas              | DOM-free |
 | `@miragon/team-topologies-renderer`     | diagram-js viewer/modeler, import/export, menu entries, legend rows, dialog | DOM      |
 | `@miragon/team-topologies-ui` (private) | The React inspector for the chrome's inspector slot, shared by both apps    | DOM      |
 | `apps/webapp`                           | Vite editor on the modeler shell's web host, deployed on Netlify            | DOM      |
 | `apps/vscode`                           | VS Code custom editor for `.tt` / `.ttm.json`                               | DOM      |
 
-`schema-model` compiles without the DOM lib. The apps and tests consume the packages from their
-TypeScript source through aliases, so `build` is only needed to publish the libraries. Files are
-serialised deterministically (sorted, rounded, fixed key order) and every import is validated with
-Zod and migrated by document `version`.
+`schema-model` and `operations` compile without the DOM lib. The engine and the reading of
+`operations` came from designIQ, so a line of them changes only for a reason of
+[moved as measured](packages/operations/README.md#moved-as-measured). The apps and tests consume the
+packages from their TypeScript source through aliases, so `build` is only needed to publish the
+libraries. Files are serialised deterministically (sorted, rounded, fixed key order) and every import
+is validated with Zod and migrated by document `version`.
 
 ## Inner loop
 
 ```bash
-npm run build:shared              # once, and after changing packages/api or packages/shell
+npm run build:shared              # once, and after changing packages/api, shell or operations
 npm run team-topologies test      # the packages come from source
 npm run team-topologies lint      # what the pre-commit hook runs
 npm run team-topologies depcruise
