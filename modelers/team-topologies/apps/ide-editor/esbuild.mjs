@@ -17,6 +17,9 @@ export const alias = {
     "packages/renderer/src/theme/cd-tokens.generated.json",
   ),
   "@miragon/team-topologies-renderer": r("packages/renderer/src/index.ts"),
+  "@miragon/team-topologies-schema-model/interactions": r(
+    "packages/schema-model/src/interactions.ts",
+  ),
   "@miragon/team-topologies-schema-model/notation": r(
     "packages/schema-model/src/notation/index.ts",
   ),

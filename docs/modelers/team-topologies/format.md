@@ -139,7 +139,7 @@ Each entry of `nodes` is a team.
 | `x-as-a-service` | triangle      | 88 × 78      | 54 × 48        |
 | `facilitating`   | circle        | 84 × 84      | 48 × 48        |
 
-An interaction relates the two teams its box overlaps: place it on the gap between them, overlapping each by about 10 to 20 pixels. The X-as-a-Service triangle points up and cannot be turned, so the provider sits below the consumer, as the platform does in the [complete diagram](#a-complete-diagram).
+An interaction relates the two teams its box overlaps: place it on the gap between them, overlapping each by about 10 to 20 pixels. A team drawn around another one under the interaction does not count, and an interaction that touches no team but lies in the gap between two facing ones relates those two. The X-as-a-Service triangle points up and cannot be turned, so the provider sits below the consumer, as the platform does in the [complete diagram](#a-complete-diagram).
 
 An enabling team facilitates Checkout from the left, and Checkout collaborates with a complicated-subsystem team on its right:
 

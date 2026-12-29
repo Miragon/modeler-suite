@@ -41,5 +41,18 @@ module.exports = modelerDependencyCruiserConfig(__dirname, {
       from: { path: "^packages/ui/" },
       to: { path: "^apps/" },
     },
+    {
+      name: "interactions-entry-on-the-types-alone",
+      comment:
+        "The schema model's ./interactions entry (src/interactions.ts) imports src/types.ts and " +
+        "nothing else, which imports nothing: whoever reads which teams an interaction connects " +
+        "gets neither zod nor nanoid. `import type` is erased and passes.",
+      severity: "error",
+      from: { path: "^packages/schema-model/src/(interactions|types)\\.ts$" },
+      to: {
+        pathNot: "^packages/schema-model/src/(interactions|types)\\.ts$",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
   ],
 });

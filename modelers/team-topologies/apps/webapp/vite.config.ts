@@ -124,6 +124,10 @@ export default defineConfig({
         replacement: fromHere("../../packages/renderer/src/index.ts"),
       },
       {
+        find: "@miragon/team-topologies-schema-model/interactions",
+        replacement: fromHere("../../packages/schema-model/src/interactions.ts"),
+      },
+      {
         find: "@miragon/team-topologies-schema-model/notation",
         replacement: fromHere("../../packages/schema-model/src/notation/index.ts"),
       },

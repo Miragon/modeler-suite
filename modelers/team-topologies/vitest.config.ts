@@ -15,6 +15,9 @@ const alias = {
   "@miragon/team-topologies-renderer": fileURLToPath(
     new URL("./packages/renderer/src/index.ts", import.meta.url),
   ),
+  "@miragon/team-topologies-schema-model/interactions": fileURLToPath(
+    new URL("./packages/schema-model/src/interactions.ts", import.meta.url),
+  ),
   "@miragon/team-topologies-schema-model/notation": fileURLToPath(
     new URL("./packages/schema-model/src/notation/index.ts", import.meta.url),
   ),

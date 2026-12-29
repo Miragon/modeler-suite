@@ -118,6 +118,9 @@
       "@miragon/team-topologies-renderer": [
         "../../../team-topologies/packages/renderer/src/index.ts"
       ],
+      "@miragon/team-topologies-schema-model/interactions": [
+        "../../../team-topologies/packages/schema-model/src/interactions.ts"
+      ],
       "@miragon/team-topologies-schema-model/notation": [
         "../../../team-topologies/packages/schema-model/src/notation/index.ts"
       ],

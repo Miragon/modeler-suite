@@ -32,6 +32,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./interactions": {
+      "types": "./dist/interactions.d.ts",
+      "import": "./dist/interactions.js",
+      "require": "./dist/interactions.cjs"
+    },
     "./notation": {
       "types": "./dist/notation/index.d.ts",
       "import": "./dist/notation/index.js",

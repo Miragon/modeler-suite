@@ -110,8 +110,8 @@ team squeezed between two lanes (an enabling team, a subsystem, a second platfor
 break are not served. Lanes that do not use the platform therefore go at the top, with the served
 lanes starting 90 px below them (over the 60 px of one stack, under the 120 px between groups), and
 an annotation attached to the first of them says why (`Not on the platform: legacy mainframe`). The
-convention applies only to a platform providing to a stream-aligned team; a pair that has its own
-triangle is not listed twice.
+convention applies only to a platform providing to a stream-aligned team that it also overlaps
+horizontally; a pair that has its own triangle is not listed twice.
 
 A grouping drawn around the stack has a centred label, so with an odd number of lanes the middle
 lane covers it (the checker warns). Draw one only around an even number of lanes, or name the stack
