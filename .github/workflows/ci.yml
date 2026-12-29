@@ -99,7 +99,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: Miragon/actions/validate-skills@7ed43556ba43415ebdcd8c63947b43147b4ab2ec # v1.2.0
+      - uses: Miragon/actions/validate-agent-skills@8db3225f943f899fcbb06047122f94fea02f5ad0 # v1.3.0
 
   # The lint (Oxlint and type check) and unit tests of the shared packages and the repository's own
   # tests (test:plugin), which read files of every modeler, the docs and .github: run on every

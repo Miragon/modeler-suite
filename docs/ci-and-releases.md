@@ -55,7 +55,7 @@ that cannot be fetched run everything; so does any path no rule names.
 - **Always** (`format-check`, `pin-check`, `skills-check`, `shared-test`, `dependency-review`):
   Prettier over the whole suite; exact pins in every `package.json` and every Playwright pin equal
   to the root's; the folder layout, frontmatter and length of every skill
-  ([`Miragon/actions/validate-skills`](https://github.com/Miragon/actions/tree/main/validate-skills));
+  ([`Miragon/actions/validate-agent-skills`](https://github.com/Miragon/actions/tree/main/validate-agent-skills));
   Oxlint of modeler-api, modeler-shell, modeler-diagram-js, modeler-operations and
   modeler-confluence, the type check of each and of the root tests and knip over the whole suite,
   their unit tests (the operations kit's on its sources and then on its build, `test:dist`) plus
