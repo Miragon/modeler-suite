@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.28.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.27.0...team-topologies-v0.28.0) (2026-12-29)
+
+
+### Features
+
+* **team-topologies:** add @miragon/team-topologies-operations ([#818](https://github.com/Miragon/modeler-suite/issues/818)) ([5022d47](https://github.com/Miragon/modeler-suite/commit/5022d4713ee25c3c0516cda34f528e7fad3cfb8b))
+* **team-topologies:** interaction ends in the schema model ([#817](https://github.com/Miragon/modeler-suite/issues/817)) ([fb496da](https://github.com/Miragon/modeler-suite/commit/fb496da79720f5285ac015847216cb29a7c90011))
+
+
+### Bug Fixes
+
+* use the standard folder layout in the modelers' skills ([#807](https://github.com/Miragon/modeler-suite/issues/807)) ([dcaab79](https://github.com/Miragon/modeler-suite/commit/dcaab79be823ad00be11142ff721258febca1f4f))
+
 ## [0.27.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.26.1...team-topologies-v0.27.0) (2026-12-28)
 
 

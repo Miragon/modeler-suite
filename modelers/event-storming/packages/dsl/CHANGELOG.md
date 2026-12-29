@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/Miragon/modeler-suite/compare/event-storming-dsl-v0.6.0...event-storming-dsl-v0.6.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* use the standard folder layout in the modelers' skills ([#807](https://github.com/Miragon/modeler-suite/issues/807)) ([dcaab79](https://github.com/Miragon/modeler-suite/commit/dcaab79be823ad00be11142ff721258febca1f4f))
+
 ## [0.6.0](https://github.com/Miragon/modeler-suite/compare/event-storming-dsl-v0.5.0...event-storming-dsl-v0.6.0) (2026-12-22)
 
 

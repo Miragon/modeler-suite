@@ -1,7 +1,7 @@
 {
   "name": "event-storming-modeler",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.11.1",
   "displayName": "Event Storming Modeler",
   "description": "View and edit Event Storming boards directly in VS Code, backed by plain-text .storm files.",
   "publisher": "miragon-gmbh",
@@ -274,12 +274,12 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/event-storming-dsl": "0.6.0",
-    "@miragon/event-storming-renderer": "0.12.0",
+    "@miragon/event-storming-dsl": "0.6.1",
+    "@miragon/event-storming-renderer": "0.12.1",
     "@miragon/event-storming-schema-model": "0.4.0",
     "@miragon/modeler-shell": "0.20.0",
     "diagram-js": "15.30.1",
-    "event-storming-ide-editor": "0.1.1",
+    "event-storming-ide-editor": "0.1.2",
     "didi": "12.0.0",
     "tiny-svg": "4.1.4",
     "zod": "4.6.7"

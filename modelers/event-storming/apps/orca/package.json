@@ -1,6 +1,6 @@
 {
   "name": "event-storming-orca",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "The Event Storming Modeler as an Orca custom editor for .storm files.",
   "license": "MIT",
@@ -16,9 +16,9 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/event-storming-dsl": "0.6.0",
+    "@miragon/event-storming-dsl": "0.6.1",
     "@miragon/modeler-shell": "0.20.0",
-    "event-storming-ide-editor": "0.1.1"
+    "event-storming-ide-editor": "0.1.2"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

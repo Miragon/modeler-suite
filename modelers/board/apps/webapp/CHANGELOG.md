@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.2](https://github.com/Miragon/modeler-suite/compare/board-webapp-v0.5.1...board-webapp-v0.5.2) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * board-suite-editors bumped from 0.4.1 to 0.5.0
+
 ## [0.5.1](https://github.com/Miragon/modeler-suite/compare/board-webapp-v0.5.0...board-webapp-v0.5.1) (2026-12-28)
 
 

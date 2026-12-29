@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/Miragon/modeler-suite/compare/board-vscode-v0.6.0...board-vscode-v0.6.1) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * board-suite-editors bumped from 0.4.1 to 0.5.0
+
 ## [0.6.0](https://github.com/Miragon/modeler-suite/compare/board-vscode-v0.5.1...board-vscode-v0.6.0) (2026-12-28)
 
 
