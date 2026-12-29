@@ -1,6 +1,6 @@
 {
   "name": "@miragon/event-storming-webapp",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,8 +13,8 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@miragon/event-storming-dsl": "0.6.0",
-    "@miragon/event-storming-renderer": "0.12.0",
+    "@miragon/event-storming-dsl": "0.6.1",
+    "@miragon/event-storming-renderer": "0.12.1",
     "@miragon/event-storming-schema-model": "0.4.0",
     "@miragon/modeler-shell": "0.20.0",
     "diagram-js": "15.30.1",

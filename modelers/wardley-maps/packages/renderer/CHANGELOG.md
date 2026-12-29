@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/Miragon/modeler-suite/compare/wardley-renderer-v0.20.0...wardley-renderer-v0.20.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* use the standard folder layout in the modelers' skills ([#807](https://github.com/Miragon/modeler-suite/issues/807)) ([dcaab79](https://github.com/Miragon/modeler-suite/commit/dcaab79be823ad00be11142ff721258febca1f4f))
+
 ## [0.20.0](https://github.com/Miragon/modeler-suite/compare/wardley-renderer-v0.19.1...wardley-renderer-v0.20.0) (2026-12-22)
 
 

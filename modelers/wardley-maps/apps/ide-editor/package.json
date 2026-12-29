@@ -1,6 +1,6 @@
 {
   "name": "wardley-maps-ide-editor",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "The Wardley map editor that the VS Code extension and the Orca plugin both mount.",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "@fontsource-variable/geist": "5.3.1",
     "@miragon/modeler-shell": "0.20.0",
     "@miragon/wardley-dsl": "0.12.0",
-    "@miragon/wardley-renderer": "0.20.0",
+    "@miragon/wardley-renderer": "0.20.1",
     "@miragon/wardley-schema-model": "0.7.0",
     "diagram-js": "15.30.1",
     "didi": "12.0.0",

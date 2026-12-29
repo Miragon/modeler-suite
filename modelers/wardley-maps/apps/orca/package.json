@@ -1,6 +1,6 @@
 {
   "name": "wardley-maps-orca",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "The Wardley Maps Modeler as an Orca custom editor for .wmap and .owm files.",
   "license": "MIT",
@@ -18,7 +18,7 @@
     "@fontsource-variable/geist-mono": "5.3.1",
     "@miragon/modeler-shell": "0.20.0",
     "@miragon/wardley-dsl": "0.12.0",
-    "wardley-maps-ide-editor": "0.3.1",
+    "wardley-maps-ide-editor": "0.3.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

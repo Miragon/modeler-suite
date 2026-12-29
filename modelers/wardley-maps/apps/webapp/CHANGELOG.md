@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.2](https://github.com/Miragon/modeler-suite/compare/wardley-webapp-v0.18.1...wardley-webapp-v0.18.2) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/wardley-renderer bumped from 0.20.0 to 0.20.1
+
 ## [0.18.1](https://github.com/Miragon/modeler-suite/compare/wardley-webapp-v0.18.0...wardley-webapp-v0.18.1) (2026-12-28)
 
 
