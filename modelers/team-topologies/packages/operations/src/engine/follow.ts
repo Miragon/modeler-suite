@@ -1,12 +1,15 @@
 /**
  * What follows the teams and flows a layout mode moved: their interactions, then the
- * annotations on any of them, one that stands past the end of a flow with that end.
+ * annotations on any of them, one that stands past the end of a flow with that end. In a
+ * drawing of lanes also one past the end of a team that got wider, and one on nothing with
+ * the lane it stands level with (level-lanes.ts).
  */
 import { cut, type Rect } from "@miragon/modeler-operations";
 
 import { ById } from "./by-id.js";
 import type { InteractionShape, TtDocument } from "./draft.js";
 import type { PairEnds } from "./ends.js";
+import type { LevelLanes } from "./level-lanes.js";
 import { StandingTeams } from "./standing-teams.js";
 
 interface Shift {
@@ -22,20 +25,30 @@ export class Followers {
   readonly #teams: StandingTeams;
   /** how far each element moved, by its id: the teams and flows, then the interactions as they follow */
   readonly #shifts = new Map<string, Shift>();
-  /** the flows of another length than before: where each ended, and by how much it is longer */
+  readonly #lanes: LevelLanes | undefined;
+  /** the flows, and in lanes the teams, of another length than before: where each ended, and by how much it is longer */
   readonly #resized = new Map<string, { readonly end: number; readonly by: number }>();
   readonly #format: string[] = [];
 
-  /** made once the teams and flows of `doc` stand where they stay; `was`: their boxes before the mode */
-  constructor(doc: TtDocument, before: PairEnds, was: ReadonlyMap<string, Rect>) {
+  /**
+   * Made once the teams and flows of `doc` stand where they stay; `was`: their boxes before
+   * the mode; `lanes`: the lanes as they stood then, where it draws them on a grid.
+   */
+  constructor(
+    doc: TtDocument,
+    before: PairEnds,
+    was: ReadonlyMap<string, Rect>,
+    lanes?: LevelLanes,
+  ) {
     this.#doc = doc;
+    this.#lanes = lanes;
     this.#before = before;
     this.#teams = new StandingTeams(doc.nodes);
     for (const { id, position } of [...doc.nodes, ...doc.flows]) {
       const old = was.get(id);
       if (old !== undefined) this.#shift(id, { dx: position.x - old.x, dy: position.y - old.y });
     }
-    for (const { id, size } of doc.flows) {
+    for (const { id, size } of lanes === undefined ? doc.flows : [...doc.flows, ...doc.nodes]) {
       const old = was.get(id);
       if (old !== undefined && size.width !== old.width)
         this.#resized.set(id, { end: old.x + old.width, by: size.width - old.width });
@@ -51,7 +64,7 @@ export class Followers {
   run(reseatAll: boolean): string[] {
     for (const i of new ById(this.#doc.interactions)) this.#interaction(i, reseatAll);
     for (const n of new ById(this.#doc.annotations)) {
-      const on = n.attachedTo;
+      const on = n.attachedTo ?? this.#lanes?.levelWith(n);
       const by = on === undefined ? undefined : this.#shiftOn(on, n.position.x);
       if (on === undefined || by === undefined) continue;
       n.position = { x: n.position.x + by.dx, y: n.position.y + by.dy };

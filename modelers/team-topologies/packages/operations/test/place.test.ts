@@ -1392,27 +1392,30 @@ test("redraw orders the lanes by partner: the one a platform serves goes last; a
   const out = await layout(text, "redraw");
   assert.deepEqual(out.report.format, [
     "redrew team_b as lane 1",
-    "redrew team_a as lane 2",
+    "widened team_b to the lanes' width",
+    "redrew team_a as lane 2, a gap below the lanes no platform serves",
     "redrew team_platform below the stream-aligned teams",
+    "widened team_platform to the lanes' width",
     "re-seated int_pa on team_a and team_platform",
-    "moved ann_note down, off its overlap with team_a",
+    "moved ann_note with team_b",
+    "moved ann_note down, off its overlap with team_b",
   ]);
   const doc = parsed(out.text);
   const at = boxes(doc);
   assert.deepEqual(
     at.get("team_b"),
-    { x: 220, y: 150, width: 300, height: 96 },
+    { x: 220, y: 150, width: 600, height: 96 },
     "first: no platform serves it",
   );
   assert.deepEqual(
     at.get("team_a"),
-    { x: 220, y: 276, width: 600, height: 96 },
-    "last, over the platform",
+    { x: 220, y: 336, width: 600, height: 96 },
+    "last, over the platform, 90 below a lane it does not serve",
   );
   assert.deepEqual(
     at.get("team_platform"),
-    { x: 220, y: 426, width: 220, height: 130 },
-    "54 below the lanes",
+    { x: 220, y: 486, width: 600, height: 130 },
+    "54 below the lanes, as wide",
   );
   assert.equal(endsOf(doc).get("int_pa")?.seating, "seated", "seated on its pair now");
   assert.deepEqual(pairs(doc), pairs(lanes), "every pair kept");

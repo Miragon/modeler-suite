@@ -9,14 +9,7 @@
 import { cut, type Rect, Rectangle } from "@miragon/modeler-operations";
 import { TEAM_TYPE_SPECS } from "@miragon/team-topologies-schema-model";
 
-import {
-  COLUMN_GAP,
-  NOTE_GAP,
-  ORIGIN,
-  SIDE_GAP,
-  STACK_GAP,
-  TeamArrangement,
-} from "./arrangement.js";
+import { COLUMN_GAP, NOTE_GAP, ORIGIN, SIDE_GAP, STACK_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
 import type { TeamNode } from "./draft.js";
@@ -109,7 +102,7 @@ export class DefaultPlaces {
 
   #enabling({ size }: TeamNode): Place {
     const streams = this.#streams();
-    const isLanes = TeamArrangement.of(this.#scene.teams()).orientation === "lanes";
+    const isLanes = this.#scene.arrangement().orientation === "lanes";
     const y = isLanes ? Math.round(streams.y) : DefaultPlaces.#centredOn(streams, size.height);
     return {
       start: { x: Math.round(streams.x - SIDE_GAP - size.width), y, ...size },

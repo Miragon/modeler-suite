@@ -1,8 +1,10 @@
 /**
- * One drawing of a redraw: the stream-aligned teams as columns or lanes from
- * where the first one stands, the platforms in a row below them, the enabling
- * teams left, the complicated-subsystem teams right, the flows above and each
- * over all teams, every interaction seated again, every annotation with what it is on.
+ * One drawing of a redraw: the teams as columns or lanes, the flows above them,
+ * every interaction seated again, every annotation with what it is on. In columns
+ * the stream-aligned teams go from where the first one stands, the platforms in a
+ * row below them, the enabling teams left, the complicated-subsystem teams right.
+ * Lanes: lane-drawing.ts. A drawing in lanes has every platform serve the lanes it served; one
+ * in columns ends what a platform served through a stack that stood over it, and says so.
  */
 import { cut, EngineRefusal, Rectangle } from "@miragon/modeler-operations";
 import { TEAM_TYPE_SPECS, type TeamType } from "@miragon/team-topologies-schema-model";
@@ -15,12 +17,20 @@ import type { TeamNode, TtDocument } from "./draft.js";
 import type { PairEnds } from "./ends.js";
 import { FlowSpan } from "./flow-span.js";
 import { Followers } from "./follow.js";
+import { LaneDrawing } from "./lane-drawing.js";
+import { LaneGrid } from "./lane-grid.js";
+import type { LayoutResult } from "./layout.js";
+import { LevelLanes } from "./level-lanes.js";
 import { MODELER } from "./modeler.js";
 import { Parted } from "./parted.js";
 import { PlatformRow } from "./platform-row.js";
 import type { ServedColumns } from "./served-columns.js";
+import { ServedLanes } from "./served-lanes.js";
 import { Sheet } from "./sheet.js";
 import { StreamOrder } from "./stream-order.js";
+
+/** what a refusal offers instead */
+const KEEPS = "tidy keeps the drawing instead";
 
 export class Drawing {
   readonly #doc: TtDocument;
@@ -41,7 +51,38 @@ export class Drawing {
   }
 
   /** moves every element to its place in the drawing; the lines for the report */
-  run(): string[] {
+  run(): LayoutResult {
+    const areLanes = this.#arrangement.orientation === "lanes";
+    const served = new ServedLanes(this.#doc, this.#before);
+    const stood = areLanes ? new LevelLanes(this.#doc.nodes) : undefined;
+    this.#drawFlows(areLanes ? this.#drawLanes(served) : this.#drawColumns());
+    const followed = new Followers(this.#doc, this.#before, this.#was, stood).run(true);
+    const cleared = this.#clearNotes();
+    const parted = Parted.in(this.#doc, this.#before);
+    if (parted !== undefined) throw this.#severalStacks(served) ?? this.#pairBroken(parted);
+    const drawn = new ServedLanes(this.#doc, this.#before);
+    if (areLanes) served.refuseOthers(drawn, "redraw", KEEPS);
+    const notes = areLanes ? [] : served.linesOfLess(drawn);
+    return { format: [...this.#sheet.lines, ...followed, ...cleared], notes };
+  }
+
+  /**
+   * The teams on the lane grid; the box the flows go above. The guide has them above the
+   * first lane, a little over a team beside it that reaches higher; they may lie as far
+   * above that team as above a lane, so flows that stand in between stay.
+   */
+  #drawLanes(served: ServedLanes): Box {
+    const drawing = new LaneDrawing(this.#doc, this.#before, this.#arrangement, served);
+    const lanes = drawing.draw(this.#sheet);
+    this.#moveTeams();
+    const teams = Box.around(this.#doc.nodes.map((t) => Box.of(t)))!;
+    const lowest = LaneGrid.topUnderFlows(lanes, teams);
+    const stands = Math.max(...this.#doc.flows.map((f) => Box.of(f).bottom)) + STACK_GAP;
+    return new Box({ ...teams, y: stands >= teams.y && stands <= lowest ? stands : lowest });
+  }
+
+  /** the teams as columns; the box the flows go above: around all of them */
+  #drawColumns(): Box {
     const streams = this.#drawStreams();
     const band = new Box(
       Box.around(streams.map((t) => this.#sheet.at(t.id))) ?? {
@@ -54,38 +95,36 @@ export class Drawing {
     this.#drawEnabling(band);
     this.#drawSubsystems(band);
     this.#moveTeams();
-    this.#drawFlows(Box.around(this.#doc.nodes.map((t) => Box.of(t))) ?? band);
-    const followed = new Followers(this.#doc, this.#before, this.#was).run(true);
-    const cleared = this.#clearNotes();
-    const parted = Parted.in(this.#doc, this.#before);
-    if (parted !== undefined) throw this.#pairBroken(parted);
-    return [...this.#sheet.lines, ...followed, ...cleared];
+    return Box.around(this.#doc.nodes.map((t) => Box.of(t))) ?? band;
   }
 
   /** the stream-aligned teams, drawn in the order it answers them */
   #drawStreams(): TeamNode[] {
-    const { orientation, gap } = this.#arrangement;
+    const { gap } = this.#arrangement;
     const order = new StreamOrder(this.#doc, this.#before, this.#arrangement);
     const streams = this.#ofType("stream-aligned").sort((a, b) => order.compare(a, b));
     const first = Box.around(streams.map((t) => Box.of(t)));
-    let { x, y } = first ? { x: Math.round(first.x), y: Math.round(first.y) } : ORIGIN;
+    const start = first ? { x: Math.round(first.x), y: Math.round(first.y) } : ORIGIN;
+    const { y } = start;
+    let { x } = start;
     for (const [k, t] of streams.entries()) {
       const box = new Box({ x, y, ...t.size });
       if (!new Rectangle(box).within(BOUND)) throw new OutOfBounds(t.id).noRoomFor("redraw");
-      if (orientation === "columns") x = Math.round(box.right + gap);
-      else y = Math.round(box.bottom + gap);
-      this.#sheet.draw(t.id, box, `as ${orientation === "columns" ? "column" : "lane"} ${k + 1}`);
+      x = Math.round(box.right + gap);
+      this.#sheet.draw(t.id, box, `as column ${k + 1}`);
     }
     return streams;
   }
 
-  /** left of the stream-aligned teams `band` is around, beside the first lane in lanes */
+  /** left of the stream-aligned teams `band` is around */
   #drawEnabling(band: Box): void {
     let { x } = band;
     for (const t of this.#topDown("enabling")) {
-      const y =
-        this.#arrangement.orientation === "columns" ? Drawing.#middle(band, t) : Math.round(band.y);
-      const start = { x: Math.round(x - SIDE_GAP - t.size.width), y, ...t.size };
+      const start = {
+        x: Math.round(x - SIDE_GAP - t.size.width),
+        y: Drawing.#middle(band, t),
+        ...t.size,
+      };
       const box = this.#sheet.free(t.id, start, "left", SIDE_GAP);
       this.#sheet.draw(t.id, box, "left of the stream-aligned teams");
       ({ x } = box);
@@ -102,12 +141,12 @@ export class Drawing {
     }
   }
 
-  /** the teams where the sheet has them, a platform it widened at its new width */
+  /** the teams where the sheet has them, one it resized at its new size */
   #moveTeams(): void {
     for (const t of this.#doc.nodes) {
-      const { position, width } = this.#sheet.at(t.id);
+      const { position, size } = this.#sheet.at(t.id);
       t.position = position;
-      if (width !== t.size.width) t.size = { width, height: t.size.height };
+      t.size = size;
     }
   }
 
@@ -172,16 +211,24 @@ export class Drawing {
     return Math.round(band.y + band.height / 2 - size.height / 2);
   }
 
+  /** where lanes stand over more than one platform, each its own: no drawing of one stack seats both */
+  #severalStacks(served: ServedLanes): EngineRefusal | undefined {
+    const platforms = served.twoStacks();
+    if (this.#arrangement.orientation !== "lanes" || platforms === undefined) return undefined;
+    const [a, b] = platforms.map((id) => cut(id));
+    return new EngineRefusal(
+      "pair-broken",
+      `redraw draws one stack of lanes, and this diagram has several, one over ${a} and one over ${b}; ${KEEPS}`,
+      "model",
+      { ids: [a!, b!] },
+    );
+  }
+
   #pairBroken(parted: Parted): EngineRefusal {
     const { first, pair, connecting, soWould, ids } = parted;
     const what = pair
       ? `redraw cannot seat ${cut(first)} on ${cut(pair[0])} and ${cut(pair[1])} in the ${this.#arrangement.orientation} it draws`
       : `redraw would ${connecting}; a person places it in ${MODELER}`;
-    return new EngineRefusal(
-      "pair-broken",
-      `${what}${soWould}; tidy keeps the drawing instead`,
-      "model",
-      { ids },
-    );
+    return new EngineRefusal("pair-broken", `${what}${soWould}; ${KEEPS}`, "model", { ids });
   }
 }

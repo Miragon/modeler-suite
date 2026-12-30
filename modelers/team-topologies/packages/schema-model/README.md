@@ -206,7 +206,7 @@ lanesStackedAbove(JSON.parse(text));
 //    lanes: ["team_booking", "team_onboarding"], … }]
 ```
 
-A lane belongs to the stack when it ends at most 60 px above the one below it, overlaps that lane and the
+A lane belongs to the stack when it ends at most 60 px (`MAX_LANE_GAP`) above the one below it, overlaps that lane and the
 platform horizontally, and no other team lies between the two lanes, except one drawn around both. A lane
 with a triangle of its own from that platform is not named again. A file of thousands of platforms over
 thousands of lanes is followed up to a limit, and only the lanes found up to there are named.

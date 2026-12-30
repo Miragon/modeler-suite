@@ -1,0 +1,229 @@
+/**
+ * Who a platform serves before and after a layout mode (src/engine/served-lanes.ts): the
+ * lanes stacked over the one its triangle is on, which is where the teams stand. Redraw
+ * refuses to change that, and so does tidy for a lane that would no longer be served; in
+ * columns a note says so.
+ */
+import assert from "node:assert/strict";
+import { test } from "vitest";
+
+import type { ModelLayoutMode } from "@miragon/modeler-operations";
+
+import { Topology } from "@miragon/team-topologies-schema-model";
+
+import { PairEnds } from "../src/engine/ends.js";
+import { ServedLanes } from "../src/engine/served-lanes.js";
+import { parsed, TOPOLOGY } from "./engine-team-topology-fixtures.js";
+import { drawn, LANES, P, type Rect, servedIn, SERVES, teamsAt } from "./lane-fixtures.js";
+
+const refusal = async (text: string, mode: ModelLayoutMode) => {
+  const { code, message, details } = await TOPOLOGY.refusal(text, { kind: "layout", mode });
+  return { code, message, details };
+};
+
+/** four lanes of 240 over the first of two platforms, on a fifth that both serve */
+const upper = (y: number): Rect => [220, y, 240, 96];
+const SHARED = drawn(
+  {
+    l1: upper(150),
+    l2: upper(276),
+    l3: upper(402),
+    l4: upper(528),
+    l5: [220, 654, 600, 96],
+    p1: [220, 804, 270, 110],
+    p2: [550, 804, 270, 110],
+  },
+  { p1: ["x-as-a-service", 355, 777], p2: ["x-as-a-service", 685, 777] },
+);
+
+test("redraw refuses where one width for all lanes would have a platform serve others than it does", async () => {
+  const byFirst = ["p1 > l1", "p1 > l2", "p1 > l3", "p1 > l4", "p1 > l5"];
+  assert.deepEqual(servedIn(SHARED), [...byFirst, "p2 > l5"]);
+  assert.deepEqual(await refusal(SHARED, "redraw"), {
+    code: "pair-broken",
+    message:
+      "redraw would have team_p2 serve team_l1, team_l2, team_l3 and 1 more, which it does not; tidy keeps the drawing instead",
+    details: { ids: ["team_p2", "team_l1", "team_l2", "team_l3"] },
+  });
+});
+
+test("redraw answers where each platform serves the same lanes after it", async () => {
+  const wide = drawn(
+    {
+      l1: [220, 150, 600, 96],
+      l2: [231, 283, 580, 96],
+      p1: [220, 432, 270, 110],
+      p2: [550, 432, 270, 110],
+    },
+    { p1: ["x-as-a-service", 355, 405], p2: ["x-as-a-service", 685, 405] },
+  );
+  const { text } = await TOPOLOGY.layout(wide, "redraw");
+  assert.deepEqual(servedIn(text), ["p1 > l1", "p1 > l2", "p2 > l1", "p2 > l2"]);
+  assert.deepEqual(servedIn(text), servedIn(wide));
+});
+
+test("tidy refuses to take a lane out of the stack a platform serves", async () => {
+  const text = drawn({ ...LANES, p: P, e: [300, 50, 500, 150] }, { p: SERVES });
+  assert.deepEqual(servedIn(text), ["p > l1", "p > l2", "p > l3"]);
+  assert.deepEqual(await refusal(text, "tidy"), {
+    code: "pair-broken",
+    message:
+      "tidy: separating the teams would have team_p no longer serve team_l1; a person moves them apart in the Team Topology modeler",
+    details: { ids: ["team_p", "team_l1"] },
+  });
+});
+
+test("a refusal names the first platform by id, and the lanes by id, whatever the order of the file", async () => {
+  // e lies on both upper lanes: off it, neither stands in the stack over the two platforms
+  const text = drawn(
+    {
+      l1: [220, 150, 290, 96],
+      l2: [530, 151, 290, 96],
+      l3: LANES.l2,
+      l4: LANES.l3,
+      p1: [220, 552, 400, 110],
+      p2: [680, 552, 200, 110],
+      e: [230, 50, 580, 150],
+    },
+    { p1: ["x-as-a-service", 355, 525], p2: ["x-as-a-service", 685, 525] },
+  );
+  const doc = parsed(text);
+  const reversed = JSON.stringify({ ...doc, nodes: doc.nodes.toReversed() });
+  const { message, details } = await refusal(reversed, "tidy");
+  assert.equal(
+    message,
+    "tidy: separating the teams would have team_p1 no longer serve team_l1 and team_l2; a person moves them apart in the Team Topology modeler",
+  );
+  assert.deepEqual(details, { ids: ["team_p1", "team_l1", "team_l2"] });
+});
+
+test("tidy says which lanes a platform serves again once a team is off them", async () => {
+  // s was dragged onto the ends of l2 and l3, and lies in the gap between them
+  const text = drawn({ ...LANES, p: P, s: [800, 300, 170, 150] }, { p: SERVES });
+  assert.deepEqual(servedIn(text), ["p > l3"]);
+  const out = await TOPOLOGY.layout(text, "tidy");
+  assert.deepEqual(out.report.format, ["moved team_s right, off its overlap with team_l2"]);
+  assert.deepEqual(out.report.notes, [
+    "team_p serves team_l1 and team_l2 too now, stacked over it",
+  ]);
+  assert.deepEqual(teamsAt(out.text), { ...LANES, p: P, s: [880, 300, 170, 150] });
+  assert.deepEqual(servedIn(out.text), ["p > l1", "p > l2", "p > l3"]);
+});
+
+test("in columns tidy and redraw say who is no longer served, not who is served again", async () => {
+  // the rows of a two by two: p serves the upper ones too, through the lower ones
+  const text = drawn(
+    {
+      l1: [0, 0, 240, 96],
+      l2: [320, 0, 240, 96],
+      l3: [0, 126, 240, 96],
+      l4: [320, 126, 240, 96],
+      p: [0, 276, 560, 110],
+    },
+    { p3: ["x-as-a-service", 120, 249], p4: ["x-as-a-service", 440, 249] },
+  );
+  assert.deepEqual(servedIn(text), ["p > l1", "p > l2", "p > l3", "p > l4"]);
+  assert.equal((await TOPOLOGY.layout(text, "tidy")).unchanged, true);
+  // s was dragged onto the ends of the right ones, and lies in the gap between them
+  const { nodes, ...rest } = parsed(text);
+  const [s] = parsed(drawn({ s: [550, 60, 170, 100] })).nodes;
+  const dragged = Topology.of({ ...rest, nodes: [...nodes, s!] }).text();
+  assert.deepEqual(servedIn(dragged), ["p > l1", "p > l3", "p > l4"]);
+  const tidied = await TOPOLOGY.layout(dragged, "tidy");
+  assert.deepEqual(tidied.report.format, ["moved team_s right, off its overlap with team_l2"]);
+  assert.deepEqual(tidied.report.notes, []);
+  // one row of them: the upper ones stand over no other any more
+  const redrawn = await TOPOLOGY.layout(text, "redraw");
+  assert.deepEqual(servedIn(redrawn.text), ["p > l3", "p > l4"]);
+  assert.deepEqual(redrawn.report.notes, [
+    "team_p no longer serves team_l1 and team_l2, stacked over it before",
+  ]);
+  // crooked, as less than half of the one stands over the other; e lies on the upper one
+  const crooked = drawn(
+    {
+      l1: [0, 0, 240, 96],
+      l2: [150, 126, 240, 96],
+      p: [150, 276, 240, 110],
+      e: [-400, 0, 500, 120],
+    },
+    { p: ["x-as-a-service", 270, 249] },
+  );
+  assert.deepEqual(servedIn(crooked), ["p > l1", "p > l2"]);
+  const apart = await TOPOLOGY.layout(crooked, "tidy");
+  assert.deepEqual(apart.report.format, ["moved team_l1 up, off its overlap with team_e"]);
+  assert.deepEqual(apart.report.notes, ["team_p no longer serves team_l1, stacked over it before"]);
+});
+
+test("redraw refuses several stacks as such, each over a platform of its own, not lanes over two platforms", async () => {
+  const stacks = {
+    l1: [220, 150, 600, 96],
+    p2: [220, 300, 600, 110],
+    l2: [220, 500, 600, 96],
+    p1: [220, 650, 600, 110],
+  } as const;
+  const two = drawn(stacks, { a: ["x-as-a-service", 520, 273], b: ["x-as-a-service", 520, 623] });
+  assert.deepEqual(await refusal(two, "redraw"), {
+    code: "pair-broken",
+    message:
+      "redraw draws one stack of lanes, and this diagram has several, one over team_p1 and one over team_p2; tidy keeps the drawing instead",
+    details: { ids: ["team_p1", "team_p2"] },
+  });
+  // columns stand over platforms of their own as a rule
+  const columns = drawn(
+    {
+      l1: [220, 150, 240, 96],
+      e: [520, 138, 120, 120],
+      l2: [700, 150, 240, 96],
+      p1: [220, 300, 240, 110],
+      p2: [700, 300, 240, 110],
+    },
+    {
+      p1: ["x-as-a-service", 340, 273],
+      p2: ["x-as-a-service", 820, 273],
+      e1: ["facilitating", 490, 198],
+      e2: ["facilitating", 670, 198],
+    },
+  );
+  const { message } = await refusal(columns, "redraw");
+  assert.equal(
+    message,
+    "redraw cannot seat int_e1 on team_l1 and team_e in the columns it draws; so would int_e2; tidy keeps the drawing instead",
+  );
+});
+
+test("the lanes of a platform are those over it, a subsystem that it serves is none", () => {
+  const over = (text: string): ServedLanes => {
+    const doc = parsed(text);
+    return new ServedLanes(doc, new PairEnds(doc));
+  };
+  const shared = over(SHARED);
+  assert.deepEqual([...shared.lanesOf("team_p2")], ["team_l5"]);
+  assert.equal(shared.lanesOf("team_p1").size, 5);
+  assert.equal(shared.lanesOf("team_l1").size, 0);
+  assert.equal(shared.twoStacks(), undefined, "both serve l5");
+  const idle = over(
+    drawn(
+      { ...LANES, p1: P, s: [880, 300, 170, 198], p2: [880, 552, 270, 110] },
+      { p1: SERVES, s: ["x-as-a-service", 965, 525] },
+    ),
+  );
+  assert.equal(idle.lanesOf("team_p2").size, 0);
+  assert.equal(idle.isServed("team_s"), false);
+  assert.equal(idle.twoStacks(), undefined);
+});
+
+test("past the bound of the stack rule redraw answers as below it", async () => {
+  const [lanes, platforms] = [300, 600];
+  const teams: Record<string, Rect> = {};
+  const services: Record<string, readonly ["x-as-a-service", number, number]> = {};
+  const [width, bottom] = [platforms * 160, 150 + lanes * 126 - 30];
+  for (let i = 0; i < lanes; i++) teams[`l${i}`] = [220, 150 + i * 126, width, 96];
+  for (let k = 0; k < platforms; k++) {
+    teams[`p${k}`] = [220 + k * 160, bottom + 54, 100, 110];
+    services[`p${k}`] = ["x-as-a-service", 270 + k * 160, bottom + 27];
+  }
+  const text = drawn(teams, services);
+  assert.ok(servedIn(text).length < lanes * platforms, "the rule names only a part of them");
+  const { unchanged } = await TOPOLOGY.layout(text, "redraw");
+  assert.equal(unchanged, true);
+});

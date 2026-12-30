@@ -1986,7 +1986,11 @@ const TIDIES: readonly Case[] = [
   ),
   on(
     "two ways equally short: down first in lanes",
-    drawing(enabling("team_a", 0, 0), stream("team_b", 0, 400), stream("team_c", 0, 50, 200, 100)),
+    drawing(
+      stream("team_a", 0, 0, 120, 200),
+      stream("team_b", 0, 400),
+      stream("team_c", 0, 50, 200, 100),
+    ),
     "tidy",
   ),
   on(
@@ -2159,7 +2163,7 @@ const REDRAWS: readonly Case[] = [
     "two pairs it cannot seat: the first by id, whatever the file's order",
     raw(
       stream("team_a", 0, 100),
-      stream("team_b", 100, 0),
+      stream("team_b", 150, 0),
       facilitating("int_b", 100, 50),
       facilitating("int_a", 100, 50),
     ),
@@ -2356,6 +2360,7 @@ const REDRAWS: readonly Case[] = [
     "a column a platform cannot reach, the first platform of the row below it",
     drawing(
       stream("team_c", 0, 0, 720),
+      stream("team_d", 1200, 0),
       platform("team_p", 0, 150, 300),
       platform("team_q", 310, 150, 300),
       platform("team_t", 620, 400),
@@ -2399,7 +2404,7 @@ const REDRAWS: readonly Case[] = [
     "redraw",
   ),
   on(
-    "lanes: the one a platform serves last, the enabling team beside the first",
+    "lanes: the one a platform serves last, the teams beside them level with it",
     drawing(
       stream("team_a", 0, 0, 700),
       stream("team_b", 0, 126, 200),
@@ -3383,7 +3388,7 @@ const RANDOM: readonly Case[] = [
     "tidy up in lanes",
     raw(
       platform("team_b", -200, 319),
-      platform("team_a", 100, 319),
+      platform("team_a", 100, 345),
       stream("team_c", -261, 0),
       stream("team_d", -261, 200, 200, 200),
     ),
@@ -3519,7 +3524,11 @@ const RANDOM: readonly Case[] = [
   ),
   on(
     "a column past a subsystem next to an interaction on no team",
-    drawing(stream("team_a", 0, 100, 500, 100), xaas("int_a", 1000, 0)),
+    drawing(
+      stream("team_a", 0, 100, 500, 100),
+      stream("team_b", -320, 100),
+      xaas("int_a", 1000, 0),
+    ),
     [
       { op: "add", kind: "complicated-subsystem", name: "Z" },
       { op: "add", kind: "stream-aligned", name: "Y" },
@@ -3626,8 +3635,8 @@ const RANDOM: readonly Case[] = [
   on(
     "redraw of a pair the columns do not seat, a team in two pairs",
     raw(
-      stream("team_a", 50, 400),
-      stream("team_c", 0, 0, 200, 200),
+      stream("team_a", 80, 400),
+      stream("team_c", 0, 0, 140, 200),
       subsystem("team_b", 100, 0),
       xaas("int_b", 100, 100),
       xaas("int_a", 0, 300),
@@ -3743,7 +3752,7 @@ const LONGER: readonly Case[] = [
   "a platform widened under two columns, another after it",
   "a column a platform cannot reach, the first platform of the row below it",
   "a column a platform cannot reach, no platform below it",
-  "lanes: the one a platform serves last, the enabling team beside the first",
+  "lanes: the one a platform serves last, the teams beside them level with it",
   "a column past the bounds",
   "a platform past the bounds",
   "a team outside the bounds",

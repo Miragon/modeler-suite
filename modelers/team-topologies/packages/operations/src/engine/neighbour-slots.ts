@@ -20,7 +20,7 @@
  */
 import { type Rect, Rectangle, type Side, type Size } from "@miragon/modeler-operations";
 
-import { NOTE_GAP, SIDE_GAP, STACK_GAP, TeamArrangement } from "./arrangement.js";
+import { NOTE_GAP, SIDE_GAP, STACK_GAP, type TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
 import { FlowSpan, TeamSpans } from "./flow-span.js";
 import type { Anchor } from "./requests.js";
@@ -74,7 +74,7 @@ export class NeighbourSlots {
 
   #ofStreams(ids: ReadonlySet<string>, size: Size, hint: Anchor): NeighbourSlot {
     const { side, anchor } = hint;
-    const arrangement = TeamArrangement.along(this.#scene.teams(), ids);
+    const arrangement = this.#scene.arrangementAlong(ids);
     const last = arrangement.members.at(-1);
     if (last === undefined) {
       return side === "above" && this.#scene.team(anchor)?.type === "platform"

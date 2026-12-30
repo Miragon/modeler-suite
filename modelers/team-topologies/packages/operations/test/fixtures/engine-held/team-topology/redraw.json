@@ -292,7 +292,9 @@
         "created": [],
         "changed": [],
         "removed": [],
-        "notes": [],
+        "notes": [
+          "team_b no longer serves team_c, stacked over it before"
+        ],
         "format": [
           "redrew team_a as column 2",
           "widened team_b to reach team_a",
@@ -530,7 +532,7 @@
     "name": "lanes of broken sizes: every place in whole units",
     "does": "redraw",
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96.5\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 171\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96.25\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_c\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 341\n      },\n      \"size\": {\n        \"width\": 600.5,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_e\",\n      \"type\": \"enabling\",\n      \"label\": \"team_e\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120.25,\n        \"height\": 200.5\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 491\n      },\n      \"size\": {\n        \"width\": 380.5,\n        \"height\": 130.5\n      }\n    },\n    {\n      \"id\": \"team_s\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"team_s\",\n      \"position\": {\n        \"x\": 661,\n        \"y\": 143\n      },\n      \"size\": {\n        \"width\": 170.75,\n        \"height\": 150.5\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 600.5,\n        \"height\": 96.5\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 126\n      },\n      \"size\": {\n        \"width\": 600.5,\n        \"height\": 96.25\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_c\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 312\n      },\n      \"size\": {\n        \"width\": 600.5,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_e\",\n      \"type\": \"enabling\",\n      \"label\": \"team_e\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120.25,\n        \"height\": 200.5\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 462\n      },\n      \"size\": {\n        \"width\": 600.5,\n        \"height\": 130.5\n      }\n    },\n    {\n      \"id\": \"team_s\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"team_s\",\n      \"position\": {\n        \"x\": 661,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 170.75,\n        \"height\": 150.5\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [],
@@ -538,9 +540,12 @@
         "removed": [],
         "notes": [],
         "format": [
+          "widened team_a to the lanes' width",
           "redrew team_b as lane 2",
+          "widened team_b to the lanes' width",
           "redrew team_c as lane 3",
           "redrew team_p below the stream-aligned teams",
+          "widened team_p to the lanes' width",
           "redrew team_s right of the stream-aligned teams"
         ]
       },
@@ -653,10 +658,10 @@
     }
   },
   {
-    "name": "lanes: the one a platform serves last, the enabling team beside the first",
+    "name": "lanes: the one a platform serves last, the teams beside them level with it",
     "does": "redraw",
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 252\n      },\n      \"size\": {\n        \"width\": 700,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 200,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_c\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 126\n      },\n      \"size\": {\n        \"width\": 200,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_e\",\n      \"type\": \"enabling\",\n      \"label\": \"team_e\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 402\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    },\n    {\n      \"id\": \"team_s\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"team_s\",\n      \"position\": {\n        \"x\": 760,\n        \"y\": 99\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_pa\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 146,\n        \"y\": 336\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": [\n    {\n      \"id\": \"flow_a\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": -118\n      },\n      \"size\": {\n        \"width\": 1110,\n        \"height\": 64\n      },\n      \"label\": \"flow_a\"\n    },\n    {\n      \"id\": \"flow_b\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": -236\n      },\n      \"size\": {\n        \"width\": 1110,\n        \"height\": 64\n      },\n      \"label\": \"flow_b\"\n    }\n  ],\n  \"annotations\": [\n    {\n      \"id\": \"ann_a\",\n      \"text\": \"ann_a\",\n      \"position\": {\n        \"x\": 800,\n        \"y\": 252\n      },\n      \"size\": {\n        \"width\": 200,\n        \"height\": 64\n      },\n      \"attachedTo\": \"team_p\"\n    },\n    {\n      \"id\": \"ann_b\",\n      \"text\": \"ann_b\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": 582\n      },\n      \"size\": {\n        \"width\": 200,\n        \"height\": 64\n      },\n      \"attachedTo\": \"flow_a\"\n    }\n  ]\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 312\n      },\n      \"size\": {\n        \"width\": 700,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 700,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_c\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 126\n      },\n      \"size\": {\n        \"width\": 700,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_e\",\n      \"type\": \"enabling\",\n      \"label\": \"team_e\",\n      \"position\": {\n        \"x\": 760,\n        \"y\": 174\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 462\n      },\n      \"size\": {\n        \"width\": 700,\n        \"height\": 130\n      }\n    },\n    {\n      \"id\": \"team_s\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"team_s\",\n      \"position\": {\n        \"x\": 940,\n        \"y\": 174\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_pa\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 306,\n        \"y\": 396\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": [\n    {\n      \"id\": \"flow_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": -118\n      },\n      \"size\": {\n        \"width\": 1110,\n        \"height\": 64\n      },\n      \"label\": \"flow_a\"\n    },\n    {\n      \"id\": \"flow_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": -236\n      },\n      \"size\": {\n        \"width\": 1110,\n        \"height\": 64\n      },\n      \"label\": \"flow_b\"\n    }\n  ],\n  \"annotations\": [\n    {\n      \"id\": \"ann_a\",\n      \"text\": \"ann_a\",\n      \"position\": {\n        \"x\": 1120,\n        \"y\": 312\n      },\n      \"size\": {\n        \"width\": 200,\n        \"height\": 64\n      },\n      \"attachedTo\": \"team_p\"\n    },\n    {\n      \"id\": \"ann_b\",\n      \"text\": \"ann_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 632\n      },\n      \"size\": {\n        \"width\": 200,\n        \"height\": 64\n      },\n      \"attachedTo\": \"flow_a\"\n    }\n  ]\n}\n",
       "unchanged": false,
       "report": {
         "created": [],
@@ -665,10 +670,13 @@
         "notes": [],
         "format": [
           "redrew team_b as lane 1",
+          "widened team_b to the lanes' width",
           "redrew team_c as lane 2",
-          "redrew team_a as lane 3",
+          "widened team_c to the lanes' width",
+          "redrew team_a as lane 3, a gap below the lanes no platform serves",
           "redrew team_p below the stream-aligned teams",
-          "redrew team_e left of the stream-aligned teams",
+          "widened team_p to the lanes' width",
+          "redrew team_e right of the stream-aligned teams",
           "redrew team_s right of the stream-aligned teams",
           "redrew flow_a above the teams",
           "widened flow_a over all teams",
@@ -676,7 +684,8 @@
           "widened flow_b over all teams",
           "re-seated int_pa on team_a and team_p",
           "moved ann_a with team_p",
-          "moved ann_b with flow_a"
+          "moved ann_b with flow_a",
+          "moved ann_b down, off its overlap with team_p"
         ]
       },
       "ids": {

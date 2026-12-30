@@ -46,10 +46,10 @@ import {
   type Pair,
   type Team,
 } from "./canvas-teams.js";
-import { ServedStacks, type StackedLanes } from "./lane-stacks.js";
+import { MAX_LANE_GAP, ServedStacks, type StackedLanes } from "./lane-stacks.js";
 import { INTERACTION_MODES, type InteractionMode } from "./types.js";
 
-export { INTERACTION_MODES };
+export { INTERACTION_MODES, MAX_LANE_GAP };
 export type { Arrangement, Box, Facing, InteractionMode, StackedLanes };
 
 /** a value as one of the notation's interaction modes, or undefined for anything else */

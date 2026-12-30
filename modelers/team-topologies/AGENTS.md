@@ -173,6 +173,10 @@ exception: every break counts. What it looks like:
   [moved as measured](packages/operations/README.md#moved-as-measured). Which teams an interaction
   connects is the schema model's `./interactions` alone: neither the engine nor the reading holds a
   copy, so a change of that rule changes the engine's answers and this package's goldens with it.
+  The same goes for the lanes a platform serves through a stack (`lanesStackedAbove`, which the
+  engine asks in `src/engine/served-lanes.ts` alone) and for the widest gap in one
+  (`MAX_LANE_GAP`). The numbers lanes stand on, those of the tt-format skill's
+  `references/layout.md`, are `src/engine/lane-grid.ts`'s.
   `src/reading` stands below `src/engine`; the `./reading` entry loads the kit and `./interactions`,
   neither zod nor nanoid, and the findings, which need the whole schema model, are the `./findings`
   entry's. Neither loads the engine (`test/built-entries.sync.test.ts` loads the built files). It
