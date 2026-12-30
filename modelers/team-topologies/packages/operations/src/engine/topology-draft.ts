@@ -12,11 +12,14 @@ import {
   type TeamType,
 } from "@miragon/team-topologies-schema-model";
 
+import { type Orientation, TeamArrangement } from "./arrangement.js";
 import type { FlowShape, InteractionShape, TeamNode, TextAnnotation, TtDocument } from "./draft.js";
 import { DocumentElements, type TopologyElement } from "./elements.js";
 import { FLOW_HEIGHT } from "./flow-span.js";
 
 export class TopologyDraft {
+  /** what the stream-aligned teams were arranged as before the ops */
+  readonly began: Orientation;
   readonly #doc: TtDocument;
   readonly #elements: Map<string, TopologyElement>;
   readonly #fresh = new Set<string>();
@@ -26,6 +29,7 @@ export class TopologyDraft {
   constructor(doc: TtDocument) {
     this.#doc = doc;
     this.#elements = new DocumentElements(doc).byId();
+    this.began = TeamArrangement.of(doc.nodes).orientation;
   }
 
   /** the document as the batch has it now */

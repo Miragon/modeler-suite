@@ -25,6 +25,7 @@
  */
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
 
+import type { Orientation } from "./arrangement.js";
 import type { TtDocument } from "./draft.js";
 import { PlacementPass } from "./pass.js";
 import type { PlaceRequest } from "./requests.js";
@@ -34,16 +35,22 @@ export class Placement {
   readonly #doc: TtDocument;
   readonly #fresh: ReadonlySet<string>;
   readonly #before: ReadonlyMap<string, InteractionEnds>;
+  readonly #began: Orientation;
 
-  /** `fresh`: the ids the batch added, which have no place yet; `before`: the interactions' ends before the batch */
+  /**
+   * `fresh`: the ids the batch added, which have no place yet; `before`: the interactions' ends
+   * before the batch; `began`: what the stream-aligned teams were arranged as then
+   */
   constructor(
     doc: TtDocument,
     fresh: ReadonlySet<string>,
     before: ReadonlyMap<string, InteractionEnds>,
+    began: Orientation,
   ) {
     this.#doc = doc;
     this.#fresh = fresh;
     this.#before = before;
+    this.#began = began;
   }
 
   /**
@@ -51,7 +58,7 @@ export class Placement {
    * Throws the refusal of the first request it cannot place, the topology as it was.
    */
   run(requests: readonly PlaceRequest[]): string[] {
-    const scene = Scene.of(this.#doc, this.#fresh);
+    const scene = Scene.of(this.#doc, this.#fresh, this.#began);
     const pass = new PlacementPass(this.#doc, scene, (copy, work) => {
       new PlacementPass(this.#doc, copy).run(work);
     });

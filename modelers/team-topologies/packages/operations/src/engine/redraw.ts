@@ -1,11 +1,11 @@
 /**
  * The layout mode `redraw` (docs/local-designiq-phase-2.md, 3.5): the detected
- * arrangement drawn again (drawing.ts), every team at its size. Where that drawing
- * would part a pair, and in columns a platform serves a column (an
- * x-as-a-service), it is drawn once more with those platforms first in their row
- * and each widened to seat the columns it serves and would not reach at its width
- * (E19 (a), platform-row.ts). A drawing that seats every pair at once is never
- * drawn again, so it stays as it was.
+ * arrangement drawn again (drawing.ts), columns with every team at its size, lanes on
+ * the grid of the drawing guide (lane-drawing.ts). Where the drawing of columns would part a
+ * pair and a platform serves a column (an x-as-a-service), it is drawn once more with
+ * those platforms first in their row and each widened to seat the columns it serves and
+ * would not reach at its width (E19 (a), platform-row.ts). A drawing that seats every pair
+ * at once is never drawn again, so it stays as it was.
  */
 import { isEngineRefusal, type ToolWords } from "@miragon/modeler-operations";
 
@@ -30,10 +30,10 @@ export class Redraw {
   run(): LayoutResult {
     const grouping = Grouping.first(this.#doc.nodes);
     if (grouping !== undefined) throw grouping.refusal("redraw", this.#words);
-    return { format: this.#draw(new PairEnds(this.#doc)), notes: [] };
+    return this.#draw(new PairEnds(this.#doc));
   }
 
-  #draw(before: PairEnds): string[] {
+  #draw(before: PairEnds): LayoutResult {
     const restore = this.#snapshot();
     try {
       return new Drawing(this.#doc, before).run();

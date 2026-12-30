@@ -1,8 +1,7 @@
 /**
  * The order a redraw puts the stream-aligned teams in, so that the pairs face each
- * other: in columns a team an enabling team works with first, one with a
- * complicated-subsystem team last; in lanes one a platform serves last. Else as
- * they stand along the arrangement.
+ * other: a team an enabling team works with first, one with a complicated-subsystem
+ * team last, the others as they stand along the arrangement. Lanes: lane-order.ts.
  */
 import type { TeamNode, TeamType, TtDocument } from "@miragon/team-topologies-schema-model";
 
@@ -31,7 +30,6 @@ export class StreamOrder {
 
   #rank(t: TeamNode): number {
     const partners = this.#partners.get(t.id);
-    if (this.#arrangement.orientation === "lanes") return partners?.has("platform") ? 1 : 0;
     if (partners?.has("enabling")) return 0;
     return partners?.has("complicated-subsystem") ? 2 : 1;
   }

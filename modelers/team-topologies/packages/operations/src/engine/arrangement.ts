@@ -1,9 +1,11 @@
 /**
- * How a Team Topology is arranged (docs/local-designiq-phase-2.md, 4.4). Two or
- * more stream-aligned teams at one y are columns (sample.tt: side by side, each
- * over the platform), at one x lanes (ride-hailing.tt: stacked, only the lowest
- * over the platform). A topology with neither gets columns (decision E17 (a)): in
- * columns every stream-aligned team can sit over a platform that is wide enough.
+ * How a Team Topology is arranged (docs/local-designiq-phase-2.md, 4.4), for a batch
+ * and the layout modes alike. Two or more stream-aligned teams at one y are columns
+ * (sample.tt: side by side, each over the platform), at one x lanes (ride-hailing.tt:
+ * stacked, only the lowest over the platform). With neither they are lanes where all of
+ * them stand one above the other, as a person dragged them, and where the only one is
+ * drawn as wide as a lane. Else a topology gets columns (decision E17 (a)): in columns
+ * every stream-aligned team can sit over a platform that is wide enough.
  *
  * The gaps are those the fixtures keep; a platform 54 below the stream-aligned
  * teams lets an x-as-a-service glyph, 78 high, reach 12 into each. A new column
@@ -25,6 +27,8 @@ export const STACK_GAP = 54;
 export const NOTE_GAP = 40;
 /** where the first stream-aligned team of a topology goes */
 export const ORIGIN = { x: 240, y: 200 } as const;
+/** the only stream-aligned team is a lane from this width on: a column is 240 wide, a lane of the drawing guide 600 */
+const LEAST_LANE_WIDTH = 360;
 
 export type Orientation = "columns" | "lanes";
 
@@ -47,19 +51,19 @@ export class TeamArrangement {
   /**
    * The arrangement of the stream-aligned teams among `teams`: columns where two
    * or more share a y (at least as many as share an x), lanes where two or more
-   * share an x, else columns (E17 (a)) continued from the rightmost one.
+   * share an x or all are drawn as lanes, else columns (E17 (a)) continued from the
+   * rightmost one.
+   *
+   * `began`: what a batch found the teams as before its ops, undefined for a file. Lanes
+   * stay lanes to its end, whatever it does to them. Of what began as columns the shared
+   * edges alone tell: a wide column that the batch leaves on its own is no lane.
    */
-  static of(teams: readonly TeamNode[]): TeamArrangement {
-    const streams = [...new ById(teams.filter((t) => t.type === "stream-aligned"))];
-    const row = TeamArrangement.#largestGroup(streams, (t) => Math.round(t.position.y));
-    const lane = TeamArrangement.#largestGroup(streams, (t) => Math.round(t.position.x));
-    if (row.length >= 2 && row.length >= lane.length)
-      return TeamArrangement.#standing("columns", row);
-    if (lane.length >= 2) return TeamArrangement.#standing("lanes", lane);
-    const rightmost = streams.sort(
-      (a, b) => Box.of(b).right - Box.of(a).right || ById.compare(a, b),
-    )[0];
-    return new TeamArrangement("columns", rightmost ? [rightmost] : [], COLUMN_GAP);
+  static of(teams: readonly TeamNode[], began?: Orientation): TeamArrangement {
+    const streams = TeamArrangement.#streams(teams);
+    const byEdges = TeamArrangement.#byEdges(streams);
+    if (byEdges.orientation === "lanes") return byEdges;
+    const areLanes = began === undefined ? TeamArrangement.#areLanes(streams) : began === "lanes";
+    return areLanes ? TeamArrangement.#standing("lanes", streams) : byEdges;
   }
 
   /**
@@ -74,10 +78,20 @@ export class TeamArrangement {
    * in a row laid out by hand with gaps that differ, it takes the gap measured so
    * and moves. Where the teams of `moving` change what the arrangement is (a row
    * of two that is none without one of them), the others' arrangement as it is.
+   *
+   * New teams go by what the batch `began` with. A move goes by the edges the others
+   * share: what the batch began with may be another once it is done, and the same move
+   * sent again would then go elsewhere.
    */
-  static along(teams: readonly TeamNode[], moving: ReadonlySet<string>): TeamArrangement {
-    const others = TeamArrangement.of(teams.filter((t) => !moving.has(t.id)));
-    const all = TeamArrangement.of(teams);
+  static along(
+    teams: readonly TeamNode[],
+    moving: ReadonlySet<string>,
+    began: Orientation | undefined,
+  ): TeamArrangement {
+    const staying = teams.filter((t) => !moving.has(t.id));
+    if (staying.length === teams.length) return TeamArrangement.of(teams, began);
+    const others = TeamArrangement.#byEdges(TeamArrangement.#streams(staying));
+    const all = TeamArrangement.#byEdges(TeamArrangement.#streams(teams));
     const kept = all.members.filter((t) => !moving.has(t.id));
     const isChanged =
       all.orientation !== others.orientation ||
@@ -86,9 +100,9 @@ export class TeamArrangement {
     if (isChanged) return others;
     const { orientation, members } = others;
     const neighbours = all.members.slice(1).map((b, i) => [all.members[i]!, b] as const);
-    const staying = neighbours.filter(([a, b]) => !moving.has(a.id) && !moving.has(b.id)).at(-1);
+    const last = neighbours.filter(([a, b]) => !moving.has(a.id) && !moving.has(b.id)).at(-1);
     let gap = Infinity;
-    for (const [a, b] of staying !== undefined ? [staying] : neighbours) {
+    for (const [a, b] of last !== undefined ? [last] : neighbours) {
       gap = Math.min(gap, TeamArrangement.#gapBetween(a, b, orientation) ?? Infinity);
     }
     return new TeamArrangement(
@@ -105,16 +119,46 @@ export class TeamArrangement {
     return (this.orientation === "columns" ? dx || dy : dy || dx) || ById.compare(a, b);
   }
 
-  /** the arrangement `group`, two or more in line, stands in */
+  /** by id */
+  static #streams(teams: readonly TeamNode[]): readonly TeamNode[] {
+    return [...new ById(teams.filter((t) => t.type === "stream-aligned"))];
+  }
+
+  /** the arrangement of stream-aligned teams by the y or the x that two or more share, columns from the rightmost where none do */
+  static #byEdges(streams: readonly TeamNode[]): TeamArrangement {
+    const row = TeamArrangement.#largestGroup(streams, (t) => Math.round(t.position.y));
+    const lane = TeamArrangement.#largestGroup(streams, (t) => Math.round(t.position.x));
+    if (row.length >= 2 && row.length >= lane.length)
+      return TeamArrangement.#standing("columns", row);
+    if (lane.length >= 2) return TeamArrangement.#standing("lanes", lane);
+    const [rightmost] = [...streams].sort(
+      (a, b) => Box.of(b).right - Box.of(a).right || ById.compare(a, b),
+    );
+    return new TeamArrangement("columns", rightmost ? [rightmost] : [], COLUMN_GAP);
+  }
+
+  /** the arrangement `group` stands in */
   static #standing(orientation: Orientation, group: readonly TeamNode[]): TeamArrangement {
     const at = (t: TeamNode): number => (orientation === "columns" ? t.position.x : t.position.y);
     const members = [...group].sort((a, b) => at(a) - at(b) || ById.compare(a, b));
-    const [a, b] = members.slice(-2) as [TeamNode, TeamNode];
-    return new TeamArrangement(
-      orientation,
-      members,
-      TeamArrangement.#gapBetween(a, b, orientation) ?? DEFAULT_GAP[orientation],
-    );
+    const [a, b] = members.slice(-2);
+    const gap = b && TeamArrangement.#gapBetween(a!, b, orientation);
+    return new TeamArrangement(orientation, members, gap ?? DEFAULT_GAP[orientation]);
+  }
+
+  /**
+   * Whether stream-aligned teams that share neither an x nor a y are drawn as lanes: each
+   * wholly below the one before it, under at least half of the narrower of the two (as the
+   * tt-format skill's checker tells lanes from a hand-off); the only one as wide as a lane.
+   */
+  static #areLanes(streams: readonly TeamNode[]): boolean {
+    const boxes = streams.map((t) => Box.of(t)).sort((a, b) => a.y - b.y);
+    if (boxes.length < 2) return boxes.some((only) => only.width >= LEAST_LANE_WIDTH);
+    return boxes.slice(1).every((lower, i) => {
+      const upper = boxes[i]!;
+      const shared = Math.min(upper.right, lower.right) - Math.max(upper.x, lower.x);
+      return lower.y >= upper.bottom && shared * 2 >= Math.min(upper.width, lower.width);
+    });
   }
 
   /** the largest group of `teams` that share `key`, the one at the smallest key where two are as large */

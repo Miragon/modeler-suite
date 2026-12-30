@@ -6,7 +6,6 @@
  */
 import { cut, type Side, SIDE_WORDS } from "@miragon/modeler-operations";
 
-import { TeamArrangement } from "./arrangement.js";
 import { DefaultPlaces, type Place } from "./default-places.js";
 import type { TeamNode } from "./draft.js";
 import { NeighbourSlots } from "./neighbour-slots.js";
@@ -72,7 +71,7 @@ export class Arrivals {
 
   #team(team: TeamNode, request: AddRequest): void {
     if (team.type === "stream-aligned") {
-      const arrangement = TeamArrangement.of(this.#scene.teams());
+      const arrangement = this.#scene.arrangement();
       const last = arrangement.members.at(-1);
       if (last !== undefined) return this.#nextStream.place(team, arrangement, last, request);
     }

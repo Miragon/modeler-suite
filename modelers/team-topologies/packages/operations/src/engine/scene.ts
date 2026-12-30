@@ -13,6 +13,7 @@ import {
 } from "@miragon/team-topologies-schema-model/interactions";
 import { type Rect, RectIndex, type Size } from "@miragon/modeler-operations";
 
+import { type Orientation, TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
 import type { InteractionShape, TeamNode, TextAnnotation, TtDocument } from "./draft.js";
 import { DocumentElements, type ElementKind, type TopologyElement } from "./elements.js";
@@ -20,41 +21,46 @@ import type { Pair } from "./ends.js";
 import { type Seat, Seats } from "./seat.js";
 import { type Direction, type FreeSlot, Sweep } from "./sweep.js";
 
+/** what a pass started with, which its forks share */
+interface Start {
+  readonly elements: ReadonlyMap<string, TopologyElement>;
+  /** the boxes of what had a place then */
+  readonly index: RectIndex<string>;
+  /** what the batch found the stream-aligned teams as (`TeamArrangement.of`) */
+  readonly began: Orientation | undefined;
+}
+
 export class Scene {
-  readonly #elements: ReadonlyMap<string, TopologyElement>;
-  /** the boxes at the start, of what had a place then */
-  readonly #index: RectIndex<string>;
+  readonly #start: Start;
   /** the boxes the pass gave */
   readonly #given: Map<string, Box>;
   /** each box the pass gave, also where the element got another since */
   readonly #gave = new RectIndex<string>();
   readonly #unplaced: Set<string>;
 
-  private constructor(
-    elements: ReadonlyMap<string, TopologyElement>,
-    index: RectIndex<string>,
-    given: Map<string, Box>,
-    unplaced: Set<string>,
-  ) {
-    this.#elements = elements;
-    this.#index = index;
+  private constructor(start: Start, given: Map<string, Box>, unplaced: Set<string>) {
+    this.#start = start;
     this.#given = given;
     this.#unplaced = unplaced;
     for (const [id, box] of given) this.#gave.add(box, id);
   }
 
-  /** the scene of `doc`, where the elements of `fresh` have no place yet */
-  static of(doc: TtDocument, fresh: ReadonlySet<string>): Scene {
+  /** the scene of `doc`, where the elements of `fresh` have no place yet; `began`: `TeamArrangement.of`'s */
+  static of(doc: TtDocument, fresh: ReadonlySet<string>, began?: Orientation): Scene {
     const elements = new DocumentElements(doc).byId();
     const unplaced = new Set([...fresh].filter((id) => elements.has(id)));
     const index = new RectIndex<string>();
     for (const [id, { shape }] of elements) if (!unplaced.has(id)) index.add(Box.of(shape), id);
-    return new Scene(elements, index, new Map(), unplaced);
+    return new Scene({ elements, index, began }, new Map(), unplaced);
   }
 
   /** a scene to try requests in */
   fork(): Scene {
-    return new Scene(this.#elements, this.#index, new Map(this.#given), new Set(this.#unplaced));
+    return new Scene(this.#start, new Map(this.#given), new Set(this.#unplaced));
+  }
+
+  get #elements(): ReadonlyMap<string, TopologyElement> {
+    return this.#start.elements;
   }
 
   // ── the elements ──
@@ -89,6 +95,16 @@ export class Scene {
     for (const [id, { kind, shape }] of this.#elements)
       if (kind === "team" && !this.#unplaced.has(id)) teams.push(this.#standing(shape));
     return teams;
+  }
+
+  /** how the stream-aligned teams are arranged where they stand */
+  arrangement(): TeamArrangement {
+    return TeamArrangement.of(this.teams(), this.#start.began);
+  }
+
+  /** the arrangement a neighbour hint puts the teams of `moving` along */
+  arrangementAlong(moving: ReadonlySet<string>): TeamArrangement {
+    return TeamArrangement.along(this.teams(), moving, this.#start.began);
   }
 
   /** the boxes of the placed elements that are no interaction */
@@ -151,7 +167,7 @@ export class Scene {
   /** the placed elements whose box overlaps `rect` and that `accept` takes, by id */
   hits(rect: Rect, accept: (id: string, kind: ElementKind) => boolean = () => true): string[] {
     const hits = new Set<string>();
-    for (const { value: id } of this.#index.all(rect)) {
+    for (const { value: id } of this.#start.index.all(rect)) {
       if (!this.#given.has(id) && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
     }
     for (const { rect: box, value: id } of this.#gave.all(rect)) {

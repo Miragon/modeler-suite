@@ -28,18 +28,28 @@ export class Sheet {
     return this.#was.get(id)!;
   }
 
+  /** whether a team or a flow is drawn yet */
+  has(id: string): boolean {
+    return this.#boxes.has(id);
+  }
+
   /** where a team or a flow is drawn */
   at(id: string): Box {
     return this.#boxes.get(id)!;
   }
 
-  /** draws a team or a flow; `where`: its place in a line, said where that is another than before */
-  draw(id: string, rect: Rect, where: string): void {
+  /** gives a team or a flow its place, without a word */
+  place(id: string, rect: Rect): void {
     const box = new Box(rect);
     this.#boxes.set(id, box);
     this.take(id, box);
+  }
+
+  /** draws a team or a flow; `where`: its place in a line, said where that is another than before */
+  draw(id: string, rect: Rect, where: string): void {
+    this.place(id, rect);
     const { x, y } = this.was(id);
-    if (box.x !== x || box.y !== y) this.say(`redrew ${cut(id)} ${where}`);
+    if (rect.x !== x || rect.y !== y) this.say(`redrew ${cut(id)} ${where}`);
   }
 
   say(line: string): void {

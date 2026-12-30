@@ -28,7 +28,7 @@ const PLATFORM: TeamType = "platform";
  * Lanes of one stack lie at most this far apart. The drawing guide of the tt-format skill puts 30
  * between two lanes and 60 between two areas of one stack, and starts another group at 120.
  */
-const MAX_LANE_GAP = 60;
+export const MAX_LANE_GAP = 60;
 
 /**
  * How many teams the stacks of a document are followed over, counted each time one is looked at. A

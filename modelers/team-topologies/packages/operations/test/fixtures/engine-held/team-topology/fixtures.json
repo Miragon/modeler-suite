@@ -374,7 +374,7 @@
     "name": "redraw of online-shop.v2.tt",
     "does": "redraw",
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Online shop team topology, version 2\",\n  \"nodes\": [\n    {\n      \"id\": \"team_checkout\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Checkout & Payments\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 276\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      },\n      \"description\": \"Owns the checkout and payment journey end-to-end.\"\n    },\n    {\n      \"id\": \"team_discovery\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Product Discovery\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      },\n      \"description\": \"Owns search, browsing and product pages end-to-end.\"\n    },\n    {\n      \"id\": \"team_fraud\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"Fraud Detection\",\n      \"position\": {\n        \"x\": 880,\n        \"y\": 186\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      },\n      \"description\": \"Specialists for the real-time fraud scoring model.\"\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_checkout_fraud\",\n      \"mode\": \"collaboration\",\n      \"position\": {\n        \"x\": 794,\n        \"y\": 270\n      },\n      \"size\": {\n        \"width\": 112,\n        \"height\": 72\n      },\n      \"label\": \"fraud rules\"\n    }\n  ],\n  \"flows\": [\n    {\n      \"id\": \"flow_main\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 40\n      },\n      \"size\": {\n        \"width\": 830,\n        \"height\": 56\n      },\n      \"label\": \"Flow of change\"\n    }\n  ]\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Online shop team topology, version 2\",\n  \"nodes\": [\n    {\n      \"id\": \"team_checkout\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Checkout & Payments\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 276\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      },\n      \"description\": \"Owns the checkout and payment journey end-to-end.\"\n    },\n    {\n      \"id\": \"team_discovery\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Product Discovery\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      },\n      \"description\": \"Owns search, browsing and product pages end-to-end.\"\n    },\n    {\n      \"id\": \"team_fraud\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"Fraud Detection\",\n      \"position\": {\n        \"x\": 880,\n        \"y\": 249\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      },\n      \"description\": \"Specialists for the real-time fraud scoring model.\"\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_checkout_fraud\",\n      \"mode\": \"collaboration\",\n      \"position\": {\n        \"x\": 794,\n        \"y\": 288\n      },\n      \"size\": {\n        \"width\": 112,\n        \"height\": 72\n      },\n      \"label\": \"fraud rules\"\n    }\n  ],\n  \"flows\": [\n    {\n      \"id\": \"flow_main\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 40\n      },\n      \"size\": {\n        \"width\": 830,\n        \"height\": 56\n      },\n      \"label\": \"Flow of change\"\n    }\n  ]\n}\n",
       "unchanged": false,
       "report": {
         "created": [],
@@ -384,10 +384,8 @@
           "the file was a Team Topology of version 2; this write makes it version 3, as the modeler does"
         ],
         "format": [
-          "redrew team_fraud right of the stream-aligned teams",
           "redrew flow_main above the teams",
-          "resized flow_main to the width of all teams",
-          "re-seated int_checkout_fraud on team_checkout and team_fraud"
+          "resized flow_main to the width of all teams"
         ]
       },
       "ids": {
@@ -465,8 +463,8 @@
           "redrew team_checkout as lane 2",
           "redrew team_fulfilment as lane 3",
           "redrew team_platform below the stream-aligned teams",
-          "redrew team_test_automation left of the stream-aligned teams",
-          "redrew team_fraud right of the stream-aligned teams"
+          "redrew team_fraud right of the stream-aligned teams",
+          "redrew team_test_automation left of the stream-aligned teams"
         ]
       },
       "ids": {

@@ -31,11 +31,12 @@ export class PlacementRequests {
   /** places what the batch still holds of them, and what it added, then the arrows, also after a retype alone; answers the format lines */
   run(draft: TopologyDraft, connections: Connections): string[] {
     const requests = this.#requests.flatMap((r) => PlacementRequests.#stillIn(draft, r));
-    const isStill = requests.length === 0 && draft.fresh.size === 0;
+    const { doc, fresh, began } = draft;
+    const isStill = requests.length === 0 && fresh.size === 0;
     const placed = isStill
       ? []
-      : new Placement(draft.doc, draft.fresh, connections.before).run(requests);
-    return [...placed, ...this.#flows.run(draft.doc, requests, draft.fresh)];
+      : new Placement(doc, fresh, connections.before, began).run(requests);
+    return [...placed, ...this.#flows.run(doc, requests, fresh)];
   }
 
   static #stillIn({ elements }: TopologyDraft, request: PlaceRequest): PlaceRequest[] {

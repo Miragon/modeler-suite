@@ -344,7 +344,8 @@ const named = (line: string, id: string): boolean =>
 /**
  * What redraw's answer `out` on `text` breaks. `kept`: what every answer keeps,
  * each pair, each team's size but a platform's width it widens (never
- * narrower), every x-as-a-service to a column a platform was widened toward
+ * narrower) and, in lanes, a lane's width (never narrower) and the height of a
+ * team beside them, every x-as-a-service to a column a platform was widened toward
  * seated (no width that seats nothing), nothing on anything but an interaction
  * on its two teams, a format line for what moved. `drawn`: what a topology
  * redraw draws whole shows, every interaction seated and a redraw of it that
@@ -362,12 +363,16 @@ async function redrawBreaks(
   if (JSON.stringify([...pairs(out.text)]) !== JSON.stringify([...pairs(text)]))
     kept.push("a pair changed");
   const ends = endsOf(now);
+  const isInLanes = arrangementOf(was.nodes).orientation === "lanes";
+  const growsWider: TeamType[] = isInLanes ? ["platform", "stream-aligned"] : ["platform"];
+  const fitsHeight: TeamType[] = isInLanes ? ["enabling", "complicated-subsystem"] : [];
   for (const team of now.nodes) {
     const old = was.nodes.find((x) => x.id === team.id)!;
-    const wider = team.type === "platform" && team.size.width > old.size.width;
+    const wider = growsWider.includes(team.type) && team.size.width > old.size.width;
     if (!wider && team.size.width !== old.size.width) kept.push(`${team.id} changed its width`);
-    if (team.size.height !== old.size.height) kept.push(`${team.id} changed its height`);
-    if (!wider) continue;
+    if (!fitsHeight.includes(team.type) && team.size.height !== old.size.height)
+      kept.push(`${team.id} changed its height`);
+    if (!wider || team.type !== "platform") continue;
     widened++;
     // the columns beyond its own width, where redraw put it, are those it was widened toward: each one seated
     const own = team.position.x + old.size.width;
@@ -472,7 +477,7 @@ test("redraw after any answered batch of columns, platforms and x-as-a-service: 
  * The kind of topology redraw does not draw whole yet (docs/local-designiq-phase-2.md
  * 3.5), each older than the widened platform, or undefined for none:
  *
- * - **the side order:** two enabling or two complicated-subsystem teams. Redraw
+ * - **the side order:** in columns, two enabling or two complicated-subsystem teams. Redraw
  *   lays them out from the columns in the order they stand, the topmost and
  *   then the leftmost first, so two at one height swap places on every redraw
  *   and one can come between another and the column it works with;
@@ -484,7 +489,8 @@ test("redraw after any answered batch of columns, platforms and x-as-a-service: 
  */
 function notDrawnWhole(doc: TtDocument): string | undefined {
   const of = (type: TeamType): TeamNode[] => doc.nodes.filter((x) => x.type === type);
-  if (of("enabling").length >= 2 || of("complicated-subsystem").length >= 2)
+  const columns = arrangementOf(doc.nodes).orientation === "columns";
+  if (columns && (of("enabling").length >= 2 || of("complicated-subsystem").length >= 2))
     return "the side order";
   const typeOf = new Map(doc.nodes.map((x) => [x.id, x.type]));
   const ends = endsOf(doc);
@@ -496,7 +502,6 @@ function notDrawnWhole(doc: TtDocument): string | undefined {
   );
   const streams = of("stream-aligned");
   const tallest = Math.max(...streams.map((x) => x.size.height));
-  const columns = arrangementOf(doc.nodes).orientation === "columns";
   if (columns && streams.some((x) => served.has(x.id) && x.size.height < tallest))
     return "a taller column";
   const between = [...ends.values()].some((e) =>

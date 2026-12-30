@@ -118,7 +118,7 @@ test("tidy moves no team where its interaction would only touch one of its two",
     topology(
       [
         { id: "team_s", type: "enabling", x: -100, y: 99, width: 200 },
-        { id: "team_t", type: "stream-aligned", x: 0, y: 0, width: 400, height: 100 },
+        { id: "team_t", type: "stream-aligned", x: 0, y: 0, width: 350, height: 100 },
         { id: "team_p", type: "platform", x: 200, y: 122, width: 200 },
       ],
       [{ id: "int_tp", mode: "x-as-a-service", x: 256, y: 72 }],
@@ -177,16 +177,23 @@ test("redraw names the first of two interactions by id on a pair it cannot seat"
   );
 });
 
-test("redraw widens no platform in lanes: its refusal is that of the drawing at every team's size", async () => {
-  const { code, message } = await TOPOLOGY.refusal(twoPlatforms(true), {
-    kind: "layout",
-    mode: "redraw",
-  });
-  assert.equal(code, "pair-broken");
-  assert.match(
-    message,
-    /^redraw cannot seat int_b on team_c and team_b in the lanes it draws; so would int_z; /,
-  );
+test("redraw in lanes widens the lanes over a platform that would not reach under them, no platform of a row", async () => {
+  const { text, report } = await TOPOLOGY.layout(twoPlatforms(true), "redraw");
+  assert.deepEqual(report.format, [
+    "widened team_lane to the lanes' width",
+    "redrew team_c as lane 2, a gap below the lanes no platform serves",
+    "widened team_c to the lanes' width",
+    "redrew team_a below the stream-aligned teams",
+    "redrew team_b below the stream-aligned teams",
+    "re-seated int_a on team_c and team_a",
+    "re-seated int_b on team_c and team_b",
+    "re-seated int_z on team_c and team_b",
+  ]);
+  const doc = parsed(text);
+  const boxOf = (id: string) => doc.nodes.find((t) => t.id === id)!;
+  assert.deepEqual(boxOf("team_a").size, { width: 380, height: 130 });
+  assert.deepEqual(boxOf("team_b").position, { x: 400 + 380 + 60, y: -200 + 96 + 90 + 96 + 54 });
+  assert.deepEqual(boxOf("team_c").size, { width: 380 + 60 + 380, height: 96 });
 });
 
 test("redraw is not drawn again where the first drawing ends past the bounds", async () => {

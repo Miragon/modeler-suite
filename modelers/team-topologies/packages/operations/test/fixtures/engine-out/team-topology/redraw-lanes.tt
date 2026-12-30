@@ -8,7 +8,7 @@
       "label": "team_a",
       "position": {
         "x": 220,
-        "y": 276
+        "y": 336
       },
       "size": {
         "width": 600,
@@ -24,7 +24,7 @@
         "y": 150
       },
       "size": {
-        "width": 300,
+        "width": 600,
         "height": 96
       }
     },
@@ -34,10 +34,10 @@
       "label": "team_platform",
       "position": {
         "x": 220,
-        "y": 426
+        "y": 486
       },
       "size": {
-        "width": 220,
+        "width": 600,
         "height": 130
       }
     }
@@ -47,8 +47,8 @@
       "id": "int_pa",
       "mode": "x-as-a-service",
       "position": {
-        "x": 286,
-        "y": 360
+        "x": 476,
+        "y": 420
       },
       "size": {
         "width": 88,
@@ -63,7 +63,7 @@
       "text": "A note",
       "position": {
         "x": 300,
-        "y": 596
+        "y": 656
       },
       "size": {
         "width": 200,
