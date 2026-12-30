@@ -12,6 +12,9 @@
  *   the first one does (default-places.ts).
  * - **Notes** keep NOTE_GAP beside a neighbour, as a new note keeps it right of its
  *   target.
+ * - **Flows above or below** a neighbour go over the teams, not centred on it: a new
+ *   one from the leftmost to the rightmost edge (flow-span.ts), one that reaches over
+ *   them already as it is across the canvas.
  * - **Everything else** keeps STACK_GAP below or above a neighbour and SIDE_GAP
  *   beside it, centred on it.
  */
@@ -19,6 +22,7 @@ import { type Rect, Rectangle, type Side, type Size } from "@miragon/modeler-ope
 
 import { NOTE_GAP, SIDE_GAP, STACK_GAP, TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
+import { FlowSpan, TeamSpans } from "./flow-span.js";
 import type { Anchor } from "./requests.js";
 import type { Scene } from "./scene.js";
 
@@ -44,10 +48,28 @@ export class NeighbourSlots {
     ) {
       return this.#ofStreams(new Set(ids), size, hint);
     }
+    const over = this.#overTeams(ids, size, hint);
+    if (over !== undefined) return over;
     const areNotes =
       shapes.length > 0 && shapes.every((id) => this.#scene.kindOf(id) === "annotation");
     const isBeside = hint.side === "leftOf" || hint.side === "rightOf";
     return this.#centred(size, hint, areNotes && isBeside ? NOTE_GAP : undefined);
+  }
+
+  /** the slot of flows above or below a neighbour; undefined for anything else, and where they reach over no teams */
+  #overTeams(ids: readonly string[], size: Size, hint: Anchor): NeighbourSlot | undefined {
+    if (hint.side === "leftOf" || hint.side === "rightOf") return undefined;
+    if (!FlowSpan.areFlows(ids, this.#scene)) return undefined;
+    const { rect, gap } = this.#centred(size, hint);
+    const teams = new TeamSpans(this.#scene.teams());
+    if (ids.some((id) => this.#scene.isUnplaced(id))) {
+      const span = teams.of("all teams");
+      return span && { rect: { ...rect, x: span.x, width: span.width }, gap };
+    }
+    const boxes = ids.map((id) => this.#scene.box(id));
+    const flows = boxes.filter((_, i) => this.#scene.kindOf(ids[i]!) === "flow");
+    if (flows.some((flow) => teams.reachOf(flow) === undefined)) return undefined;
+    return { rect: { ...rect, x: Box.around(boxes)!.x }, gap };
   }
 
   #ofStreams(ids: ReadonlySet<string>, size: Size, hint: Anchor): NeighbourSlot {

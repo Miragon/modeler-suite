@@ -1,7 +1,7 @@
 /**
  * The topology a batch changes in place, as its ops add and drop elements. What an
- * op adds has the schema model's default size and no place yet: the placement pass
- * gives it one (place.ts).
+ * op adds has the schema model's default size (a flow the drawing guide's height) and no
+ * place yet: the placement pass gives it one (place.ts).
  */
 import {
   ANNOTATION_SPEC,
@@ -14,6 +14,7 @@ import {
 
 import type { FlowShape, InteractionShape, TeamNode, TextAnnotation, TtDocument } from "./draft.js";
 import { DocumentElements, type TopologyElement } from "./elements.js";
+import { FLOW_HEIGHT } from "./flow-span.js";
 
 export class TopologyDraft {
   readonly #doc: TtDocument;
@@ -87,7 +88,7 @@ export class TopologyDraft {
       id,
       label,
       position: { x: 0, y: 0 },
-      size: { ...FLOW_SPEC.defaultSize },
+      size: { width: FLOW_SPEC.defaultSize.width, height: FLOW_HEIGHT },
     };
     this.#doc.flows.push(shape);
     this.#add({ kind: "flow", shape });

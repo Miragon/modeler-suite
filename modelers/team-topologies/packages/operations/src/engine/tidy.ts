@@ -5,7 +5,9 @@
  * lanes) that keeps every pair of its own facing, covers no other interaction and
  * runs into no team it did not overlap; where no way does, along the arrangement
  * (columns: right; lanes: down), for the final check to refuse. Then an
- * interaction moves with its teams when both moved alike, or is re-seated.
+ * interaction moves with its teams when both moved alike, or is re-seated, and a flow
+ * of change that reached over the teams reaches over them where they stand now
+ * (flow-spans.ts).
  */
 import { cut, EngineRefusal, type Rect, type ToolWords } from "@miragon/modeler-operations";
 
@@ -14,6 +16,7 @@ import { OutOfBounds } from "./bounds.js";
 import { Box } from "./box.js";
 import type { TeamNode, TtDocument } from "./draft.js";
 import { PairEnds } from "./ends.js";
+import { FlowSpans } from "./flow-spans.js";
 import { Followers } from "./follow.js";
 import { Grouping } from "./grouping.js";
 import type { LayoutResult } from "./layout.js";
@@ -49,9 +52,11 @@ export class Tidy {
     if (grouping !== undefined) throw grouping.refusal("tidy", this.#words);
     const before = new PairEnds(this.#doc);
     const was = new Map(this.#doc.nodes.map((t) => [t.id, Box.of(t)]));
+    const flows = new FlowSpans(this.#doc);
     const format = this.#separate(new Separation(this.#doc, before));
     if (format.length === 0) return { format, notes: [] };
     format.push(...new Followers(this.#doc, before, was).run(false));
+    format.push(...flows.run(this.#doc));
     const parted = Parted.in(this.#doc, before);
     if (parted !== undefined) throw this.#pairBroken(parted);
     return { format, notes: [] };

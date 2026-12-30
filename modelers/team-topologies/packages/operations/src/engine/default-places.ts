@@ -2,7 +2,8 @@
  * Where a new element goes that no hint places: a first stream-aligned team above
  * the first platform there is, an enabling team left of the stream-aligned teams, a
  * complicated-subsystem team right of them, a platform below them left-aligned with
- * the first column, a flow above the teams, a note right of its target. The next
+ * the first column, a flow above everything and over all teams (flow-span.ts), a note
+ * right of its target. The next
  * stream-aligned team goes on with the arrangement (next-stream.ts).
  */
 import { cut, type Rect, Rectangle } from "@miragon/modeler-operations";
@@ -19,6 +20,7 @@ import {
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
 import type { TeamNode } from "./draft.js";
+import { FlowSpan } from "./flow-span.js";
 import type { Scene } from "./scene.js";
 import type { Direction } from "./sweep.js";
 
@@ -56,12 +58,12 @@ export class DefaultPlaces {
     }
   }
 
-  /** a flow's place: above everything, left-aligned with the teams */
+  /** a flow's place: above everything, over all teams there are */
   flow(id: string): Place {
-    const { width, height } = this.#scene.box(id);
+    const { height } = this.#scene.box(id);
     const shapes = Box.around(this.#scene.shapes());
-    const teams = Box.around(this.#scene.teams().map((t) => Box.of(t)));
-    const x = Math.round(teams?.x ?? ORIGIN.x);
+    const teams = FlowSpan.over(this.#scene.teams());
+    const { x, width } = teams ?? { x: ORIGIN.x, width: this.#scene.box(id).width };
     const y = Math.round((shapes?.y ?? ORIGIN.y) - STACK_GAP - height);
     return {
       start: { x, y, width, height },

@@ -1,8 +1,8 @@
 /**
  * One drawing of a redraw: the stream-aligned teams as columns or lanes from
  * where the first one stands, the platforms in a row below them, the enabling
- * teams left, the complicated-subsystem teams right, the flows above, every
- * interaction seated again, every annotation with what it is on.
+ * teams left, the complicated-subsystem teams right, the flows above and each
+ * over all teams, every interaction seated again, every annotation with what it is on.
  */
 import { cut, EngineRefusal, Rectangle } from "@miragon/modeler-operations";
 import { TEAM_TYPE_SPECS, type TeamType } from "@miragon/team-topologies-schema-model";
@@ -13,6 +13,7 @@ import { Box } from "./box.js";
 import { ById } from "./by-id.js";
 import type { TeamNode, TtDocument } from "./draft.js";
 import type { PairEnds } from "./ends.js";
+import { FlowSpan } from "./flow-span.js";
 import { Followers } from "./follow.js";
 import { MODELER } from "./modeler.js";
 import { Parted } from "./parted.js";
@@ -110,20 +111,31 @@ export class Drawing {
     }
   }
 
-  /** the flows above the teams, left-aligned with the leftmost one, the lowest first */
+  /** the flows above the teams, each exactly from the leftmost to the rightmost edge, the lowest first */
   #drawFlows(teams: Box): void {
     let { y } = teams;
+    const span = FlowSpan.over(this.#doc.nodes);
     for (const f of [...this.#doc.flows].sort(
       (a, b) => b.position.y - a.position.y || ById.compare(a, b),
     )) {
+      const width = span?.width ?? f.size.width;
       const start = {
         x: Math.round(teams.x),
         y: Math.round(y - STACK_GAP - f.size.height),
-        ...f.size,
+        width,
+        height: f.size.height,
       };
       const box = this.#sheet.free(f.id, start, "up", STACK_GAP);
       this.#sheet.draw(f.id, box, "above the teams");
       f.position = box.position;
+      if (width !== f.size.width) {
+        this.#sheet.say(
+          width > f.size.width
+            ? `widened ${cut(f.id)} over all teams`
+            : `resized ${cut(f.id)} to the width of all teams`,
+        );
+        f.size = { width, height: f.size.height };
+      }
       ({ y } = box);
     }
   }

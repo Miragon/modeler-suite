@@ -3,8 +3,9 @@
  * 4.4): the model ops in their order, then the placement pass (place.ts), which
  * places what the batch added, moves what it moved, seats what it connected and
  * keeps every pair. An id never changes: a rename is a label, a retype a team's type.
- * No element changes its size but a platform that widens and an interaction the batch
- * connected and then set to another mode.
+ * No element changes its size but a platform that widens, a flow of change that goes on
+ * reaching over the teams (flow-spans.ts), and an interaction the batch connected and then
+ * set to another mode.
  *
  * The connect rules hold for every op that could break them, not only for connect:
  * a `set` of an interaction's mode and a `retype` (service-rules.ts), and a `remove`
