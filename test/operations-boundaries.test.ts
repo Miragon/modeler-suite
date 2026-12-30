@@ -300,13 +300,223 @@ const MODELER_PROBES: Readonly<Record<string, readonly Probe[]>> = {
       rule: "layers-of-packages-operations",
     },
   ],
+  "team-topologies": [
+    {
+      file: "packages/schema-model/src/probe-operations.ts",
+      code: 'import "@miragon/team-topologies-operations";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/renderer/src/probe-operations.ts",
+      code: 'import "@miragon/team-topologies-operations/findings";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "apps/webapp/src/probe-operations.ts",
+      code: 'import "@miragon/team-topologies-operations/reading";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/operations/src/engine/probe-renderer.ts",
+      code: 'import "@miragon/team-topologies-renderer";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-renderer-source.ts",
+      code: 'import "../../../renderer/src/index.js";',
+      rule: "operations-on-the-schema-model",
+    },
+    // the devDependency is release-please's alone
+    {
+      file: "packages/operations/src/engine/probe-workspace.ts",
+      code: 'import "@miragon/team-topologies-modeler-workspace";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-schema-model.ts",
+      code: 'import "@miragon/team-topologies-schema-model";\nimport "zod";',
+    },
+    {
+      file: "packages/operations/src/reading/probe-zod.ts",
+      code: 'import { z } from "zod";\nexport const text = z.string();',
+      rule: "operations-reading-entries-without-the-engine",
+    },
+    // the engine through another file of src, which may take it
+    {
+      file: "packages/operations/src/reading/probe-indirect.ts",
+      code: 'import "../probe-engine.js";',
+      rule: "operations-reading-entries-without-the-engine",
+    },
+    { file: "packages/operations/src/probe-engine.ts", code: 'import "./engine/engine.js";' },
+    {
+      file: "packages/operations/src/reading/probe-interactions.ts",
+      code: 'import "@miragon/team-topologies-schema-model/interactions";',
+    },
+    {
+      file: "packages/operations/src/reading/probe-nanoid.ts",
+      code: 'import { nanoid } from "nanoid";\nexport const id = nanoid();',
+      rule: "operations-reading-entry-on-the-kit-and-the-interactions",
+    },
+    {
+      file: "packages/operations/src/reading/probe-schema-model.ts",
+      code: 'import "@miragon/team-topologies-schema-model";',
+      rule: "operations-reading-entry-on-the-kit-and-the-interactions",
+    },
+    {
+      file: "packages/operations/src/reading/probe-notation.ts",
+      code: 'import "@miragon/team-topologies-schema-model/notation";',
+      rule: "operations-reading-entry-on-the-kit-and-the-interactions",
+    },
+    {
+      file: "packages/operations/src/reading/probe-schema.ts",
+      code: 'import "../../../schema-model/src/schema.js";',
+      rule: "operations-reading-entry-on-the-kit-and-the-interactions",
+    },
+    {
+      file: "packages/operations/src/reading/probe-findings.ts",
+      code: 'import "./findings.js";',
+      rule: "operations-reading-entry-on-the-kit-and-the-interactions",
+    },
+    {
+      file: "packages/operations/src/reading/probe-type.ts",
+      code: 'import type { TtDocument } from "@miragon/team-topologies-schema-model";\nexport type Diagram = TtDocument;',
+    },
+    {
+      file: "packages/operations/src/reading/probe-engine.ts",
+      code: 'import "../engine/engine.js";',
+      rule: "layers-of-packages-operations",
+    },
+  ],
+  "value-chain": [
+    {
+      file: "packages/schema-model/src/probe-operations.ts",
+      code: 'import "@miragon/value-chain-operations";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/renderer/src/probe-operations.ts",
+      code: 'import "@miragon/value-chain-operations/findings";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "apps/webapp/src/probe-operations.ts",
+      code: 'import "@miragon/value-chain-operations/reading";',
+      rule: "operations-for-hosts-only",
+    },
+    {
+      file: "packages/operations/src/engine/probe-renderer.ts",
+      code: 'import "@miragon/value-chain-renderer";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-renderer-source.ts",
+      code: 'import "../../../renderer/src/index.js";',
+      rule: "operations-on-the-schema-model",
+    },
+    // a name npm finds nowhere without a build
+    {
+      file: "packages/operations/src/engine/probe-webapp.ts",
+      code: 'import "@miragon/value-chain-webapp";',
+      rule: "operations-on-the-schema-model",
+    },
+    {
+      file: "packages/operations/src/engine/probe-schema-model.ts",
+      code: 'import "@miragon/value-chain-schema-model";\nimport "zod";',
+    },
+    {
+      file: "packages/operations/src/reading/probe-zod.ts",
+      code: 'import { z } from "zod";\nexport const text = z.string();',
+      rule: "operations-reading-entries-without-the-engine",
+    },
+    // the engine through another file of src, which may take it
+    {
+      file: "packages/operations/src/reading/probe-indirect.ts",
+      code: 'import "../probe-engine.js";',
+      rule: "operations-reading-entries-without-the-engine",
+    },
+    { file: "packages/operations/src/probe-engine.ts", code: 'import "./engine/engine.js";' },
+    {
+      file: "packages/operations/src/reading/probe-schema-model.ts",
+      code: 'import "@miragon/value-chain-schema-model";',
+      rule: "operations-reading-entry-on-the-kit-alone",
+    },
+    {
+      file: "packages/operations/src/reading/probe-findings.ts",
+      code: 'import "./findings.js";',
+      rule: "operations-reading-entry-on-the-kit-alone",
+    },
+    {
+      file: "packages/operations/src/reading/probe-type.ts",
+      code: 'import type { ValueChainDocument } from "@miragon/value-chain-schema-model";\nexport type Chain = ValueChainDocument;',
+    },
+    {
+      file: "packages/operations/src/reading/probe-engine.ts",
+      code: 'import "../engine/engine.js";',
+      rule: "layers-of-packages-operations",
+    },
+  ],
 };
 
-/** The rule of each modeler that keeps the engine and zod out of the entries beside the root one. */
+/**
+ * The rule of each modeler that keeps the engine, and an import of zod, out of the entries beside
+ * the root one.
+ */
 const ENTRY_RULES: Readonly<Record<string, string>> = {
   board: "operations-reading-entries-without-the-engine",
   "context-maps": "operations-reading-entry-on-the-kit-alone",
+  "team-topologies": "operations-reading-entries-without-the-engine",
+  "value-chain": "operations-reading-entries-without-the-engine",
 };
+
+interface LightReading {
+  /** the rule that keeps the schema model out */
+  readonly rule: string;
+  /** the imports of the schema model it refuses */
+  readonly refused: readonly string[];
+  /** those it lets through */
+  readonly allowed: readonly string[];
+}
+
+/** The modelers whose ./reading loads the kit and of the schema model nothing, or no more than `allowed`. */
+const LIGHT_READINGS: Readonly<Record<string, LightReading>> = {
+  "context-maps": {
+    rule: "operations-reading-entry-on-the-kit-alone",
+    refused: ["@miragon/context-maps-schema-model"],
+    allowed: [],
+  },
+  "team-topologies": {
+    rule: "operations-reading-entry-on-the-kit-and-the-interactions",
+    refused: [
+      "@miragon/team-topologies-schema-model",
+      "@miragon/team-topologies-schema-model/notation",
+    ],
+    allowed: ["@miragon/team-topologies-schema-model/interactions"],
+  },
+  "value-chain": {
+    rule: "operations-reading-entry-on-the-kit-alone",
+    refused: ["@miragon/value-chain-schema-model"],
+    allowed: [],
+  },
+};
+
+/**
+ * An entry cannot be a probe beside the real one, so its probe tree is a folder of its own, cruised
+ * with the modeler's real config; `stubs` are the files of src the probes import.
+ */
+function expectEntryProbes(modeler: string, stubs: readonly string[], probes: readonly Probe[]) {
+  const tree = mkdtempSync(join(tmpdir(), "operations-entries-"));
+  try {
+    writeFileSync(join(tree, "tsconfig.json"), JSON.stringify({ include: ["packages"] }));
+    const files = stubs.map((name) => ({
+      file: `packages/operations/src/${name}.ts`,
+      code: "export {};",
+    }));
+    const config = join(ROOT, "modelers", modeler, ".dependency-cruiser.cjs");
+    expectProbes(tree, [...files, ...probes], config);
+  } finally {
+    rmSync(tree, { recursive: true, force: true });
+  }
+}
 
 const modelersWithOperations = readdirSync(join(ROOT, "modelers")).filter((modeler) =>
   existsSync(join(ROOT, "modelers", modeler, "packages/operations/package.json")),
@@ -320,9 +530,8 @@ describe.each(modelersWithOperations)("the operations package of %s", (modeler) 
     expectProbes(folder, probes);
   });
 
-  // Whoever loads an entry beside the root one (./reading, ./findings) gets neither the engine nor
-  // zod. Such a file cannot be a probe beside the real one, so the probe tree is a folder of its
-  // own, cruised with the modeler's real config.
+  // Whoever loads an entry beside the root one (./reading, ./findings) does not get the engine, and
+  // no such entry imports zod itself (Value Chain's ./findings gets it with the schema model).
   it.each(["./engine/engine.js", "./index.js", "zod"])(
     "lets no entry but the root one import %s",
     (target) => {
@@ -333,24 +542,43 @@ describe.each(modelersWithOperations)("the operations package of %s", (modeler) 
       expect(rule, "ENTRY_RULES names the modeler's rule").toBeDefined();
       const entries = Object.keys(exports).filter((key) => ![".", "./package.json"].includes(key));
       expect(entries).toContain("./reading");
-      const tree = mkdtempSync(join(tmpdir(), "operations-entries-"));
-      try {
-        writeFileSync(join(tree, "tsconfig.json"), JSON.stringify({ include: ["packages"] }));
-        const files = ["index", "engine/engine"].map((name) => ({
-          file: `packages/operations/src/${name}.ts`,
-          code: "export {};",
-        }));
-        const probes = entries.map((entry) => ({
+      expectEntryProbes(
+        modeler,
+        ["index", "engine/engine"],
+        entries.map((entry) => ({
           file: `packages/operations/src/${entry.slice(2)}.ts`,
           code: `import "${target}";`,
-        }));
-        const config = join(ROOT, folder, ".dependency-cruiser.cjs");
-        expectProbes(tree, [...files, ...probes.map((probe) => ({ ...probe, rule }))], config);
-      } finally {
-        rmSync(tree, { recursive: true, force: true });
-      }
+          rule,
+        })),
+      );
     },
   );
+
+  const light = LIGHT_READINGS[modeler];
+  it.each(light ? ["./reading/findings.js", ...light.refused] : [])(
+    "lets the ./reading entry not import %s",
+    (target) => {
+      expectEntryProbes(
+        modeler,
+        ["reading/findings"],
+        [
+          {
+            file: "packages/operations/src/reading.ts",
+            code: `import "${target}";`,
+            rule: light!.rule,
+          },
+        ],
+      );
+    },
+  );
+
+  it.each(light?.allowed ?? [])("lets the ./reading entry import %s", (target) => {
+    expectEntryProbes(
+      modeler,
+      [],
+      [{ file: "packages/operations/src/reading.ts", code: `import "${target}";` }],
+    );
+  });
 
   it("has a probe for every rule on it", () => {
     const { forbidden } = require(join(ROOT, folder, ".dependency-cruiser.cjs")) as {

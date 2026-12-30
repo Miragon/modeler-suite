@@ -1,3 +1,4 @@
+import { DESIGN_IQ_EXTENSION_ID } from "../vscode/extension/index.js";
 import type {
   ColorThemeLike,
   CustomEditorRegistrationOptions,
@@ -13,6 +14,11 @@ import type {
   WebviewLike,
   WorkspaceEditLike,
 } from "../vscode/extension/index.js";
+import {
+  createDesignIqStub,
+  type DesignIqStub,
+  type DesignIqStubOptions,
+} from "./design-iq-stub.js";
 
 /*
  * A stand-in for the extension host's `vscode` namespace as `registerModelerEditor` uses it: text
@@ -133,11 +139,16 @@ export interface VsCodeHostStub {
   readonly vscode: VsCodeEditorLike;
   /** `context.extensionUri` */
   readonly extensionUri: UriLike;
-  /** A text document; its line break is the one `text` uses first, unless `eol` says otherwise. */
+  /** designIQ's extension, unless the options left it out. */
+  readonly designIq: DesignIqStub | undefined;
+  /**
+   * A text document; its line break is the one `text` uses first, unless `eol` says otherwise.
+   * `scheme` is the uri's, default `file` (designIQ's live documents are `designiq:`).
+   */
   openTextDocument(
     path: string,
     text: string,
-    options?: { eol?: EndOfLine | undefined },
+    options?: { eol?: EndOfLine | undefined; scheme?: string | undefined },
   ): StubTextDocument;
   /** VS Code opening `document` in the custom editor of `viewType` registered last. */
   openCustomEditor(
@@ -167,6 +178,11 @@ export interface VsCodeHostStub {
   readonly listenerErrors: readonly unknown[];
   /** Switches VS Code's color theme kind: 1 Light, 2 Dark, 3 High Contrast, 4 High Contrast Light. */
   setColorThemeKind(kind: number): void;
+}
+
+export interface VsCodeHostStubOptions {
+  /** designIQ's extension as `vscode.extensions` finds it; `false`: not installed. Default: installed, not active. */
+  designIq?: DesignIqStubOptions | false | undefined;
 }
 
 /**
@@ -301,6 +317,7 @@ class StubPanel implements StubWebviewPanel {
 class StubHost implements VsCodeHostStub {
   readonly vscode: VsCodeEditorLike;
   readonly extensionUri: UriLike = new StubUri("file", "/extension");
+  readonly designIq: DesignIqStub | undefined;
   readonly #listenerErrors: unknown[] = [];
   readonly #documents = new Map<string, DocumentState>();
   readonly #providers = new Map<string, CustomTextEditorProviderLike>();
@@ -312,7 +329,8 @@ class StubHost implements VsCodeHostStub {
   #held: Array<() => void> | undefined;
   #colorThemeKind = 1;
 
-  constructor() {
+  constructor(options: VsCodeHostStubOptions) {
+    this.designIq = options.designIq === false ? undefined : createDesignIqStub(options.designIq);
     this.#documentChanged = new Emitter(this.#reportListenerError);
     this.#themeChanged = new Emitter(this.#reportListenerError);
     this.vscode = this.#namespace();
@@ -337,10 +355,10 @@ class StubHost implements VsCodeHostStub {
   openTextDocument(
     path: string,
     text: string,
-    options: { eol?: EndOfLine | undefined } = {},
+    options: { eol?: EndOfLine | undefined; scheme?: string | undefined } = {},
   ): StubTextDocument {
     const eol: EndOfLine = options.eol ?? (/\r\n/.exec(text) ? "\r\n" : "\n");
-    const uri = new StubUri("file", path);
+    const uri = new StubUri(options.scheme ?? "file", path);
     const lines = (): string[] => state.text.split(/\r\n|\n/);
     const document: StubTextDocument = {
       uri,
@@ -516,11 +534,15 @@ class StubHost implements VsCodeHostStub {
       },
       Range: StubRange,
       WorkspaceEdit: StubWorkspaceEdit,
+      extensions: {
+        getExtension: (id: string) =>
+          id === DESIGN_IQ_EXTENSION_ID ? this.designIq?.extension : undefined,
+      },
     };
   }
 }
 
 /** A fake `vscode` for the document plumbing, in Node or in a test page. */
-export function createVsCodeHostStub(): VsCodeHostStub {
-  return new StubHost();
+export function createVsCodeHostStub(options: VsCodeHostStubOptions = {}): VsCodeHostStub {
+  return new StubHost(options);
 }

@@ -3,7 +3,8 @@ import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath, URL } from "node:url";
 
 // The packages are consumed from SOURCE (mirrors the tsconfig paths / app aliases) so no project
-// needs a prior build. Separate projects so the default `npm test` stays fast and DOM-light, while
+// needs a prior build. Separate projects so the default `npm test` stays fast and DOM-light (`unit`,
+// and `operations`, the operations package in plain Node), while
 // the renderer browser-integration layer runs opt-in in real Chromium via `npm run test:browser`
 // (jsdom can't provide SVGElement.getBBox() / getComputedTextLength(), which the renderer relies on)
 // and the extension's smoke test opt-in in a real VS Code via `npm run test:vscode` (it needs a
@@ -14,6 +15,9 @@ const alias = {
   ),
   "@miragon/team-topologies-renderer": fileURLToPath(
     new URL("./packages/renderer/src/index.ts", import.meta.url),
+  ),
+  "@miragon/team-topologies-schema-model/interactions": fileURLToPath(
+    new URL("./packages/schema-model/src/interactions.ts", import.meta.url),
   ),
   "@miragon/team-topologies-schema-model/notation": fileURLToPath(
     new URL("./packages/schema-model/src/notation/index.ts", import.meta.url),
@@ -42,6 +46,7 @@ export default defineConfig({
           exclude: ["packages/renderer/test/browser/**", "**/node_modules/**", "**/dist/**"],
         },
       },
+      "packages/operations/vitest.config.ts",
       {
         resolve: { alias },
         test: {

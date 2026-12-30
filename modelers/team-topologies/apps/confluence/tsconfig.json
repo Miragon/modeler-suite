@@ -9,6 +9,9 @@
         "../../packages/renderer/src/theme/cd-tokens.generated.json"
       ],
       "@miragon/team-topologies-renderer": ["../../packages/renderer/src/index.ts"],
+      "@miragon/team-topologies-schema-model/interactions": [
+        "../../packages/schema-model/src/interactions.ts"
+      ],
       "@miragon/team-topologies-schema-model/notation": [
         "../../packages/schema-model/src/notation/index.ts"
       ],

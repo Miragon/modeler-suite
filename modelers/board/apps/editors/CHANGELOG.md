@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0](https://github.com/Miragon/modeler-suite/compare/board-editors-v0.4.1...board-editors-v0.5.0) (2026-12-29)
+
+
+### Features
+
+* **team-topologies:** interaction ends in the schema model ([#817](https://github.com/Miragon/modeler-suite/issues/817)) ([fb496da](https://github.com/Miragon/modeler-suite/commit/fb496da79720f5285ac015847216cb29a7c90011))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/event-storming-renderer bumped from 0.12.0 to 0.12.1
+    * @miragon/wardley-renderer bumped from 0.20.0 to 0.20.1
+
+## [0.4.1](https://github.com/Miragon/modeler-suite/compare/board-editors-v0.4.0...board-editors-v0.4.1) (2026-12-28)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/board-host bumped from 0.4.0 to 0.4.1
+
 ## [0.4.0](https://github.com/Miragon/modeler-suite/compare/board-editors-v0.3.3...board-editors-v0.4.0) (2026-12-22)
 
 

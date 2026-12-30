@@ -4,11 +4,11 @@ description: "How a modeler of the suite is built to the architecture rules: wha
 
 # Playbook: a modeler to the rules
 
-This is the briefing for building a modeler to the [architecture rules](./rules.md), in production and test code: a new one (the `new-modeler` template starts in this shape) or a large change to one that exists. Every modeler of the suite meets the rules since [#728](https://github.com/Miragon/modeler-suite/issues/728); Event Storming's [CLAUDE.md](../../modelers/event-storming/CLAUDE.md#architecture) is the reference for every step.
+This is the briefing for building a modeler to the [architecture rules](./rules.md), in production and test code: a new one (the `new-modeler` template starts in this shape) or a large change to one that exists. Every modeler of the suite meets the rules since [#728](https://github.com/Miragon/modeler-suite/issues/728); Event Storming's [AGENTS.md](../../modelers/event-storming/AGENTS.md#architecture) is the reference for every step.
 
 ## Before you start
 
-- Read the modeler's `CLAUDE.md` and [rules.md](./rules.md).
+- Read the modeler's `AGENTS.md` and [rules.md](./rules.md).
 - `npm run build:shared`, `npm run <modeler> build`, then make sure `lint`, `depcruise`, `test` and `test:browser` of the modeler and `npm run test:plugin` are green before the first change.
 
 ## The steps

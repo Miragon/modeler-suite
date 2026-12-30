@@ -63,6 +63,7 @@ export function boardEditorOptions<Document extends TextDocumentLike = TextDocum
     viewType: BOARD_VIEW_TYPE,
     title: "Board",
     themes: ["light"],
+    presence: { cursors: true },
     onDidOpen(editor) {
       const backend = backendFor(editor.document.uri);
       const listeners = new Set<(message: ClientMessage) => void>();

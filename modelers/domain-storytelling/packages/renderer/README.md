@@ -25,4 +25,4 @@ modeler.onContentChanged(() => save(modeler.exportText()));
 - `./style.css` brings the vendored tokens, egon-core's sheet, the Hand entry's glyph and the
   mapping onto the `--cd-ui-*` roles; the canvas draws light, exports stay light.
 
-Architecture and tests: [`CLAUDE.md`](../../CLAUDE.md).
+Architecture and tests: [`AGENTS.md`](../../AGENTS.md).

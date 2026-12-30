@@ -34,8 +34,8 @@ each step ideally drills down into a detailed model (EPC/BPMN) one level below.
 Type matrix (enforced by validation and editor rules): `sequence`/`hierarchy` connect
 step↔step only; `assignment` connects step↔orgUnit; org units never connect to each other.
 
-Details and the visual reference: `reference/notation.md`. The JSON document format:
-`reference/document-format.md`.
+Details and the visual reference: `references/notation.md`. The JSON document format:
+`references/document-format.md`.
 
 ## How to review a value chain diagram (the core job)
 
@@ -66,7 +66,7 @@ Start from the customer-facing value stream: 4–8 top-level steps left→right 
 needs to understand (hierarchy, sub-steps below the parent). Assign org units to top-level
 steps. Keep labels short (2–3 words, noun or verb phrase: "Auftragsabwicklung", not a
 sentence). Compute geometry honestly: steps 160×60 on a 10px grid; sub-step rows/columns per
-`reference/notation.md`; connection waypoints can be rough (the editor re-crops and
+`references/notation.md`; connection waypoints can be rough (the editor re-crops and
 re-routes hierarchy edges on the next interaction).
 
 When you change a document, **round-trip everything you don't touch**: the serialization is

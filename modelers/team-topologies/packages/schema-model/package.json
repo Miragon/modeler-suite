@@ -1,6 +1,6 @@
 {
   "name": "@miragon/team-topologies-schema-model",
-  "version": "0.26.1",
+  "version": "0.28.0",
   "description": "The Team Topologies data model with types, the notation specification, runtime validation, migrations and deterministic JSON serialization.",
   "keywords": [
     "team topologies",
@@ -31,6 +31,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./interactions": {
+      "types": "./dist/interactions.d.ts",
+      "import": "./dist/interactions.js",
+      "require": "./dist/interactions.cjs"
     },
     "./notation": {
       "types": "./dist/notation/index.d.ts",

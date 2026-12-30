@@ -93,6 +93,16 @@ jobs:
             | select(.value != $root)
             | "\(input_filename): \(.key) \(.value), the root pins playwright \($root)"
 
+  # Folder layout, frontmatter and length of every skill in the repository.
+  skills-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Claude Code reads every AGENTS.md
+        uses: Miragon/actions/validate-agents-md@d6fa23c44e9ec42a949d73646c963928ccd88229 # v2.1.0
+      - uses: Miragon/actions/validate-agent-skills@8db3225f943f899fcbb06047122f94fea02f5ad0 # v1.3.0
+
   # The lint (Oxlint and type check) and unit tests of the shared packages and the repository's own
   # tests (test:plugin), which read files of every modeler, the docs and .github: run on every
   # change, so no path rule has to know them.
@@ -168,10 +178,10 @@ jobs:
 
   # The operations packages' tests on Windows, where designIQ local runs their engines (#755,
   # decision 10): the kit, @miragon/modeler-operations, and each modeler's operations package, so
-  # far Context Maps' and the board's (the next one's workspace joins the step). Vitest on the
-  # sources, so nothing is built; Node is the engines floor, as in every job. The runner checks out
-  # with core.autocrlf true, and the tests hold their fixtures' bytes and canonical form as committed
-  # (LF).
+  # far Team Topologies', Context Maps', Value Chain's and the board's (the next one's workspace
+  # joins the step). Vitest on the sources, so nothing is built; Node is the engines floor, as in
+  # every job. The runner checks out with core.autocrlf true, and the tests hold their fixtures'
+  # bytes and canonical form as committed (LF).
   operations-windows:
     needs: changes
     if: needs.changes.outputs.operations == 'true'
@@ -182,7 +192,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: npm run test -w @miragon/modeler-operations -w @miragon/context-maps-operations -w @miragon/board-operations
+      - run: npm run test -w @miragon/modeler-operations -w @miragon/team-topologies-operations -w @miragon/context-maps-operations -w @miragon/value-chain-operations -w @miragon/board-operations
 
   # The per-modeler jobs run once for each modeler the change reaches. Every one builds the shared
   # packages first: the modelers resolve @miragon/modeler-api and @miragon/modeler-shell from their
@@ -563,6 +573,7 @@ jobs:
       - changes
       - format-check
       - pin-check
+      - skills-check
       - shared-test
       - shared-test-browser
       - shared-e2e

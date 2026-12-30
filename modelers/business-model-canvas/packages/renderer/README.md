@@ -23,4 +23,4 @@ modeler.onContentChanged(() => save(modeler.exportText()));
   `saveSVG()` an SVG export with the attribution and without the hints of empty blocks.
 - `THEMES` is `['light']`: the canvas draws light, exports stay light.
 
-Architecture and tests: [`CLAUDE.md`](../../CLAUDE.md).
+Architecture and tests: [`AGENTS.md`](../../AGENTS.md).

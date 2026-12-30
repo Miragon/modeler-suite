@@ -2,6 +2,7 @@ import {
   INVALID_STATUS_DELAY_MS,
   type Insets,
   type Point,
+  type PresenceSurface,
   type Theme,
   type ViewportState,
 } from "../core/index.js";
@@ -15,6 +16,8 @@ import {
   type Viewport,
 } from "../diagram-js/index.js";
 import type { MenuGroups, ShellHandle, ShellOptions } from "../dom/index.js";
+import { attachIdePresence, type IdeElementsSurface, type IdePresence } from "./ide-presence.js";
+import { KeptSelection } from "./kept-selection.js";
 
 export interface DocumentImportContext {
   /** The first text this editor shows. */
@@ -105,11 +108,18 @@ export interface IdeEditorHost {
   saveExport(file: IdeExportFile): Promise<void>;
   /** A notification for an action the user took (guide §13.5). */
   notify(severity: "info" | "error", message: string): void;
+  /**
+   * The room of the document, where the host has one (VS Code with designIQ): the editor shares
+   * its selection there and draws the peers'. Absent: no presence.
+   */
+  readonly presence?: PresenceSurface | undefined;
 }
 
 /** The renderer's contract instance with its diagram-js modeler, as `createCollaborativeModeler` returns it. */
 export type IdeCollaborativeModeler = CollaborativeModelerLike & {
   readonly diagram: InjectorLike & { readonly container: HTMLElement };
+  /** The contract's element surface; without it the editor shares and draws no presence. */
+  readonly elements?: IdeElementsSurface | undefined;
   importText(text: string): Promise<unknown>;
   exportText(): string;
   onContentChanged(listener: () => void): unknown;
@@ -194,16 +204,6 @@ export interface IdeEditorHandle<M extends IdeCollaborativeModeler> {
   readonly document: Promise<IdeDocument>;
 }
 
-interface DiagramElement {
-  id: string;
-}
-interface SelectionLike {
-  get(): DiagramElement[];
-  select(elements: DiagramElement[] | null): void;
-}
-interface ElementRegistryLike {
-  get(id: string): DiagramElement | undefined;
-}
 interface EventBusLike {
   on(event: string, listener: () => void): void;
 }
@@ -216,8 +216,8 @@ class IdeEditor<M extends IdeCollaborativeModeler> {
   readonly #host: IdeEditorHost;
   readonly #definition: IdeEditorDefinition<M>;
   readonly #modeler: M;
-  readonly #selection: SelectionLike | undefined;
-  readonly #registry: ElementRegistryLike;
+  readonly #presence: IdePresence;
+  readonly #selection: KeptSelection;
   readonly #context: IdeEditorContext<M>;
   readonly #shell: ShellHandle;
   readonly #connection: DiagramJsConnection;
@@ -236,8 +236,8 @@ class IdeEditor<M extends IdeCollaborativeModeler> {
     }));
     const { diagram } = modeler;
     diagram.get("canvas");
-    this.#selection = IdeEditor.#optionalService<SelectionLike>(diagram, "selection");
-    this.#registry = diagram.get<ElementRegistryLike>("elementRegistry");
+    this.#presence = attachIdePresence(diagram, modeler.elements, host.presence);
+    this.#selection = new KeptSelection(diagram, modeler.elements);
     this.#context = this.#createContext();
     this.#shell = host.mountShell(root, {
       themes: definition.themes,
@@ -259,6 +259,7 @@ class IdeEditor<M extends IdeCollaborativeModeler> {
     eventBus.on("diagram.destroy", () => {
       stopExtras?.();
       stopPersistingView();
+      this.#presence.destroy();
       this.#documentConnection?.disconnect();
     });
     this.#document = this.#connectDocument();
@@ -278,14 +279,6 @@ class IdeEditor<M extends IdeCollaborativeModeler> {
       ready: this.#ready,
       document: this.#document,
     };
-  }
-
-  static #optionalService<T>(diagram: InjectorLike, name: string): T | undefined {
-    try {
-      return diagram.get<T>(name);
-    } catch {
-      return undefined;
-    }
   }
 
   static #commandName(format: string): string {
@@ -345,25 +338,8 @@ class IdeEditor<M extends IdeCollaborativeModeler> {
     });
   }
 
-  #selectedIds(): string[] {
-    return this.#selection?.get().map((element) => element.id) ?? [];
-  }
-
-  #reselect(ids: readonly string[]): void {
-    const elements = ids
-      .map((id) => this.#registry.get(id))
-      .filter((element): element is DiagramElement => element !== undefined);
-    if (elements.length) this.#selection?.select(elements);
-  }
-
-  async #withoutSelection<T>(task: () => Promise<T>): Promise<T> {
-    const ids = this.#selectedIds();
-    this.#selection?.select(null);
-    try {
-      return await task();
-    } finally {
-      this.#reselect(ids);
-    }
+  #withoutSelection<T>(task: () => Promise<T>): Promise<T> {
+    return this.#presence.quiet(() => this.#selection.hiddenDuring(task));
   }
 
   async #runExport(format: string): Promise<void> {
@@ -419,14 +395,16 @@ class IdeEditor<M extends IdeCollaborativeModeler> {
       return true;
     }
     const keep = first ? undefined : viewport.getViewbox();
-    const selected = first ? [] : this.#selectedIds();
+    const selected = first ? [] : this.#selection.idsAcrossImport();
     const wasEmpty = definition.isEmpty(modeler);
     try {
-      await modeler.importText(text);
-      this.#showValid();
-      if (keep) viewport.restore(keep);
-      else if (first && this.#host.state.view) viewport.setState(this.#host.state.view);
-      this.#reselect(selected);
+      await this.#presence.quiet(async () => {
+        await modeler.importText(text);
+        this.#showValid();
+        if (keep) viewport.restore(keep);
+        else if (first && this.#host.state.view) viewport.setState(this.#host.state.view);
+        this.#selection.reselect(selected);
+      });
       viewport.afterImport();
       definition.imported?.(this.#context, { first, wasEmpty });
       this.#context.refreshMenu();

@@ -4,17 +4,18 @@ The modeler lives in `modelers/value-chain` of the Miragon modeler suite. Setup,
 pre-commit hook, tests in general, commits and pull requests are in the suite's
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md), CI and releases in
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). This file adds what is special to this
-modeler. AI agents: start with [`CLAUDE.md`](CLAUDE.md).
+modeler. AI agents: start with [`AGENTS.md`](AGENTS.md).
 
 ## Packages
 
-| Package                                                                | Purpose                                                          | DOM |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- | --- |
-| [`@miragon/value-chain-schema-model`](packages/schema-model/README.md) | Metamodel, Zod validation, migrations, stable JSON serialization | no  |
-| [`@miragon/value-chain-renderer`](packages/renderer/README.md)         | diagram-js viewer/modeler, chevron renderer, import/export, CSS  | yes |
-| `apps/webapp`                                                          | Vite editor app on the shell's web host                          | yes |
-| [`apps/vscode`](apps/vscode/README.md)                                 | VS Code extension: custom editor for `*.vc` / `*.vc.json`        | yes |
-| `e2e`                                                                  | Playwright: the web app and the VS Code webview                  | yes |
+| Package                                                                | Purpose                                                                                | DOM |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --- |
+| [`@miragon/value-chain-schema-model`](packages/schema-model/README.md) | Metamodel, Zod validation, migrations, stable JSON serialization                       | no  |
+| [`@miragon/value-chain-operations`](packages/operations/README.md)     | Edits a chain with operations and reads it, for a host without a canvas; from designIQ | no  |
+| [`@miragon/value-chain-renderer`](packages/renderer/README.md)         | diagram-js viewer/modeler, chevron renderer, import/export, CSS                        | yes |
+| `apps/webapp`                                                          | Vite editor app on the shell's web host                                                | yes |
+| [`apps/vscode`](apps/vscode/README.md)                                 | VS Code extension: custom editor for `*.vc` / `*.vc.json`                              | yes |
+| `e2e`                                                                  | Playwright: the web app and the VS Code webview                                        | yes |
 
 The renderer implements [`@miragon/modeler-api`](../../packages/api/README.md); both apps run in
 [`@miragon/modeler-shell`](../../packages/shell/README.md). `npm run value-chain dev:webapp` serves
@@ -24,14 +25,14 @@ extension" launch configuration.
 ## Inner loop
 
 ```bash
-npm run build:shared          # once, and after changing packages/api or packages/shell
+npm run build:shared          # once, and after changing packages/api, shell or operations
 npm run value-chain build     # tests resolve the workspace packages from dist
 npm run value-chain test
 npm run value-chain lint      # what the pre-commit hook runs
 ```
 
-`schema-model` is DOM-free (P1, enforced by Oxlint and dependency-cruiser); its JSON serialization
-stays deterministic (sorted ids and keys, 3-decimal rounding).
+`schema-model` and `operations` are DOM-free (P1, enforced by Oxlint and dependency-cruiser). The
+schema model's JSON serialization stays deterministic (sorted ids and keys, 3-decimal rounding).
 
 ## Browser and e2e tests
 

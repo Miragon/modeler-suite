@@ -1,8 +1,8 @@
 # The board inside the shell
 
-A part of the board's guide, moved here from [`CLAUDE.md`](../CLAUDE.md) as it was written. That
+A part of the board's guide, moved here from [`AGENTS.md`](../AGENTS.md) as it was written. That
 file keeps what every change needs and names
-[every part's document](../CLAUDE.md#the-parts-and-their-documents).
+[every part's document](../AGENTS.md#the-parts-and-their-documents).
 What is found out or changed in `apps/ide-editor`, and about the three deviations under the shell,
 is written here.
 
@@ -11,7 +11,7 @@ is written here.
 `mountBoardEditor(host, { root?, files?, editors, containHistoryKeys, invalidText?, fileKeys?, pictures? })`
 (`src/board-editor.ts`) is for the board what the shell's `mountIdeEditor` is for a modeler on
 diagram-js, without its diagram-js lines. `host` is a `BoardEditorHost`,
-`Pick<IdeEditorHost, "canvasOwnsHistory" | "mountShell" | "connectDocument">` with an optional
+`Pick<IdeEditorHost, "canvasOwnsHistory" | "mountShell" | "connectDocument" | "presence">` with an optional
 `state`, the place the host keeps the board's view in (`KeptState`: the `read` and `write` of the
 shell's `IdeEditorState`). The shell's `IdeEditorHost` fits (`vsCodeEditorHost()` in the webview,
 whose `state` is the webview's), and a web app brings the members itself, with a `mountShell`
@@ -28,7 +28,10 @@ keys and gestures; the shell adds its zoom and fit keys itself) and the empty-fi
 note, a group or a model from the toolbar to start.", which shows while an accepted board has no
 node. With `files` it builds `createFilesHost({ files, editors, containHistoryKeys })` and calls
 the host package's `followMoves(modeler, files)` for the image nodes; without, the board is one of
-notes, groups and arrows. The board is
+notes, groups and arrows. A host's `presence` (designIQ's room in VS Code, #761) is handed to the
+board as `host.presence` beside the files host, also for a board without files: the renderer
+draws the peers and publishes this person's pointer and selection
+([What is left with the host](renderer.md#what-is-left-with-the-host)). The board is
 `createCollaborativeModeler({ host, undoRedoKeys: host.canvasOwnsHistory, fitOnImport: false, freeArea })`,
 attached to `shell.canvas`. Then `host.connectDocument`: every change of the board is `pushEdit`,
 `exportText` is the board's canonical text, and the host is offered the command `fitView`. The
@@ -119,7 +122,7 @@ source of the workspace imports `apps/editors` or another modeler.
     second before a reload is not kept.
   - **Not held by a test:** that the keeper is stopped before the board is destroyed and not
     after. The board answers its last view right after `destroy()`
-    ([Deferred](../CLAUDE.md#deferred)), so the edit that moves the stop behind it passes.
+    ([Deferred](../AGENTS.md#deferred)), so the edit that moves the stop behind it passes.
 - **A picture's file that moves.** A model node follows its file through its own editor (the
   host package's `openEditor`). An image node has no editor, so the app calls the host package's
   `followMoves(modeler, files)` where it makes the board, and calls what that returns before it
@@ -163,7 +166,7 @@ source of the workspace imports `apps/editors` or another modeler.
   `--cd-shell-luecke`): React Flow's attribution stays in sight, above the zoom panel whose corner
   it would share. The rules read the shell's size tokens and win by weight, wherever a bundle puts
   the sheet; load it after the shell's sheet and the board's. The toolbar's top edge stays at React
-  Flow's 15 px, 3 px below the shell's trigger at 12 px. The [DOM contract](../CLAUDE.md#dom-contract) has what
+  Flow's 15 px, 3 px below the shell's trigger at 12 px. The [DOM contract](../AGENTS.md#dom-contract) has what
   a host may put on the toolbar. The two rules for the web column: under
   `[data-cd-shell-host="web"][data-zoom-row="raised"]` React Flow's attribution stands above the
   zoom panel that a narrow page raised over the legal line (the shell's margin, the legal line's
@@ -246,7 +249,7 @@ The suite's rule (the root guide, Boundaries, and the root `CONTRIBUTING.md`): t
 apps is the shell's, both e2e projects run the shell's conformance kit, and the smoke in a real VS
 Code runs every step of the shell's driver. The board deviates in three places.
 Each is a deviation with an end and not a new rule, as the contract kit's pinned skips are
-([Tests](../CLAUDE.md#tests)): none may grow, and none is a pattern for another modeler. No job of CI holds any
+([Tests](../AGENTS.md#tests)): none may grow, and none is a pattern for another modeler. No job of CI holds any
 of the three rules, so nothing fails for them; the lead of the third increment decided them (M1
 under [The third increment of the apps against its plan](increments.md#the-third-increment-of-the-apps-against-its-plan)),
 and the owner may turn the decision round.
@@ -255,7 +258,7 @@ and the owner may turn the decision round.
   notices) beside the shell's menu, zoom panel, status box and, in the web app, legal line and
   start screen. The toolbar is part of the moved canvas, inside React Flow's panel, and the
   renderer has no surface through which a host's chrome could drive its actions, and no way to
-  switch the toolbar off ([Deferred](../CLAUDE.md#deferred)). The five rules of `@miragon/board-host/assets/under-shell.css` make
+  switch the toolbar off ([Deferred](../AGENTS.md#deferred)). The five rules of `@miragon/board-host/assets/under-shell.css` make
   one picture of the two, and the board's own zoom buttons are hidden for the shell's.
 - **The e2e projects `webapp` and `vscode-webview` run the board's own specs** and not the shell's
   conformance kit (`registerShellConformance`). The kit's cases and facts address a diagram-js
@@ -278,10 +281,10 @@ with the three steps on, and this section and the rules of `under-shell.css` go.
 
 ## Tests of this part
 
-The two projects and their rules are under [Tests](../CLAUDE.md#tests). This part's files:
+The two projects and their rules are under [Tests](../AGENTS.md#tests). This part's files:
 
 - `npm run board test`, the unit project:
-  - `apps/ide-editor/test` (6 files, 74 tests): `zoom-target` (the shell's raster with 100 % to
+  - `apps/ide-editor/test` (6 files, 75 tests): `zoom-target` (the shell's raster with 100 % to
     135 % as one step, the fit against the shell's own `fitViewbox`, the smallest zoom, the members
     of the target on a fake board), `first-fit` (once, in the frame after the first text, on a
     page whose frames the test draws; a page that is not painted and has VS Code's stand-in size
@@ -299,7 +302,7 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     inert slot that is not the lock's own left alone) and `shortcuts` (the board's rows, a web
     app's File group, and the row of a pasted and a dropped picture, with and without Shift).
 - `npm run board test:browser`, the browser project:
-  - `apps/ide-editor/test/browser/board-editor.browser.test.ts` (47 tests): `mountBoardEditor` on
+  - `apps/ide-editor/test/browser/board-editor.browser.test.ts` (48 tests): `mountBoardEditor` on
     the shell's real `mountShell` in the IDE column through a host of the test's own
     (`support/ide-host.ts`, whose document keeps the rules of the shell's sync and is driven by the
     test), with real input. The two chromes (no overlap of trigger and toolbar, the Done control at
@@ -326,4 +329,6 @@ The two projects and their rules are under [Tests](../CLAUDE.md#tests). This par
     dialog for a host that says `shift-drop`, `drop` or nothing. The host of these tests keeps
     what the editor writes (`support/ide-host.ts`: `state.values`, `state.writes`). The files of
     every test come from `support/files.ts` alone, which takes pictures as bytes and counts the
-    listeners that wait for a move.
+    listeners that wait for a move. With #761: a host's presence reaches the board (a peer's
+    outline and name drawn, a real click's selection published, `null` and no listener left
+    after the teardown), through the test host's `presence` option.

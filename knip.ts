@@ -46,8 +46,13 @@ const config = {
     },
     "modelers/c4/packages/renderer": {
       // a ranged peer the renderer's README asks a host to share with diagram-js, and every ranged
-      // peer keeps its exact devDependency (root CLAUDE.md, Dependencies)
+      // peer keeps its exact devDependency (root AGENTS.md, Dependencies)
       ignoreDependencies: ["tiny-svg"],
+    },
+    "modelers/team-topologies/packages/operations": {
+      // the modeler's release component: release-please releases a package with what it depends on,
+      // so this one gets a new schema model with every release (docs/ci-and-releases.md, Releases)
+      ignoreDependencies: ["@miragon/team-topologies-modeler-workspace"],
     },
     "modelers/*/apps/*": {
       entry: [

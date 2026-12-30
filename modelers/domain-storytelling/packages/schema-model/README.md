@@ -88,4 +88,4 @@ the last. `problems.sync.browser.test.ts` in the renderer holds these findings t
 import: a text it refuses has its refusal, with a code of its reason, and a text it takes has no
 error.
 
-Architecture and tests: [`CLAUDE.md`](../../CLAUDE.md).
+Architecture and tests: [`AGENTS.md`](../../AGENTS.md).

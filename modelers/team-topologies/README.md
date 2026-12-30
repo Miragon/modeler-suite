@@ -95,6 +95,9 @@ Embed diagrams in your own app with the npm packages
 npm install @miragon/team-topologies-renderer
 ```
 
+[`@miragon/team-topologies-operations`](packages/operations/README.md) edits a diagram with
+operations and reads it, without a canvas.
+
 Building, running and testing the modeler is in [CONTRIBUTING.md](CONTRIBUTING.md). Issues go to
 [Miragon/modeler-suite](https://github.com/Miragon/modeler-suite/issues).
 

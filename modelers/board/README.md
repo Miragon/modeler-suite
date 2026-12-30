@@ -155,7 +155,7 @@ packages, [`@miragon/board-schema-model`](packages/schema-model/),
 the web app and the extension bundle the packages from source, but for the operations package,
 which no app bundles ([CI and releases](../../docs/ci-and-releases.md)).
 
-[`CLAUDE.md`](CLAUDE.md) says what is in the tree and what must not change in passing, and names
+[`AGENTS.md`](AGENTS.md) says what is in the tree and what must not change in passing, and names
 the document of each part under [`docs/`](docs/);
 [`docs/renderer.md`](docs/renderer.md#what-is-left-with-the-host) says what the host brings and
 [`docs/state.md`](docs/state.md) what was run on the tree; the test READMEs of the

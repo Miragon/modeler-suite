@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.28.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.27.0...team-topologies-v0.28.0) (2026-12-29)
+
+
+### Features
+
+* **team-topologies:** add @miragon/team-topologies-operations ([#818](https://github.com/Miragon/modeler-suite/issues/818)) ([5022d47](https://github.com/Miragon/modeler-suite/commit/5022d4713ee25c3c0516cda34f528e7fad3cfb8b))
+* **team-topologies:** interaction ends in the schema model ([#817](https://github.com/Miragon/modeler-suite/issues/817)) ([fb496da](https://github.com/Miragon/modeler-suite/commit/fb496da79720f5285ac015847216cb29a7c90011))
+
+
+### Bug Fixes
+
+* use the standard folder layout in the modelers' skills ([#807](https://github.com/Miragon/modeler-suite/issues/807)) ([dcaab79](https://github.com/Miragon/modeler-suite/commit/dcaab79be823ad00be11142ff721258febca1f4f))
+
+## [0.27.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.26.1...team-topologies-v0.27.0) (2026-12-28)
+
+
+### Features
+
+* **shell:** share designIQ co-writers' pointers in the diagram-js editors ([#763](https://github.com/Miragon/modeler-suite/issues/763)) ([0ddb337](https://github.com/Miragon/modeler-suite/commit/0ddb3374c255215f9152bb369886f765bc3504a7))
+* **shell:** show designIQ co-writers' selections in the VS Code editors ([#762](https://github.com/Miragon/modeler-suite/issues/762)) ([69f4fff](https://github.com/Miragon/modeler-suite/commit/69f4fff58f5dc5d6190e9d10e3a3f17682a36164))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @miragon/modeler-shell bumped from 0.19.0 to 0.20.0
+
 ## [0.26.1](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.26.0...team-topologies-v0.26.1) (2026-12-22)
 
 

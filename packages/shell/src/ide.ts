@@ -1,5 +1,5 @@
 // "@miragon/modeler-shell/ide": one modeler editor for every IDE host (VS Code, Orca).
-export { mountIdeEditor, withBeforeDestroy } from "./ide/index.js";
+export { attachIdePresence, mountIdeEditor, withBeforeDestroy } from "./ide/index.js";
 export type {
   DocumentImportContext,
   IdeCollaborativeModeler,
@@ -10,9 +10,11 @@ export type {
   IdeEditorHandle,
   IdeEditorHost,
   IdeEditorState,
+  IdeElementsSurface,
   IdeExportDefinition,
   IdeExportFile,
   IdeExportResult,
   IdeModelerOptions,
+  IdePresence,
   IdeShellOptions,
 } from "./ide/index.js";

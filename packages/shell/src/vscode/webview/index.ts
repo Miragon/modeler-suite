@@ -16,6 +16,8 @@ export type {
   DocumentSyncOptions,
 } from "./vscode-document-sync.js";
 export { connectDocumentSync } from "./vscode-document-sync.js";
+export type { PresenceApi, VsCodePresence } from "./vscode-presence.js";
+export { connectVsCodePresence } from "./vscode-presence.js";
 export type { VsCodeEditorApi, VsCodeEditorHostOptions } from "./editor-host.js";
 export { vsCodeEditorHost } from "./editor-host.js";
 export { ExportedBlob } from "./exported-blob.js";
@@ -26,4 +28,10 @@ export type {
   ProblemCounts,
   TypedMessage,
 } from "../protocol.js";
-export { APPEARANCE_MESSAGE_TYPE, isAppearanceMessage, isTypedMessage } from "../protocol.js";
+export {
+  APPEARANCE_MESSAGE_TYPE,
+  PRESENCE_PEERS_MESSAGE_TYPE,
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
+  isAppearanceMessage,
+  isTypedMessage,
+} from "../protocol.js";

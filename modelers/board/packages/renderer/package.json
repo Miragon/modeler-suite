@@ -1,6 +1,6 @@
 {
   "name": "@miragon/board-renderer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "View and edit a board in the browser: a canvas of a repository's own files that implements @miragon/modeler-api.",
   "keywords": [
     "board",

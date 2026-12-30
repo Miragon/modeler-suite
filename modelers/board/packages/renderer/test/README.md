@@ -2,7 +2,7 @@
 
 What each test file holds, how the recorded arming traces and the conformance harness are kept,
 and what a browser test of the board has to know. The rules these tests stand under (the port
-as a move, the pinned skips of the kit) are in the modeler's [`CLAUDE.md`](../../../CLAUDE.md),
+as a move, the pinned skips of the kit) are in the modeler's [`AGENTS.md`](../../../AGENTS.md),
 and what was run in [`docs/state.md`](../../../docs/state.md).
 
 ## The unit project
@@ -81,7 +81,7 @@ browser:
 `npm run board test:browser` (Chromium, a window of 1280 x 800) runs
 `browser/**/*.test.{ts,tsx}`: React Flow measures its nodes, so nothing of the canvas runs in
 jsdom or Node. On a machine where Chromium must not run without its sandbox, see the Commands of
-the modeler's `CLAUDE.md`.
+the modeler's `AGENTS.md`.
 
 - `collaborative.browser.test.tsx` (the board in the toolchain): a board of notes mounts with its sheet and a pane that takes
   the focus, a model node asks the host once for its editor, a double-click arms it at board
@@ -137,7 +137,8 @@ the modeler's `CLAUDE.md`.
   on `.board-toolbar` and `display: none` on its Zoom group (the toolbar starts at the margin,
   the Zoom group has no box, the Done control keeps its size and its place, the toolbar's top
   and bottom edge are where they were); the arrows derived from `host.references`; the
-  presence layer (a peer's cursor, name, colour and outline; this person's pointer and
+  presence layer (a peer's cursor, name, colour and outline; a peer without a pointer named
+  above its first outlined node, the same size at every zoom; this person's pointer and
   selection published, the cursor taken back inside an armed editor, null when the board
   goes).
 - `images.browser.test.tsx`: the image port as a host fills it. A `store` that returns at once
@@ -300,7 +301,7 @@ one, or `state.boardElement = null` in the undo of `attach`: read them as defens
 of its own, and on a board on a live document of the host that a second document mirrors as a
 sync provider would (after each case the mirror must hold the same text). Each block has 36 cases
 and its own pinned skips, today the same seven. Which cases are pinned, what each waits for and
-the rule the list stands under are in the modeler's `CLAUDE.md` (Tests): the board deviates there
+the rule the list stands under are in the modeler's `AGENTS.md` (Tests): the board deviates there
 from the suite's rule of zero skips.
 
 - A skip is pinned with the reason the kit gives, word for word: a case that newly leaves a part

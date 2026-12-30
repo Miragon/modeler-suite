@@ -139,7 +139,7 @@ Each entry of `nodes` is a team.
 | `x-as-a-service` | triangle      | 88 × 78      | 54 × 48        |
 | `facilitating`   | circle        | 84 × 84      | 48 × 48        |
 
-An interaction relates the two teams its box overlaps: place it on the gap between them, overlapping each by about 10 to 20 pixels. The X-as-a-Service triangle points up and cannot be turned, so the provider sits below the consumer, as the platform does in the [complete diagram](#a-complete-diagram).
+An interaction relates the two teams its box overlaps: place it on the gap between them, overlapping each by about 10 to 20 pixels. A team drawn around another one under the interaction does not count, and an interaction that touches no team but lies in the gap between two facing ones relates those two. The X-as-a-Service triangle points up and cannot be turned, so the provider sits below the consumer, as the platform does in the [complete diagram](#a-complete-diagram).
 
 An enabling team facilitates Checkout from the left, and Checkout collaborates with a complicated-subsystem team on its right:
 
@@ -252,6 +252,6 @@ The file is strict JSON. One invalid value, such as an unknown team type or a re
 
 ## Where the rules come from
 
-- The [`tt-format` skill](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/SKILL.md) of the Claude Code plugin, with the layout grid in [`layout.md`](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/reference/layout.md) and a [checker](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/scripts/check.mjs) that validates a file and writes its canonical form.
+- The [`tt-format` skill](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/SKILL.md) of the Claude Code plugin, with the layout grid in [`layout.md`](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/references/layout.md) and a [checker](../../../modelers/team-topologies/plugins/team-topologies-modeler/skills/tt-format/scripts/check.mjs) that validates a file and writes its canonical form.
 - The schema in [`schema.ts`](../../../modelers/team-topologies/packages/schema-model/src/schema.ts) of the npm package [`@miragon/team-topologies-schema-model`](https://www.npmjs.com/package/@miragon/team-topologies-schema-model).
 - The [examples](/examples#team-topologies-an-online-shop): the online shop topology, as a file you can open.

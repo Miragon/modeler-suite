@@ -37,7 +37,9 @@ consumer is the Event Storming modeler, in VS Code (0.1, on the document plumbin
   one exception the guide itself makes: the primary button's fill is `--cd-blau` with `--cd-weiss`
   text in both modes, hover `--cd-blau-link` (§8: "Feste Werte nimmst du nur für die Fläche von
   Primär- und Destruktiv-Button"). Those three tokens appear in `src/dom/buttons.css` only, and the
-  stylesheet test allows them nowhere else (see [Buttons](#buttons)). Values the shell needs in
+  stylesheet test allows them nowhere else (see [Buttons](#buttons)), but for `--cd-weiss` as the
+  text of a designIQ peer's name chip in `src/ide/presence.css` (after 0.19.0): white on the peer's
+  own colour, which designIQ tunes for white text, as designIQ's web canvas draws it. Values the shell needs in
   script (the two `theme-color`s) come from the modeler's vendored JSON as well.
 - **English by default.** Every text comes from one messages table (`ShellMessages`), every number
   goes through `Intl` in the UI language.
@@ -656,6 +658,53 @@ The web column's DOM-free parts are in `./core` as well, documented with their i
 `parseAppearanceChoice`, `documentMode`, `webModeScript` and `webHeadMarkup` (mode; they run in a
 Vite config or a build script), the listing's builders (search and link previews, likewise in a
 Vite config or a build script), `problemSummary` (problems popover).
+
+### Presence
+
+After 0.19.0: the shapes of live presence as an IDE host carries it between an editor and the room
+of its document (designIQ's VS Code extension today, see
+[Presence in VS Code](#presence-in-vs-code)), and the helpers both ends clean it with.
+
+```ts
+interface PresenceCanvas {
+  readonly selection: readonly string[]; // the model's own element ids
+  readonly cursor?: Point | null; // diagram coordinates of the root view; absent: no pointer
+}
+interface PresenceUser {
+  name: string;
+  color: string; // a hex colour, the same for one person in every client
+  colorSlot?: number | null; // designIQ's palette slot, for another theme's variant of the hue
+  kind?: string; // "agent" for an AI client, drawn dashed
+}
+interface PresencePeer {
+  clientId: number; // a key, unique within one delivery
+  user: PresenceUser;
+  canvas?: { cursor: Point | null; selection: string[] }; // absent: published nothing yet
+}
+interface PresenceSurface {
+  setLocal(canvas: PresenceCanvas | null): void; // null: not here
+  onRemote(listener: (peers: PresencePeer[]) => void): () => void; // at once, then on every change
+}
+const PRESENCE_MAX_SELECTION = 50;
+function presenceLabel(name: unknown): string;
+function presenceColor(color: unknown): string | undefined;
+function presenceCanvasOf(value: unknown): { selection: string[]; cursor?: Point } | null;
+```
+
+- The shapes are structural: designIQ's `Peer` (`DesignIq.Peer`) and the board renderer's
+  `BoardPeer` fit `PresencePeer`, and `PresenceSurface` is the shape of designIQ web's
+  `PresenceSurface` and of the board renderer's `BoardPresence`, so a host hands one object to
+  either.
+- `PRESENCE_MAX_SELECTION` is designIQ's cap: the ids an editor publishes and draws per peer at
+  most.
+- `presenceLabel` cleans a name as designIQ does (C0 controls, DEL, backslash and double quote
+  removed, trimmed, cut to 24 UTF-16 units) and answers `"?"` for anything else or nothing left.
+- `presenceColor` answers a hex colour (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`) as it is and
+  `undefined` for anything else, which the drawing shows in its neutral.
+- `presenceCanvasOf` reads what a page sent as plain data: `null` for anything that is not an
+  object with a `selection` array, otherwise the selection's non-empty strings, deduplicated in
+  first-seen order, up to `PRESENCE_MAX_SELECTION`, and the pointer only when both coordinates are
+  finite numbers.
 
 ## `.`: the chrome
 
@@ -2393,6 +2442,7 @@ the shell through the host, connects diagram-js and the document, and wires the 
 | `saveExport`        | posts `{ type: "export", format, data, fontFallback? }`, a picture in Base64 | `orca.files.saveAs`                                                          |
 | `notify`            | posts `info` / `error`                                                       | logs, which `orca plugin logs` shows                                         |
 | Insert example      | posts `insertExample`; the extension inserts it                              | the editor inserts `withExampleInserted(text)` and writes it                 |
+| `presence`          | after 0.19.0: `connectVsCodePresence`, the room of designIQ's handle         | none                                                                         |
 
 `vsCodeEditorHost` acquires the VS Code API, so call it once; `options.onMessage` takes the
 extension's own messages (a save flush, a PNG request).
@@ -2401,6 +2451,101 @@ After 0.16.0: both hosts leave out the optional `savesFiles`, which means `true`
 cannot save a file the user exports, such as a sandboxed frame without downloads, sets it to
 `false`: `mountIdeEditor` then leaves the Export group out of the menu and registers no export
 command, so the user is never offered an export that fails.
+
+After 0.19.0, live presence. A host may hand the room of its document as
+`IdeEditorHost.presence` (a `PresenceSurface` of `./core`), and a modeler its contract's element
+surface as `IdeCollaborativeModeler.elements`; with both, `mountIdeEditor` shares the selection and
+draws the peers through `attachIdePresence`. Without either, nothing changes. `vsCodeEditorHost`
+hands it when the extension registered the editor with `presence` (see
+[Presence in VS Code](#presence-in-vs-code)); `orcaEditorHost` hands none.
+
+```ts
+interface IdeEditorHost {
+  // … as above, and:
+  readonly presence?: PresenceSurface; // the room of the document; absent: no presence
+}
+type IdeCollaborativeModeler = CollaborativeModelerLike & {
+  // … as above, and:
+  readonly elements?: IdeElementsSurface; // the contract's element surface
+};
+interface IdeElementsSurface {
+  selection(): string[]; // the model's own element ids, never diagram-js canvas ids
+  onSelection(listener: (ids: string[]) => void): () => void;
+  bounds?(id: string): { x: number; y: number; width: number; height: number } | undefined;
+}
+interface IdePresence {
+  quiet<T>(task: () => Promise<T>): Promise<T>;
+  destroy(): void;
+}
+function attachIdePresence(
+  diagram: InjectorLike,
+  elements: IdeElementsSurface | undefined,
+  presence: PresenceSurface | undefined,
+): IdePresence; // does nothing without elements or presence
+```
+
+- **What it shares.** `elements.selection()`, capped at `PRESENCE_MAX_SELECTION`, as
+  `setLocal({ selection, cursor })`: at once, on every `onSelection` and after every
+  `commandStack.changed` (a rename gives the selected element another id without a new
+  selection). The pointer over the diagram-js container goes along in diagram coordinates
+  (`canvas.viewbox()`, rounded to a tenth, as designIQ's web canvases round it): a move publishes
+  at most once per 33 ms, the latest one last, and follows the diagram when the view moves under
+  a pointer that stands still (a wheel, a key, the fit). `pointerleave` takes it back at once,
+  after which the canvas has no `cursor`. An identical canvas is published once; a surface whose
+  `selection()` throws publishes nothing. `destroy()` publishes `null` and drops a move that
+  waits; `mountIdeEditor` calls it on `diagram.destroy`. Whether the pointer reaches the room is
+  the host's to decide: `vsCodeEditorHost` passes it on only for an editor registered with
+  `presence: { cursors: true }`.
+- **Quiet.** `quiet(task)` publishes nothing while `task` runs, the pointer included, and then
+  the canvas it left, once, so a peer never sees the empty selection an import or a picture
+  export passes through. `mountIdeEditor` runs every import and every export with
+  `picture: true` in it. After an import it selects again by the canvas ids and by the element
+  surface's ids it had before, since an element created or renamed on the canvas keeps its canvas
+  id until the next import gives it the document's (Wardley Maps).
+- **What it draws.** Per peer with a canvas, an outline 3 px off the box `elements.bounds` gives
+  for each selected id (screen px from `canvas.viewbox()`), at most `PRESENCE_MAX_SELECTION`, in
+  the peer's colour (`presenceColor`, else the neutral `--cd-ui-text-leise`), dashed for an agent
+  (`kind: "agent"`), and the peer's pointer where its `cursor` lies (designIQ's arrow on the
+  peer's colour), with the name (`presenceLabel`, as text) on its colour beside it. A peer without
+  a pointer (an agent, an editor that shares its selection only, a cursor that is no finite point)
+  is named above its first outline instead. Ids without a box are left out silently, and a peer
+  with neither a box nor a pointer is not drawn; a notation without `bounds` draws pointers only.
+  A pointer off the view is clipped with the layer. It draws again once per frame on
+  `import.done`, `elements.changed`, `canvas.viewbox.changed` and every delivery; a drawing that
+  throws is logged and leaves the layer empty.
+- **The overlay is HTML, not SVG.** One layer `div.cd-shell-presence` (`aria-hidden`, no pointer
+  events, `position: absolute; inset: 0`) right after the canvas's `<svg>` in the diagram-js
+  container, so no export of the diagram can take it along. It is removed with the diagram.
+
+  ```html
+  <div class="cd-shell-presence" aria-hidden="true">
+    <div
+      class="cd-shell-presence__peer"
+      data-peer="7"
+      data-agent="true"
+      style="--modeler-shell-presence-color: {user.color}"
+    >
+      <!-- data-agent only for an agent; no colour: no property -->
+      <div
+        class="cd-shell-presence__outline"
+        style="left: …px; top: …px; width: …px; height: …px"
+      ></div>
+      <!-- with a pointer: -->
+      <div class="cd-shell-presence__cursor" style="left: …px; top: …px">
+        <svg class="cd-shell-presence__arrow" width="12" height="17" viewBox="0 0 12 17">
+          <path d="M0,0 L0,14 …" />
+        </svg>
+        <div class="cd-shell-presence__name">Ada</div>
+      </div>
+      <!-- without one: -->
+      <div class="cd-shell-presence__name" style="left: …px; top: …px">Ada</div>
+    </div>
+  </div>
+  ```
+
+  The name's text and the arrow's edge are `--cd-weiss` in every mode, the one fixed token of
+  `ide/presence.css`: designIQ tunes every identity colour for white name text on a light canvas,
+  and the canvases draw light in every mode. The stylesheet test allows it there and nowhere else.
 
 ## `./orca/webview`: an Orca custom editor (0.11)
 
@@ -2638,6 +2783,14 @@ interface VsCodeEditorLike extends VsCodeLike {
   readonly Uri: { joinPath(base: UriLike, ...pathSegments: string[]): UriLike };
   readonly Range: new (sl: number, sc: number, el: number, ec: number) => RangeLike;
   readonly WorkspaceEdit: new () => WorkspaceEditLike;
+  // after 0.19.0: where designIQ's presence API is looked up; without it no editor shows peers
+  readonly extensions?: { getExtension(extensionId: string): ExtensionLike | undefined };
+}
+interface ExtensionLike {
+  // after 0.19.0: vscode.Extension as far as the presence bridge reads another extension
+  readonly isActive: boolean;
+  readonly exports: unknown;
+  activate(): PromiseLike<unknown>;
 }
 
 interface ModelerEditorOptions<
@@ -2657,6 +2810,7 @@ interface ModelerEditorOptions<
   diagnostics?: ModelerEditorDiagnostics<Document>;
   onMessage?: (message: Message, editor: ModelerEditor<Document>) => unknown;
   onDidOpen?: (editor: ModelerEditor<Document>) => DisposableLike | void;
+  presence?: ModelerEditorPresenceOptions; // after 0.19.0: designIQ's presence, see below
 }
 interface ModelerEditorDiagnostics<Document extends TextDocumentLike = TextDocumentLike> {
   refresh(document: Document): ProblemCounts;
@@ -2748,14 +2902,16 @@ type DocumentHostMessage =
   | { type: "init"; text: string }
   | { type: "update"; text: string }
   | { type: "problems"; count: number; errors: number }
-  | { type: "command"; name: string };
+  | { type: "command"; name: string }
+  | { type: "presence.peers"; peers: PresencePeer[]; cursors: boolean }; // after 0.19.0
 type DocumentWebviewMessage =
   | { type: "ready" }
   | { type: "edit"; text: string }
   | { type: "insertExample" }
   | { type: "showProblems" }
   | { type: "info"; message: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "presence.publish"; canvas: PresenceCanvas | null }; // after 0.19.0
 interface TypedMessage {
   readonly type: string;
   readonly [key: string]: unknown;
@@ -3061,6 +3217,78 @@ onMessage: (message, editor) =>
     : undefined,
 ```
 
+### Presence in VS Code
+
+After 0.19.0: an editor on a document designIQ holds a live room of shows who else is in the room
+and what they have selected, and shares its own selection there. designIQ's VS Code extension
+exports the API; the shell is its consumer and adds no connection, Yjs or setting of its own.
+
+```ts
+const DESIGN_IQ_EXTENSION_ID = "miragon-gmbh.design-iq";
+interface ModelerEditorPresenceOptions {
+  cursors?: boolean; // the peers' pointers and the editor's own too; default the selections only
+}
+function lookUpDesignIqPresence(
+  vscode: Pick<VsCodeEditorLike, "extensions">,
+  uri: UriLike,
+): Promise<DesignIq.DocumentPresence | undefined>;
+function connectPresenceBridge(
+  vscode: Pick<VsCodeEditorLike, "extensions">,
+  uri: UriLike,
+  panel: EditorWebviewPanelLike,
+  options: ModelerEditorPresenceOptions,
+): PresenceBridge;
+interface PresenceBridge extends DisposableLike {
+  receive(message: TypedMessage): void; // every message of the page, as its owner gets it
+}
+
+// designIQ's own declarations, as a namespace of types:
+// DesignIq.DesignIqExports, DesignIqApiV1, DocumentPresence, PublishedCanvas, Peer, PeerUser, …
+export type { DesignIq };
+
+const PRESENCE_PEERS_MESSAGE_TYPE = "presence.peers"; // host to page: { peers, cursors }
+const PRESENCE_PUBLISH_MESSAGE_TYPE = "presence.publish"; // page to host: { canvas }
+```
+
+- **The API's types are designIQ's.** `src/vscode/design-iq/design-iq-api.d.ts` is designIQ's
+  `apps/vscode/api/design-iq-api.d.ts`, copied with its declarations unchanged (its header asks
+  for exactly that; a formatter may re-indent it). Its `UriLike` and `DisposableLike` differ from
+  the shell's own, so it sits outside the extension barrel and reaches a consumer only as the
+  namespace `DesignIq`. A newer designIQ is taken by copying the file again, never by editing it.
+- **`registerModelerEditor`'s `presence`.** With it, every editor of the registration takes part
+  through `connectPresenceBridge`, connected with the editor and disposed with its panel; without
+  it the editor takes no handle. The five diagram-js modelers with live rooms (Wardley Maps, Team
+  Topologies, Event Storming, Context Maps, Value Chain) and the board pass
+  `presence: { cursors: true }`. A path designIQ holds no room for gets a handle that delivers no
+  peers or no handle at all; nothing is special-cased.
+- **`lookUpDesignIqPresence`** follows the recipe of the `.d.ts`: designIQ is activated and
+  asked only for a `designiq:` document, and every miss (another scheme, no `vscode.extensions`, no
+  extension, no exports as from designIQ 6.0.0 and older, no `v1`, a rejected activation, no
+  handle, a handle without `publish`, `onPeers` and `dispose`, a throw) is `undefined`.
+- **`connectPresenceBridge`** holds one handle per editor. It looks the handle up at once and,
+  while it holds none, again whenever the panel becomes visible (designIQ can have failed to
+  activate the first time); a handle that arrives after the editor closed is disposed.
+  It subscribes with `{ cursors: true }` or `{}`. It adds no message listener of its own:
+  `registerModelerEditor` hands it every message of the page through `receive`, after answering
+  the message itself (so `init` goes out before the peers), and a panel or a test's fake that keeps
+  a single message listener still works.
+  - **Visibility, not focus.** The handle publishes while the panel is visible, `publish(null)`
+    when it is hidden and `dispose()` when it closes; losing the focus withdraws nothing.
+  - **What the page shares** arrives as `presence.publish`, is read with `presenceCanvasOf` and
+    kept, and goes to `handle.publish` while the panel is visible. Without `cursors: true` its
+    pointer is dropped, whatever the page sends. When the panel becomes visible
+    again the kept canvas is published once more, without its pointer, which stood where it was
+    before the panel went. On `ready` the kept canvas is withdrawn: a reloaded page has selected
+    nothing yet and posts its canvas once it has one.
+  - **The peers** go to the page as `presence.peers` with the full snapshot and `cursors` (the
+    registration's option, `false` without it), only once a handle is held and only while the
+    panel is visible: again on every `ready` and when the panel becomes
+    visible, since a hidden or reloaded webview misses messages.
+  - Neither message reaches the document, its history or `onMessage`, so a peer never causes an
+    import or an undo step.
+- `VsCodeEditorLike.extensions` is optional: the real `vscode` namespace has it, and a host
+  without it shows no peers.
+
 ### The command targets (0.18)
 
 ```ts
@@ -3293,6 +3521,42 @@ const sync = connectDocumentSync({
 });
 collaborative.onContentChanged(sync.pushEdit);
 ```
+
+### Presence in the webview
+
+After 0.19.0: the page's half of [Presence in VS Code](#presence-in-vs-code).
+
+```ts
+interface PresenceApi {
+  postMessage(message: unknown): void; // acquireVsCodeApi()
+}
+interface VsCodePresence extends PresenceSurface {
+  listen(): void; // starts listening on window; setLocal and onRemote start it too
+  disconnect(): void; // withdraws a shared canvas, stops listening and posting
+}
+function connectVsCodePresence(api: PresenceApi): VsCodePresence;
+// re-exported from the shared protocol: PRESENCE_PEERS_MESSAGE_TYPE, PRESENCE_PUBLISH_MESSAGE_TYPE
+```
+
+- `connectVsCodePresence` listens on `window` for `presence.peers` with a `peers` array, from its
+  first use on (`listen`, `setLocal` or `onRemote`), so a host made where no page runs touches no
+  `window`. `onRemote`
+  calls its listener at once with the peers known so far (none before the first delivery), then on
+  every delivery; a listener that throws is logged and the others still run. `setLocal` keeps a
+  copy of the canvas.
+- **Nothing is posted before the extension has spoken.** Without designIQ's handle the extension
+  never posts `presence.peers`, so an editor without a room sends no message per selection or
+  pointer move. The first delivery posts the canvas set last (unless it is `null`), and from then
+  on every `setLocal` posts `presence.publish`, but for a canvas equal to the one posted last.
+  The pointer goes along only while the last delivery said `cursors: true`: for an editor that
+  shares none, a move of the pointer alone posts nothing.
+- `vsCodeEditorHost()` connects it and hands it as `IdeEditorHost.presence`; `connectDocument`
+  starts it listening before the sync posts `ready`, and the document connection's `disconnect()`
+  disconnects it too. `connectDocumentSync` ignores `presence.peers`:
+  the message never reaches `onMessage`.
+- A page with its own canvas hands `host.presence` on: the board passes it to its renderer's host
+  as `BoardPresence` (`modelers/board/apps/ide-editor/src/board-editor.ts`), which shares the
+  pointer as well.
 
 ## `./export`: PNG export (0.7)
 
@@ -4218,7 +4482,12 @@ interface OpenCustomEditorOptions {
 interface VsCodeHostStub {
   readonly vscode: VsCodeEditorLike;
   readonly extensionUri: UriLike;
-  openTextDocument(path: string, text: string, options?: { eol?: EndOfLine }): StubTextDocument;
+  readonly designIq: DesignIqStub | undefined; // after 0.19.0: unless the options left it out
+  openTextDocument(
+    path: string,
+    text: string,
+    options?: { eol?: EndOfLine; scheme?: string }, // after 0.19.0: scheme, default "file"
+  ): StubTextDocument;
   openCustomEditor(
     viewType: string,
     document: StubTextDocument,
@@ -4235,7 +4504,12 @@ interface VsCodeHostStub {
   readonly listenerErrors: readonly unknown[]; // what event listeners threw, also on console.error
   setColorThemeKind(kind: number): void;
 }
-function createVsCodeHostStub(): VsCodeHostStub;
+interface VsCodeHostStubOptions {
+  // after 0.19.0: designIQ as vscode.extensions finds it; false: not installed.
+  // Default: installed, not active
+  designIq?: DesignIqStubOptions | false;
+}
+function createVsCodeHostStub(options?: VsCodeHostStubOptions): VsCodeHostStub;
 ```
 
 `createVsCodeHostStub` stands in for the extension host's `vscode` as `registerModelerEditor` uses
@@ -4271,6 +4545,44 @@ await import("../../apps/vscode/src/webview/main.js"); // posts ready, gets init
 
 A test then moves an element and reads the document (`document.getText()`, `host.appliedEdits`),
 or changes the document (`host.replaceText`, `host.undo`) and reads the canvas.
+
+**After 0.19.0, designIQ's presence.** The stub host's `vscode.extensions.getExtension` answers
+`DESIGN_IQ_EXTENSION_ID` with a stand-in of designIQ's extension, built by `createDesignIqStub`
+(also exported on its own), unless `designIq: false` leaves it out; `openTextDocument`'s `scheme`
+makes a live document (`"designiq"`).
+
+```ts
+interface DesignIqStubOptions {
+  active?: boolean; // active before anyone activates it; default false
+  exports?: "v1" | "nothing" | "no-v1"; // what activate() resolves to; default "v1"
+  failsToActivate?: boolean; // activate() rejects
+}
+interface DesignIqStubHandle {
+  readonly uri: string; // String(uri) of the handle's document
+  readonly published: ReadonlyArray<DesignIq.PublishedCanvas | null>; // every publish, as copies
+  readonly subscriptions: ReadonlyArray<DesignIq.PeerOptions | undefined>; // of every onPeers
+  readonly disposed: boolean;
+}
+interface DesignIqStub {
+  readonly extension: ExtensionLike & {
+    readonly exports: DesignIq.DesignIqExports | undefined;
+    activate(): Promise<DesignIq.DesignIqExports | undefined>;
+  };
+  readonly activations: number; // calls of activate()
+  readonly asked: readonly string[]; // String(uri) of every presence(uri), answered or not
+  readonly handles: readonly DesignIqStubHandle[]; // every handle given out, disposed ones too
+  setPeers(uri: string, peers: DesignIq.Peer[]): void; // every live subscription on the room hears
+}
+function createDesignIqStub(options?: DesignIqStubOptions): DesignIqStub;
+```
+
+The stub implements `design-iq-api.d.ts` as designIQ 1.0 describes it, and its exports are
+checked against `DesignIq.DesignIqExports` at compile time. It keeps no room of its own: a test
+hands each room its peers and reads what every handle published. `presence(uri)` answers a handle
+only for a `designiq:` uri with an empty authority (the room is the path without its leading
+slash) and `undefined` for any other. The subscriptions keep S1 to S4: a synchronous first
+delivery, then one per change only, never re-entrant, a throwing listener logged and kept, and a
+disposed subscription or handle silent. Without `cursors: true` every delivered cursor is `null`.
 
 #### The test page (0.18)
 

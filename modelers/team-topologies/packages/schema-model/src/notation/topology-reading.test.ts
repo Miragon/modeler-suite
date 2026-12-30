@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Topology } from "../index.js";
 import { SAMPLE_DOCUMENT } from "../sample.js";
+import type { InteractionMode, TeamNode, TeamType } from "../types.js";
 import { teamTopologiesNotation } from "./index.js";
 
 const SAMPLE = Topology.of(SAMPLE_DOCUMENT).text();
@@ -12,8 +13,34 @@ function outlineLines(text: string, title: string): readonly string[] {
   return section?.lines ?? [];
 }
 
+/** A box on the canvas: x, y, width, height. */
+type Bounds = readonly [number, number, number, number];
+
+const placed = ([x, y, width, height]: Bounds) => ({ position: { x, y }, size: { width, height } });
+
+const team = (label: string, type: TeamType, bounds: Bounds): TeamNode => ({
+  id: label,
+  type,
+  label,
+  ...placed(bounds),
+});
+
+/** The outline's line on one interaction between these teams. */
+function interactionLine(
+  teams: readonly TeamNode[],
+  mode: InteractionMode,
+  bounds: Bounds,
+): string | undefined {
+  const text = Topology.of({
+    ...Topology.empty().document,
+    nodes: teams,
+    interactions: [{ id: "int", mode, ...placed(bounds) }],
+  }).text();
+  return outlineLines(text, "Interactions")[0];
+}
+
 describe("the notation's reading of a diagram", () => {
-  it("names the teams by type and each interaction with the teams its shape lies on", () => {
+  it("names the teams by type and each interaction with the teams it connects", () => {
     expect(outlineLines(SAMPLE, "Teams")).toContain(
       "Stream-aligned: Checkout & Payments, Product Discovery, Order Fulfilment",
     );
@@ -58,5 +85,47 @@ describe("the notation's reading of a diagram", () => {
     expect(outlineLines(text, "Teams")).toContain(
       "Stream-aligned: (unnamed team), Product Discovery, Order Fulfilment",
     );
+  });
+
+  describe("of an interaction", () => {
+    const lane = team("Checkout", "stream-aligned", [0, 0, 600, 100]);
+    const platform = team("Platform", "platform", [0, 150, 600, 260]);
+    const runtime = team("Runtime", "platform", [40, 300, 240, 90]);
+    const maps = team("Maps", "platform", [320, 300, 240, 90]);
+    const grouping = [lane, platform, runtime, maps];
+
+    it("leaves out a team drawn around another one", () => {
+      expect(interactionLine(grouping, "collaboration", [260, 320, 80, 40])).toBe(
+        "Collaboration between Runtime and Maps",
+      );
+      expect(interactionLine(grouping, "x-as-a-service", [260, 90, 80, 80])).toBe(
+        "X-as-a-Service between Checkout and Platform",
+      );
+    });
+
+    it("names the two teams of a gap it lies in", () => {
+      expect(interactionLine([lane, platform], "x-as-a-service", [260, 110, 80, 30])).toBe(
+        "X-as-a-Service between Checkout and Platform",
+      );
+    });
+
+    it("names the upper or left team first, whatever the file's order", () => {
+      expect(interactionLine([maps, runtime], "facilitating", [260, 320, 80, 40])).toBe(
+        "Facilitating between Runtime and Maps",
+      );
+    });
+
+    it("says so where it lies on one team only", () => {
+      expect(interactionLine(grouping, "facilitating", [20, 330, 40, 40])).toBe(
+        "Facilitating on Runtime only",
+      );
+    });
+
+    it("names every team of a crowd, and no team where it lies on and between none", () => {
+      expect(interactionLine(grouping, "collaboration", [100, 90, 300, 220])).toBe(
+        "Collaboration between Checkout and Maps and Runtime",
+      );
+      expect(interactionLine([lane], "collaboration", [0, 900, 40, 40])).toBe("Collaboration");
+    });
   });
 });

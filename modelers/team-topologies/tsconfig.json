@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "//": "Authoritative whole-repo typecheck for the packages + webapp (source paths, no build needed). apps/vscode and e2e are typechecked separately via their own tsconfigs (see the root `typecheck` script).",
+  "//": "Authoritative whole-repo typecheck for the packages + webapp (source paths, no build needed). apps/vscode and e2e are typechecked separately via their own tsconfigs (see the root `typecheck` script), and so is packages/operations, on the flags its files were measured with.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
@@ -8,6 +8,9 @@
     "jsx": "react-jsx",
     "types": [],
     "paths": {
+      "@miragon/team-topologies-schema-model/interactions": [
+        "./packages/schema-model/src/interactions.ts"
+      ],
       "@miragon/team-topologies-schema-model/notation": [
         "./packages/schema-model/src/notation/index.ts"
       ],
@@ -28,6 +31,7 @@
   "exclude": [
     "**/dist/**",
     "**/node_modules/**",
+    "packages/operations/**",
     "apps/vscode/**",
     "apps/ide-editor/**",
     "apps/orca/**",

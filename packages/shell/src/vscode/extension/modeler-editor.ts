@@ -1,5 +1,6 @@
 import type { Theme } from "../../core/index.js";
 import {
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
   isTypedMessage,
   type DocumentHostMessage,
   type ProblemCounts,
@@ -7,6 +8,11 @@ import {
 } from "../protocol.js";
 import { createDocumentWriter, type DocumentWriter } from "./document-writer.js";
 import { renderWebviewHtml } from "./html.js";
+import {
+  connectPresenceBridge,
+  type ModelerEditorPresenceOptions,
+  type PresenceBridge,
+} from "./presence-bridge.js";
 import { connectThemeBridge, currentAppearance, type ThemeBridgeOptions } from "./theme-bridge.js";
 import type {
   DisposableLike,
@@ -73,6 +79,12 @@ export interface ModelerEditorOptions<
   onMessage?: ((message: Message, editor: ModelerEditor<Document>) => unknown) | undefined;
   /** Runs when an editor opens; what it returns is disposed with the editor. */
   onDidOpen?: ((editor: ModelerEditor<Document>) => DisposableLike | void) | undefined;
+  /**
+   * designIQ's live presence for a document it holds a room of (`connectPresenceBridge`): the
+   * page's `vsCodeEditorHost().presence` then shows the peers and shares the selection. Without
+   * it the editor takes no handle.
+   */
+  presence?: ModelerEditorPresenceOptions | undefined;
 }
 
 export interface ModelerEditorRegistration<
@@ -199,6 +211,7 @@ class DocumentEditor<Document extends TextDocumentLike, Message extends TypedMes
   readonly #entry: OpenEditor<Document["uri"]>;
   readonly #postedProblems: PostedProblems;
   readonly #subscriptions: DisposableLike[] = [];
+  #presence: PresenceBridge | undefined;
 
   constructor(
     setup: EditorSetup<Document, Message>,
@@ -222,6 +235,10 @@ class DocumentEditor<Document extends TextDocumentLike, Message extends TypedMes
     const panel = this.#panel;
     this.#writeHtml();
     editors.add(this.#key, this.#entry);
+    if (options.presence) {
+      this.#presence = connectPresenceBridge(vscode, this.#document.uri, panel, options.presence);
+      this.#subscriptions.push(this.#presence);
+    }
     this.#subscriptions.push(
       connectThemeBridge(vscode, panel, this.#setup.bridgeOptions),
       vscode.workspace.onDidChangeTextDocument((event) => {
@@ -234,7 +251,7 @@ class DocumentEditor<Document extends TextDocumentLike, Message extends TypedMes
         this.#refreshProblems();
       }),
       panel.webview.onDidReceiveMessage((message) =>
-        isTypedMessage(message) ? this.#answer(message) : undefined,
+        isTypedMessage(message) ? this.#receive(message) : undefined,
       ),
       panel.onDidChangeViewState(() => editors.viewStateChanged(this.#entry)),
     );
@@ -279,6 +296,15 @@ class DocumentEditor<Document extends TextDocumentLike, Message extends TypedMes
 
   #resync(): void {
     void this.#post({ type: "update", text: this.#document.getText() });
+  }
+
+  /** The page's messages: the editor answers them, and the presence bridge hears them too. */
+  #receive(message: TypedMessage): Promise<unknown> | undefined {
+    // `init` first: the page shows the document before the peers on it
+    const answered =
+      message.type === PRESENCE_PUBLISH_MESSAGE_TYPE ? undefined : this.#answer(message);
+    this.#presence?.receive(message);
+    return answered;
   }
 
   async #answer(message: TypedMessage): Promise<unknown> {

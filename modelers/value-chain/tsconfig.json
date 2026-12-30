@@ -1,4 +1,5 @@
 {
+  "//": "packages/operations has a type check of its own, on the flags its files were measured with.",
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
@@ -22,6 +23,7 @@
   "exclude": [
     "**/dist/**",
     "**/node_modules/**",
+    "packages/operations/**",
     "apps/vscode/**",
     "apps/ide-editor/**",
     "apps/orca/**",

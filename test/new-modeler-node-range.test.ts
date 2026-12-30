@@ -80,7 +80,7 @@ const NOT_INSTALLED_HERE = new Map([
 const NEEDS_NODE_24 = new Map([
   [
     "portless",
-    "only `npm run dev:webapp` runs it; README.md and CLAUDE.md say so, and `dev:webapp:plain` runs on Node 22",
+    "only `npm run dev:webapp` runs it; README.md and AGENTS.md say so, and `dev:webapp:plain` runs on Node 22",
   ],
 ]);
 
@@ -174,7 +174,7 @@ describe("the template's Node range", () => {
 
   it("is named where a developer starts, with the floor CI runs and Node 24 for Portless", () => {
     const node24 = FLOORS.find((floor) => semver.major(floor) === 24);
-    for (const document of ["README.md", "CLAUDE.md"]) {
+    for (const document of ["README.md", "AGENTS.md"]) {
       const text = readText(join(TEMPLATE, document)).replace(/\s+/g, " ");
       expect(text, document).toContain(`\`${TEMPLATE_RANGE}\``);
       expect(text, document).toContain(`CI runs the floor, Node ${FLOOR}`);

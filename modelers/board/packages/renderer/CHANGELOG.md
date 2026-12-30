@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Miragon/modeler-suite/compare/board-renderer-v0.4.0...board-renderer-v0.5.0) (2026-12-28)
+
+
+### Features
+
+* **shell:** show designIQ co-writers' selections in the VS Code editors ([#762](https://github.com/Miragon/modeler-suite/issues/762)) ([69f4fff](https://github.com/Miragon/modeler-suite/commit/69f4fff58f5dc5d6190e9d10e3a3f17682a36164))
+
 ## [0.4.0](https://github.com/Miragon/modeler-suite/compare/board-renderer-v0.3.0...board-renderer-v0.4.0) (2026-12-22)
 
 

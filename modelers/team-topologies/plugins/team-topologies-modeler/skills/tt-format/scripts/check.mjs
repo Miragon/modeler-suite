@@ -2,7 +2,7 @@
 // Checks a Team Topologies Modeler file (.tt / .ttm.json) without any dependency: the schema the
 // modeler enforces on open, the references it resolves, and the layout mistakes that make a
 // generated diagram unreadable. It also spells out which teams every interaction connects, because
-// in this notation that relationship exists only as geometric overlap.
+// in this notation that relationship exists only in where the interaction lies.
 //
 // Usage: node check.mjs <file>... [--write] [--strict]
 //   --write   rewrite each file in the canonical form the modeler saves (only if it has no errors)
@@ -98,6 +98,9 @@ const BASELINE_BELOW_CENTRE = 0.3;
 // group that the platform's one triangle does not reach.
 const MAX_STACKED_LANE_GAP = 60;
 
+// Over more teams than this an interaction is read as it lies, whatever is drawn around what.
+const CROWD = 16;
+
 const HEX_COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /** The file's collections, each with the kind of its elements. */
@@ -180,13 +183,52 @@ class Box {
 
   contains(inner) {
     return (
-      this.left <= inner.left &&
-      this.top <= inner.top &&
-      this.right >= inner.right &&
-      this.bottom >= inner.bottom
+      Box.#inHundredths(this.left) <= Box.#inHundredths(inner.left) &&
+      Box.#inHundredths(this.top) <= Box.#inHundredths(inner.top) &&
+      Box.#inHundredths(this.right) >= Box.#inHundredths(inner.right) &&
+      Box.#inHundredths(this.bottom) >= Box.#inHundredths(inner.bottom)
     );
   }
+
+  /** Whether it is drawn around `inner`; two equal boxes are not drawn around each other. */
+  surrounds(inner) {
+    return this.contains(inner) && !inner.contains(this);
+  }
+
+  // The format keeps two decimals, but a sum such as x + width can be off in its last bit.
+  static #inHundredths(edge) {
+    return Math.round(edge * 100);
+  }
 }
+
+/** One direction of the canvas, by the names a box and a size have for it. */
+class Axis {
+  constructor({ arrangement, start, end, length }) {
+    this.arrangement = arrangement;
+    this.start = start;
+    this.end = end;
+    this.length = length;
+  }
+
+  /** Negative where the two boxes share an extent, 0 where they touch. */
+  gapBetween(first, second) {
+    return (
+      Math.max(first[this.start], second[this.start]) - Math.min(first[this.end], second[this.end])
+    );
+  }
+
+  centreOf({ box, size }) {
+    return box[this.start] + size[this.length] / 2;
+  }
+}
+
+const DOWN = new Axis({ arrangement: "stacked", start: "top", end: "bottom", length: "height" });
+const ACROSS = new Axis({
+  arrangement: "side-by-side",
+  start: "left",
+  end: "right",
+  length: "width",
+});
 
 /** A label's text wrapped into its shape, by the estimated width of its characters. */
 class WrappedLabel {
@@ -545,6 +587,95 @@ class ElementCheck {
   }
 }
 
+/**
+ * Where an interaction lies, and the two teams it connects by that: the modeler's own rule
+ * (@miragon/team-topologies-schema-model/interactions), written out here because this script
+ * travels alone. That package's plugin-check-interactions.sync.test.ts holds the two together.
+ */
+class InteractionPlace {
+  #box;
+  #teams;
+
+  constructor(interaction, teams) {
+    this.#box = interaction.box;
+    this.#teams = teams;
+    /** The teams it overlaps, without one drawn around another of them. */
+    this.overlaps = this.#partiesUnder();
+    const pair = this.overlaps.length > 0 ? this.#seatedPair() : this.#corridor();
+    this.seating = "unresolved";
+    if (pair) {
+      this.seating = this.overlaps.length > 0 ? "seated" : "corridor";
+      this.arrangement = pair.axis.arrangement;
+      /** The two teams it connects, the upper or the left one first. */
+      this.between = pair.teams;
+      // The triangle's tip always points up, so the lower team provides.
+      const provides = interaction.mode === "x-as-a-service" && pair.axis === DOWN;
+      if (provides) this.provider = pair.teams[1];
+    }
+  }
+
+  /** The two teams it connects, in the file's order. */
+  get connected() {
+    return this.#teams.filter((team) => this.between?.includes(team));
+  }
+
+  /** The place by ids, as the schema model gives an interaction's ends. */
+  get ends() {
+    const { seating, arrangement, between, provider, overlaps } = this;
+    return {
+      seating,
+      ...(between ? { between: between.map(({ id }) => id), arrangement } : {}),
+      ...(provider ? { provider: provider.id } : {}),
+      overlaps: overlaps.map(({ id }) => id),
+    };
+  }
+
+  #partiesUnder() {
+    const overlapped = this.#teams.filter((team) => team.box.overlaps(this.#box));
+    if (overlapped.length > CROWD) return overlapped;
+    return overlapped.filter(
+      (candidate) => !overlapped.some((other) => candidate.box.surrounds(other.box)),
+    );
+  }
+
+  #seatedPair() {
+    const [first, second] = this.overlaps;
+    if (this.overlaps.length !== 2) return undefined;
+    const isStacked =
+      DOWN.gapBetween(first.box, second.box) >= ACROSS.gapBetween(first.box, second.box);
+    const [axis, beside] = isStacked ? [DOWN, ACROSS] : [ACROSS, DOWN];
+    const order =
+      axis.centreOf(first) - axis.centreOf(second) ||
+      beside.centreOf(first) - beside.centreOf(second);
+    return { teams: order <= 0 ? [first, second] : [second, first], axis };
+  }
+
+  /** The two teams whose gap it lies in; in a gap both ways, the ones that are closer together. */
+  #corridor() {
+    const stacked = this.#corridorAlong(DOWN, ACROSS);
+    const sideBySide = this.#corridorAlong(ACROSS, DOWN);
+    if (!stacked || !sideBySide) return stacked ?? sideBySide;
+    if (stacked.width === sideBySide.width) return undefined;
+    return stacked.width < sideBySide.width ? stacked : sideBySide;
+  }
+
+  /** The nearest team on each side; several at the same distance name none. */
+  #corridorAlong(axis, beside) {
+    const { start, end } = axis;
+    const inLine = this.#teams.filter((team) => beside.gapBetween(team.box, this.#box) < 0);
+    const [before, nextBefore] = inLine
+      .filter(({ box }) => box[end] <= this.#box[start])
+      .sort((first, second) => second.box[end] - first.box[end]);
+    const [after, nextAfter] = inLine
+      .filter(({ box }) => box[start] >= this.#box[end])
+      .sort((first, second) => first.box[start] - second.box[start]);
+    if (!before || !after) return undefined;
+    if (nextBefore?.box[end] === before.box[end]) return undefined;
+    if (nextAfter?.box[start] === after.box[start]) return undefined;
+    return { teams: [before, after], axis, width: after.box[start] - before.box[end] };
+  }
+}
+
 /** The teams of a diagram: how they are stacked, grouped and lined up. */
 class TeamLayout {
   #teams;
@@ -563,13 +694,8 @@ class TeamLayout {
     this.#checkStreamAlignedRows();
   }
 
-  /** The two teams an interaction relates, without a grouping that only holds one of them. */
-  touchedBy(interaction) {
-    const touched = this.#teams.filter((team) => team.box.overlaps(interaction.box));
-    return touched.filter(
-      (candidate) =>
-        !touched.some((other) => other !== candidate && candidate.box.contains(other.box)),
-    );
+  placeOf(interaction) {
+    return new InteractionPlace(interaction, this.#teams);
   }
 
   // A platform under a stack of stream-aligned lanes serves every lane of the stack through the one
@@ -709,7 +835,7 @@ class TeamLayout {
   }
 }
 
-/** The interactions of a diagram: which teams each one relates by lying over them. */
+/** The interactions of a diagram: which teams each one relates by where it lies. */
 class InteractionLayout {
   #teamLayout;
   #findings;
@@ -721,45 +847,52 @@ class InteractionLayout {
     this.#findings = findings;
     this.#resolved = [...interactions]
       .sort(DiagramElement.compareIds)
-      .map((interaction) => ({ interaction, touched: teamLayout.touchedBy(interaction) }));
+      .map((interaction) => ({ interaction, place: teamLayout.placeOf(interaction) }));
     this.#servedPairs = new Set(
       this.#resolved
-        .filter(({ interaction, touched }) => this.#isServiceGlyph(interaction, touched))
-        .map(({ touched }) => this.#pairKey(...this.#providerAndConsumer(...touched))),
+        .filter(({ place }) => place.provider)
+        .map(({ place }) => this.#pairKey(place.provider, place.between[0])),
     );
   }
 
   check() {
-    for (const { interaction, touched } of this.#resolved) {
-      if (touched.length === 2) this.#checkRelation(interaction, touched);
-      else this.#findings.warn(interaction.id, this.#touchProblem(interaction, touched));
+    for (const { interaction, place } of this.#resolved) {
+      if (place.seating !== "seated") {
+        this.#findings.warn(interaction.id, this.#placeProblem(interaction, place));
+      }
+      if (place.between) this.#checkRelation(interaction, place);
     }
   }
 
-  #touchProblem(interaction, touched) {
-    if (touched.length === 0) {
+  #placeProblem(interaction, { seating, overlaps, connected }) {
+    if (seating === "corridor") {
+      const [first, second] = connected;
+      return `${interaction.describe()} lies in the gap between ${first.name} and ${second.name} and overlaps neither; stretch it so that it overlaps both`;
+    }
+    if (overlaps.length === 0) {
       return `${interaction.describe()} overlaps no team; place it over the boundary between the two teams it relates`;
     }
-    if (touched.length === 1) {
-      return `${interaction.describe()} overlaps only ${touched[0].name}; stretch it across the gap so it also overlaps the second team`;
+    if (overlaps.length === 1) {
+      return `${interaction.describe()} overlaps only ${overlaps[0].name}; stretch it across the gap so it also overlaps the second team`;
     }
-    return `${interaction.describe()} overlaps ${touched.length} teams (${touched.map(({ name }) => name).join(", ")}); it must overlap exactly the two teams it relates`;
+    return `${interaction.describe()} overlaps ${overlaps.length} teams (${overlaps.map(({ name }) => name).join(", ")}); it must overlap exactly the two teams it relates`;
   }
 
-  #checkRelation(interaction, [first, second]) {
+  #checkRelation(interaction, { between, connected, provider }) {
     const label = interaction.label ? `  (${interaction.label})` : "";
+    const [first, second] = connected;
     if (interaction.mode !== "x-as-a-service") {
       this.#findings.read(`${interaction.mode.padEnd(15)} ${first.name} ↔ ${second.name}${label}`);
       return;
     }
-    if (!first.box.isAlignedWith(second.box)) {
+    if (!provider) {
       this.#findings.warn(
         interaction.id,
         `${interaction.describe()} joins ${first.name} and ${second.name} side by side; the triangle always points up at the consumer, so put the provider below the consumer`,
       );
       return;
     }
-    const [provider, consumer] = this.#providerAndConsumer(first, second);
+    const [consumer] = between;
     this.#findings.read(`x-as-a-service  ${provider.name} → ${consumer.name}${label}`);
     if (provider.type === "platform" && consumer.type === "stream-aligned") {
       this.#readStackedLanes(interaction, provider, consumer);
@@ -775,6 +908,8 @@ class InteractionLayout {
   }
 
   #readStackedLanes(interaction, provider, consumer) {
+    // A lane beside the platform is no part of the stack over it.
+    if (!consumer.box.isAlignedWith(provider.box)) return;
     const note = [interaction.label, `stacked above ${consumer.name}`].filter(Boolean).join("; ");
     for (const lane of this.#teamLayout.lanesStackedAbove(consumer, provider)) {
       const pairKey = this.#pairKey(provider, lane);
@@ -782,20 +917,6 @@ class InteractionLayout {
       this.#servedPairs.add(pairKey);
       this.#findings.read(`x-as-a-service  ${provider.name} → ${lane.name}  (${note})`);
     }
-  }
-
-  #isServiceGlyph(interaction, touched) {
-    return (
-      interaction.mode === "x-as-a-service" &&
-      touched.length === 2 &&
-      touched[0].box.isAlignedWith(touched[1].box)
-    );
-  }
-
-  #providerAndConsumer(first, second) {
-    const firstIsLower =
-      first.box.top + first.size.height / 2 > second.box.top + second.size.height / 2;
-    return firstIsLower ? [first, second] : [second, first];
   }
 
   #pairKey(provider, consumer) {
@@ -1150,6 +1271,15 @@ class CheckCommand {
 
 export function checkDocument(input) {
   return new DocumentCheck(input).result();
+}
+
+/** The ends of each interaction of a valid document, for the test that holds them to the modeler's. */
+export function interactionEnds({ nodes, interactions }) {
+  const teams = nodes.map((team) => new DiagramElement(team, "team"));
+  return interactions.map((interaction) => ({
+    id: interaction.id,
+    ...new InteractionPlace(new DiagramElement(interaction, "interaction"), teams).ends,
+  }));
 }
 
 export function formatDocument(document) {

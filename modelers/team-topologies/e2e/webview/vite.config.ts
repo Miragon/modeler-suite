@@ -41,6 +41,10 @@ export default defineConfig({
         replacement: fromRepository("packages/renderer/src/index.ts"),
       },
       {
+        find: "@miragon/team-topologies-schema-model/interactions",
+        replacement: fromRepository("packages/schema-model/src/interactions.ts"),
+      },
+      {
         find: "@miragon/team-topologies-schema-model/notation",
         replacement: fromRepository("packages/schema-model/src/notation/index.ts"),
       },

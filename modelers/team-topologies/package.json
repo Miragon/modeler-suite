@@ -1,6 +1,6 @@
 {
   "name": "@miragon/team-topologies-modeler-workspace",
-  "version": "0.26.1",
+  "version": "0.28.0",
   "private": true,
   "description": "A web-based modeler and VS Code extension for the Team Topologies notation (team types & interaction modes).",
   "license": "MIT",
@@ -10,7 +10,8 @@
   },
   "modelerSuite": {
     "domFreePackages": [
-      "schema-model"
+      "schema-model",
+      "operations"
     ],
     "listing": {
       "name": "Miragon Modeler for Team Topologies",
@@ -30,16 +31,16 @@
     }
   },
   "scripts": {
-    "build": "npm run build -w packages/schema-model -w packages/renderer",
+    "build": "npm run build -w packages/schema-model -w packages/operations -w packages/renderer",
     "build:webapp": "npm run build -w apps/webapp",
     "build:vscode": "npm run build -w apps/vscode",
     "build:orca": "npm run build -w apps/orca",
     "package:vscode": "npm run package -w apps/vscode",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/webapp/tsconfig.node.json && npm run typecheck -w apps/ide-editor && npm run typecheck -w apps/vscode && npm run typecheck -w apps/orca && npm run typecheck -w apps/confluence && npm run typecheck -w e2e",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck -w packages/operations && tsc -p apps/webapp/tsconfig.node.json && npm run typecheck -w apps/ide-editor && npm run typecheck -w apps/vscode && npm run typecheck -w apps/orca && npm run typecheck -w apps/confluence && npm run typecheck -w e2e",
     "lint": "oxlint --type-aware --deny-warnings && npm run typecheck",
     "format": "prettier --write . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-path .gitignore --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
-    "test": "vitest run --project=unit",
+    "test": "vitest run --project=unit --project=operations",
     "test:browser": "vitest run --project=browser",
     "test:vscode": "vitest run --project=vscode --silent=false",
     "test:vscode:docker": "modeler-shell-vscode-docker --results modelers/team-topologies/test-results/vscode-smoke",
@@ -53,7 +54,7 @@
     "depcruise": "depcruise packages apps e2e --config .dependency-cruiser.cjs"
   },
   "devDependencies": {
-    "@miragon/modeler-shell": "0.19.0",
+    "@miragon/modeler-shell": "0.20.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vscode/test-electron": "3.1.0",

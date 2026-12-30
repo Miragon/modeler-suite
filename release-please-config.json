@@ -1127,6 +1127,21 @@
         },
         {
           "type": "json",
+          "path": "packages/operations/package.json",
+          "jsonpath": "$.dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/packages/operations'].dependencies['@miragon/team-topologies-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/packages/operations'].devDependencies['@miragon/team-topologies-modeler-workspace']"
+        },
+        {
+          "type": "json",
           "path": "packages/renderer/package.json",
           "jsonpath": "$.version"
         },
@@ -1447,6 +1462,17 @@
         }
       ]
     },
+    "modelers/team-topologies/packages/operations": {
+      "component": "team-topologies-operations",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/packages/operations'].version"
+        }
+      ]
+    },
     "modelers/context-maps/packages/schema-model": {
       "component": "context-maps-schema-model",
       "extra-files": [
@@ -1674,6 +1700,11 @@
         {
           "type": "json",
           "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/packages/operations'].dependencies['@miragon/value-chain-schema-model']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/value-chain/packages/renderer'].dependencies['@miragon/value-chain-schema-model']"
         },
         {
@@ -1700,6 +1731,17 @@
           "type": "json",
           "path": "/modelers/value-chain/e2e/package.json",
           "jsonpath": "$.devDependencies['@miragon/value-chain-schema-model']"
+        }
+      ]
+    },
+    "modelers/value-chain/packages/operations": {
+      "component": "value-chain-operations",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/packages/operations'].version"
         }
       ]
     },
@@ -2633,6 +2675,16 @@
           "type": "json",
           "path": "/package-lock.json",
           "jsonpath": "$.packages['modelers/context-maps/packages/operations'].dependencies['@miragon/modeler-operations']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/value-chain/packages/operations'].dependencies['@miragon/modeler-operations']"
+        },
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages['modelers/team-topologies/packages/operations'].dependencies['@miragon/modeler-operations']"
         }
       ]
     },

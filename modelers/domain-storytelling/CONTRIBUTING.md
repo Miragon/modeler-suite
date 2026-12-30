@@ -27,12 +27,12 @@ comes back with its next release.
 ## The renderer and its workarounds
 
 The renderer is egon-core's own; `packages/renderer` only wraps it for the contract and the shell
-(the modeler's [CLAUDE.md](CLAUDE.md#renderer-architecture-packagesrenderer) describes the API).
+(the modeler's [AGENTS.md](AGENTS.md#renderer-architecture-packagesrenderer) describes the API).
 Where egon-core falls short of the contract or the shell, the wrapper works around it: today it
 lets a click on the palette's Hand entry through egon-core's read-only lock. Each workaround
 belongs in egon-core and has an issue there
 ([egon-core#498](https://github.com/Miragon/egon-core/issues/498); the modeler's
-[CLAUDE.md](CLAUDE.md#renderer-architecture-packagesrenderer) lists those egon-core 0.7.0 took
+[AGENTS.md](AGENTS.md#renderer-architecture-packagesrenderer) lists those egon-core 0.7.0 took
 over): drop the workaround once a release fixes it, keeping the test that shows the fix
 (the import after a copy, egon-core#394, stays in `client.browser.test.ts`). The wrapper also
 replaces egon-core's version banner by a no-op. That is no workaround but a lasting choice: the

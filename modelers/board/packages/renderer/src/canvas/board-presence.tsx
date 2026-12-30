@@ -11,7 +11,7 @@
  * publishes it in the model's room, in model coordinates, and every board that shows that model
  * draws it in its preview (overlay-surface.tsx). Two cursors for one pointer otherwise.
  */
-import { absoluteBoxes } from "@miragon/board-schema-model";
+import { absoluteBoxes, type Box } from "@miragon/board-schema-model";
 import { useOnSelectionChange, useReactFlow, useStore, ViewportPortal } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -32,6 +32,26 @@ const PUBLISH_MS = 33;
 const MAX_OUTLINES = 50;
 /** the product's cursor glyph (lib/presence-canvas.ts) */
 const ARROW = "M0,0 L0,14 L4,10.5 L6.5,16 L9,15 L6.5,9.5 L11,9.5 Z";
+
+/** A peer's selection, as far as the board outlines it. */
+class OutlinedSelection {
+  constructor(
+    private readonly selection: readonly unknown[],
+    private readonly boxes: ReadonlyMap<string, Box>,
+  ) {}
+
+  /**
+   * Where a peer without a pointer (an agent, an editor that shares its selection only) is named:
+   * the first node of its selection that is outlined.
+   */
+  firstBox(): Box | undefined {
+    for (const id of this.selection) {
+      const box = typeof id === "string" ? this.boxes.get(id) : undefined;
+      if (box) return box;
+    }
+    return undefined;
+  }
+}
 
 export function BoardPresenceLayer() {
   const { presence } = useBoardContext().host;
@@ -65,6 +85,7 @@ function Presence({ presence }: { presence: BoardPresence }) {
             : [];
           const { cursor } = peer.canvas;
           const shown = cursor !== null && Number.isFinite(cursor?.x) && Number.isFinite(cursor?.y);
+          const labelled = shown ? undefined : new OutlinedSelection(selection, boxes).firstBox();
           return (
             <div key={peer.clientId} className="board-presence__peer" data-peer={peer.clientId}>
               {selection.map((id) => {
@@ -100,6 +121,19 @@ function Presence({ presence }: { presence: BoardPresence }) {
                   <svg className="board-presence__arrow" width="12" height="17" viewBox="0 0 12 17">
                     <path d={ARROW} />
                   </svg>
+                  <span className="board-presence__name" style={{ backgroundColor: color }}>
+                    {new PresenceFormat(peer.user).label()}
+                  </span>
+                </div>
+              ) : null}
+              {labelled ? (
+                <div
+                  className="board-presence__label"
+                  style={{
+                    // flush with the outline's outer edge, 4.5 px off the box on screen
+                    transform: `translate(${labelled.x - 4.5 * scale}px, ${labelled.y - 4.5 * scale}px) scale(${scale})`,
+                  }}
+                >
                   <span className="board-presence__name" style={{ backgroundColor: color }}>
                     {new PresenceFormat(peer.user).label()}
                   </span>

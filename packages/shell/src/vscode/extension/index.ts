@@ -1,9 +1,19 @@
+import type * as DesignIq from "../design-iq/design-iq-api.js";
+
+export type { DesignIq };
+export type { ModelerEditorPresenceOptions, PresenceBridge } from "./presence-bridge.js";
+export {
+  DESIGN_IQ_EXTENSION_ID,
+  connectPresenceBridge,
+  lookUpDesignIqPresence,
+} from "./presence-bridge.js";
 export type {
   ColorThemeLike,
   CustomEditorRegistrationOptions,
   CustomTextEditorProviderLike,
   DisposableLike,
   EditorWebviewPanelLike,
+  ExtensionLike,
   FileUriLike,
   PositionLike,
   RangeLike,
@@ -79,4 +89,10 @@ export type {
   ProblemCounts,
   TypedMessage,
 } from "../protocol.js";
-export { APPEARANCE_MESSAGE_TYPE, isAppearanceMessage, isTypedMessage } from "../protocol.js";
+export {
+  APPEARANCE_MESSAGE_TYPE,
+  PRESENCE_PEERS_MESSAGE_TYPE,
+  PRESENCE_PUBLISH_MESSAGE_TYPE,
+  isAppearanceMessage,
+  isTypedMessage,
+} from "../protocol.js";

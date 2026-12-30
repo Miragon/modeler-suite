@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.1](https://github.com/Miragon/modeler-suite/compare/event-storming-renderer-v0.12.0...event-storming-renderer-v0.12.1) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @miragon/event-storming-dsl bumped from 0.6.0 to 0.6.1
+
 ## [0.12.0](https://github.com/Miragon/modeler-suite/compare/event-storming-renderer-v0.11.1...event-storming-renderer-v0.12.0) (2026-12-22)
 
 

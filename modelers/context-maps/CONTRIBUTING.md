@@ -2,7 +2,7 @@
 
 Setup, scripts, dev servers, the pre-commit hook, the VS Code smoke driver and the commit
 conventions are in the suite's [`CONTRIBUTING.md`](../../CONTRIBUTING.md), CI and releases in
-[docs/ci-and-releases.md](../../docs/ci-and-releases.md), agent notes in [`CLAUDE.md`](CLAUDE.md).
+[docs/ci-and-releases.md](../../docs/ci-and-releases.md), agent notes in [`AGENTS.md`](AGENTS.md).
 This file adds what is special to this modeler.
 
 ## Architecture

@@ -164,3 +164,11 @@ export {
   webStartMarkup,
   webStartScript,
 } from "./web-listing/start.js";
+
+export type { PresenceCanvas, PresencePeer, PresenceSurface, PresenceUser } from "./presence.js";
+export {
+  PRESENCE_MAX_SELECTION,
+  presenceCanvasOf,
+  presenceColor,
+  presenceLabel,
+} from "./presence.js";

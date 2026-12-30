@@ -13,15 +13,15 @@ Source: [github.com/haberlah/wardley-mapping](https://github.com/haberlah/wardle
 Adapted files, rewritten for the OWM dialect of the Wardley Maps Modeler, merged with existing
 content and edited for this plugin:
 
-| File in this plugin                                                         | Adapted from                                                 |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `skills/wardley-mapping/reference/evolution-assessment.md`                  | `references/evolution-assessment.md`                         |
-| `skills/wardley-mapping/reference/creating-maps.md`                         | `SKILL.md` (create workflow, commentary template, checklist) |
-| `skills/wardley-mapping/reference/ai-era-patterns.md`                       | `references/ai-era-patterns.md`                              |
-| `skills/wardley-mapping/examples/{tea-shop,saas-platform,ai-startup}.wmap`  | `references/examples/{tea-shop,saas-platform,ai-startup}.md` |
-| parts of `skills/wardley-mapping/reference/doctrine.md`                     | `references/doctrine-and-gameplay.md`                        |
-| parts of `skills/wardley-mapping/reference/concepts.md`                     | `references/doctrine-and-gameplay.md`                        |
-| parts of `skills/wardley-mapping/SKILL.md` (request table, create workflow) | `SKILL.md` (Handling Different User Requests, workflow)      |
+| File in this plugin                                                               | Adapted from                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `skills/wardley-mapping/references/evolution-assessment.md`                       | `references/evolution-assessment.md`                         |
+| `skills/wardley-mapping/references/creating-maps.md`                              | `SKILL.md` (create workflow, commentary template, checklist) |
+| `skills/wardley-mapping/references/ai-era-patterns.md`                            | `references/ai-era-patterns.md`                              |
+| `skills/wardley-mapping/assets/examples/{tea-shop,saas-platform,ai-startup}.wmap` | `references/examples/{tea-shop,saas-platform,ai-startup}.md` |
+| parts of `skills/wardley-mapping/references/doctrine.md`                          | `references/doctrine-and-gameplay.md`                        |
+| parts of `skills/wardley-mapping/references/concepts.md`                          | `references/doctrine-and-gameplay.md`                        |
+| parts of `skills/wardley-mapping/SKILL.md` (request table, create workflow)       | `SKILL.md` (Handling Different User Requests, workflow)      |
 
 Not used: the upstream React rendering template, style constants, Python scripts and
 `references/owm-syntax.md` (its syntax differs from the parser of the Wardley Maps Modeler; the
@@ -58,8 +58,8 @@ Source: [github.com/damonsk/onlinewardleymaps](https://github.com/damonsk/online
 Skelhorn. Online Wardley Maps created the OWM text format that `.wmap` / `.owm` files use; the
 `owm-dsl` skill documents the dialect the Wardley Maps Modeler parses.
 
-The tea shop map (`skills/wardley-mapping/examples/tea-shop.wmap`, its copy in
-`skills/wardley-mapping/reference/creating-maps.md` and the shortened version in `README.md`)
+The tea shop map (`skills/wardley-mapping/assets/examples/tea-shop.wmap`, its copy in
+`skills/wardley-mapping/references/creating-maps.md` and the shortened version in `README.md`)
 follows the example map in `frontend/src/constants/defaults.ts`. Changes: label offsets, the
 `style` line and the generic note dropped, inertia and sourcing marked, the annotations rewritten
 as colour-coded review notes, positions nudged where the modeler's layout needed it.

@@ -2,9 +2,9 @@
 
 This modeler lives in `modelers/wardley-maps` of the Miragon modeler suite. Setup, scripts, the
 pre-commit hook, commit conventions, the DOM boundary and CI are in the suite's
-[`CONTRIBUTING.md`](../../CONTRIBUTING.md), [`CLAUDE.md`](../../CLAUDE.md) and
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md), [`AGENTS.md`](../../AGENTS.md) and
 [docs/ci-and-releases.md](../../docs/ci-and-releases.md). This file adds what is special here;
-agent notes are in [`CLAUDE.md`](CLAUDE.md).
+agent notes are in [`AGENTS.md`](AGENTS.md).
 
 ## Inner loop
 

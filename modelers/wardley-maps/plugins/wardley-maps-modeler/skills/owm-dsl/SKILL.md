@@ -192,7 +192,7 @@ visibility 0.90–0.97   anchor(s), the user
 - Near the right edge (maturity > 0.85) use short names, or move the label left with
   `label [dx, dy]`, `dx ≈ −(7 × characters + 45)`.
 
-`reference/layout.md` has the geometry, pipeline and region sizing, a full worked map and the note
+`references/layout.md` has the geometry, pipeline and region sizing, a full worked map and the note
 colour table.
 
 ## Writing a map
@@ -345,7 +345,7 @@ What a relative address may hold:
 Of the addresses with a scheme, `https://…` and `http://…` open in the browser and `mailto:…` in
 the mail app. Every other scheme (`javascript:`, `data:`, `file:` …) is kept in the file but never
 opened. The parser checks none of this, so a link to a missing file gives no diagnostic; check the
-set with the link script in `reference/api.md`.
+set with the link script in `references/api.md`.
 
 ### Writing the link
 
@@ -381,7 +381,7 @@ only `.wmap` / `.owm` files inside the workspace and names the address when it r
 app does not: it opens a single file, knows no folder, and says that it cannot follow the link. A
 `#mz=` share link carries one map, never the maps it links to, so hand over a linked set as files.
 Other hosts, Miragon AI Design included, follow a relative link only if they implement it
-(`reference/api.md`, "Links in a host"). Web links open in the browser, `mailto:` in the mail app.
+(`references/api.md`, "Links in a host"). Web links open in the browser, `mailto:` in the mail app.
 
 ## Before handing a file back
 
@@ -392,11 +392,11 @@ Other hosts, Miragon AI Design included, follow a relative link only if they imp
   pipeline `(color …)` and `(y …)`).
 - No name contains `;`, `//`, `/*`, `[n, n]`, `->`, `+>`, `+<` or `+'`. A link that starts with a
   statement keyword has both names declared.
-- Review notes use the palette hexes from `reference/layout.md`.
+- Review notes use the palette hexes from `references/layout.md`.
 - Every `url(<Def>)` has its `url <Def> [address]` line, and every `url` line is referenced. A
   relative address names an existing `.wmap` / `.owm` file, from this map's folder, in the file's
   exact case.
-- If you can run Node, run the recipe in `reference/api.md`. It checks that:
+- If you can run Node, run the recipe in `references/api.md`. It checks that:
   - `diagnostics` is empty;
   - `rawPassthrough` holds nothing but comments;
   - the map has as many links as you wrote link lines;
@@ -404,7 +404,7 @@ Other hosts, Miragon AI Design included, follow a relative link only if they imp
 
   A difference between your text and its canonical form on a link, title or element line means
   content was lost, not reformatted. For maps that link to each other, also run the link check in
-  `reference/api.md` on their folder.
+  `references/api.md` on their folder.
 
 ## Opening the map
 
@@ -429,11 +429,11 @@ Other hosts, Miragon AI Design included, follow a relative link only if they imp
 
 ## Reference files (read on demand)
 
-- `reference/grammar.md`: the exhaustive spec. Every statement and suffix with its model
+- `references/grammar.md`: the exhaustive spec. Every statement and suffix with its model
   element, line classification and precedence, comments, escaping, id allocation, serializer order
   and canonicalisation, and the full diagnostics catalogue including the silent cases.
-- `reference/layout.md`: canvas geometry in pixels and map units, spacing rules, label offsets,
+- `references/layout.md`: canvas geometry in pixels and map units, spacing rules, label offsets,
   pipelines and team regions, review-note placement, the note colour table and a full worked map.
-- `reference/api.md`: the programmatic API (`parseDSL`, `parseDSLWithDiagnostics`, `serializeDSL`,
+- `references/api.md`: the programmatic API (`parseDSL`, `parseDSLWithDiagnostics`, `serializeDSL`,
   the JSON bridge), the `WardleyMap` model, a validation script for generated text, a link check
   for a folder of linked maps, how a host follows links, and the share-link encoder/decoder.
