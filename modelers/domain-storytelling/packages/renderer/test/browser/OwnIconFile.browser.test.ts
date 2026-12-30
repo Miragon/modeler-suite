@@ -6,6 +6,9 @@ import { mounts } from "./support/mount.js";
 
 const SVG = (content: string) => `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`;
 
+const PNG_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 function read(file: File): Promise<string> {
   const sanitizer = mounts.modeler().diagram.get<IconSanitizer>("domainStoryIconSanitizer");
   return new OwnIconFile(file, sanitizer).artwork();
@@ -24,18 +27,23 @@ describe("OwnIconFile", () => {
 
   it.each([
     ["a picture that is no SVG", IconsDialog.svgFile("logo.png", "x", "image/png"), /no SVG file/],
-    ["text that is no XML", IconsDialog.svgFile("a.svg", "not an svg"), /can't be read as SVG/],
-    ["XML that is no SVG", IconsDialog.svgFile("a.svg", "<html/>"), /can't be read as SVG/],
-    ["an empty file", IconsDialog.svgFile("a.svg", ""), /can't be read as SVG/],
+    ["text that is no XML", IconsDialog.svgFile("a.svg", "not an svg"), /can't be read as SVG, or/],
+    ["XML that is no SVG", IconsDialog.svgFile("a.svg", "<html/>"), /can't be read as SVG, or/],
+    [
+      "the data URL of a picture",
+      IconsDialog.svgFile("a.svg", PNG_URL),
+      /can't be read as SVG, or/,
+    ],
+    ["an empty file", IconsDialog.svgFile("a.svg", ""), /can't be read as SVG, or/],
     [
       "nothing but a script",
       IconsDialog.svgFile("a.svg", SVG("<script>alert(1)</script>")),
-      /Nothing in “a\.svg” can be drawn/,
+      /“a\.svg” gives no icon/,
     ],
     [
       "nothing but a linked picture",
       IconsDialog.svgFile("a.svg", SVG('<image href="https://example.test/a.png"/>')),
-      /Nothing in “a\.svg” can be drawn/,
+      /“a\.svg” gives no icon/,
     ],
     [
       "a file no story should carry",

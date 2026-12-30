@@ -25,13 +25,12 @@ export class OwnIconFile {
         `“${name}” has ${Math.ceil(size / KILOBYTE)} kB. ` +
           `An icon may have ${MOST_BYTES / KILOBYTE} kB, as every story file carries it.`,
       );
-    const source = await this.#text();
-    if (!OwnIconFile.#isSvg(source))
-      throw new IconFileRefusal(`“${name}” can't be read as SVG. Export it again and retry.`);
-    const artwork = this.sanitizer.sanitize(source);
-    if (new IconArtwork(artwork).isEmpty())
+    // egon-core's sanitizer alone reads the raw file: what is no SVG comes back empty, but for the
+    // data URL of a picture, which it keeps.
+    const artwork = this.sanitizer.sanitize(await this.#text());
+    if (artwork.startsWith("data:") || new IconArtwork(artwork).isEmpty())
       throw new IconFileRefusal(
-        `Nothing in “${name}” can be drawn as an icon. ` +
+        `“${name}” gives no icon: it can't be read as SVG, or nothing in it can be drawn. ` +
           "Scripts, linked pictures and embedded pages are left out for safety. " +
           "Export it as plain SVG with shapes.",
       );
@@ -44,12 +43,5 @@ export class OwnIconFile {
     } catch {
       throw new IconFileRefusal(`“${this.file.name}” can't be opened. Choose it again.`);
     }
-  }
-
-  static #isSvg(source: string): boolean {
-    const parsed = new DOMParser().parseFromString(source.trim(), "image/svg+xml");
-    return (
-      parsed.querySelector("parsererror") === null && parsed.documentElement.localName === "svg"
-    );
   }
 }
