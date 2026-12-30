@@ -95,6 +95,12 @@ class TextCanvas implements WebCanvas {
     return true;
   }
 
+  /** Changes the document past the command stack, as an icon set does. */
+  changeWithoutCommand(text: string): void {
+    this.#text = text;
+    this.#chrome.contentChanged();
+  }
+
   destroy(): void {
     this.diagram.destroy();
   }
@@ -245,6 +251,40 @@ describe("startWebModeler with a canvas of several views", () => {
     await app.showExample();
 
     await expect.poll(() => location.hash).toBe(await linkTo("the example"));
+  });
+});
+
+describe("startWebModeler with a canvas that changes its document without a command", () => {
+  it("keeps the change and withdraws the offer to bring the replaced document back", async () => {
+    history.replaceState(null, "", `/${await linkTo("a workspace")}`);
+    const store = new MemoryStore();
+    const app = await start({ store });
+    await app.showExample();
+    expect(toastTexts()).toHaveLength(1);
+
+    app.canvas.changeWithoutCommand("the example with other icons");
+
+    expect(document.querySelector(".cd-shell-toast:not([data-leaving])")).toBeNull();
+    app.shell.root.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", code: "KeyZ", ctrlKey: true, bubbles: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(app.canvas.exportText()).toBe("the example with other icons");
+    expect(store.text).toBe("the example with other icons");
+    await expect
+      .poll(() => location.hash)
+      .toBe(await linkTo("the example with other icons", "landscape"));
+  });
+
+  it("lets a refused kept document go, as an edit does", async () => {
+    const store = new MemoryStore();
+    store.text = REFUSED;
+    const app = await start({ store });
+
+    app.canvas.changeWithoutCommand("a first change");
+
+    expect(app.shell.isEmptyStateShown()).toBe(false);
+    expect(store.text).toBe("a first change");
   });
 });
 

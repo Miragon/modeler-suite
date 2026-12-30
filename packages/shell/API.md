@@ -3775,6 +3775,11 @@ the next document or edit. Then the app runs:
   it (`write(text, { view })`, `readView()`), Share copies it and the replacement's undo brings the
   previous document back on the view it showed. After `viewShown()` the menu, the link, the store
   and the live problems follow, as after an edit.
+- **Changes without a command** (after 0.20.0). The app follows the canvas's `commandStack.changed`.
+  A canvas that changes its document past the command stack, as Domain Storytelling's icon set does,
+  calls `chrome.contentChanged()`: the app then does what it does after an edit, and takes back the
+  undo offer of a replaced document, which Cmd/Ctrl+Z would otherwise put over the change. A call
+  beside a command changes nothing more, so a canvas may call it after every change.
 - **The tab** names the document, "<title> · <startScreen.title>", unless its title is `newTitle`
   or one of `placeholderTitles`. `tabTitle(documentTitle)` gives a modeler's own title instead; it
   gets the document's title as the canvas has it, undefined on the start screen.

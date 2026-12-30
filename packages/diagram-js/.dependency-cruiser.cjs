@@ -7,12 +7,12 @@ const {
 
 /**
  * The layers of @miragon/modeler-diagram-js: `support`, `shortcuts` and `contract` innermost and
- * side by side, `keys`, `edit-lock` and `property-command` on them, `palette` last. A folder is
+ * side by side, `keys`, `edit-lock`, `property-command` and `context-pad` on them, `palette` last. A folder is
  * used through its index.ts only. The kit takes only types from the contract and knows neither
  * the shell nor a modeler (S5).
  */
 const INNER = ["support", "shortcuts", "contract"];
-const MIDDLE = ["keys", "edit-lock", "property-command"];
+const MIDDLE = ["keys", "edit-lock", "property-command", "context-pad"];
 const OUTER = ["palette"];
 const folders = (names) => `^src/${anyOf(names)}/`;
 
@@ -27,7 +27,7 @@ module.exports = {
     },
     {
       name: "layers-middle",
-      comment: "F3: keys, edit-lock and property-command import the inner layer only.",
+      comment: "F3: keys, edit-lock, property-command and context-pad import the inner layer only.",
       severity: "error",
       from: { path: folders(MIDDLE) },
       to: { path: folders(OUTER) },
