@@ -1,5 +1,8 @@
 import { documentProblems } from "@miragon/domain-storytelling-schema-model";
-import { DeflateLinkCodec, type ShareLinkCodec } from "@miragon/modeler-shell/web";
+import { DeflateLinkCodec, type ShareLinkCodec, type WebFinding } from "@miragon/modeler-shell/web";
+
+/** The longest line a row shows below its finding; a story without line breaks is one line. */
+const LONGEST_SHOWN_LINE = 200;
 
 /** A text the web app reads as a domain story. */
 export class StoryText {
@@ -15,14 +18,18 @@ export class StoryText {
     return !documentProblems(this.text).some((problem) => problem.severity === "error");
   }
 
-  /** The story's title; undefined when the text holds none. */
-  title(): string | undefined {
-    try {
-      const story = (JSON.parse(this.text) as { domainStory?: { title?: unknown } }).domainStory;
-      return typeof story?.title === "string" ? story.title : undefined;
-    } catch {
-      return undefined;
-    }
+  /** What the canvas opens the text without, as the rows of the problems list (guide §5.10). */
+  findings(): WebFinding[] {
+    const lines = this.text.split("\n");
+    return documentProblems(this.text).map(({ severity, message, start }) => {
+      const text = (lines[start.line] ?? "").trim();
+      return {
+        severity,
+        message,
+        line: start.line + 1,
+        ...(text.length > LONGEST_SHOWN_LINE ? {} : { text }),
+      };
+    });
   }
 }
 

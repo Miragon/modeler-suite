@@ -7,6 +7,7 @@ import {
   type CollaborativeDomainStoryModeler,
 } from "@miragon/domain-storytelling-renderer";
 import { EMPTY_DOCUMENT } from "@miragon/domain-storytelling-schema-model";
+import { openShellDialog } from "@miragon/modeler-shell";
 import type { IdeEditorDefinition } from "@miragon/modeler-shell/ide";
 import { svgToPng } from "@miragon/modeler-shell/export";
 import { GEIST_FACES } from "./geist.js";
@@ -64,6 +65,24 @@ export const storyEditor: IdeEditorDefinition<CollaborativeDomainStoryModeler> =
   isEmpty: (modeler) => modeler.contentBounds() === undefined,
   menu: (context) =>
     diagramMenu({
+      model: {
+        replay: {
+          isPossible: () => context.modeler.replay.isPossible(),
+          isRunning: () => context.modeler.replay.isRunning(),
+          start: () => context.modeler.replay.start(context.shell),
+          stop: () => context.modeler.replay.stop(),
+        },
+        showStoryProperties: () =>
+          context.modeler.showStoryProperties({
+            container: context.shell.root,
+            openDialog: openShellDialog,
+          }),
+        showStoryIcons: () =>
+          context.modeler.showStoryIcons({
+            container: context.shell.root,
+            openDialog: openShellDialog,
+          }),
+      },
       exports: { png: context.exportAction("png"), svg: context.exportAction("svg") },
       showKeyboardShortcuts: () =>
         void context.shell.showShortcutsDialog(diagramShortcuts(context.shell)),

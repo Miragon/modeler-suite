@@ -143,18 +143,24 @@ describe("CinemaTicketExample", () => {
     expect(Object.keys(inserted.domainStory)).toEqual(Object.keys(exampleStory));
   });
 
-  it("adds the example's icons to the file's own and keeps the file's artwork", () => {
+  it("adds the icons the example draws to the file's own and keeps the file's artwork and order", () => {
     const own = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"/>';
     const story = read(EMPTY_DOCUMENT);
     const text = JSON.stringify({
       ...story,
-      iconSet: { name: "mine", actors: { Person: own, Robot: own }, workObjects: {} },
+      iconSet: { name: "mine", actors: { Robot: own, Person: own }, workObjects: { Ship: own } },
     });
     const inserted = read(withExampleInserted(text));
 
     expect(inserted.iconSet.name).toBe("mine");
-    expect(inserted.iconSet.actors).toEqual({ ...example.iconSet.actors, Person: own, Robot: own });
-    expect(inserted.iconSet.workObjects).toEqual(example.iconSet.workObjects);
+    expect(Object.entries(inserted.iconSet.actors)).toEqual([
+      ["Robot", own],
+      ["Person", own],
+    ]);
+    expect(Object.entries(inserted.iconSet.workObjects)).toEqual([
+      ["Ship", own],
+      ["Document", STARTER_ICON_SET.workObjects["Document"]],
+    ]);
   });
 
   it("gives a blank file the whole example", () => {

@@ -17,11 +17,28 @@ describe("StoryText", () => {
     expect(new StoryText('{"name":"no story"}').opens()).toBe(false);
   });
 
-  it("reads the story's title, and none of a text without one", () => {
-    expect(new StoryText(domainStorytellingNotation.newModelText("Ordering lunch")).title()).toBe(
-      "Ordering lunch",
-    );
-    expect(new StoryText("{").title()).toBeUndefined();
+  it("lists what the canvas would leave out, with the line it stands on", () => {
+    expect(new StoryText(EXAMPLE).findings()).toEqual([]);
+    const text = EXAMPLE.replace('"target": "shape_cashier"', '"target": "shape_gone"');
+    const index = text.split("\n").findIndex((line) => line.includes("shape_gone"));
+    expect(new StoryText(text).findings()).toEqual([
+      {
+        severity: "warning",
+        message: expect.stringContaining('leads to "shape_gone"'),
+        line: index + 1,
+        text: expect.stringMatching(/^"target": "shape_gone",?$/),
+      },
+    ]);
+  });
+
+  it("shows no text for a story on one long line", () => {
+    const text = JSON.stringify(JSON.parse(EXAMPLE)).replace("shape_cashier", "shape_gone");
+    const findings = new StoryText(text).findings();
+    expect(findings.length).toBeGreaterThan(0);
+    for (const finding of findings) {
+      expect(finding.line).toBe(1);
+      expect(finding.text).toBeUndefined();
+    }
   });
 
   it("is the modeler's example file behind Show example", () => {

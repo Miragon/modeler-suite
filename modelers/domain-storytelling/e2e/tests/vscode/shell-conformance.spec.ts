@@ -45,11 +45,10 @@ test.describe("VS Code webview: shell conformance", () => {
         // Domain Storytelling's pictographic notation explains itself in the palette's tooltips;
         // egon-core draws no key of its symbols.
         "legend",
-        // egon-core edits every property on the canvas (labels, activity numbers in place); it has
+        // egon-core edits every element on the canvas (labels, activity numbers in place); it has
         // no side panel.
         "inspector",
-        // VS Code owns the file commands, and no story setting is edited from the menu: it holds
-        // only the PNG and SVG exports and the shortcuts dialog.
+        // VS Code owns the file commands; the Model group holds a toggle ("Replay story") and a dialog.
         "canvasMenuAction",
       ],
       // A commit shows as an edit message to the extension host, which writes the document.

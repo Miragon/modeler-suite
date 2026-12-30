@@ -5,6 +5,8 @@ import { CinemaTicketExample } from "../example.js";
 import { NewDomainStory } from "../new-model.js";
 import { StoryReading } from "./story-reading.js";
 
+export { StoryReading, type StorySentence } from "./story-reading.js";
+
 /**
  * Domain stories as a host without the canvas needs them: the web app's chrome, VS Code's extension
  * side and its Problems view, agents. egon-core holds the merge (`mergeDomainStoryText` of

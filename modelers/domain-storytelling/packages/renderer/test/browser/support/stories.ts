@@ -49,6 +49,18 @@ function storyOf(businessObjects: unknown[], fields: Record<string, unknown> = {
   return JSON.stringify({ iconSet: ICON_SET, domainStory: { businessObjects, ...fields } });
 }
 
+/** Anna says a sentence to Ben for each of `numbers`, one below the other. */
+export function storyNumbered(numbers: readonly number[]): string {
+  const activities = numbers.map((number, index) => ({
+    ...ACTIVITY,
+    id: `connection_${index}`,
+    name: `says ${number} to`,
+    number,
+    waypoints: ACTIVITY.waypoints.map(({ x, y }) => ({ x, y: y + index * 5 })),
+  }));
+  return storyOf([{ ...ACTOR, name: "Anna" }, { ...OTHER_ACTOR, name: "Ben" }, ...activities]);
+}
+
 /** A list `levels` deep around a number. */
 function listsDeep(levels: number): unknown {
   let value: unknown = 1;
@@ -250,6 +262,90 @@ export const TAKEN_EDGE_TEXTS = Object.freeze([
     { id: "shape_acct", type: "domainStory:group", x: 0, y: 0, parent: "shape_head" },
   ]),
   storyOf([{ id: "g", type: "domainStory:group", x: 0, y: 0, parent: "g" }]),
+]);
+
+/** The shapes egon.io wrote a story in, each of them also written as JSON text. */
+const SHAPES_OF_A_STORY: readonly ((elements: readonly unknown[]) => string)[] = [
+  (elements) => storyOf([...elements]),
+  (elements) => JSON.stringify(storyOf([...elements])),
+  (elements) => JSON.stringify({ domain: ICON_SET, dst: [...elements, { info: "" }] }),
+  (elements) => JSON.stringify({ dst: JSON.stringify([...elements, { version: "1.0.0" }]) }),
+  (elements) => JSON.stringify({ domainStory: elements }),
+  (elements) => JSON.stringify([...elements, { version: "0.5.0" }]),
+  (elements) => JSON.stringify(JSON.stringify(elements)),
+];
+
+const GROUP = { id: "shape_g", type: "domainStory:group", x: 0, y: 0 };
+const NOTE = { id: "shape_n", type: "domainStory:textAnnotation", text: "Note", x: 0, y: 300 };
+const LINK = { ...ACTIVITY, id: "link", type: "domainStory:connection", source: "shape_n" };
+
+/**
+ * The elements of stories the import takes but does not keep whole: `documentProblems` must report
+ * what the export lacks, in every shape egon.io wrote.
+ */
+const LOSSY_ELEMENTS: readonly (readonly Record<string, unknown>[])[] = [
+  [ACTOR, OTHER_ACTOR, ACTIVITY],
+  [ACTOR, { ...ACTIVITY, target: "shape_gone" }],
+  [ACTOR, { ...ACTIVITY, source: "gone_1", target: "gone_2", waypoints: 5 }],
+  [ACTOR, NOTE, LINK, { ...LINK, id: "lost_link", source: "shape_a" }],
+  // Each activity starts at the one before: dropping one makes no other invalid that was not.
+  [
+    ACTOR,
+    OTHER_ACTOR,
+    { ...ACTIVITY, number: 1 },
+    { ...ACTIVITY, id: "c2", source: ACTIVITY.id },
+    { ...ACTIVITY, id: "c3", source: "c2" },
+    { ...ACTIVITY, id: "c4", source: "c5" },
+    { ...ACTIVITY, id: "c5", source: "c4" },
+    { ...ACTIVITY, id: "c6", target: "c6" },
+  ],
+  [
+    ACTOR,
+    OTHER_ACTOR,
+    { ...ACTIVITY, number: 2 },
+    { ...ACTIVITY, id: "c2", number: 1.5 },
+    { ...ACTIVITY, id: "c3", number: 10_000 },
+    { ...ACTIVITY, id: "c4", number: -1, target: "shape_gone" },
+    { ...ACTIVITY, id: "c5", number: 2 },
+  ],
+  [
+    { ...ACTOR, parent: "shape_gone" },
+    { ...OTHER_ACTOR, parent: "shape_a" },
+    { ...ACTIVITY, parent: "shape_gone" },
+    { ...NOTE, parent: "shape_g" },
+    { ...GROUP, parent: "" },
+  ],
+  [
+    { ...GROUP, id: "g1", parent: "g2" },
+    { ...GROUP, id: "g2", parent: "g3" },
+    { ...GROUP, id: "g3", parent: "g2" },
+    { ...GROUP, id: "g4", parent: "g4" },
+    { ...ACTOR, parent: "g3" },
+  ],
+];
+
+export interface LossyStory {
+  readonly elements: readonly Record<string, unknown>[];
+  readonly text: string;
+}
+
+export const LOSSY_STORIES: readonly LossyStory[] = Object.freeze(
+  LOSSY_ELEMENTS.flatMap((elements) =>
+    SHAPES_OF_A_STORY.map((shape) => ({ elements, text: shape(elements) })),
+  ),
+);
+
+/** Texts with one or more values the import reads past; each holds the word LOST once. */
+export const TEXTS_WITH_UNREAD_VALUES = Object.freeze([
+  JSON.stringify({ dst: [ACTOR, { id: "x", name: "LOST" }, { info: "kept" }] }),
+  JSON.stringify([ACTOR, "LOST", { id: "x", name: "LOST" }]),
+  JSON.stringify({ dst: [ACTOR, { info: "kept", author: "LOST" }] }),
+  JSON.stringify([ACTOR, { version: "1.0.0", info: "LOST" }]),
+  JSON.stringify([ACTOR, { info: "LOST" }, { info: "kept" }]),
+  JSON.stringify({ dst: [{ ...ACTOR, info: "kept" }, { info: "LOST" }, { info: "kept" }] }),
+  JSON.stringify({ iconSet: ICON_SET, domain: "LOST", domainStory: [ACTOR], dst: ["LOST"] }),
+  JSON.stringify({ domain: ICON_SET, config: "LOST", dst: JSON.stringify([ACTOR]) }),
+  JSON.stringify({ "x-kept": "kept", domainStory: { businessObjects: [], "x-kept": "kept" } }),
 ]);
 
 export function minified(text: string): string {

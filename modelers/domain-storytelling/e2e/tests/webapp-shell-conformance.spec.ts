@@ -72,7 +72,7 @@ test.describe("web app: shell conformance", () => {
         // Domain Storytelling's pictographic notation explains itself in the palette's tooltips;
         // egon-core draws no key of its symbols.
         "legend",
-        // egon-core edits every property on the canvas (labels, activity numbers in place); it has
+        // egon-core edits every element on the canvas (labels, activity numbers in place); it has
         // no side panel.
         "inspector",
         // A file that is no domain story is refused before the import (documentProblems) and

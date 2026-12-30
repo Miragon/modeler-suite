@@ -1,4 +1,5 @@
 import { newStoryDocumentText } from "egon-core/document";
+import { STARTER_ICON_SET } from "./egn.js";
 
 /**
  * A new, empty domain story with a title and the starter icons: egon-core's text of a new story
@@ -10,11 +11,11 @@ export class NewDomainStory {
 
   /** The title becomes one line: egon-core writes a title as it is given. */
   constructor(title: string) {
-    this.#title = NewDomainStory.#oneLine(title);
+    this.#title = NewDomainStory.oneLineTitle(title);
   }
 
   text(): string {
-    return newStoryDocumentText(this.#title);
+    return newStoryDocumentText(this.#title, STARTER_ICON_SET);
   }
 
   /**
@@ -22,7 +23,7 @@ export class NewDomainStory {
    * and U+2029 among them) and halves of a broken surrogate pair becomes one space, and the ends
    * go. A file on disk could not hold half a surrogate pair.
    */
-  static #oneLine(title: string): string {
+  static oneLineTitle(title: string): string {
     return title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
   }
 }

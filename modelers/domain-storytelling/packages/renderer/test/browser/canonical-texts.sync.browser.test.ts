@@ -5,7 +5,6 @@ import {
   newModelText,
 } from "@miragon/domain-storytelling-schema-model";
 import { afterEach, describe, expect, it } from "vitest";
-import { starterIcons } from "egon-core/icons";
 import { CANONICAL_TEXTS, LEGACY_TEXTS } from "./support/stories.js";
 import { mounts } from "./support/mount.js";
 
@@ -45,23 +44,27 @@ describe("the schema model's texts against egon-core", () => {
     expect(await roundTrip(EXAMPLE_DOCUMENT)).toBe(EXAMPLE_DOCUMENT);
   });
 
-  it("the starter icons are egon-core's starterIcons as its export writes them", async () => {
+  it("the starter icons are what egon-core exports after a host loaded them", async () => {
     const modeler = mounts.modeler();
     await modeler.importText('{"domainStory":{"businessObjects":[]}}');
-    modeler.extensions.loadIcons(starterIcons);
-    expect(JSON.parse(modeler.exportText()).iconSet).toEqual(STARTER_ICON_SET);
+    modeler.extensions.loadIcons(STARTER_ICON_SET);
     expect(modeler.exportText()).toBe(EMPTY_DOCUMENT);
   });
 
-  it("a new story offers the starter icons in the palette", async () => {
+  it("a new story offers egon.io's nine starter icons in the palette", async () => {
     const modeler = mounts.modeler();
     await modeler.importText(newModelText("Buying a ticket"));
+    const { actors, workObjects } = STARTER_ICON_SET;
     const actions = [
-      ...modeler.diagram.container.querySelectorAll(".djs-palette [data-action]"),
+      ...modeler.diagram.container.querySelectorAll(
+        ".djs-palette :is([data-group='actor'], [data-group='workObject']) [data-action]",
+      ),
     ].map((entry) => entry.getAttribute("data-action"));
-    expect(actions).toEqual(
-      expect.arrayContaining(["domainStory-actorPerson", "domainStory-workObjectDocument"]),
-    );
+    expect(actions).toEqual([
+      ...Object.keys(actors).map((name) => `domainStory-actor${name}`),
+      ...Object.keys(workObjects).map((name) => `domainStory-workObject${name}`),
+    ]);
+    expect(actions).toHaveLength(9);
   });
 
   it.each([[""], [" "], ["\n"], ["\r\n\t  "]])(

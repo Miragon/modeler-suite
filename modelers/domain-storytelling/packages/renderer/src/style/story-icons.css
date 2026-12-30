@@ -1,0 +1,268 @@
+/*
+ * What "Icons…" adds to the form of a dialog (dialogs.css): two lists to choose from, the palette's
+ * rows, the icons to add as toggles and the user's own file. The rings lie inside, since the body
+ * and the list of offers scroll (guide §8).
+ */
+.story-icon-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-icon-category {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1 1 144px;
+  padding: 7px 12px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--cd-ui-text);
+  border: 1px solid var(--cd-ui-linie);
+  border-radius: var(--cd-radius-sm);
+  cursor: pointer;
+}
+
+/* Over the whole choice, so a pointer and a reader's finger meet the radio itself. */
+.story-icon-radio {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.story-icon-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--cd-ui-text-leise);
+}
+
+.story-icon-category:hover,
+.story-icon-category:has(:checked) {
+  background: var(--cd-ui-hover);
+}
+.story-icon-category:has(:checked) {
+  border-color: var(--cd-ui-interaktion);
+  box-shadow: inset 0 0 0 1px var(--cd-ui-interaktion);
+}
+
+.story-icon-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.story-icon-section > .story-dialog-heading {
+  margin: 0;
+}
+
+.story-icon-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--cd-ui-text-leise);
+}
+
+/* Heights of their own: a list that grows would move the offer under the pointer away. */
+.story-icon-list,
+.story-icon-results {
+  box-sizing: border-box;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--cd-ui-grund);
+  border: 1px solid var(--cd-ui-linie);
+  border-radius: var(--cd-radius-sm);
+  scrollbar-color: var(--cd-ui-kontur) transparent;
+}
+
+.story-icon-list {
+  height: 151px;
+  padding: 0 4px 0 12px;
+  list-style: none;
+}
+
+.story-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.story-icon-row + .story-icon-row {
+  border-top: 1px solid var(--cd-ui-linie);
+}
+
+.story-icon-glyph {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.story-icon-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-icon-used {
+  flex: none;
+  color: var(--cd-ui-text-leise);
+}
+
+.story-icon-row-buttons {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.story-icon-button {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  color: var(--cd-ui-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--cd-radius-sm);
+  cursor: pointer;
+}
+.story-icon-button:hover {
+  color: var(--cd-ui-interaktion);
+  background: var(--cd-ui-hover);
+}
+
+/* Disabled is opaque and neutral, never through opacity (guide §8). */
+.story-icon-button[aria-disabled="true"],
+.story-icon-button[aria-disabled="true"]:hover {
+  color: var(--cd-ui-text-leise);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.story-icon-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 4px;
+  height: 206px;
+  padding: 4px;
+}
+
+.story-icon-offer {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 60px;
+  margin: 0;
+  padding: 8px 4px;
+  font: inherit;
+  line-height: 1.3;
+  color: var(--cd-ui-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--cd-radius-sm);
+  cursor: pointer;
+}
+.story-icon-offer:hover {
+  background: var(--cd-ui-hover);
+}
+.story-icon-offer[aria-pressed="true"] {
+  background: var(--cd-ui-hover);
+  box-shadow: inset 0 0 0 2px var(--cd-ui-interaktion);
+}
+
+.story-icon-own-file,
+.story-icon-own-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.story-icon-own-fields > .story-dialog-row {
+  flex: 1 1 144px;
+}
+
+.story-icon-preview {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  color: var(--cd-ui-text);
+}
+.story-icon-picture {
+  display: block;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.story-icon-problem {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--cd-ui-danger);
+}
+.story-icon-problem:empty {
+  margin: 0;
+}
+
+/* Read aloud, not seen. */
+.story-icon-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:is(.story-icon-radio, .story-icon-button, .story-icon-offer):focus-visible {
+  outline: 2px solid var(--cd-ui-fokus);
+  outline-offset: -2px;
+}
+.story-icon-radio:checked:focus-visible,
+.story-icon-offer[aria-pressed="true"]:focus-visible {
+  outline-offset: -5px;
+}
+
+@scope ([data-cd-kontrast="hoch"]) to ([data-cd-theme]:not([data-cd-kontrast="hoch"])) {
+  :is(.story-icon-radio, .story-icon-button, .story-icon-offer):focus-visible {
+    outline-width: 3px;
+  }
+  :is(.story-icon-category, .story-icon-list, .story-icon-results) {
+    border-color: var(--cd-ui-kontur);
+  }
+}
+
+/* Forced colours paint every fill as the canvas and drop the rings drawn as shadows. */
+@media (forced-colors: active) {
+  .story-icon-glyph {
+    forced-color-adjust: none;
+  }
+  .story-icon-category:has(:checked),
+  .story-icon-offer[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .story-icon-button[aria-disabled="true"] {
+    color: GrayText;
+  }
+  :is(.story-icon-radio, .story-icon-button, .story-icon-offer):focus-visible {
+    outline-color: Highlight;
+  }
+  .story-icon-offer[aria-pressed="true"]:focus-visible {
+    outline-offset: -6px;
+  }
+}

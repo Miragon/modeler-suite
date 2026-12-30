@@ -2,6 +2,7 @@ import { checkStoryDocumentText, type StoryDocumentRefusal } from "egon-core/doc
 import { EGN_VERSION } from "./egn.js";
 import { DocumentPlaces } from "./problems/document-places.js";
 import { FindingText, type DocumentProblem, type Located } from "./problems/findings.js";
+import { ImportLosses, type ImportLoss } from "./problems/import-losses.js";
 import { RefusalCode } from "./problems/refusal-code.js";
 import { StoryContent } from "./story-content.js";
 
@@ -17,7 +18,8 @@ const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 /**
  * A text as egon-core's import judges it (`checkStoryDocumentText` of `egon-core/document`): the
  * one reason it refuses the text, as an error at the place the refusal names, or, for a text it
- * takes, a version it does not know as a warning.
+ * takes, what saving it loses as warnings: a version it does not know, and what the import repairs
+ * by leaving something out.
  */
 class StoryDocumentCheck {
   readonly #text: string;
@@ -35,7 +37,20 @@ class StoryDocumentCheck {
       const code = new RefusalCode(refusal, document).code();
       return [this.#findingText.problem(code, "error", refusal.message, this.#placeOf(refusal))];
     }
-    return this.#versionProblems(document);
+    const content = StoryContent.read(document);
+    return content === undefined ? [] : this.#warnings(content);
+  }
+
+  #warnings(content: StoryContent): DocumentProblem[] {
+    const found = [
+      ...StoryDocumentCheck.#versionLosses(content),
+      ...new ImportLosses(content).all(),
+    ];
+    if (found.length === 0) return [];
+    const places = new DocumentPlaces(this.#text);
+    return found.map(({ code, message, path }) =>
+      this.#findingText.problem(code, "warning", message, places.value(path)),
+    );
   }
 
   static #parsed(text: string): unknown {
@@ -55,13 +70,11 @@ class StoryDocumentCheck {
   }
 
   /** egon-core takes any version; one past what it writes may hold what saving drops. */
-  #versionProblems(document: unknown): DocumentProblem[] {
-    const version = StoryContent.read(document)?.version;
+  static #versionLosses({ version }: StoryContent): ImportLoss[] {
     if (version === undefined || typeof version.value !== "string") return [];
     if (!StoryDocumentCheck.#isUnknownVersion(version.value)) return [];
     const message = `EGN ${version.value} is not a version this editor knows (it writes EGN ${EGN_VERSION}): saving may drop what that version adds.`;
-    const place = new DocumentPlaces(this.#text).value(version.path);
-    return [this.#findingText.problem("version-unknown", "warning", message, place)];
+    return [{ code: "version-unknown", message, path: version.path }];
   }
 
   /** Whether `version` is past the one this editor writes, or not a version at all. */
@@ -80,8 +93,9 @@ class StoryDocumentCheck {
 /**
  * What keeps a text from opening as a domain story, or may lose some of it, at the spot it refers
  * to, for an editor's problem list. The error is the one reason egon-core's import refuses the
- * text, with its message, as the import stops at the first; a newer version is a warning. A blank
- * text opens as the empty story and has none.
+ * text, with its message, as the import stops at the first. A text it takes may have warnings: a
+ * newer version, and each thing the import leaves out or replaces, which the next save would drop
+ * from the file for good. A blank text opens as the empty story and has none.
  */
 export function documentProblems(text: string): DocumentProblem[] {
   if (text.trim() === "") return [];

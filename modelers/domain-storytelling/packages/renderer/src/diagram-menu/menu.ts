@@ -4,27 +4,16 @@
  * as it is while the renderer never imports the shell.
  */
 
-/** The icons the guide gives these entries (guide §5.14, the shell's common set). */
-export type DiagramMenuIcon = "file-image" | "file-code-corner" | "keyboard";
-
-interface DiagramMenuItem {
-  readonly id: string;
-  readonly label: string;
-  readonly icon?: DiagramMenuIcon;
-}
-
-export interface DiagramMenuAction extends DiagramMenuItem {
-  readonly kind: "action";
-  readonly shortcut?: string;
-  onSelect(): void;
-}
-
-export interface DiagramMenuDialog extends DiagramMenuItem {
-  readonly kind: "dialog";
-  onSelect(): void;
-}
+import type {
+  DiagramMenuAction,
+  DiagramMenuCheckbox,
+  DiagramMenuDialog,
+  DiagramMenuIcon,
+} from "./menu-entries.js";
+import { ModelEntries, type DiagramModelActions } from "./model-entries.js";
 
 export interface DiagramMenu {
+  readonly model: readonly (DiagramMenuCheckbox | DiagramMenuDialog)[];
   readonly export: readonly DiagramMenuAction[];
   readonly help: readonly DiagramMenuDialog[];
 }
@@ -46,6 +35,7 @@ export interface DiagramExports {
 }
 
 export interface DiagramMenuActions {
+  readonly model: DiagramModelActions;
   readonly exports: DiagramExports;
   showKeyboardShortcuts(): void;
 }
@@ -82,9 +72,10 @@ class ExportEntries {
   }
 }
 
-/** The menu groups of the story (guide §5.4): Export with PNG first, Help. */
+/** The menu groups of the story (guide §5.4): Model, Export with PNG first, Help. */
 export function diagramMenu(actions: DiagramMenuActions): DiagramMenu {
   return {
+    model: new ModelEntries(actions.model).entries(),
     export: new ExportEntries(actions.exports).entries(),
     help: [
       {

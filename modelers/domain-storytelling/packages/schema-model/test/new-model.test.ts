@@ -30,6 +30,20 @@ describe("newModelText", () => {
     });
   });
 
+  it("offers the icons of egon.io's default set, in its order", () => {
+    const { iconSet } = JSON.parse(newModelText("")) as { iconSet: typeof STARTER_ICON_SET };
+    expect(iconSet.name).toBe("default");
+    expect(Object.keys(iconSet.actors)).toEqual(["Person", "Group", "System"]);
+    expect(Object.keys(iconSet.workObjects)).toEqual([
+      "Document",
+      "Folder",
+      "Call",
+      "Email",
+      "Conversation",
+      "Info",
+    ]);
+  });
+
   it("writes the canonical layout: two spaces of indent, the known field order, one final line break", () => {
     const text = newModelText("Buying a ticket");
     expect(text).toBe(canonical(text));

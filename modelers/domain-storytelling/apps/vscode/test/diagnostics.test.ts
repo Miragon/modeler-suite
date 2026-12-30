@@ -68,6 +68,22 @@ describe("StoryDiagnostics", () => {
     );
   });
 
+  it("warns of an activity to an element the file has not, at its target, since the story opens", () => {
+    const text = EXAMPLE.replace('"target": "shape_cashier"', '"target": "shape_gone"');
+    const line = text.split("\n").findIndex((candidate) => candidate.includes("shape_gone"));
+
+    expect(diagnosticsOf(text)).toEqual({
+      counts: { count: 1, errors: 0 },
+      listed: [
+        expect.objectContaining({
+          severity: DiagnosticSeverity.Warning,
+          code: "connection-end-not-found",
+          range: expect.objectContaining({ start: expect.objectContaining({ line }) }),
+        }),
+      ],
+    });
+  });
+
   it("reports a newer EGN version as a warning, since the story still opens", () => {
     const text = EXAMPLE.replace('"version": "4.0.0"', '"version": "9.0.0"');
 

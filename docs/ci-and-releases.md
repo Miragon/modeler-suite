@@ -374,6 +374,39 @@ published. So that pull request is best a `feat` or `fix` that also touches what
 the board its extension. On Open VSX the first publish is the
 [manual step](#trusted-publishing-on-the-vs-code-marketplace-and-open-vsx) of every new extension.
 
+### Domain Storytelling replaces the Egon.io extension
+
+The Domain Storytelling extension (`miragon-gmbh.domain-storytelling-modeler`) takes the place of
+Miragon's published extension Egon.io (`miragon-gmbh.egon-vscode-extension`, from
+[Miragon/egon.io](https://github.com/Miragon/egon.io)): both open `*.egn` by default. Once the owner
+ends the hold, in this order:
+
+1. Take the modeler off `HELD_BACK` as above, and wait until the extension is on the VS Code
+   Marketplace and on Open VSX. A pack entry for an extension that does not exist there breaks
+   installing the pack.
+2. In a second pull request, swap the old extension for the new one in
+   `extensions/modeler-collection`: the entry `miragon-gmbh.egon-vscode-extension` of
+   `extensionPack`, the walkthrough step `egon` with its title, its tutorial link
+   (`openWalkthrough` with the new id) and its text `media/egon.md`, and the row of the pack's README.
+   Take `domain-storytelling` off `PENDING_FIRST_PUBLISH` in
+   [`test/modeler-collection.test.ts`](../test/modeler-collection.test.ts), which then asks for both.
+   Update "Miragon's BPMN and Domain Storytelling modelers" in
+   [Getting started](getting-started.md) too. The update installs the new extension for everyone who has
+   the pack, and does not remove the old one.
+3. Deprecate the old extension in favour of the new one. On the VS Code Marketplace, the
+   [publisher management page](https://marketplace.visualstudio.com/manage) takes a replacement
+   extension and a message, without a new version: VS Code then marks the old extension and offers
+   **Migrate**, but uninstalls nothing by itself. On Open VSX it is a pull request to
+   [EclipseFdn/publish-extensions](https://github.com/EclipseFdn/publish-extensions/tree/master/extension-control)
+   that adds the old id under `deprecated` in `extension-control/extensions.json`, with
+   `disallowInstall` and the new `extension` (`id`, `displayName`).
+
+Until a user uninstalls the old extension, VS Code has two default editors for `*.egn`: it opens one,
+asks once which to keep, and the new extension's README says what to do. What users of the old one
+lose is in the modeler's
+[AGENTS.md](../modelers/domain-storytelling/AGENTS.md#the-vs-code-extension-replaces-egonio): decide
+on it before step 1.
+
 ### The first release of a new npm package
 
 Trusted publishing can only be bound to a package that already exists, so the first `npm publish`

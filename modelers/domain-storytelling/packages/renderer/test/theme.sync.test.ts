@@ -12,6 +12,11 @@ function readSource(relativePath: string): string {
 }
 
 const css = readSource("../src/style/domain-storytelling.css");
+/** What overrides egon-core's fixed look until a host can set it (egon-core#501). */
+const interimCss = readSource("../src/style/egon-core-look.interim.css");
+const dialogsCss = readSource("../src/style/dialogs.css");
+const storyIconsCss = readSource("../src/style/story-icons.css");
+const replayCss = readSource("../src/style/replay.css");
 const THEME_DIRECTORY = "modelers/domain-storytelling/packages/renderer/src/theme";
 const VENDORED_FILES = ["cd-tokens.generated.css", "cd-tokens.generated.json"];
 
@@ -27,26 +32,61 @@ function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-describe("theme.sync: domain-storytelling.css takes every colour from the roles", () => {
-  it("declares no colour literal: no hex, rgb() or hsl() value", () => {
-    expect(withoutComments(css)).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+function tokensOf(source: string): string[] {
+  return [...withoutComments(source).matchAll(/var\((--cd-[\w-]+)/g)].map((match) => match[1]!);
+}
+
+const ROLE_OR_MODE_INDEPENDENT = /^--cd-(ui-[\w-]+|radius-\w+|shadow-\d|ease(-out)?|motion-\w+)$/;
+
+describe("theme.sync: the stylesheets take every colour from the roles", () => {
+  it.each([
+    ["domain-storytelling.css", css],
+    ["egon-core-look.interim.css", interimCss],
+    ["dialogs.css", dialogsCss],
+    ["story-icons.css", storyIconsCss],
+    ["replay.css", replayCss],
+  ])("%s declares no colour literal: no hex, rgb() or hsl() value", (_name, source) => {
+    expect(withoutComments(source)).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
   });
 
-  it("reads only roles and mode-independent tokens, never a fixed palette colour", () => {
-    const used = [...withoutComments(css).matchAll(/var\((--cd-[\w-]+)/g)].map(
-      (match) => match[1]!,
-    );
-    expect(used.length).toBeGreaterThan(10);
-    for (const token of used) {
-      expect(token).toMatch(/^--cd-(ui-[\w-]+|radius-\w+|shadow-\d|ease(-out)?|motion-\w+)$/);
-    }
+  it.each([
+    ["domain-storytelling.css", css],
+    ["story-icons.css", storyIconsCss],
+    ["replay.css", replayCss],
+  ])(
+    "%s reads only roles and mode-independent tokens, never a fixed palette colour",
+    (_n, source) => {
+      const used = tokensOf(source);
+      expect(used.length).toBeGreaterThan(10);
+      for (const token of used) expect(token).toMatch(ROLE_OR_MODE_INDEPENDENT);
+    },
+  );
+
+  it.each([
+    ["egon-core-look.interim.css", interimCss],
+    ["dialogs.css", dialogsCss],
+  ])("%s fixes only guide §8's primary button: blue with white text", (_name, source) => {
+    const fixed = tokensOf(source).filter((token) => !ROLE_OR_MODE_INDEPENDENT.test(token));
+    expect([...new Set(fixed)].sort()).toEqual(["--cd-blau", "--cd-blau-link", "--cd-weiss"]);
   });
 
-  it("loads the tokens first, then egon-core's sheet", () => {
+  it("loads the tokens first, then egon-core's sheet, then what overrides it", () => {
     const imports = [...withoutComments(css).matchAll(/@import\s+"([^"]+)"/g)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(["../theme/cd-tokens.generated.css", "egon-core/style.css"]);
+    expect(imports).toEqual([
+      "../theme/cd-tokens.generated.css",
+      "egon-core/style.css",
+      "./egon-core-look.interim.css",
+      "./dialogs.css",
+      "./story-icons.css",
+      "./replay.css",
+    ]);
+  });
+
+  it("keeps every rule for egon-core's own look in the interim sheet (egon-core#501)", () => {
+    for (const part of ["data-numbering-popup", "egon-color-picker", "autocomplete", "egon-replay"])
+      expect(withoutComments(css), part).not.toContain(part);
   });
 });
 

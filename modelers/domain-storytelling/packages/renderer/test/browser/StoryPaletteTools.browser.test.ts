@@ -40,6 +40,29 @@ describe("the palette's tools (guide §5.5)", () => {
     ]);
   });
 
+  it("shows the tools first, one line between two groups and plain names", async () => {
+    const modeler = mounts.modeler();
+    await modeler.importText(EXAMPLE_DOCUMENT);
+    const palette = modeler.diagram.container.querySelector(".djs-palette")!;
+    const groups = [...palette.querySelectorAll("[data-group]")];
+    expect(groups.map((group) => group.getAttribute("data-group"))).toEqual([
+      "tools",
+      "actor",
+      "workObject",
+      "group",
+    ]);
+    expect(palette.querySelector(".separator")).toBeNull();
+    const names = [...palette.querySelectorAll(".entry")].map((entry) =>
+      entry.getAttribute("aria-label"),
+    );
+    expect(names).toEqual([
+      ...["Lasso", "Hand", "Space"],
+      ...["Person", "Group", "System"],
+      ...["Document", "Folder", "Call", "Email", "Conversation", "Info"],
+      "Group frame",
+    ]);
+  });
+
   it("arms the hand tool from its palette entry", async () => {
     const modeler = mounts.modeler();
     await modeler.importText(EXAMPLE_DOCUMENT);

@@ -1,23 +1,26 @@
 import { ModelOutline, type Finding } from "@miragon/modeler-api";
 import { checkStoryDocumentText } from "egon-core/document";
 import { documentProblems } from "../problems.js";
+import { SequenceNumbers } from "../sequence-numbers.js";
 import { StoryContent, type JsonRecord, type StatedValue } from "../story-content.js";
+import {
+  ACTIVITY,
+  ACTOR,
+  ANNOTATION,
+  ANNOTATION_LINK,
+  GROUP,
+  WORK_OBJECT,
+  StoryElements,
+} from "../story-elements.js";
+import { STORY_SCOPE_FIELDS } from "../story-scope.js";
 
-const ACTOR = "domainStory:actor";
-const WORK_OBJECT = "domainStory:workObject";
-const ACTIVITY = "domainStory:activity";
-const ANNOTATION_LINK = "domainStory:connection";
-const GROUP = "domainStory:group";
-const ANNOTATION = "domainStory:textAnnotation";
-
-const SCOPE_FIELDS: readonly string[] = Object.freeze([
-  "granularity",
-  "pointInTime",
-  "domainPurity",
-]);
-
-/** The highest sequence number egon-core's import keeps (`MAX_SEQUENCE_NUMBER`). */
-const MAX_SEQUENCE_NUMBER = 9999;
+/** One sentence of a story: an activity from an actor, with what carries its work object on. */
+export interface StorySentence {
+  /** The sequence number the canvas shows; none for activities no numbered one leads to. */
+  readonly number: number | undefined;
+  /** "Moviegoer asks for Two seats at Cashier" */
+  readonly text: string;
+}
 
 /**
  * A domain story's text: what keeps it from opening, and what a reader sees in it (the story's
@@ -47,9 +50,18 @@ export class StoryReading {
   }
 
   outline(): ModelOutline {
-    if (checkStoryDocumentText(this.#text) !== undefined) return new ModelOutline([]);
+    return this.#storyOutline()?.outline() ?? new ModelOutline([]);
+  }
+
+  /** The story told in sequence order; none of a text the import refuses. */
+  sentences(): readonly StorySentence[] {
+    return this.#storyOutline()?.sentences() ?? [];
+  }
+
+  #storyOutline(): StoryOutline | undefined {
+    if (checkStoryDocumentText(this.#text) !== undefined) return undefined;
     const content = StoryContent.read(JSON.parse(this.#text) as unknown);
-    return content === undefined ? new ModelOutline([]) : new StoryOutline(content).outline();
+    return content === undefined ? undefined : new StoryOutline(content);
   }
 }
 
@@ -78,15 +90,11 @@ class ElementsByKey {
 /** What a reader sees in a story the import takes. */
 class StoryOutline {
   readonly #content: StoryContent;
-  readonly #byId: ReadonlyMap<string, JsonRecord>;
+  readonly #elements: StoryElements;
 
   constructor(content: StoryContent) {
     this.#content = content;
-    this.#byId = new Map(
-      content.elements.flatMap((element) =>
-        typeof element["id"] === "string" ? [[element["id"], element] as const] : [],
-      ),
-    );
+    this.#elements = new StoryElements(content.elements);
   }
 
   outline(): ModelOutline {
@@ -94,34 +102,29 @@ class StoryOutline {
       { title: "Story", lines: this.#story() },
       { title: "Actors", lines: this.#iconElements(ACTOR) },
       { title: "Work objects", lines: this.#iconElements(WORK_OBJECT) },
-      { title: "Activities", lines: new StorySentences(this.#retained(ACTIVITY), this).lines() },
+      {
+        title: "Activities",
+        lines: this.sentences().map(({ number, text }) =>
+          number === undefined ? text : `${number}. ${text}`,
+        ),
+      },
       { title: "Groups", lines: this.#groups() },
       { title: "Annotations", lines: this.#annotations() },
     ];
     return new ModelOutline(sections.filter((section) => section.lines.length > 0));
   }
 
+  sentences(): readonly StorySentence[] {
+    return new StorySentences(this.#elements, this).all();
+  }
+
   /** What a reader calls an element: its name on one line, or what it is. */
   nameOf(element: JsonRecord | undefined): string {
     if (element === undefined) return "(missing element)";
-    const name = StoryOutline.oneLine(element["name"]);
+    const name = StoryElements.oneLine(element["name"]);
     if (name !== "") return name;
     const kind = StoryOutline.#kindOf(element);
     return kind === "" ? "(unnamed)" : `(unnamed ${kind})`;
-  }
-
-  elementWithId(id: unknown): JsonRecord | undefined {
-    return typeof id === "string" ? this.#byId.get(id) : undefined;
-  }
-
-  static isOfType(element: JsonRecord | undefined, typePrefix: string): boolean {
-    const type = element?.["type"];
-    return typeof type === "string" && type.startsWith(typePrefix);
-  }
-
-  /** A text on one line: each run of white space becomes one space, and the ends go. */
-  static oneLine(value: unknown): string {
-    return typeof value === "string" ? value.replace(/\s+/gu, " ").trim() : "";
   }
 
   #story(): string[] {
@@ -130,7 +133,7 @@ class StoryOutline {
     const description = StoryOutline.#statedText(content.description);
     const scope = content.scope?.value;
     const scopeValues = StoryContent.isRecord(scope)
-      ? SCOPE_FIELDS.map((field) => StoryOutline.oneLine(scope[field])).filter(Boolean)
+      ? STORY_SCOPE_FIELDS.map(({ name }) => StoryElements.oneLine(scope[name])).filter(Boolean)
       : [];
     return [
       ...(title ? [`Title: ${title}`] : []),
@@ -140,40 +143,17 @@ class StoryOutline {
   }
 
   static #statedText(stated: StatedValue | undefined): string {
-    return StoryOutline.oneLine(stated?.value);
-  }
-
-  #elementsOf(typePrefix: string): JsonRecord[] {
-    return this.#content.elements.filter((element) => StoryOutline.isOfType(element, typePrefix));
-  }
-
-  /**
-   * The activities or annotation links the import keeps: as egon-core's
-   * `pruneUnreferencedConnections` drops one, each end must name an element of the story that is
-   * no activity or annotation link.
-   */
-  #retained(typePrefix: string): JsonRecord[] {
-    return this.#elementsOf(typePrefix).filter(
-      (connection) => this.#isEnd(connection["source"]) && this.#isEnd(connection["target"]),
-    );
-  }
-
-  #isEnd(id: unknown): boolean {
-    const element = this.elementWithId(id);
-    return (
-      element !== undefined &&
-      !StoryOutline.isOfType(element, ACTIVITY) &&
-      !StoryOutline.isOfType(element, ANNOTATION_LINK)
-    );
+    return StoryElements.oneLine(stated?.value);
   }
 
   /** Actors or work objects by their icon and name, each with the group it lies in. */
   #iconElements(typePrefix: string): string[] {
-    return this.#elementsOf(typePrefix)
+    return this.#elements
+      .ofType(typePrefix)
       .map((element) => {
-        const group = this.elementWithId(element["parent"]);
-        const within = StoryOutline.isOfType(group, GROUP) ? ` (in ${this.nameOf(group)})` : "";
-        const name = StoryOutline.oneLine(element["name"]) || "(unnamed)";
+        const group = this.#elements.withId(element["parent"]);
+        const within = StoryElements.isOfType(group, GROUP) ? ` (in ${this.nameOf(group)})` : "";
+        const name = StoryElements.oneLine(element["name"]) || "(unnamed)";
         return `${StoryOutline.#kindOf(element)}: ${name}${within}`;
       })
       .sort(StoryOutline.#byCodePoint);
@@ -182,9 +162,10 @@ class StoryOutline {
   #groups(): string[] {
     const membersOf = new ElementsByKey();
     for (const element of this.#content.elements) {
-      if (!StoryOutline.isOfType(element, ACTIVITY)) membersOf.add(element["parent"], element);
+      if (!StoryElements.isOfType(element, ACTIVITY)) membersOf.add(element["parent"], element);
     }
-    return this.#elementsOf(GROUP)
+    return this.#elements
+      .ofType(GROUP)
       .map((group) => {
         const members = membersOf
           .get(group["id"])
@@ -199,19 +180,20 @@ class StoryOutline {
   /** Each annotation's text, with the elements it is linked to. */
   #annotations(): string[] {
     const linkedTo = new ElementsByKey();
-    for (const link of this.#retained(ANNOTATION_LINK)) {
+    for (const link of this.#elements.keptConnections(ANNOTATION_LINK)) {
       const [source, target] = [link["source"], link["target"]];
       const [sourceElement, targetElement] = [
-        this.elementWithId(source),
-        this.elementWithId(target),
+        this.#elements.withId(source),
+        this.#elements.withId(target),
       ];
       if (targetElement !== undefined) linkedTo.add(source, targetElement);
       if (sourceElement !== undefined && target !== source) linkedTo.add(target, sourceElement);
     }
-    return this.#elementsOf(ANNOTATION)
+    return this.#elements
+      .ofType(ANNOTATION)
       .map((annotation) => {
         const text =
-          StoryOutline.oneLine(annotation["text"]) || StoryOutline.oneLine(annotation["name"]);
+          StoryElements.oneLine(annotation["text"]) || StoryElements.oneLine(annotation["name"]);
         const on = linkedTo.get(annotation["id"]).map((element) => this.nameOf(element));
         const shown = text === "" ? "(empty annotation)" : text;
         return on.length > 0 ? `${shown} (on ${on.join(", ")})` : shown;
@@ -240,75 +222,32 @@ class StoryOutline {
 }
 
 /**
- * The sequence numbers the canvas shows for the activities the import keeps. egon-core's import
- * repairs them before it draws (`repairSequenceNumbers`, by `ActivitySequence.repairImport`), and
- * `egon-core/document` exports no reader of the result, so its rule stands here: only an activity
- * from an actor is numbered; its whole number from 1 to 9999 stays (duplicates included) and
- * reserves itself, and each other one from an actor takes the lowest number still free, in the
- * order of the document.
- */
-class SequenceNumbers {
-  readonly #numbers = new Map<JsonRecord, number>();
-
-  constructor(activities: readonly JsonRecord[], outline: StoryOutline) {
-    const fromActors = activities.filter((activity) =>
-      StoryOutline.isOfType(outline.elementWithId(activity["source"]), ACTOR),
-    );
-    const reserved = new Set<unknown>(
-      fromActors
-        .map((activity) => activity["number"])
-        .filter((number) => SequenceNumbers.#isSequenceNumber(number)),
-    );
-    let candidate = 1;
-    for (const activity of fromActors) {
-      const recorded = activity["number"];
-      if (SequenceNumbers.#isSequenceNumber(recorded)) {
-        this.#numbers.set(activity, recorded);
-        continue;
-      }
-      while (reserved.has(candidate)) candidate += 1;
-      reserved.add(candidate);
-      this.#numbers.set(activity, candidate);
-    }
-  }
-
-  /** The number the canvas shows; `undefined` for an activity it shows without one. */
-  of(activity: JsonRecord): number | undefined {
-    return this.#numbers.get(activity);
-  }
-
-  /** egon-core's `isSequenceNumber`. */
-  static #isSequenceNumber(value: unknown): value is number {
-    return (
-      Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_SEQUENCE_NUMBER
-    );
-  }
-}
-
-/**
  * The activities of a story as sentences: each numbered activity in sequence order, with the
  * activities without a number that carry its work object on, as egon.io reads a story aloud
  * ("1. Moviegoer asks for Two seats at Cashier"). An activity no sentence takes up stands alone.
  */
 class StorySentences {
   readonly #activities: readonly JsonRecord[];
+  readonly #elements: StoryElements;
   readonly #outline: StoryOutline;
   readonly #numbers: SequenceNumbers;
   /** The activities without a number, by the element they start at. */
   readonly #onwardFrom = new ElementsByKey();
   readonly #taken = new Set<JsonRecord>();
 
-  constructor(activities: readonly JsonRecord[], outline: StoryOutline) {
+  constructor(elements: StoryElements, outline: StoryOutline) {
+    const activities = elements.keptConnections(ACTIVITY);
     this.#activities = activities;
+    this.#elements = elements;
     this.#outline = outline;
-    this.#numbers = new SequenceNumbers(activities, outline);
+    this.#numbers = new SequenceNumbers(activities, elements);
     for (const activity of activities) {
       if (this.#numbers.of(activity) === undefined)
         this.#onwardFrom.add(activity["source"], activity);
     }
   }
 
-  lines(): string[] {
+  all(): StorySentence[] {
     const numbered = this.#activities
       .filter((activity) => this.#numbers.of(activity) !== undefined)
       .sort(
@@ -329,24 +268,23 @@ class StorySentences {
    * A work object's onward activities leave the index once a sentence takes them up, so the
    * sentences read each activity once and the outline stays linear in the story's size.
    */
-  #sentence(first: JsonRecord): string {
-    const number = this.#numbers.of(first);
-    const words = [this.#outline.nameOf(this.#outline.elementWithId(first["source"]))];
+  #sentence(first: JsonRecord): StorySentence {
+    const words = [this.#outline.nameOf(this.#elements.withId(first["source"]))];
     const pending = [first];
     this.#taken.add(first);
     for (let activity = pending.pop(); activity !== undefined; activity = pending.pop()) {
-      const target = this.#outline.elementWithId(activity["target"]);
-      words.push(StoryOutline.oneLine(activity["name"]) || "→", this.#outline.nameOf(target));
-      if (!StoryOutline.isOfType(target, WORK_OBJECT)) continue;
+      const target = this.#elements.withId(activity["target"]);
+      words.push(StoryElements.oneLine(activity["name"]) || "→", this.#outline.nameOf(target));
+      if (!StoryElements.isOfType(target, WORK_OBJECT)) continue;
       const onward = this.#onwardFrom.take(target?.["id"]).filter((next) => !this.#taken.has(next));
       for (const next of onward) this.#taken.add(next);
       pending.push(...onward.reverse());
     }
-    return `${number === undefined ? "" : `${number}. `}${words.join(" ")}`;
+    return { number: this.#numbers.of(first), text: words.join(" ") };
   }
 
   #startsAtWorkObject(activity: JsonRecord): boolean {
-    return StoryOutline.isOfType(this.#outline.elementWithId(activity["source"]), WORK_OBJECT);
+    return StoryElements.isOfType(this.#elements.withId(activity["source"]), WORK_OBJECT);
   }
 
   static #compareIds(left: JsonRecord, right: JsonRecord): number {

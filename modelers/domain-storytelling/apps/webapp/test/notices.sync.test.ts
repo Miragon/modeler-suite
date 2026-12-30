@@ -14,7 +14,7 @@ describe("THIRD_PARTY_NOTICES.md of the web app", () => {
     await expect(promisify(execFile)(process.execPath, [script, "--check"])).resolves.toBeDefined();
   }, 30_000);
 
-  it("lists egon-core's runtime dependencies and its bundled code", async () => {
+  it("lists egon-core's runtime dependencies, its bundled code and the copied icons", async () => {
     const notices = await readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
     expect(notices).toMatch(/^## egon-core \d+\.\d+\.\d+ \(GPL-3\.0-or-later\)$/m);
     for (const dependency of [
@@ -27,5 +27,6 @@ describe("THIRD_PARTY_NOTICES.md of the web app", () => {
       expect(notices).toMatch(new RegExp(`^## ${dependency} \\d+\\.\\d+\\.\\d+ `, "m"));
     }
     expect(notices).toContain("## Bundled in egon-core");
+    expect(notices).toMatch(/^## Material Icons \(.* 0\.14\.15, Apache-2\.0\)$/m);
   });
 });

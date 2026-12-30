@@ -3,9 +3,15 @@ import {
   createCollaborativeModeler,
   type CollaborativeDomainStoryModeler,
 } from "@miragon/domain-storytelling-renderer";
+import { EMPTY_DOCUMENT } from "@miragon/domain-storytelling-schema-model";
 import type { Bounds } from "@miragon/modeler-shell/core";
 import { shellModule } from "@miragon/modeler-shell/diagram-js";
-import type { WebCanvas, WebCanvasChrome, WebDocumentLoad } from "@miragon/modeler-shell/web";
+import type {
+  WebCanvas,
+  WebCanvasChrome,
+  WebDocumentLoad,
+  WebFinding,
+} from "@miragon/modeler-shell/web";
 import { StoryText } from "./story-text.js";
 
 /** Guide §10.7: the ground of "Export as PNG" is the surround. */
@@ -22,6 +28,8 @@ export class StoryCanvas implements WebCanvas {
       freeArea: { insets: () => chrome.fitInsets() },
       fitOnImport: false,
     });
+    // The shell follows the command stack, which knows nothing of an icon edit.
+    this.collaborative.onContentChanged(() => chrome.contentChanged());
   }
 
   get container(): HTMLElement {
@@ -36,17 +44,22 @@ export class StoryCanvas implements WebCanvas {
     return this.collaborative.contentBounds();
   }
 
+  /**
+   * A story with nothing on the canvas is kept for what else the user gave it: a title, a
+   * description, a scope or other icons than a new story's.
+   */
   isBlank(): boolean {
-    return this.contentBounds() === undefined && !this.title();
+    return this.contentBounds() === undefined && this.exportText() === EMPTY_DOCUMENT;
   }
 
-  title(): string | undefined {
-    return new StoryText(this.exportText()).title();
+  title(): string {
+    return this.collaborative.storyProperties().title;
   }
 
-  async importText(text: string): Promise<[]> {
+  /** Resolves to what the canvas leaves out of the story, which the next save would drop. */
+  async importText(text: string): Promise<WebFinding[]> {
     await this.collaborative.importText(text);
-    return [];
+    return new StoryText(text).findings();
   }
 
   exportText(): string {

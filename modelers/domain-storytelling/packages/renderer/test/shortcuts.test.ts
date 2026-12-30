@@ -12,7 +12,7 @@ const MESSAGES: ShortcutsChrome["messages"] = {
 describe("diagramShortcuts", () => {
   it("names the keys per platform, the chrome's zoom keys as its tooltips do", () => {
     const mac = diagramShortcuts({ platform: "mac", lang: "en", messages: MESSAGES });
-    expect(mac.map((group) => group.title)).toEqual(["View", "Edit", "Tools"]);
+    expect(mac.map((group) => group.title)).toEqual(["View", "Edit", "Tools", "Replay"]);
     expect(mac[0]!.rows.slice(0, 4)).toEqual([
       { action: "Zoom in", keys: ["⌘+"] },
       { action: "Zoom out", keys: ["⌘−"] },
@@ -34,15 +34,35 @@ describe("diagramShortcuts", () => {
     ]);
   });
 
+  it("lists the arrow keys that move the selection, as the other modelers do", () => {
+    const [, edit] = diagramShortcuts({ platform: "mac", lang: "en", messages: MESSAGES });
+    expect(edit!.rows.slice(-2)).toEqual([
+      { action: "Move selection", keys: ["←", "↑", "→", "↓"] },
+      { action: "Move selection in large steps", keys: ["⇧←", "⇧↑", "⇧→", "⇧↓"] },
+    ]);
+  });
+
   it("lists the tools of the palette with the keys their entries show", () => {
-    const tools = diagramShortcuts({ platform: "mac", lang: "en", messages: MESSAGES }).at(-1)!;
-    expect(tools.title).toBe("Tools");
+    const groups = diagramShortcuts({ platform: "mac", lang: "en", messages: MESSAGES });
+    const tools = groups.find(({ title }) => title === "Tools")!;
     expect(tools.rows.map((row) => [row.action, row.keys])).toEqual([
       ["Lasso", ["L"]],
       ["Lasso by dragging", ["⇧ Drag"]],
       ["Hand", ["H"]],
       ["Hand while held", ["Space"]],
       ["Space", ["S"]],
+    ]);
+  });
+
+  it("lists the keys of a running replay last", () => {
+    const replay = diagramShortcuts({ platform: "mac", lang: "en", messages: MESSAGES }).at(-1)!;
+    expect(replay.title).toBe("Replay");
+    expect(replay.rows.map((row) => [row.action, row.keys])).toEqual([
+      ["Next sentence", ["→", "Page Down"]],
+      ["Previous sentence", ["←", "Page Up"]],
+      ["First sentence", ["Home"]],
+      ["Last sentence", ["End"]],
+      ["Exit replay", ["Esc"]],
     ]);
   });
 

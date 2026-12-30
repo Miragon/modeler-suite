@@ -299,14 +299,17 @@ describe("documentProblems", () => {
     });
 
     it("keeps a group in a group whose own reference does not resolve (egon-core#395)", () => {
-      expect(codes(story(chain(1000, "shape_deleted")))).toEqual([]);
+      expect(codes(story(chain(1000, "shape_deleted")))).toEqual(["group-not-found"]);
       expect(codes(story(chain(1001, "shape_deleted")))).toEqual(["group-nesting-outside-limits"]);
     });
 
     it("puts a group whose parent names no group, or that lies on a cycle, at the root", () => {
-      expect(codes(story([ACTOR, ...chain(1000, ACTOR.id)]))).toEqual([]);
+      expect(codes(story([ACTOR, ...chain(1000, ACTOR.id)]))).toEqual(["group-not-found"]);
       const cycle = [group("c1", "c2"), group("c2", "c1")];
-      expect(codes(story([...cycle, ...chain(999, "c1")]))).toEqual([]);
+      expect(codes(story([...cycle, ...chain(999, "c1")]))).toEqual([
+        "group-nesting-not-allowed",
+        "group-nesting-not-allowed",
+      ]);
       expect(codes(story([...cycle, ...chain(1000, "c1")]))).toEqual([
         "group-nesting-outside-limits",
       ]);
@@ -400,7 +403,9 @@ describe("documentProblems", () => {
         "description-unreadable",
         "5",
       ]);
-      expect(codes(JSON.stringify({ dst: [{ info: 5 }, { info: "later" }] }))).toEqual([]);
+      expect(codes(JSON.stringify({ dst: [{ info: 5 }, { info: "later" }] }))).toEqual([
+        "value-ignored",
+      ]);
     });
   });
 
@@ -539,9 +544,9 @@ describe("documentProblems", () => {
       ).toEqual(["waypoints-unreadable", '"waypoints"']);
     });
 
-    it("takes an activity the import drops, whose end is gone", () => {
+    it("warns only of the end of an activity the import drops, whose waypoints it never reads", () => {
       const dangling = { ...ACTIVITY, target: "shape_gone", waypoints: undefined };
-      expect(codes(story([ACTOR, dangling]))).toEqual([]);
+      expect(codes(story([ACTOR, dangling]))).toEqual(["connection-end-not-found"]);
     });
   });
 
@@ -593,6 +598,194 @@ describe("documentProblems", () => {
     const text = '{"🎟": }';
     const [problem] = documentProblems(text);
     expect(problem!.start).toEqual({ line: 0, character: 7 });
+  });
+
+  describe("what the import leaves out or replaces, and the next save drops", () => {
+    const GROUP = { id: "shape_g", type: "domainStory:group", name: "Box office", x: 0, y: 0 };
+    const NOTE = { id: "shape_n", type: "domainStory:textAnnotation", text: "Note", x: 0, y: 0 };
+    const warned = (text: string) =>
+      documentProblems(text).map((problem) => {
+        expect(problem.severity).toBe("warning");
+        return [problem.code, marked(text, problem)];
+      });
+
+    it("reports an activity that leads to an element the file has not, at its target", () => {
+      const text = story([ACTOR, { ...ACTIVITY, name: "asks\nfor", target: "shape_gone" }]);
+      const line = text.split("\n").findIndex((candidate) => candidate.includes('"target"'));
+      expect(documentProblems(text)).toEqual([
+        expect.objectContaining({
+          code: "connection-end-not-found",
+          severity: "warning",
+          message:
+            'The activity "asks for" (connection_a_b) leads to "shape_gone", which is not in the story: the canvas leaves the activity out, and saving drops it.',
+          start: expect.objectContaining({ line }),
+        }),
+      ]);
+      expect(warned(text)).toEqual([["connection-end-not-found", '"shape_gone"']]);
+    });
+
+    it("reports both ends of an activity, and an annotation link as an activity", () => {
+      const both = { ...ACTIVITY, source: "gone_1", target: "gone_2" };
+      expect(warned(story([ACTOR, both]))).toEqual([
+        ["connection-end-not-found", '"gone_1"'],
+        ["connection-end-not-found", '"gone_2"'],
+      ]);
+      const link = { ...ACTIVITY, type: "domainStory:connection", source: "shape_n", target: "x" };
+      const [problem] = documentProblems(story([NOTE, link]));
+      expect(problem!.message).toMatch(/^The annotation link \(connection_a_b\) leads to "x"/);
+    });
+
+    it("reports a chain of activities that start at each other, each of which the import drops", () => {
+      const onto = (id: string, source: string) => ({ ...ACTIVITY, id, source });
+      const text = story([
+        ACTOR,
+        OTHER_ACTOR,
+        ACTIVITY,
+        onto("c2", ACTIVITY.id),
+        onto("c3", "c2"),
+        onto("c4", "c4"),
+      ]);
+      expect(warned(text)).toEqual([
+        ["connection-end-not-found", '"connection_a_b"'],
+        ["connection-end-not-found", '"c2"'],
+        ["connection-end-not-found", '"c4"'],
+      ]);
+      expect(documentProblems(text)[0]!.message).toContain("which is a connection itself");
+    });
+
+    it("finds a lost activity in every shape egon.io wrote", () => {
+      const lost = { ...ACTIVITY, target: "shape_gone" };
+      const list = [ACTOR, lost, { info: "" }, { version: "1.5.0" }];
+      const end = ["connection-end-not-found", '"shape_gone"'];
+      expect(warned(JSON.stringify(list))).toEqual([end]);
+      expect(warned(JSON.stringify({ dst: list }))).toEqual([end]);
+      expect(warned(JSON.stringify({ domainStory: list }))).toEqual([end]);
+      const inText = JSON.stringify({ dst: JSON.stringify(list) });
+      expect(warned(inText)).toEqual([
+        ["connection-end-not-found", JSON.stringify(JSON.stringify(list))],
+      ]);
+      expect(codes(JSON.stringify(story([ACTOR, lost])))).toEqual(["connection-end-not-found"]);
+      expect(codes(JSON.stringify(JSON.stringify(list)))).toEqual(["connection-end-not-found"]);
+    });
+
+    it("reports a sequence number the import replaces, and what it becomes", () => {
+      const numbered = (number: unknown, fields: Record<string, unknown> = {}) =>
+        story([ACTOR, OTHER_ACTOR, { ...ACTIVITY, number, ...fields }]);
+      for (const number of [10_000, 1.5, -1]) {
+        expect(warned(numbered(number))).toEqual([
+          ["sequence-number-outside-limits", String(number)],
+        ]);
+      }
+      expect(documentProblems(numbered(1.5))[0]!.message).toContain("the canvas shows it as 1,");
+      for (const number of [1, 9999, 0, null, undefined]) {
+        expect(warned(numbered(number))).toEqual([]);
+      }
+      expect(warned(numbered(1.5, { target: "gone" })).map(([code]) => code)).toEqual([
+        "connection-end-not-found",
+      ]);
+    });
+
+    // egon.io never draws the number of an activity that starts at no actor.
+    it("finds nothing in a number on an activity that starts at a work object", () => {
+      const order = { ...ACTOR, id: "shape_a", type: "domainStory:workObjectDocument" };
+      expect(warned(story([order, OTHER_ACTOR, { ...ACTIVITY, number: 1.5 }]))).toEqual([]);
+    });
+
+    it("reports a parent that names no group, but not an empty one or a connection's", () => {
+      expect(warned(story([{ ...ACTOR, parent: "shape_gone" }]))).toEqual([
+        ["group-not-found", '"shape_gone"'],
+      ]);
+      expect(warned(story([OTHER_ACTOR, { ...ACTOR, parent: "shape_b" }]))).toEqual([
+        ["group-not-found", '"shape_b"'],
+      ]);
+      expect(warned(story([GROUP, { ...ACTOR, parent: "shape_g" }]))).toEqual([]);
+      expect(warned(story([{ ...ACTOR, parent: "" }]))).toEqual([]);
+      expect(warned(story([ACTOR, OTHER_ACTOR, { ...ACTIVITY, parent: "gone" }]))).toEqual([]);
+    });
+
+    it("reports the groups that lie in themselves, but not what lies in them", () => {
+      const group = (id: string, parent: string) => ({ ...GROUP, id, parent });
+      const text = story([
+        group("g0", "g1"),
+        group("g1", "g2"),
+        group("g2", "g1"),
+        group("g3", "g3"),
+        { ...ACTOR, parent: "g1" },
+      ]);
+      expect(warned(text)).toEqual([
+        ["group-nesting-not-allowed", '"g2"'],
+        ["group-nesting-not-allowed", '"g1"'],
+        ["group-nesting-not-allowed", '"g3"'],
+      ]);
+    });
+
+    it("reads 20000 groups that lie in each other, and marks each at its own line", () => {
+      const count = 20_000;
+      const groups = Array.from({ length: count }, (_, index) => ({
+        ...GROUP,
+        id: `g${index}`,
+        parent: `g${(index + 1) % count}`,
+      }));
+      const text = story(groups);
+      const problems = documentProblems(text);
+      expect(problems).toHaveLength(count);
+      expect(text.split("\n")[problems.at(-1)!.start.line]).toContain('"parent": "g0"');
+    });
+
+    it("reports what the import reads past in an older format's list", () => {
+      const untyped = { id: "shape_x", name: "Lost" };
+      expect(warned(JSON.stringify({ dst: [ACTOR, untyped, "stray", null, {}] }))).toEqual([
+        ["value-ignored", JSON.stringify(untyped)],
+        ["value-ignored", '"stray"'],
+      ]);
+      expect(warned(JSON.stringify([ACTOR, untyped, "stray", null, { info: "" }]))).toEqual([
+        ["value-ignored", JSON.stringify(untyped)],
+        ["value-ignored", '"stray"'],
+      ]);
+      expect(warned(JSON.stringify({ dst: [{ info: "x", author: "Me", tags: [] }] }))).toEqual([
+        ["value-ignored", '"Me"'],
+      ]);
+      expect(warned(JSON.stringify([ACTOR, { version: "1.0.0", info: "Lost" }]))).toEqual([
+        ["value-ignored", '"Lost"'],
+      ]);
+    });
+
+    it("reports a description a later entry replaces, unless an element keeps it", () => {
+      expect(warned(JSON.stringify([ACTOR, { info: "first" }, { info: "last" }]))).toEqual([
+        ["value-ignored", '"first"'],
+      ]);
+      expect(warned(JSON.stringify({ dst: [{ info: "same" }, { info: "same" }] }))).toEqual([]);
+      expect(
+        warned(JSON.stringify({ dst: [{ ...ACTOR, info: "own" }, { info: "last" }] })),
+      ).toEqual([]);
+    });
+
+    it("reports an older story or icon set beside a newer one, unless it is empty", () => {
+      const beside = (older: Record<string, unknown>) =>
+        JSON.stringify({ iconSet: ICON_SET, domainStory: { businessObjects: [] }, ...older });
+      const older = { name: "old", actors: {}, workObjects: {} };
+      expect(warned(beside({ dst: [ACTOR], domain: older, config: older }))).toEqual([
+        ["value-ignored", '"dst"'],
+        ["value-ignored", '"domain"'],
+        ["value-ignored", '"config"'],
+      ]);
+      expect(warned(beside({ dst: [], domain: ICON_SET, config: null }))).toEqual([]);
+    });
+
+    it("lists a newer version first, then the losses in the order of the elements", () => {
+      const text = story(
+        [
+          { ...ACTIVITY, target: "gone" },
+          { ...ACTOR, parent: "gone" },
+        ],
+        { version: "9.0.0" },
+      );
+      expect(codes(text)).toEqual([
+        "version-unknown",
+        "connection-end-not-found",
+        "group-not-found",
+      ]);
+    });
   });
 
   it("documents every code in the README's table, in the order of the list", () => {
@@ -648,6 +841,11 @@ describe("documentProblems", () => {
           ...(index === 0 ? {} : { parent: `g${index - 1}` }),
         })),
       ),
+      edge({ target: "shape_gone" }),
+      edge({ number: 1.5 }),
+      element({ parent: "shape_gone" }),
+      story([{ id: "g", type: "domainStory:group", x: 0, y: 0, parent: "g" }]),
+      JSON.stringify([ACTOR, "stray"]),
     ];
     expect(texts.map((text) => codes(text))).toEqual(DOCUMENT_PROBLEM_CODES.map((code) => [code]));
   });

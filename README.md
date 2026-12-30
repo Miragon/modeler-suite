@@ -63,7 +63,8 @@ extension pack yet, there is no public web app, and it has no Orca plugin.
 JSON format of [egon.io](https://egon.io/)): actors and work objects, connected by numbered
 activities. It draws with [egon-core](https://github.com/Miragon/egon-core), the core of egon.io,
 in a web app and a VS Code extension. It is in progress and not published yet: no web app, no
-extension on a marketplace, no Orca plugin.
+extension on a marketplace, no Orca plugin. Once it is published, the extension replaces Miragon's
+[Egon.io extension](https://marketplace.visualstudio.com/items?itemName=miragon-gmbh.egon-vscode-extension).
 
 ## With your AI assistant
 

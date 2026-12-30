@@ -89,11 +89,11 @@ export class CinemaTicketExample {
           id: "connection_note",
           type: "domainStory:connection",
           name: "",
-          source: "shape_note",
-          target: "shape_moviegoer",
+          source: "shape_moviegoer",
+          target: "shape_note",
           waypoints: [
-            { x: 120, y: 380 },
             { x: 137, y: 225 },
+            { x: 120, y: 380 },
           ],
         },
         CinemaTicketExample.#activity(
@@ -168,7 +168,7 @@ export class CinemaTicketExample {
    * The document with the example's actors, work objects and activities in it, as "Insert
    * example" of the empty-file hint writes it. What the file already holds (its title,
    * description, icons, keys of other tools) stays, so it needs no confirmation (guide §13.5); the
-   * example's icons join the file's, which keep their own artwork. A blank file gets the whole
+   * two icons the example draws join the file's where they are missing. A blank file gets the whole
    * example. A file that is not an empty story (it gained content meanwhile, or does not open) is
    * returned unchanged: nothing of it is overwritten.
    */
@@ -177,16 +177,30 @@ export class CinemaTicketExample {
     const current = this.#emptyStory();
     if (!current) return this.#documentText;
     const example = CinemaTicketExample.#DOCUMENT;
+    const { actors, workObjects } = example.iconSet;
     const inserted = {
       ...current,
       iconSet: {
         ...current.iconSet,
-        actors: { ...example.iconSet.actors, ...current.iconSet.actors },
-        workObjects: { ...example.iconSet.workObjects, ...current.iconSet.workObjects },
+        actors: CinemaTicketExample.#withIcon(current.iconSet.actors, "Person", actors),
+        workObjects: CinemaTicketExample.#withIcon(
+          current.iconSet.workObjects,
+          "Document",
+          workObjects,
+        ),
       },
       domainStory: { ...current.domainStory, businessObjects: example.domainStory.businessObjects },
     };
     return `${JSON.stringify(inserted, null, 2)}\n`;
+  }
+
+  /** The file's own icons in their order, and the one the example draws, unless the file has it. */
+  static #withIcon(
+    own: Readonly<Record<string, string>> | undefined,
+    name: string,
+    starters: Readonly<Record<string, string>>,
+  ): Record<string, string | undefined> {
+    return { ...own, [name]: own?.[name] ?? starters[name] };
   }
 
   /** The file as an EGN document without a single element; a legacy DST array is not one. */

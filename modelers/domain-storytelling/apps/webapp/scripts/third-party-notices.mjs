@@ -1,9 +1,9 @@
 // Writes THIRD_PARTY_NOTICES.md for the web app, which its build ships beside the page as
 // THIRD_PARTY_NOTICES.txt: the license of every npm package the page bundles (egon-core's runtime
-// dependencies among them), the Lucide icons the shell inlines, and what egon-core's build bundled
-// into its own files, as its THIRD_PARTY_NOTICES.txt lists it. With `--check` it fails when the
-// committed file is stale, which the unit test runs. esbuild reads the page's module graph as Vite
-// bundles it, through the same aliases.
+// dependencies among them), the icons copied into the sources (Lucide, Material Icons), and what
+// egon-core's build bundled into its own files, as its THIRD_PARTY_NOTICES.txt lists it. With
+// `--check` it fails when the committed file is stale, which the unit test runs. esbuild reads the
+// page's module graph as Vite bundles it, through the same aliases.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -16,7 +16,8 @@ const modeler = resolve(app, "../..");
 // Inlined as geometry (no npm dependency), so not visible in the metafile.
 const LUCIDE = `## Lucide (lucide-static 1.59.0)
 
-The palette's hand tool icon (\`@miragon/domain-storytelling-renderer\`) and the chrome icons
+The icons of the palette's hand tool, of the replay's bar and of the icons
+dialog (\`@miragon/domain-storytelling-renderer\`) and the chrome icons
 (\`@miragon/modeler-shell\`) are Lucide icons, copied into the sources.
 
 ISC License
@@ -63,6 +64,28 @@ SOFTWARE.
 
 const resolveFromApp = createRequire(import.meta.url).resolve;
 
+const materialIcons = dirname(
+  createRequire(resolve(modeler, "packages/schema-model/package.json")).resolve(
+    "@material-design-icons/svg/package.json",
+  ),
+);
+const { version: materialIconsVersion } = JSON.parse(
+  readFileSync(join(materialIcons, "package.json"), "utf8"),
+);
+const materialIconsLicense = readFileSync(join(materialIcons, "LICENSE"), "utf8")
+  .replace(/\r\n?/g, "\n")
+  .trim();
+/** Copied into the sources (no runtime dependency), so not visible in the metafile either. */
+const MATERIAL_ICONS = `## Material Icons (@material-design-icons/svg ${materialIconsVersion}, Apache-2.0)
+
+The icons for actors and work objects (\`@miragon/domain-storytelling-schema-model\`) are filled
+Material Icons by Google LLC, copied unchanged into the sources.
+
+\`\`\`text
+${materialIconsLicense}
+\`\`\`
+`;
+
 const egonCore = dirname(
   createRequire(resolveFromApp("@miragon/domain-storytelling-renderer/package.json")).resolve(
     "egon-core/package.json",
@@ -108,6 +131,6 @@ const notices = new ThirdPartyNotices({
   kind: "web app",
   workspace: "apps/webapp",
   builds: [page],
-  copiedWorks: [LUCIDE, EGON_CORE_BUNDLED],
+  copiedWorks: [LUCIDE, MATERIAL_ICONS, EGON_CORE_BUNDLED],
 });
 await notices.writeOrCheck(process.argv.slice(2));

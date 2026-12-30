@@ -1,15 +1,28 @@
 /*
  * The stylesheet a host loads for the domain story canvas: the design tokens, egon-core's sheet
- * (diagram-js and egon's own rules), then the chrome's colours on the roles of the design system.
- * egon-core draws the story itself in fixed light colours, as the canvas draws light (guide
- * §13.5); its exports never read these rules.
+ * (diagram-js and egon's own rules), what overrides egon-core's fixed look until a host can set it
+ * (egon-core#501), the forms of the story's dialogs, the bar of the replay, then the chrome on the
+ * roles of the design system. egon-core draws the story itself in fixed light colours, as the
+ * canvas draws light (guide §13.5); its exports never read these rules.
  */
 @import "../theme/cd-tokens.generated.css";
 @import "egon-core/style.css";
+@import "./egon-core-look.interim.css";
+@import "./dialogs.css";
+@import "./story-icons.css";
+@import "./replay.css";
 
+/*
+ * Guide §10.1: the surround in --cd-ui-grund with the 1px dot grid in --cd-ui-linie, a container
+ * background that never reaches an export. It stands still under the story, as in every modeler of
+ * the suite.
+ */
 .domain-storytelling {
-  background-color: var(--cd-ui-grund);
   color: var(--cd-ui-text);
+  background-color: var(--cd-ui-grund);
+  background-image: radial-gradient(var(--cd-ui-linie) 1px, transparent 1px);
+  background-size: 20px 20px;
+  font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
 }
 
 /*
@@ -64,6 +77,18 @@
   --hover-tooltip-font-family: var(--popup-font-family);
 }
 
+/* Guide §10.4: hover and selection are a dashed outline in the interaction blue. */
+.domain-storytelling .djs-outline {
+  stroke: var(--cd-ui-interaktion);
+  stroke-dasharray: 3 3;
+}
+.domain-storytelling .djs-shape.hover > .djs-outline {
+  visibility: visible;
+}
+.domain-storytelling .djs-parent {
+  --element-selected-outline-stroke-color: var(--cd-ui-interaktion);
+}
+
 /* A refused drop or connection shows a dashed edge in the danger role beside the tint. */
 .domain-storytelling .djs-shape.drop-not-ok .djs-visual > :nth-child(1),
 .domain-storytelling .djs-shape.connect-not-ok .djs-visual > :nth-child(1) {
@@ -88,4 +113,186 @@
  */
 .icon-domain-story-hand-tool::before {
   mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2'/><path d='M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2'/><path d='M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8'/><path d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/></svg>");
+}
+
+/* Guide §5.5: a tool's icon is 20px, the preview of what an entry creates 24px, the shell's size. */
+.domain-storytelling .djs-palette .group[data-group="tools"] .entry::before {
+  font-size: 20px;
+}
+
+/*
+ * A palette wider than its host scrolls (palette/StoryPaletteScroll.ts): a fade at the end that
+ * hides entries, since the chrome shows no scrollbar. The strip sticks to its end of the island and
+ * takes no room, so nothing moves when it comes.
+ */
+.domain-storytelling .djs-palette[data-hidden-entries~="start"]::before,
+.domain-storytelling .djs-palette[data-hidden-entries~="end"]::after {
+  content: "";
+  position: sticky;
+  z-index: 2;
+  flex: none;
+  width: 32px;
+  height: 100%;
+  pointer-events: none;
+}
+.domain-storytelling .djs-palette[data-hidden-entries~="start"]::before {
+  left: -3px;
+  margin-right: -32px;
+  background: linear-gradient(to left, transparent, var(--cd-ui-flaeche-hoch));
+}
+.domain-storytelling .djs-palette[data-hidden-entries~="end"]::after {
+  right: -3px;
+  margin-left: -32px;
+  background: linear-gradient(to right, transparent, var(--cd-ui-flaeche-hoch));
+}
+
+/*
+ * Context pad: one opaque island (guide §8) with 28 × 28 entries, at most three per row, and 16px
+ * icons. It stays at diagram-js's z-index 100, below the palette (guide §5.13).
+ */
+.domain-storytelling .djs-context-pad.open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(3 * 28px + 2 * 2px + 2 * 3px + 2px);
+  padding: 3px;
+  background: var(--cd-ui-flaeche-hoch);
+  border: 1px solid var(--cd-ui-linie);
+  border-radius: var(--cd-radius-md);
+  box-shadow: var(--cd-shadow-2);
+  pointer-events: auto;
+}
+.domain-storytelling .djs-context-pad .group {
+  display: contents;
+}
+/*
+ * A story with many icons: three columns that scroll, wide enough for the scrollbar beside them.
+ * The height cuts the eighth row, so the pad shows that it goes on where a system hides its
+ * scrollbars. context-pad/StoryContextPadScroll.ts gives such a pad the wheel.
+ */
+.domain-storytelling .djs-context-pad.open:has(.entry:nth-child(19)) {
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  max-width: none;
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--cd-ui-kontur) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scroll-padding-block: 3px;
+}
+.domain-storytelling .djs-context-pad.open:not(:has(.entry)) {
+  display: none;
+}
+.domain-storytelling .djs-context-pad .entry[data-action] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cd-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--cd-ui-text);
+  font-size: 16px;
+  transition:
+    background-color var(--cd-motion-fast) var(--cd-ease),
+    color var(--cd-motion-fast) var(--cd-ease);
+}
+.domain-storytelling .djs-context-pad .entry[data-action]:hover {
+  background: var(--cd-ui-hover);
+  color: var(--cd-ui-interaktion);
+}
+/* Lifted, so a hovered neighbour, painted later, does not cover the ring over the 2px gap. */
+.domain-storytelling .djs-context-pad .entry[data-action]:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--cd-ui-fokus);
+  outline-offset: 2px;
+}
+/* A pad that scrolls clips at its padding: the ring lies within its 3px. */
+.domain-storytelling
+  .djs-context-pad.open:has(.entry:nth-child(19))
+  .entry[data-action]:focus-visible {
+  outline-offset: 0;
+}
+
+/* The "Change icon" menu: a floating menu of the family (guide §5.3, §8), 16px icons in 13px rows. */
+.domain-storytelling .djs-popup {
+  border-radius: var(--cd-radius-md);
+  box-shadow: var(--cd-shadow-3);
+  font-size: 13px;
+}
+/*
+ * diagram-js opens the menu to the left of the pointer where the right has no room for it: at half
+ * the page it fits on one of the two sides, so a long name of an own icon wraps.
+ */
+.domain-storytelling .djs-popup {
+  max-width: min(320px, 50vw);
+}
+.domain-storytelling .djs-popup .djs-popup-label {
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+/* egon-core's glyph class sits on the row's name, so its 22px would size the text too. */
+.domain-storytelling .djs-popup .djs-popup-entry-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  font-size: 13px;
+}
+.domain-storytelling .djs-popup .djs-popup-entry-name::before {
+  flex: none;
+  font-size: 16px;
+}
+.domain-storytelling .djs-popup .djs-popup-entry-name .djs-popup-label {
+  margin-left: 0;
+}
+
+/*
+ * High contrast follows the nearest carrier of the mode (guide §13.3): a carrier that asks for
+ * normal contrast ends the scope, so its request holds on a high-contrast page.
+ */
+@scope ([data-cd-kontrast="hoch"]) to ([data-cd-theme]:not([data-cd-kontrast="hoch"])) {
+  :is(:scope.domain-storytelling, :scope .domain-storytelling) .djs-context-pad.open,
+  :is(:scope.domain-storytelling, :scope .domain-storytelling) .djs-popup {
+    border-color: var(--cd-ui-kontur);
+    box-shadow: none;
+  }
+  :is(:scope.domain-storytelling, :scope .domain-storytelling)
+    .djs-context-pad
+    .entry[data-action]:focus-visible {
+    outline-width: 3px;
+  }
+}
+
+/*
+ * Forced colours drop shadows, so the island keeps its edge, and paint every fill as the canvas, a
+ * glyph's mask included: the glyphs keep the fill, which is the forced colour of their entry.
+ */
+@media (forced-colors: active) {
+  .domain-storytelling [class*="egon-icon-"]::before,
+  .domain-storytelling [class*="icon-domain-story-"]::before {
+    forced-color-adjust: none;
+  }
+  .domain-storytelling .djs-context-pad.open {
+    border-color: CanvasText;
+  }
+  .domain-storytelling .djs-context-pad .entry[data-action]:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .domain-storytelling .djs-context-pad .entry[data-action] {
+    transition: none;
+  }
 }

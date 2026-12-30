@@ -32,6 +32,8 @@
     "egon-core": "https://github.com/Miragon/egon-core/releases/download/v0.7.0/egon-core-0.7.0.tgz"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "typescript": "7.1.2"
   }
 }

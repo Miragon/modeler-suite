@@ -26,12 +26,15 @@ export default defineConfig({
           include: [
             "@miragon/modeler-api",
             "@miragon/modeler-api/conformance",
+            "egon-core",
             "egon-core/collaborative",
             "egon-core/document",
-            "egon-core/icons",
             "jsonc-parser",
             "diagram-js",
+            "diagram-js/lib/features/context-pad",
             "diagram-js/lib/features/hand-tool",
+            "diagram-js/lib/features/keyboard-move-selection",
+            "diagram-js/lib/features/keyboard-move-selection/KeyboardMoveSelection",
           ],
         },
         test: {

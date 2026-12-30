@@ -12,8 +12,10 @@ import {
   CANONICAL_TEXTS,
   INVALID_TEXTS,
   LEGACY_TEXTS,
+  LOSSY_STORIES,
   REFUSED_TEXTS,
   TAKEN_EDGE_TEXTS,
+  TEXTS_WITH_UNREAD_VALUES,
 } from "./support/stories.js";
 
 /** What a value of the wrong kind is called, by where it stands. */
@@ -67,6 +69,28 @@ const CODES_OF_REASON: Readonly<
   "too-few-waypoints": ["waypoints-unreadable"],
 };
 
+type Element = Readonly<Record<string, unknown>>;
+
+function exportedElements(text: string): readonly Element[] {
+  const { domainStory } = JSON.parse(text) as { domainStory: { businessObjects: Element[] } };
+  return domainStory.businessObjects;
+}
+
+/** The ids of the connections egon-core's import dropped, from the `warnings` it resolves with. */
+function droppedConnections(warnings: readonly string[]): string[] {
+  return warnings.flatMap(
+    (warning) => /^Dropped the connection (.*): its/.exec(warning)?.[1] ?? [],
+  );
+}
+
+/** The ids of the elements the findings with one of `codes` are about, each once. */
+function elementsWarnedOf(text: string, ...codes: DocumentProblemCode[]): string[] {
+  const ids = documentProblems(text)
+    .filter((problem) => codes.includes(problem.code))
+    .map((problem) => /^The [a-z ]+ \((.+?)\)/.exec(problem.message)![1]!);
+  return [...new Set(ids)];
+}
+
 /** `documentProblems` reads without a canvas; these tests hold it to what egon-core's import does. */
 describe("documentProblems against egon-core's import", () => {
   afterEach(() => {
@@ -118,5 +142,53 @@ describe("documentProblems against egon-core's import", () => {
       await expect(modeler.importText(text), text).resolves.toBeDefined();
       expect(errorsOf(text), text).toEqual([]);
     }
+  });
+
+  it("warns of what an import does not keep: each connection, group and number, and no other", async () => {
+    const modeler = mounts.modeler();
+    let losses = 0;
+    for (const { elements, text } of LOSSY_STORIES) {
+      const { warnings } = await modeler.importText(text);
+      const exported = new Map(
+        exportedElements(modeler.exportText()).map((element) => [element["id"], element]),
+      );
+      const idsWhere = (isLost: (element: Element, kept: Element | undefined) => boolean) =>
+        elements.flatMap((element) =>
+          isLost(element, exported.get(element["id"])) ? [element["id"] as string] : [],
+        );
+      const dropped = idsWhere((_, kept) => kept === undefined);
+      expect(droppedConnections(warnings ?? []), text).toEqual(dropped);
+      expect(elementsWarnedOf(text, "connection-end-not-found"), text).toEqual(dropped);
+      const regrouped = idsWhere(
+        ({ parent }, kept) => Boolean(parent) && kept !== undefined && kept["parent"] !== parent,
+      );
+      expect(elementsWarnedOf(text, "group-not-found", "group-nesting-not-allowed"), text).toEqual(
+        regrouped,
+      );
+      const renumbered = idsWhere(
+        ({ number }, kept) => Boolean(number) && kept !== undefined && kept["number"] !== number,
+      );
+      expect(elementsWarnedOf(text, "sequence-number-outside-limits"), text).toEqual(renumbered);
+      expect(errorsOf(text), text).toEqual([]);
+      losses += dropped.length + regrouped.length + renumbered.length;
+    }
+    expect(losses).toBeGreaterThan(0);
+  });
+
+  it("warns of each value an import reads past, which its export no longer holds", async () => {
+    const modeler = mounts.modeler();
+    for (const text of TEXTS_WITH_UNREAD_VALUES) {
+      await modeler.importText(text);
+      expect(modeler.exportText(), text).not.toContain("LOST");
+      expect(
+        documentProblems(text).filter(({ code }) => code === "value-ignored"),
+        text,
+      ).toHaveLength(text.split("LOST").length - 1);
+    }
+  });
+
+  it("warns of nothing in a story egon.io or egon-core wrote", () => {
+    const texts = [...CANONICAL_TEXTS, ...LEGACY_TEXTS, MERGE_FIXTURES.base];
+    for (const text of texts) expect(documentProblems(text), text).toEqual([]);
   });
 });

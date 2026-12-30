@@ -18,6 +18,7 @@ import {
   createCollaborativeModeler,
   type CollaborativeDomainStoryModeler,
 } from "../../src/index.js";
+import { TestDialogChrome } from "./support/dialog-chrome.js";
 import { canvasSvg, hitOf, mounts } from "./support/mount.js";
 import {
   centreOf,
@@ -609,6 +610,81 @@ function numberingPopupOpen(modeler: CollaborativeDomainStoryModeler): boolean {
 
 // egon-core#460 and #464, in egon-core since 0.7.0 (its ADR EDT-11): the IDE editor locks the canvas
 // while the file is invalid or read-only (guide §13.5).
+describe("the arrow keys", () => {
+  afterEach(() => {
+    mounts.unmountAll();
+    expect(mounts.reportedErrors()).toEqual([]);
+  });
+
+  async function withTheMoviegoerSelected(): Promise<CollaborativeDomainStoryModeler> {
+    const modeler = mounts.modeler();
+    await modeler.importText(EXAMPLE_DOCUMENT);
+    modeler.diagram.get<Selection>("selection").select(moviegoer(modeler));
+    return modeler;
+  }
+
+  function placeOf(modeler: CollaborativeDomainStoryModeler): { x: number; y: number } {
+    const { x, y } = moviegoer(modeler);
+    return { x, y };
+  }
+
+  it("move the selection by a pixel, with Shift by ten, each press one undo step", async () => {
+    const modeler = await withTheMoviegoerSelected();
+    const { x, y } = placeOf(modeler);
+
+    keyOn(canvasSvg(modeler), { key: "ArrowRight" });
+    expect(placeOf(modeler)).toEqual({ x: x + 1, y });
+    keyOn(canvasSvg(modeler), { key: "ArrowDown", shiftKey: true });
+    expect(placeOf(modeler)).toEqual({ x: x + 1, y: y + 10 });
+
+    const commandStack = modeler.diagram.get<CommandStack>("commandStack");
+    commandStack.undo();
+    expect(placeOf(modeler)).toEqual({ x: x + 1, y });
+    commandStack.undo();
+    expect(modeler.exportText()).toBe(EXAMPLE_DOCUMENT);
+    expect(commandStack.canUndo()).toBe(false);
+  });
+
+  it("move the canvas with Ctrl, not the selection", async () => {
+    const modeler = await withTheMoviegoerSelected();
+    const canvas = modeler.diagram.get<Canvas>("canvas");
+    const before = canvas.viewbox();
+
+    keyOn(canvasSvg(modeler), { key: "ArrowRight", ctrlKey: true });
+
+    expect(canvas.viewbox().x).not.toBe(before.x);
+    expect(modeler.exportText()).toBe(EXAMPLE_DOCUMENT);
+  });
+
+  it("move everything that is selected, the activities and a group with its members", async () => {
+    const modeler = mounts.modeler();
+    await modeler.importText(EXAMPLE_DOCUMENT);
+    const registry = modeler.diagram.get<ElementRegistry>("elementRegistry");
+    const placeOfShape = (id: string) => {
+      const { x, y } = registry.get(id) as Shape;
+      return { x, y };
+    };
+    const ids = [MOVIEGOER, "shape_box_office", "shape_cashier"];
+    const before = ids.map(placeOfShape);
+    keyOn(canvasSvg(modeler), { key: "a", ctrlKey: true });
+
+    keyOn(canvasSvg(modeler), { key: "ArrowLeft", shiftKey: true });
+
+    expect(ids.map(placeOfShape)).toEqual(before.map(({ x, y }) => ({ x: x - 10, y })));
+    modeler.diagram.get<CommandStack>("commandStack").undo();
+    expect(modeler.exportText()).toBe(EXAMPLE_DOCUMENT);
+  });
+
+  it("move nothing on a read-only story", async () => {
+    const modeler = await withTheMoviegoerSelected();
+    modeler.setReadOnly(true);
+    keyOn(canvasSvg(modeler), { key: "ArrowRight" });
+    keyOn(canvasSvg(modeler), { key: "ArrowRight", shiftKey: true });
+    expect(modeler.exportText()).toBe(EXAMPLE_DOCUMENT);
+    expect(modeler.diagram.get<CommandStack>("commandStack").canUndo()).toBe(false);
+  });
+});
+
 describe("the read-only lock: setReadOnly", () => {
   afterEach(() => {
     mounts.unmountAll();
@@ -872,5 +948,63 @@ describe("egon-core's reportError", () => {
     } finally {
       globalThis.reportError = pageReportError;
     }
+  });
+});
+
+describe("the Story properties dialog of the modeler", () => {
+  const chrome = new TestDialogChrome();
+
+  afterEach(() => {
+    chrome.removeAll();
+    mounts.unmountAll();
+    expect(mounts.reportedErrors()).toEqual([]);
+  });
+
+  async function opened(): Promise<CollaborativeDomainStoryModeler> {
+    const modeler = mounts.modeler();
+    await modeler.importText(EXAMPLE_DOCUMENT);
+    modeler.showStoryProperties(chrome);
+    expect(chrome.open()).toHaveLength(1);
+    return modeler;
+  }
+
+  it("closes when a text comes in from outside, so its Apply cannot put older values back", async () => {
+    const modeler = await opened();
+    await modeler.importText(EXAMPLE_DOCUMENT.replace("Buying a cinema ticket", "From a peer"));
+    expect(chrome.open()).toEqual([]);
+    expect(modeler.storyProperties().title).toBe("From a peer");
+  });
+
+  it("stays open over a text the import refuses, which changes nothing", async () => {
+    const modeler = await opened();
+    await expect(modeler.importText("{")).rejects.toThrow();
+    expect(chrome.open()).toHaveLength(1);
+  });
+
+  it("closes when the story is locked, and opens on no read-only story", async () => {
+    const modeler = await opened();
+    modeler.setReadOnly(true);
+    expect(chrome.open()).toEqual([]);
+    modeler.showStoryProperties(chrome);
+    expect(chrome.open()).toEqual([]);
+    modeler.setReadOnly(false);
+    modeler.showStoryProperties(chrome);
+    expect(chrome.open()).toHaveLength(1);
+
+    const viewer = mounts.viewer();
+    await viewer.importText(EXAMPLE_DOCUMENT);
+    chrome.removeAll();
+    viewer.showStoryProperties(chrome);
+    expect(chrome.open()).toEqual([]);
+  });
+
+  it("is one at a time and closes with the modeler", async () => {
+    const modeler = await opened();
+    modeler.showStoryProperties(chrome);
+    expect(chrome.open()).toHaveLength(1);
+    modeler.destroy();
+    expect(chrome.open()).toEqual([]);
+    modeler.showStoryProperties(chrome);
+    expect(chrome.open()).toEqual([]);
   });
 });

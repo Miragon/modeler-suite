@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { OPEN_DIAGRAM_COMMAND, OPEN_SOURCE_COMMAND, WEBVIEW_COMMANDS } from "../src/commands.js";
+import { DIAGRAM_VIEW_TYPE } from "../src/diagramEditorOptions.js";
 
 interface CommandContribution {
   command: string;
@@ -17,6 +18,11 @@ interface MenuContribution {
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   contributes: {
+    customEditors: Array<{
+      viewType: string;
+      selector: Array<{ filenamePattern: string }>;
+      priority: string;
+    }>;
     commands: CommandContribution[];
     menus: Record<string, MenuContribution[]>;
     keybindings?: unknown;
@@ -27,6 +33,17 @@ const { contributes } = manifest;
 const ON_DIAGRAM = "activeCustomEditorId == domainStorytelling.diagramEditor";
 
 describe("package.json contributions", () => {
+  // It replaces the extension Egon.io (miragon-gmbh.egon-vscode-extension), the default of *.egn.
+  it("opens every .egn file by default", () => {
+    expect(contributes.customEditors).toEqual([
+      expect.objectContaining({
+        viewType: DIAGRAM_VIEW_TYPE,
+        selector: [{ filenamePattern: "*.egn" }],
+        priority: "default",
+      }),
+    ]);
+  });
+
   it("declares fit and export with Title Case titles in the Domain Storytelling category", () => {
     const byId = new Map(contributes.commands.map((command) => [command.command, command]));
 

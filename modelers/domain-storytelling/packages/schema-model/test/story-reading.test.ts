@@ -1,7 +1,7 @@
 import { checkStoryDocumentText, mergeDomainStoryText } from "egon-core/document";
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_DOCUMENT, EXAMPLE_DOCUMENT, newModelText } from "../src/index.js";
-import { domainStorytellingNotation } from "../src/notation/index.js";
+import { StoryReading, domainStorytellingNotation } from "../src/notation/index.js";
 
 vi.mock("egon-core/document", async (importOriginal) => {
   const original = await importOriginal<{
@@ -263,6 +263,23 @@ describe("StoryReading", () => {
       },
     });
     expect(outline(text)).toEqual({ Story: ["Title: A story"], Actors: ["Person: Movie goer"] });
+  });
+
+  it("tells the sentences with the numbers the canvas shows, and none of a refused text", () => {
+    expect(new StoryReading(EXAMPLE_DOCUMENT).sentences()).toEqual([
+      { number: 1, text: "Moviegoer asks for Two seats at Cashier" },
+      { number: 2, text: "Cashier hands over Ticket to Moviegoer" },
+    ]);
+    const loose = JSON.stringify({
+      iconSet: ICON_SET,
+      domainStory: {
+        businessObjects: [SEATS, CASHIER, activity("connection_2", ["shape_s", "shape_c"], "at")],
+      },
+    });
+    expect(new StoryReading(loose).sentences()).toEqual([
+      { number: undefined, text: "Seats at Cashier" },
+    ]);
+    expect(new StoryReading("{").sentences()).toEqual([]);
   });
 
   it("merges with egon-core's text merge", () => {

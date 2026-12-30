@@ -7,6 +7,11 @@ await new VsCodeWebviewTestPage({
     example: domainStorytellingNotation.exampleText,
     empty: domainStorytellingNotation.newModelText(""),
     blank: "",
+    // An activity to an element the file has not, which the canvas leaves out.
+    damaged: domainStorytellingNotation.exampleText.replace(
+      '"target": "shape_cashier"',
+      '"target": "shape_gone"',
+    ),
     invalid: '{ "domainStory": { "businessObjects": [',
   },
   themes: domainStorytellingNotation.themes,

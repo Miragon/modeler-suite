@@ -23,6 +23,7 @@
     "jsonc-parser": "3.3.1"
   },
   "devDependencies": {
+    "@material-design-icons/svg": "0.14.15",
     "typescript": "7.1.2"
   }
 }

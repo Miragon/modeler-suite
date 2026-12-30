@@ -28,7 +28,7 @@ export interface DiagramShortcutOptions {
 
 /**
  * Every shortcut of the story canvas, grouped as guide §5.4 asks (View, Edit, the notation's
- * tools), after the web app's File keys where it binds them.
+ * tools and its replay), after the web app's File keys where it binds them.
  */
 export function diagramShortcuts(
   chrome: ShortcutsChrome,
@@ -64,6 +64,8 @@ export function diagramShortcuts(
         { action: "Duplicate", keys: [keys.command("D")] },
         { action: "Delete", keys: keys.remove() },
         { action: "Edit label", keys: ["E", "Double-click"] },
+        { action: "Move selection", keys: ARROW_KEYS },
+        { action: "Move selection in large steps", keys: keys.coarseArrows() },
       ],
     },
     {
@@ -74,6 +76,16 @@ export function diagramShortcuts(
         { action: "Hand", keys: ["H"] },
         { action: "Hand while held", keys: ["Space"] },
         { action: "Space", keys: ["S"] },
+      ],
+    },
+    {
+      title: "Replay",
+      rows: [
+        { action: "Next sentence", keys: ["→", "Page Down"] },
+        { action: "Previous sentence", keys: ["←", "Page Up"] },
+        { action: "First sentence", keys: ["Home"] },
+        { action: "Last sentence", keys: ["End"] },
+        { action: "Exit replay", keys: ["Esc"] },
       ],
     },
   ];

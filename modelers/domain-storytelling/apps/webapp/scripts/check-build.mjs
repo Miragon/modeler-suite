@@ -58,6 +58,7 @@ for (const [file, markers] of [
       "egon-core third-party notices",
       "SIL OPEN FONT LICENSE",
       "## egon-core ",
+      "## Material Icons ",
       "## dompurify ",
       "## diagram-js ",
       "## preact ",

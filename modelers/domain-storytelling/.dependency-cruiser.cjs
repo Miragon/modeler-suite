@@ -2,9 +2,26 @@ const { layered, modelerDependencyCruiserConfig } = require("../../tooling/depen
 
 module.exports = modelerDependencyCruiserConfig(__dirname, {
   layers: [
-    layered("packages/renderer", ["theme", ["palette", "diagram-menu"], "collaborative"], {
-      entryOnly: ["collaborative"],
-    }),
+    layered(
+      "packages/renderer",
+      [
+        "theme",
+        [
+          "palette",
+          "context-pad",
+          "keyboard",
+          "label-editor",
+          "typography",
+          "diagram-menu",
+          "dialogs",
+        ],
+        ["story-properties", "story-icons", "replay"],
+        "collaborative",
+      ],
+      {
+        entryOnly: ["collaborative"],
+      },
+    ),
   ],
   forbidden: [
     {

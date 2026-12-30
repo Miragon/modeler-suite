@@ -83,7 +83,7 @@
             "filenamePattern": "*.egn"
           }
         ],
-        "priority": "option"
+        "priority": "default"
       }
     ],
     "commands": [

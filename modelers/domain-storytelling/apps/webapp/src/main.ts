@@ -10,6 +10,7 @@ import "@miragon/domain-storytelling-renderer/style.css";
 import "@miragon/modeler-shell/shell.css";
 import { diagramMenu, diagramShortcuts } from "@miragon/domain-storytelling-renderer";
 import { domainStorytellingNotation } from "@miragon/domain-storytelling-schema-model/notation";
+import { openShellDialog } from "@miragon/modeler-shell";
 import { startWebModeler, type TextExport } from "@miragon/modeler-shell/web";
 import { BrowserDocumentStore } from "./storage.js";
 import { PICTURE_BACKGROUND, StoryCanvas } from "./story-canvas.js";
@@ -50,6 +51,24 @@ const app = await startWebModeler(root, {
   },
   menu: (webApp) =>
     diagramMenu({
+      model: {
+        replay: {
+          isPossible: () => webApp.canvas.collaborative.replay.isPossible(),
+          isRunning: () => webApp.canvas.collaborative.replay.isRunning(),
+          start: () => webApp.canvas.collaborative.replay.start(webApp.shell),
+          stop: () => webApp.canvas.collaborative.replay.stop(),
+        },
+        showStoryProperties: () =>
+          webApp.canvas.collaborative.showStoryProperties({
+            container: webApp.shell.root,
+            openDialog: openShellDialog,
+          }),
+        showStoryIcons: () =>
+          webApp.canvas.collaborative.showStoryIcons({
+            container: webApp.shell.root,
+            openDialog: openShellDialog,
+          }),
+      },
       exports: {
         png: { onSelect: () => void webApp.exportPicture("png") },
         svg: { onSelect: () => void webApp.exportPicture("svg") },

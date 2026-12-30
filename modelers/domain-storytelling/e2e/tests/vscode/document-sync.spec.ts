@@ -227,6 +227,25 @@ test.describe("VS Code webview: the document both ways", () => {
     expect(await documentText(page)).toBe("");
   });
 
+  test("a file with an activity to a missing element stays as it is until the first edit, and undo brings the activity back", async ({
+    page,
+  }) => {
+    const damaged = EXAMPLE_DOCUMENT.replace('"target": "shape_cashier"', '"target": "shape_gone"');
+    await new VsCodeWebviewPage(page).open({ host: true, document: "damaged" });
+    await expect(page.locator(`.djs-shape[data-element-id="${MOVIEGOER}"]`)).toBeVisible();
+    expect(await canvasText(page)).not.toContain("shape_gone");
+    await page.waitForTimeout(200);
+    expect(await appliedEdits(page)).toEqual([]);
+    expect(await documentText(page)).toBe(damaged);
+
+    await rename(page, MOVIEGOER, "Film fan");
+    await expect.poll(() => documentText(page)).not.toContain("shape_gone");
+    expect(await appliedEdits(page)).toHaveLength(1);
+
+    expect(await undo(page)).toBe(true);
+    expect(await documentText(page)).toBe(damaged);
+  });
+
   test("an edit VS Code refuses takes the canvas back to the document", async ({ page }) => {
     await new VsCodeWebviewPage(page).open({ host: true });
     await page.evaluate(() => {

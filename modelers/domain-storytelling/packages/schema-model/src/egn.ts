@@ -1,4 +1,5 @@
-import { newStoryDocumentText } from "egon-core/document";
+import { MaterialArtwork, type MaterialIcon } from "./icons/material-icon.js";
+import { STARTER_ACTORS, STARTER_WORK_OBJECTS } from "./icons/starter-icons.js";
 
 /** The suffix of a domain story file: EGN, the JSON format egon.io writes. */
 export const EGN_SUFFIX = ".egn";
@@ -13,16 +14,24 @@ export interface EgnIconSet {
   readonly workObjects: Readonly<Record<string, string>>;
 }
 
-const { iconSet: starterIconSet } = JSON.parse(newStoryDocumentText()) as { iconSet: EgnIconSet };
+/** Material Icons as the icon map of a story file. */
+class StarterIcons {
+  constructor(private readonly icons: readonly MaterialIcon[]) {}
+
+  map(): Readonly<Record<string, string>> {
+    return Object.freeze(
+      Object.fromEntries(this.icons.map((icon) => [icon.name, new MaterialArtwork(icon).svg()])),
+    );
+  }
+}
 
 /**
- * The icon set a new story starts with: egon-core's starter icons, Person and Document, as its
- * export writes their artwork, read from the text of egon-core's new story
- * (`newStoryDocumentText`). The example carries it, so the palette offers an actor and a work
- * object, and loading the icons later would mark the file changed.
+ * The icon set a new story starts with: the names, the order and the set name of egon.io's default
+ * set, drawn as Material Icons in the spelling egon-core's export writes. The example carries it
+ * too, so its palette is a new story's, and loading the icons later would mark the file changed.
  */
 export const STARTER_ICON_SET: EgnIconSet = Object.freeze({
-  name: starterIconSet.name,
-  actors: Object.freeze({ ...starterIconSet.actors }),
-  workObjects: Object.freeze({ ...starterIconSet.workObjects }),
+  name: "default",
+  actors: new StarterIcons(STARTER_ACTORS).map(),
+  workObjects: new StarterIcons(STARTER_WORK_OBJECTS).map(),
 });

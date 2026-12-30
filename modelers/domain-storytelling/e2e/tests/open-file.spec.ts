@@ -95,4 +95,34 @@ test.describe("web app: opening a file", () => {
     ).toHaveAttribute("data-status", "danger");
     expect(await exportText(page)).toBe(EXAMPLE_DOCUMENT);
   });
+
+  test("a file with an activity to a missing element opens with the loss in the problems list", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openExample(page);
+    const text = EXAMPLE_DOCUMENT.replace('"target": "shape_cashier"', '"target": "shape_gone"');
+    const line = text.split("\n").findIndex((candidate) => candidate.includes("shape_gone")) + 1;
+
+    await fileInput(page).setInputFiles({
+      name: "damaged.egn",
+      mimeType: "",
+      buffer: Buffer.from(text),
+    });
+
+    await expect(
+      toast(page, "Imported with 1 warning. Details under “1 problem” bottom left."),
+    ).toHaveAttribute("data-status", "warning");
+    expect(await exportText(page)).not.toContain("shape_gone");
+    const pill = page.locator('[data-chrome="problems"]');
+    await expect(pill).toHaveText("1 problem");
+    await pill.click();
+    const list = page.locator('[data-chrome="problems-popover"]');
+    await expect(list.locator(".cd-shell-problem-message")).toHaveText([
+      /leads to "shape_gone", which is not in the story: .* saving drops it\.$/,
+    ]);
+    await expect(list.locator(".cd-shell-problem-location")).toHaveText([
+      `Line ${line} · "target": "shape_gone",`,
+    ]);
+  });
 });

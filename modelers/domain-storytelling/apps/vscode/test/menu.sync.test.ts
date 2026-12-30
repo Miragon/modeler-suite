@@ -83,10 +83,15 @@ describe("the renderer's menu and shortcuts against @miragon/modeler-shell", () 
   it("is a menu the shell takes", () => {
     const action = { onSelect() {} };
     const groups: MenuGroups = diagramMenu({
+      model: {
+        replay: { isPossible: () => true, isRunning: () => false, start() {}, stop() {} },
+        showStoryProperties() {},
+        showStoryIcons() {},
+      },
       exports: { png: action, svg: action },
       showKeyboardShortcuts() {},
     });
 
-    expect(Object.keys(groups)).toEqual(["export", "help"]);
+    expect(Object.keys(groups)).toEqual(["model", "export", "help"]);
   });
 });

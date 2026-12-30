@@ -36,6 +36,11 @@ export const DOCUMENT_PROBLEM_CODES = [
   "target-unreadable",
   "waypoints-unreadable",
   "group-nesting-outside-limits",
+  "connection-end-not-found",
+  "sequence-number-outside-limits",
+  "group-not-found",
+  "group-nesting-not-allowed",
+  "value-ignored",
 ] as const;
 
 export type DocumentProblemCode = (typeof DOCUMENT_PROBLEM_CODES)[number];
@@ -65,6 +70,9 @@ export interface Located {
 
 /** The text a finding is in, which counts its offsets in lines and characters. */
 export class FindingText {
+  /** Where each line starts, found once: a damaged file may have thousands of findings. */
+  #lineStarts: readonly number[] | undefined;
+
   constructor(private readonly text: string) {}
 
   problem(
@@ -116,13 +124,23 @@ export class FindingText {
   }
 
   #positionAt(offset: number): DocumentPosition {
+    const lineStarts = (this.#lineStarts ??= this.#findLineStarts());
     let line = 0;
-    let lineStart = 0;
-    for (let index = this.text.indexOf("\n"); index !== -1 && index < offset;) {
-      line += 1;
-      lineStart = index + 1;
-      index = this.text.indexOf("\n", lineStart);
+    let end = lineStarts.length;
+    while (end - line > 1) {
+      const middle = (line + end) >> 1;
+      if (lineStarts[middle]! <= offset) line = middle;
+      else end = middle;
     }
-    return { line, character: offset - lineStart };
+    return { line, character: offset - lineStarts[line]! };
+  }
+
+  #findLineStarts(): number[] {
+    const starts = [0];
+    for (let index = this.text.indexOf("\n"); index !== -1;) {
+      starts.push(index + 1);
+      index = this.text.indexOf("\n", index + 1);
+    }
+    return starts;
   }
 }

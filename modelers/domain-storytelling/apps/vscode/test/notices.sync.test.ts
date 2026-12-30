@@ -13,12 +13,13 @@ describe("THIRD_PARTY_NOTICES.md", () => {
     await expect(promisify(execFile)(process.execPath, [script, "--check"])).resolves.toBeDefined();
   }, 30_000);
 
-  it("credits the shell's Lucide icons and egon-core's bundled code", async () => {
+  it("credits the shell's Lucide icons, the Material Icons and egon-core's bundled code", async () => {
     const notices = await readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
     const lucide = notices.slice(notices.indexOf("## Lucide"), notices.indexOf("ISC License"));
     expect(lucide).toContain("`@miragon/modeler-shell`");
     expect(notices).toMatch(/^## egon-core \d+\.\d+\.\d+ \(GPL-3\.0-or-later\)$/m);
     expect(notices).toContain("## Bundled in egon-core");
+    expect(notices).toMatch(/^## Material Icons \(.* 0\.14\.15, Apache-2\.0\)$/m);
     expect(notices).toContain("react-colorful");
   });
 
