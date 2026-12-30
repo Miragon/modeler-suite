@@ -1,11 +1,18 @@
-/** What the ops of a batch leave to the placement pass, in their order. */
+/** What the ops of a batch leave to the placement pass, in their order, and to the flows of change after it. */
 import type { Connections } from "./connections.js";
+import type { FlowSpans } from "./flow-spans.js";
 import { Placement } from "./place.js";
 import type { AddRequest, MoveRequest, PlaceRequest } from "./requests.js";
 import type { TopologyDraft } from "./topology-draft.js";
 
 export class PlacementRequests {
   readonly #requests: PlaceRequest[] = [];
+  readonly #flows: FlowSpans;
+
+  /** `flows`: of the topology before the batch */
+  constructor(flows: FlowSpans) {
+    this.#flows = flows;
+  }
 
   add(request: PlaceRequest): void {
     this.#requests.push(request);
@@ -21,11 +28,14 @@ export class PlacementRequests {
     return byNeighbour;
   }
 
-  /** places what the batch still holds of them, and what it added; answers the format lines */
+  /** places what the batch still holds of them, and what it added, then the arrows, also after a retype alone; answers the format lines */
   run(draft: TopologyDraft, connections: Connections): string[] {
     const requests = this.#requests.flatMap((r) => PlacementRequests.#stillIn(draft, r));
-    if (requests.length === 0 && draft.fresh.size === 0) return [];
-    return new Placement(draft.doc, draft.fresh, connections.before).run(requests);
+    const isStill = requests.length === 0 && draft.fresh.size === 0;
+    const placed = isStill
+      ? []
+      : new Placement(draft.doc, draft.fresh, connections.before).run(requests);
+    return [...placed, ...this.#flows.run(draft.doc, requests, draft.fresh)];
   }
 
   static #stillIn({ elements }: TopologyDraft, request: PlaceRequest): PlaceRequest[] {

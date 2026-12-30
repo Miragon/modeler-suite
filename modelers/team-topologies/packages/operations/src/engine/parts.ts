@@ -2,6 +2,7 @@
 import { Connections } from "./connections.js";
 import type { TtDocument } from "./draft.js";
 import { ElementIds } from "./element-ids.js";
+import { FlowSpans } from "./flow-spans.js";
 import { PlacementRequests } from "./placement-requests.js";
 import { TopologyRefs } from "./refs.js";
 import { RemovedTeams } from "./removed-teams.js";
@@ -14,7 +15,7 @@ export class BatchParts {
   readonly refs: TopologyRefs;
   readonly ids: ElementIds;
   readonly connections: Connections;
-  readonly requests = new PlacementRequests();
+  readonly requests: PlacementRequests;
   readonly removedTeams = new RemovedTeams();
 
   constructor(doc: TtDocument) {
@@ -22,5 +23,6 @@ export class BatchParts {
     this.refs = new TopologyRefs(this.draft, this.report);
     this.ids = new ElementIds(this.draft);
     this.connections = new Connections(this.draft);
+    this.requests = new PlacementRequests(new FlowSpans(doc));
   }
 }

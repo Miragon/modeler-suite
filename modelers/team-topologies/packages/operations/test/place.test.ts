@@ -471,7 +471,11 @@ test("a new team's place by type: enabling left, complicated-subsystem right, pl
     { x: 240, y: 516, width: 380, height: 130 },
     "the default size, left-aligned",
   );
-  assert.deepEqual(at.get("flow_second"), { x: -120, y: -58, width: 520, height: 64 });
+  assert.deepEqual(
+    at.get("flow_second"),
+    { x: -120, y: -50, width: 1390, height: 56 },
+    "from the leftmost to the rightmost team, above everything",
+  );
   assert.deepEqual(at.get("ann_checkout"), { x: 840, y: 454, width: 200, height: 64 });
   assert.deepEqual(pairs(doc), pairs(parsed(SAMPLE)), "every pair kept");
   const added = [...teamOverlaps(doc)].filter((p) => !teamOverlaps(parsed(SAMPLE)).has(p));
@@ -1333,6 +1337,7 @@ test("redraw: the detected arrangement, ordered so every pair faces; ride-hailin
   assert.deepEqual(out.report.format, [
     "redrew team_fraud right of the stream-aligned teams",
     "redrew flow_main above the teams",
+    "resized flow_main to the width of all teams",
     "re-seated int_checkout_fraud on team_checkout and team_fraud",
     "moved ann_fraud_handover with int_checkout_fraud",
   ]);
@@ -1348,8 +1353,8 @@ test("redraw: the detected arrangement, ordered so every pair faces; ride-hailin
   );
   assert.deepEqual(
     at.get("flow_main"),
-    { x: 60, y: 40, width: 980, height: 56 },
-    "54 above the teams",
+    { x: 60, y: 40, width: 970, height: 56 },
+    "54 above the teams, to where team_fraud ends now",
   );
   assertNamed("redraw on sample.tt", parsed(SAMPLE), doc, out.report.format ?? []);
 });

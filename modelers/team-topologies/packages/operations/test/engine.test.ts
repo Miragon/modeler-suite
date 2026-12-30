@@ -140,6 +140,7 @@ test("4.4: the N4 golden through the operations: Payments right of Fraud Detecti
       "widened team_platform to reach team_payments",
       "pushed ann_fraud_handover below team_platform",
       "seated int_platform_payments on team_payments and team_platform",
+      "widened flow_main over all teams",
     ],
   });
   assert.deepEqual(out.ids, {
@@ -169,6 +170,11 @@ test("4.4: the N4 golden through the operations: Payments right of Fraud Detecti
     at.get("int_platform_payments"),
     { x: 1196, y: 286, width: 88, height: 78 },
     "seated between",
+  );
+  assert.deepEqual(
+    at.get("flow_main"),
+    { x: 60, y: 60, width: 1300, height: 56 },
+    "the arrow ends where Payments does, as it ended where Fraud Detection did",
   );
   assert.deepEqual(
     pairs(out.text),
@@ -228,6 +234,7 @@ test("4.4: redraw after the N4 golden: the platform widened under every column i
     "widened team_platform to reach team_checkout",
     "redrew team_fraud right of the stream-aligned teams",
     "redrew flow_main above the teams",
+    "widened flow_main over all teams",
     "re-seated int_checkout_fraud on team_checkout and team_fraud",
     "re-seated int_platform_checkout on team_checkout and team_platform",
     "re-seated int_platform_payments on team_payments and team_platform",
@@ -1249,7 +1256,10 @@ test("an add and a move keep one gap: a move to where N4.1 put Payments, right o
   const hinted = await apply(SAMPLE, [
     { op: "add", kind: "stream-aligned", name: "Payments", rightOf: "team_fraud" },
   ]);
-  assert.deepEqual(hinted.report.format, ["placed team_payments right of team_fraud"]);
+  assert.deepEqual(hinted.report.format, [
+    "placed team_payments right of team_fraud",
+    "widened flow_main over all teams",
+  ]);
   assert.deepEqual(boxOf(hinted.text, "team_payments"), placed, "the add's gap is the column's");
   const again = await apply(hinted.text, [
     { op: "move", ids: ["team_payments"], rightOf: "team_fraud" },

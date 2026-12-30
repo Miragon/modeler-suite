@@ -11,7 +11,7 @@ import {
   partiesAmong,
   surrounds,
 } from "@miragon/team-topologies-schema-model/interactions";
-import { type Rect, Rectangle, RectIndex, type Size } from "@miragon/modeler-operations";
+import { type Rect, RectIndex, type Size } from "@miragon/modeler-operations";
 
 import { Box } from "./box.js";
 import type { InteractionShape, TeamNode, TextAnnotation, TtDocument } from "./draft.js";
@@ -26,6 +26,8 @@ export class Scene {
   readonly #index: RectIndex<string>;
   /** the boxes the pass gave */
   readonly #given: Map<string, Box>;
+  /** each box the pass gave, also where the element got another since */
+  readonly #gave = new RectIndex<string>();
   readonly #unplaced: Set<string>;
 
   private constructor(
@@ -38,6 +40,7 @@ export class Scene {
     this.#index = index;
     this.#given = given;
     this.#unplaced = unplaced;
+    for (const [id, box] of given) this.#gave.add(box, id);
   }
 
   /** the scene of `doc`, where the elements of `fresh` have no place yet */
@@ -128,7 +131,9 @@ export class Scene {
 
   /** gives an element a box: a place, a move, a platform's new width */
   put(id: string, rect: Rect): void {
-    this.#given.set(id, new Box(rect));
+    const box = new Box(rect);
+    this.#given.set(id, box);
+    this.#gave.add(box, id);
     this.#unplaced.delete(id);
   }
 
@@ -149,9 +154,8 @@ export class Scene {
     for (const { value: id } of this.#index.all(rect)) {
       if (!this.#given.has(id) && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
     }
-    const area = new Rectangle(rect);
-    for (const [id, box] of this.#given) {
-      if (area.overlaps(box) && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
+    for (const { rect: box, value: id } of this.#gave.all(rect)) {
+      if (this.#given.get(id) === box && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
     }
     return [...hits].sort();
   }

@@ -1,4 +1,7 @@
-/** What follows the teams and flows a layout mode moved: their interactions, then the annotations on any of them. */
+/**
+ * What follows the teams and flows a layout mode moved: their interactions, then the
+ * annotations on any of them, one that stands past the end of a flow with that end.
+ */
 import { cut, type Rect } from "@miragon/modeler-operations";
 
 import { ById } from "./by-id.js";
@@ -19,6 +22,8 @@ export class Followers {
   readonly #teams: StandingTeams;
   /** how far each element moved, by its id: the teams and flows, then the interactions as they follow */
   readonly #shifts = new Map<string, Shift>();
+  /** the flows of another length than before: where each ended, and by how much it is longer */
+  readonly #resized = new Map<string, { readonly end: number; readonly by: number }>();
   readonly #format: string[] = [];
 
   /** made once the teams and flows of `doc` stand where they stay; `was`: their boxes before the mode */
@@ -29,6 +34,11 @@ export class Followers {
     for (const { id, position } of [...doc.nodes, ...doc.flows]) {
       const old = was.get(id);
       if (old !== undefined) this.#shift(id, { dx: position.x - old.x, dy: position.y - old.y });
+    }
+    for (const { id, size } of doc.flows) {
+      const old = was.get(id);
+      if (old !== undefined && size.width !== old.width)
+        this.#resized.set(id, { end: old.x + old.width, by: size.width - old.width });
     }
   }
 
@@ -42,7 +52,7 @@ export class Followers {
     for (const i of new ById(this.#doc.interactions)) this.#interaction(i, reseatAll);
     for (const n of new ById(this.#doc.annotations)) {
       const on = n.attachedTo;
-      const by = on === undefined ? undefined : this.#shifts.get(on);
+      const by = on === undefined ? undefined : this.#shiftOn(on, n.position.x);
       if (on === undefined || by === undefined) continue;
       n.position = { x: n.position.x + by.dx, y: n.position.y + by.dy };
       this.#format.push(`moved ${cut(n.id)} with ${cut(on)}`);
@@ -68,6 +78,15 @@ export class Followers {
     i.position = { x: i.position.x + a.dx, y: i.position.y + a.dy };
     this.#shift(i.id, a);
     this.#format.push(`moved ${cut(i.id)} with ${cut(pair[0])} and ${cut(pair[1])}`);
+  }
+
+  /** how far an annotation at `x` goes with what it is on; undefined where that did not move */
+  #shiftOn(id: string, x: number): Shift | undefined {
+    const shift = this.#shifts.get(id);
+    const resized = this.#resized.get(id);
+    if (resized === undefined || x < resized.end) return shift;
+    const { dx, dy } = shift ?? STILL;
+    return { dx: dx + resized.by, dy };
   }
 
   #shift(id: string, by: Shift): void {
