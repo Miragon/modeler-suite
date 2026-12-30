@@ -2,8 +2,9 @@
  * Team Topology's outline (ADR 0011, S1 and decision 16: the reading Miragon/modeler-suite takes into
  * @miragon/team-topologies-operations): a topology's ModelGraph as the reading kit's GraphModel, its teams,
  * interactions, flows and annotations in a block each. An interaction names the two teams it sits on or
- * between in words, read from the canvas by the extract (`extra.between`), never the geometry itself; there is
- * no link, so `ties` and `neighbours` carry which teams an interaction connects. A document that misses its
+ * between in words, read from the canvas by the extract (`extra.between`), never the geometry itself, and after
+ * them the lanes a platform serves through the stack over it (`extra.alsoServes`), five of them at most; there is
+ * no link, so `ties` and `neighbours` carry which teams an interaction connects and serves. A document that misses its
  * schema can hold any JSON where an id, a name or a type belongs: only strings and numbers are shown, never an
  * object, an id is cut where it enters a text, and a mode is shown only when it is one of the notation's
  * three. designIQ local's outline (apps/local/src/domain/outline/outline.ts) draws its views over it. Pure, no
@@ -22,16 +23,30 @@ interface Ends {
   readonly provides: boolean;
 }
 
+/** a team connected through an interaction: the team, the other one and how, from the team's side */
+type Neighbour = readonly [team: string, line: string];
+
+/** an interaction's detail names up to this many of the lanes stacked over the one it is seated on, then how many more */
+const LANES_NAMED = 5;
+
 /** an interaction in words: what it connects, and what each of its teams has through it */
 class InteractionWords {
   readonly id: string;
   readonly #mode: InteractionMode | undefined;
   readonly #ends: Ends | undefined;
+  /** the lanes over `#ends.b` that `#ends.a` serves too, through the stack */
+  readonly #above: readonly string[];
 
   constructor(node: ModelNode) {
     this.id = idOf(node);
     this.#mode = interactionMode(node.extra?.mode);
     this.#ends = InteractionWords.#endsOf(node);
+    this.#above = this.#ends?.provides ? InteractionWords.#lanesOf(node) : [];
+  }
+
+  static #lanesOf({ extra }: ModelNode): readonly string[] {
+    const lanes = extra?.alsoServes;
+    return Array.isArray(lanes) ? lanes.flatMap((lane) => str(lane) ?? []) : [];
   }
 
   static #endsOf({ extra }: ModelNode): Ends | undefined {
@@ -44,29 +59,48 @@ class InteractionWords {
     return { a: first, b: second, provides: provider === first };
   }
 
-  /** the teams it connects, none when it is not seated on two */
+  /** the teams it connects, with the lanes it serves through the stack, none when it is not seated on two */
   teams(): readonly string[] {
-    return this.#ends ? [this.#ends.a, this.#ends.b] : [];
+    return this.#ends ? [this.#ends.a, this.#ends.b, ...this.#above] : [];
   }
 
-  /** "x-as-a-service: a provides to b", "collaboration between a and b" */
+  /**
+   * "x-as-a-service: a provides to b", "collaboration between a and b"; over a stack "a provides to b and,
+   * stacked above it, c, d"
+   */
   detail(): string {
     const mode = this.#mode;
     if (!this.#ends) return mode ? `${mode}, not seated on two teams` : "not seated on two teams";
     const [a, b] = [cutText(this.#ends.a), cutText(this.#ends.b)];
-    if (this.#ends.provides) return `${mode ?? "x-as-a-service"}: ${a} provides to ${b}`;
+    if (this.#ends.provides)
+      return `${mode ?? "x-as-a-service"}: ${a} provides to ${b}${this.#stack()}`;
     return `${mode ? `${mode} ` : ""}between ${a} and ${b}`;
   }
 
+  #stack(): string {
+    if (this.#above.length === 0) return "";
+    const named = this.#above.slice(0, LANES_NAMED).map((lane) => cutText(lane));
+    const more = this.#above.length - named.length;
+    return ` and, stacked above it, ${named.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+  }
+
   /** each team it connects, with the other one in words from that team's side */
-  neighbours(): ReadonlyArray<readonly [team: string, line: string]> {
+  neighbours(): readonly Neighbour[] {
     if (!this.#ends) return [];
     const { a, b, provides } = this.#ends;
-    const through = `(${cutText(this.id)})`;
-    return [a, b].map((team) => {
+    const id = cutText(this.id);
+    const seated = [a, b].map((team): Neighbour => {
       const relation = provides ? this.#service(team === a) : `${this.#mode ?? "interaction"} with`;
-      return [team, `${relation} ${cutText(team === a ? b : a)} ${through}`];
+      return [team, `${relation} ${cutText(team === a ? b : a)} (${id})`];
     });
+    const through = `(${id}, stacked above ${cutText(b)})`;
+    return [
+      ...seated,
+      ...this.#above.flatMap((lane): readonly Neighbour[] => [
+        [a, `${this.#service(true)} ${cutText(lane)} ${through}`],
+        [lane, `${this.#service(false)} ${cutText(a)} ${through}`],
+      ]),
+    ];
   }
 
   #service(isProvider: boolean): string {

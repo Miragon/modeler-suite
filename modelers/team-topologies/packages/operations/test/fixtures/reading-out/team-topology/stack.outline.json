@@ -1,0 +1,489 @@
+{
+  "counts": {
+    "teams": 27,
+    "interactions": 6,
+    "flows": 0,
+    "annotations": 0
+  },
+  "model": {
+    "title": "Stacked",
+    "blocks": [
+      {
+        "key": "teams",
+        "title": "teams"
+      },
+      {
+        "key": "interactions",
+        "title": "interactions"
+      },
+      {
+        "key": "flows",
+        "title": "flows"
+      },
+      {
+        "key": "annotations",
+        "title": "annotations"
+      }
+    ],
+    "items": [
+      {
+        "id": "th_3",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"th_3\""
+      },
+      {
+        "id": "th_2",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"th_2\""
+      },
+      {
+        "id": "th_1",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"th_1\""
+      },
+      {
+        "id": "th_platform",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"th_platform\""
+      },
+      {
+        "id": "gr_2",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"gr_2\""
+      },
+      {
+        "id": "gr_1",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"gr_1\""
+      },
+      {
+        "id": "gr_platform",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"gr_platform\""
+      },
+      {
+        "id": "gr_runtime",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"gr_runtime\""
+      },
+      {
+        "id": "gr_maps",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"gr_maps\""
+      },
+      {
+        "id": "ei_8",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_8\""
+      },
+      {
+        "id": "ei_7",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_7\""
+      },
+      {
+        "id": "ei_6",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_6\""
+      },
+      {
+        "id": "ei_5",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_5\""
+      },
+      {
+        "id": "ei_4",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_4\""
+      },
+      {
+        "id": "ei_3",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_3\""
+      },
+      {
+        "id": "ei_2",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_2\""
+      },
+      {
+        "id": "ei_1",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_1\""
+      },
+      {
+        "id": "ei_platform",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"ei_platform\""
+      },
+      {
+        "id": "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text ",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text \""
+      },
+      {
+        "id": "br_3",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"br_3\""
+      },
+      {
+        "id": "br_2",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"br_2\""
+      },
+      {
+        "id": "br_1",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"br_1\""
+      },
+      {
+        "id": "br_platform",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"br_platform\""
+      },
+      {
+        "id": "br_between",
+        "type": "enabling",
+        "block": "teams",
+        "name": "Team \"br_between\""
+      },
+      {
+        "id": "ow_upper",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ow_upper\""
+      },
+      {
+        "id": "ow_lower",
+        "type": "stream-aligned",
+        "block": "teams",
+        "name": "Team \"ow_lower\""
+      },
+      {
+        "id": "ow_platform",
+        "type": "platform",
+        "block": "teams",
+        "name": "Team \"ow_platform\""
+      },
+      {
+        "id": "th_service",
+        "type": "interaction",
+        "block": "interactions",
+        "name": "CI/CD",
+        "detail": "x-as-a-service: th_platform provides to th_3 and, stacked above it, th_2, th_1"
+      },
+      {
+        "id": "gr_service",
+        "type": "interaction",
+        "block": "interactions",
+        "name": "CI/CD",
+        "detail": "x-as-a-service: gr_platform provides to gr_2 and, stacked above it, gr_1"
+      },
+      {
+        "id": "ei_service",
+        "type": "interaction",
+        "block": "interactions",
+        "name": "CI/CD",
+        "detail": "x-as-a-service: ei_platform provides to ei_8 and, stacked above it, ei_7, ei_6, ei_5, ei_4, ei_3 and 3 more"
+      },
+      {
+        "id": "br_service",
+        "type": "interaction",
+        "block": "interactions",
+        "name": "CI/CD",
+        "detail": "x-as-a-service: br_platform provides to br_3 and, stacked above it, br_2"
+      },
+      {
+        "id": "ow_lower_service",
+        "type": "interaction",
+        "block": "interactions",
+        "detail": "x-as-a-service: ow_platform provides to ow_lower"
+      },
+      {
+        "id": "ow_upper_service",
+        "type": "interaction",
+        "block": "interactions",
+        "detail": "x-as-a-service: ow_platform provides to ow_upper"
+      }
+    ],
+    "links": [],
+    "linkNoun": [
+      "link",
+      "links"
+    ],
+    "ties": [
+      [
+        "th_service",
+        "th_platform"
+      ],
+      [
+        "th_service",
+        "th_3"
+      ],
+      [
+        "th_service",
+        "th_2"
+      ],
+      [
+        "th_service",
+        "th_1"
+      ],
+      [
+        "gr_service",
+        "gr_platform"
+      ],
+      [
+        "gr_service",
+        "gr_2"
+      ],
+      [
+        "gr_service",
+        "gr_1"
+      ],
+      [
+        "ei_service",
+        "ei_platform"
+      ],
+      [
+        "ei_service",
+        "ei_8"
+      ],
+      [
+        "ei_service",
+        "ei_7"
+      ],
+      [
+        "ei_service",
+        "ei_6"
+      ],
+      [
+        "ei_service",
+        "ei_5"
+      ],
+      [
+        "ei_service",
+        "ei_4"
+      ],
+      [
+        "ei_service",
+        "ei_3"
+      ],
+      [
+        "ei_service",
+        "ei_2"
+      ],
+      [
+        "ei_service",
+        "ei_1"
+      ],
+      [
+        "ei_service",
+        "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text "
+      ],
+      [
+        "br_service",
+        "br_platform"
+      ],
+      [
+        "br_service",
+        "br_3"
+      ],
+      [
+        "br_service",
+        "br_2"
+      ],
+      [
+        "ow_lower_service",
+        "ow_platform"
+      ],
+      [
+        "ow_lower_service",
+        "ow_lower"
+      ],
+      [
+        "ow_upper_service",
+        "ow_platform"
+      ],
+      [
+        "ow_upper_service",
+        "ow_upper"
+      ]
+    ],
+    "neighbours": [
+      [
+        "th_platform",
+        [
+          "provides x-as-a-service to th_3 (th_service)",
+          "provides x-as-a-service to th_2 (th_service, stacked above th_3)",
+          "provides x-as-a-service to th_1 (th_service, stacked above th_3)"
+        ]
+      ],
+      [
+        "th_3",
+        [
+          "uses x-as-a-service from th_platform (th_service)"
+        ]
+      ],
+      [
+        "th_2",
+        [
+          "uses x-as-a-service from th_platform (th_service, stacked above th_3)"
+        ]
+      ],
+      [
+        "th_1",
+        [
+          "uses x-as-a-service from th_platform (th_service, stacked above th_3)"
+        ]
+      ],
+      [
+        "gr_platform",
+        [
+          "provides x-as-a-service to gr_2 (gr_service)",
+          "provides x-as-a-service to gr_1 (gr_service, stacked above gr_2)"
+        ]
+      ],
+      [
+        "gr_2",
+        [
+          "uses x-as-a-service from gr_platform (gr_service)"
+        ]
+      ],
+      [
+        "gr_1",
+        [
+          "uses x-as-a-service from gr_platform (gr_service, stacked above gr_2)"
+        ]
+      ],
+      [
+        "ei_platform",
+        [
+          "provides x-as-a-service to ei_8 (ei_service)",
+          "provides x-as-a-service to ei_7 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_6 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_5 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_4 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_3 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_2 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_1 (ei_service, stacked above ei_8)",
+          "provides x-as-a-service to ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long te… (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_8",
+        [
+          "uses x-as-a-service from ei_platform (ei_service)"
+        ]
+      ],
+      [
+        "ei_7",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_6",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_5",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_4",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_3",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_2",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_1",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text ",
+        [
+          "uses x-as-a-service from ei_platform (ei_service, stacked above ei_8)"
+        ]
+      ],
+      [
+        "br_platform",
+        [
+          "provides x-as-a-service to br_3 (br_service)",
+          "provides x-as-a-service to br_2 (br_service, stacked above br_3)"
+        ]
+      ],
+      [
+        "br_3",
+        [
+          "uses x-as-a-service from br_platform (br_service)"
+        ]
+      ],
+      [
+        "br_2",
+        [
+          "uses x-as-a-service from br_platform (br_service, stacked above br_3)"
+        ]
+      ],
+      [
+        "ow_platform",
+        [
+          "provides x-as-a-service to ow_lower (ow_lower_service)",
+          "provides x-as-a-service to ow_upper (ow_upper_service)"
+        ]
+      ],
+      [
+        "ow_lower",
+        [
+          "uses x-as-a-service from ow_platform (ow_lower_service)"
+        ]
+      ],
+      [
+        "ow_upper",
+        [
+          "uses x-as-a-service from ow_platform (ow_upper_service)"
+        ]
+      ]
+    ]
+  }
+}

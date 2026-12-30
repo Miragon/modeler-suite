@@ -7,12 +7,15 @@ import { DOCUMENT_VERSION } from "@miragon/team-topologies-schema-model";
 import {
   type InteractionEnds,
   interactionEnds,
+  lanesStackedAbove,
 } from "@miragon/team-topologies-schema-model/interactions";
 import { GridDocuments, box, interaction, team } from "./support/grid-documents";
+import { LaneDocuments } from "./support/lane-documents";
 
 /**
- * Drift guard: the plugin's checker travels alone, so it carries a copy of the rule that names the
- * teams an interaction connects (src/interactions.ts). This test fails as soon as the two diverge.
+ * Drift guard: the plugin's checker travels alone, so it carries a copy of the rules that name the
+ * teams an interaction connects (src/interactions.ts) and the lanes a platform serves through a stack
+ * (src/lane-stacks.ts). This test fails as soon as the two diverge.
  */
 
 type CheckerEnds = Omit<InteractionEnds, "index" | "around">;
@@ -180,6 +183,71 @@ describe("plugin checker ↔ schema-model: the teams an interaction connects", (
       for (const { seating } of sameEnds(documents.next())) seatings.add(seating);
     }
     expect(seatings).toEqual(new Set(["seated", "corridor", "unresolved"]));
+  });
+});
+
+/** The checker's line on a lane served through a stack, in a diagram whose labels are its ids. */
+const STACKED = /^x-as-a-service {2}"(.+)" → "(.+)" {2}\((?:.+; )?stacked above "(.+)"\)$/;
+
+/** Who serves whom through a stack, and over which lane: [platform, lane served, lowest lane]. */
+type StackedPair = readonly string[];
+
+/** The one reading both give, in the order of the interactions' ids. */
+function sameStacks({ nodes, interactions }: Diagram): StackedPair[] {
+  const document = {
+    version: DOCUMENT_VERSION,
+    title: "Test topology",
+    nodes: nodes.map((node) => ({ ...node, label: node.id })),
+    interactions,
+    flows: [],
+    annotations: [],
+  };
+  const { errors, readings } = checker.checkDocument(document);
+  expect(errors).toEqual([]);
+  const told = readings.flatMap((reading) => {
+    const words = STACKED.exec(reading);
+    return words ? [words.slice(1)] : [];
+  });
+  const read = lanesStackedAbove(document)
+    .sort((first, second) => (first.id! < second.id! ? -1 : 1))
+    .flatMap(({ provider, consumer, lanes }) => lanes.map((lane) => [provider, lane, consumer]));
+  expect(told).toEqual(read);
+  return read;
+}
+
+describe("plugin checker ↔ schema-model: the lanes a platform serves through a stack", () => {
+  it.each(["ride-hailing.tt", "ride-hailing-platform-grouping.tt"])(
+    "are the same in %s",
+    (name) => {
+      const path = join(SKILL, "assets/examples", name);
+      const pairs = sameStacks(JSON.parse(readFileSync(path, "utf8")) as Diagram);
+      expect(pairs.map(([, lane, lowest]) => [lane, lowest])).toEqual([
+        ["team_booking", "team_payments"],
+        ["team_onboarding", "team_payments"],
+      ]);
+    },
+  );
+
+  it("are the same where two triangles of a platform reach one lane: the first by id names it", () => {
+    const nodes = [
+      team("top", box(0, 0, 600, 96)),
+      team("middle", box(0, 126, 600, 96)),
+      team("lowest", box(0, 252, 300, 96)),
+      team("grp", box(0, 402, 600, 110), PLATFORM),
+    ];
+    const intoLowest = (id: string) => interaction(id, box(80, 336, 88, 78), SERVICE);
+    const intoMiddle = interaction("m", box(400, 210, 88, 204), SERVICE);
+    const pairsWith = (id: string) =>
+      sameStacks({ nodes, interactions: [intoMiddle, intoLowest(id)] });
+    expect(pairsWith("a")).toEqual([["grp", "top", "lowest"]]);
+    expect(pairsWith("z")).toEqual([["grp", "top", "middle"]]);
+  });
+
+  it("are the same in 3,000 random stacks", () => {
+    const documents = new LaneDocuments();
+    let stacked = 0;
+    for (let round = 0; round < 3000; round++) stacked += sameStacks(documents.next()).length;
+    expect(stacked).toBeGreaterThan(500);
   });
 });
 

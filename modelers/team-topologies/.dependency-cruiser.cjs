@@ -45,13 +45,16 @@ module.exports = modelerDependencyCruiserConfig(__dirname, {
     {
       name: "interactions-entry-on-the-types-alone",
       comment:
-        "The schema model's ./interactions entry (src/interactions.ts) imports src/types.ts and " +
-        "nothing else, which imports nothing: whoever reads which teams an interaction connects " +
-        "gets neither zod nor nanoid. `import type` is erased and passes.",
+        "The schema model's ./interactions entry (src/interactions.ts, with canvas-teams.ts and " +
+        "lane-stacks.ts beside it) imports src/types.ts and nothing else, which imports nothing: " +
+        "whoever reads which teams an interaction connects gets neither zod nor nanoid. " +
+        "`import type` is erased and passes.",
       severity: "error",
-      from: { path: "^packages/schema-model/src/(interactions|types)\\.ts$" },
+      from: {
+        path: "^packages/schema-model/src/(canvas-teams|interactions|lane-stacks|types)\\.ts$",
+      },
       to: {
-        pathNot: "^packages/schema-model/src/(interactions|types)\\.ts$",
+        pathNot: "^packages/schema-model/src/(canvas-teams|interactions|lane-stacks|types)\\.ts$",
         dependencyTypesNot: ["type-only"],
       },
     },

@@ -141,7 +141,9 @@ describe("the built entries", () => {
       ["derive", "extract", "outline"].map((name) => `${OPERATIONS}/src/reading/${name}.ts`),
     );
     expect(sources.filter((source) => source.startsWith(`${SCHEMA_MODEL}/`)).sort()).toEqual(
-      ["interactions", "types"].map((name) => `${SCHEMA_MODEL}/src/${name}.ts`),
+      ["canvas-teams", "interactions", "lane-stacks", "types"].map(
+        (name) => `${SCHEMA_MODEL}/src/${name}.ts`,
+      ),
     );
   });
 

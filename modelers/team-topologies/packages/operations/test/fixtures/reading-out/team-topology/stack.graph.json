@@ -1,0 +1,240 @@
+{
+  "notation": "team-topologies",
+  "nodes": [
+    {
+      "id": "th_3",
+      "type": "stream-aligned",
+      "name": "Team \"th_3\""
+    },
+    {
+      "id": "th_2",
+      "type": "stream-aligned",
+      "name": "Team \"th_2\""
+    },
+    {
+      "id": "th_1",
+      "type": "stream-aligned",
+      "name": "Team \"th_1\""
+    },
+    {
+      "id": "th_platform",
+      "type": "platform",
+      "name": "Team \"th_platform\""
+    },
+    {
+      "id": "gr_2",
+      "type": "stream-aligned",
+      "name": "Team \"gr_2\""
+    },
+    {
+      "id": "gr_1",
+      "type": "stream-aligned",
+      "name": "Team \"gr_1\""
+    },
+    {
+      "id": "gr_platform",
+      "type": "platform",
+      "name": "Team \"gr_platform\""
+    },
+    {
+      "id": "gr_runtime",
+      "type": "platform",
+      "name": "Team \"gr_runtime\""
+    },
+    {
+      "id": "gr_maps",
+      "type": "platform",
+      "name": "Team \"gr_maps\""
+    },
+    {
+      "id": "ei_8",
+      "type": "stream-aligned",
+      "name": "Team \"ei_8\""
+    },
+    {
+      "id": "ei_7",
+      "type": "stream-aligned",
+      "name": "Team \"ei_7\""
+    },
+    {
+      "id": "ei_6",
+      "type": "stream-aligned",
+      "name": "Team \"ei_6\""
+    },
+    {
+      "id": "ei_5",
+      "type": "stream-aligned",
+      "name": "Team \"ei_5\""
+    },
+    {
+      "id": "ei_4",
+      "type": "stream-aligned",
+      "name": "Team \"ei_4\""
+    },
+    {
+      "id": "ei_3",
+      "type": "stream-aligned",
+      "name": "Team \"ei_3\""
+    },
+    {
+      "id": "ei_2",
+      "type": "stream-aligned",
+      "name": "Team \"ei_2\""
+    },
+    {
+      "id": "ei_1",
+      "type": "stream-aligned",
+      "name": "Team \"ei_1\""
+    },
+    {
+      "id": "ei_platform",
+      "type": "platform",
+      "name": "Team \"ei_platform\""
+    },
+    {
+      "id": "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text ",
+      "type": "stream-aligned",
+      "name": "Team \"ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text \""
+    },
+    {
+      "id": "br_3",
+      "type": "stream-aligned",
+      "name": "Team \"br_3\""
+    },
+    {
+      "id": "br_2",
+      "type": "stream-aligned",
+      "name": "Team \"br_2\""
+    },
+    {
+      "id": "br_1",
+      "type": "stream-aligned",
+      "name": "Team \"br_1\""
+    },
+    {
+      "id": "br_platform",
+      "type": "platform",
+      "name": "Team \"br_platform\""
+    },
+    {
+      "id": "br_between",
+      "type": "enabling",
+      "name": "Team \"br_between\""
+    },
+    {
+      "id": "ow_upper",
+      "type": "stream-aligned",
+      "name": "Team \"ow_upper\""
+    },
+    {
+      "id": "ow_lower",
+      "type": "stream-aligned",
+      "name": "Team \"ow_lower\""
+    },
+    {
+      "id": "ow_platform",
+      "type": "platform",
+      "name": "Team \"ow_platform\""
+    },
+    {
+      "id": "th_service",
+      "type": "interaction",
+      "name": "CI/CD",
+      "extra": {
+        "mode": "x-as-a-service",
+        "between": [
+          "th_3",
+          "th_platform"
+        ],
+        "provider": "th_platform",
+        "alsoServes": [
+          "th_2",
+          "th_1"
+        ]
+      }
+    },
+    {
+      "id": "gr_service",
+      "type": "interaction",
+      "name": "CI/CD",
+      "extra": {
+        "mode": "x-as-a-service",
+        "between": [
+          "gr_2",
+          "gr_platform"
+        ],
+        "provider": "gr_platform",
+        "alsoServes": [
+          "gr_1"
+        ]
+      }
+    },
+    {
+      "id": "ei_service",
+      "type": "interaction",
+      "name": "CI/CD",
+      "extra": {
+        "mode": "x-as-a-service",
+        "between": [
+          "ei_8",
+          "ei_platform"
+        ],
+        "provider": "ei_platform",
+        "alsoServes": [
+          "ei_7",
+          "ei_6",
+          "ei_5",
+          "ei_4",
+          "ei_3",
+          "ei_2",
+          "ei_1",
+          "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text "
+        ]
+      }
+    },
+    {
+      "id": "br_service",
+      "type": "interaction",
+      "name": "CI/CD",
+      "extra": {
+        "mode": "x-as-a-service",
+        "between": [
+          "br_3",
+          "br_platform"
+        ],
+        "provider": "br_platform",
+        "alsoServes": [
+          "br_2"
+        ]
+      }
+    },
+    {
+      "id": "ow_lower_service",
+      "type": "interaction",
+      "extra": {
+        "mode": "x-as-a-service",
+        "between": [
+          "ow_lower",
+          "ow_platform"
+        ],
+        "provider": "ow_platform"
+      }
+    },
+    {
+      "id": "ow_upper_service",
+      "type": "interaction",
+      "extra": {
+        "mode": "x-as-a-service",
+        "between": [
+          "ow_upper",
+          "ow_platform"
+        ],
+        "provider": "ow_platform"
+      }
+    }
+  ],
+  "edges": [],
+  "meta": {
+    "title": "Stacked"
+  }
+}

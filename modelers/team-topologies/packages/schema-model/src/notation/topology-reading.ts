@@ -13,7 +13,7 @@ interface TextPosition {
 /**
  * A diagram's `.tt` text (JSON), read once: what makes it no valid diagram or loses something on
  * the canvas, and what a reader sees in the diagram (the teams by type, each interaction with the
- * teams it connects).
+ * teams it connects and the lanes a platform serves through it besides).
  */
 export class TopologyReading {
   readonly #text: string;
@@ -78,8 +78,9 @@ export class TopologyReading {
     return topology.document.interactions.map((interaction) => {
       const mode = INTERACTION_MODE_SPECS[interaction.mode].label;
       const place = TopologyReading.#place(topology.partiesOf(interaction));
+      const stack = TopologyReading.#stack(topology.lanesServedAbove(interaction));
       const label = interaction.label ? ` (${interaction.label})` : "";
-      return `${mode}${place}${label}`;
+      return `${mode}${place}${stack}${label}`;
     });
   }
 
@@ -87,6 +88,15 @@ export class TopologyReading {
     const names = parties.map(TopologyReading.#name);
     if (names.length === 0) return "";
     return names.length === 1 ? ` on ${names[0]} only` : ` between ${names.join(" and ")}`;
+  }
+
+  /** The lanes a platform serves through the stack over the one it is drawn next to. */
+  static #stack(lanes: readonly TeamNode[]): string {
+    const names = lanes.map(TopologyReading.#name);
+    const last = names.pop();
+    if (last === undefined) return "";
+    const listed = names.length > 0 ? `${names.join(", ")} and ${last}` : last;
+    return `, also for ${listed} stacked above`;
   }
 
   /** A team without a label still shows up, so the outline leaves no gap in a list of names. */

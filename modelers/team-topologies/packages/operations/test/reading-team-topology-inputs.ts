@@ -195,6 +195,21 @@ const crowd = (name: string, count: number): [object[], object[]] => [
   [interaction(name, box(170, 120, 40, 40))],
 ];
 
+/** `count` lanes of 600 x 96, 30 apart, the lowest first in the file, over a platform with one triangle into it */
+const stack = (name: string, count: number, platform: object[] = []): [object[], object[]] => {
+  const bottom = count * 126;
+  return [
+    [
+      ...Array.from({ length: count }, (_, n) =>
+        team(`${name}_${count - n}`, box(0, bottom - (n + 1) * 126, 600, 96)),
+      ),
+      team(`${name}_platform`, box(0, bottom + 24, 600, 260), { type: "platform" }),
+      ...platform,
+    ],
+    [interaction(`${name}_service`, box(256, bottom - 42, 88, 78), { ...SERVICE, label: "CI/CD" })],
+  ];
+};
+
 /** the topologies, by case name */
 export const CASES: Readonly<Record<string, string>> = {
   sample: read("./fixtures/sample.tt"),
@@ -306,6 +321,31 @@ export const CASES: Readonly<Record<string, string>> = {
       [
         interaction("at_gap_over_it", box(40, 60, 20, 20)),
         interaction("at_gap_beside_it", box(120, 60, 20, 20)),
+      ],
+    ],
+  }),
+  // a platform under lanes serves all of them through the triangle in the lowest
+  stack: arranged("Stacked", {
+    three: stack("th", 3),
+    // two of its teams inside it
+    "over a grouping": stack("gr", 2, [
+      team("gr_runtime", box(40, 426, 240, 90), { type: "platform" }),
+      team("gr_maps", box(320, 426, 240, 90), { type: "platform" }),
+    ]),
+    // more lanes than an outline's line names, one of them past the cut of an id
+    eight: stack("ei", 8, [team(`ei_${LONG}`, box(0, -126, 600, 96))]),
+    // a team in the gap under the upper lane, which it no longer serves
+    broken: stack("br", 3, [team("br_between", box(200, 100, 80, 20), { type: "enabling" })]),
+    // the upper lane talks with the platform by itself, past the shorter lane below
+    "with a triangle of its own": [
+      [
+        team("ow_upper", box(0, 0, 600, 96)),
+        team("ow_lower", box(0, 126, 300, 96)),
+        team("ow_platform", box(0, 276, 600, 110), { type: "platform" }),
+      ],
+      [
+        interaction("ow_lower_service", box(106, 210, 88, 78), SERVICE),
+        interaction("ow_upper_service", box(406, 84, 88, 204), SERVICE),
       ],
     ],
   }),

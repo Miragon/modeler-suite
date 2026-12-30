@@ -13,6 +13,8 @@ Edit a `.tt` file with operations, and read what it holds, without a canvas. A [
 
 The file names no teams for an interaction: which two it connects follows from where it lies. The schema model holds that rule ([`./interactions`](https://github.com/Miragon/modeler-suite/blob/main/modelers/team-topologies/packages/schema-model/README.md#the-teams-an-interaction-connects)), and the engine and the reading both take it from there.
 
+A platform under stream-aligned teams drawn as lanes serves every lane of the stack through the one interaction with the lowest. The graph names the others in that interaction's `alsoServes`, next to `between` and `provider`, and the outline says it on the interaction, on the platform and on each lane.
+
 The engine and its reports stand on [`@miragon/modeler-operations`](https://www.npmjs.com/package/@miragon/modeler-operations), the kit every operations package of the suite builds on, and on [`@miragon/team-topologies-schema-model`](https://www.npmjs.com/package/@miragon/team-topologies-schema-model), which the Team Topologies Modeler reads and writes its files with. Both come along as dependencies.
 
 ## Install
