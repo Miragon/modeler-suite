@@ -55,7 +55,7 @@ for (const [file, markers] of [
   [
     "THIRD_PARTY_NOTICES.txt",
     [
-      "egon-core bundled dependency notices",
+      "egon-core third-party notices",
       "SIL OPEN FONT LICENSE",
       "## egon-core ",
       "## dompurify ",
