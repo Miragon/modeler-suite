@@ -3,12 +3,21 @@
  * for one: they stand under an extension of that lane, past the end of the others
  * (lane-grid.ts). A platform serves a stack, so it is none of them.
  */
+import type { Rect } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
 
+import { SIDE_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
 import { LaneGrid } from "./lane-grid.js";
+import type { Sheet } from "./sheet.js";
 import type { Ties } from "./ties.js";
+
+/** a team to draw under an extension, and the first place it may have there */
+interface Under {
+  readonly id: string;
+  readonly start: Rect;
+}
 
 export class LaneExtensions {
   readonly #teams: ReadonlyMap<string, TeamNode>;
@@ -37,6 +46,17 @@ export class LaneExtensions {
         return { box: Box.of(lane), under: first && Box.of(first) };
       }),
     );
+  }
+
+  /** draws the teams under the extension of a lane, each in the first free slot; the lane's box, as far as over the last of them */
+  static over(lane: Rect, under: readonly Under[], sheet: Pick<Sheet, "free" | "place">): Box {
+    let { right } = new Box(lane);
+    for (const { id, start } of under) {
+      const box = sheet.free(id, start, "right", SIDE_GAP);
+      sheet.place(id, box);
+      right = Math.max(right, box.right);
+    }
+    return new Box({ ...lane, width: Box.hundredths(right - lane.x) });
   }
 
   /** the order the teams in one row below the lanes stand in */

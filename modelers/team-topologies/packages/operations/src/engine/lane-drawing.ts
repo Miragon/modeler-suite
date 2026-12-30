@@ -3,7 +3,7 @@
  * stream-aligned teams in their order (lane-order.ts), a team that serves one of them from
  * below, but a platform, under an extension of that lane (lane-extensions.ts), the platforms
  * below them all, and the other teams beside those they have an interaction with
- * (beside-lanes.ts).
+ * (beside-lanes.ts), for which a team under an extension leaves room.
  *
  * It resizes a team only where the grid needs it: the lanes grow to the widest of them,
  * further where a platform that serves one would not reach under them, and the only platform
@@ -12,7 +12,7 @@
 import { cut, idList } from "@miragon/modeler-operations";
 import type { TeamNode, TeamType, TtDocument } from "@miragon/team-topologies-schema-model";
 
-import { SIDE_GAP, type TeamArrangement } from "./arrangement.js";
+import type { TeamArrangement } from "./arrangement.js";
 import { BesideLanes } from "./beside-lanes.js";
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
@@ -69,8 +69,10 @@ export class LaneDrawing {
       this.#extensions.grid(lanes.map(({ team }) => team)),
       lowest.y + lowest.team.size.height,
     );
+    const kept = new Sheet(new Map());
+    for (const { id } of platforms) kept.place(id, this.#plan.at(id));
     // from the lowest: a longer lane below keeps what goes under the ones above it off its end
-    for (const lane of [...lanes].reverse()) this.#drawLane(lane, grid);
+    for (const lane of [...lanes].reverse()) this.#drawLane(lane, grid, kept);
     const under = lanes.flatMap((lane) => lane.under);
     const isDrawn = new Set([...lanes.map(({ team }) => team), ...platforms, ...under]);
     const beside = [...this.#teams.values()].filter((t) => !isDrawn.has(t));
@@ -121,16 +123,27 @@ export class LaneDrawing {
     return wide;
   }
 
-  #drawLane({ team, y, under }: Lane, grid: LaneGrid): void {
-    const { height } = team.size;
-    let width = Math.max(team.size.width, grid.width);
-    for (const { id, size } of under) {
-      const start = grid.underExtension(size, y + height);
-      const box = this.#plan.free(id, start, "right", SIDE_GAP);
-      this.#plan.place(id, box);
-      width = Math.max(width, grid.widthTo(box.right));
-    }
-    this.#plan.place(team.id, { x: grid.x, y, width, height });
+  /** `kept`: what no team under an extension stands on */
+  #drawLane({ team, y, under }: Lane, grid: LaneGrid, kept: Sheet): void {
+    const { width, height } = team.size;
+    const lane = { x: grid.x, y, width: Math.max(width, grid.width), height };
+    const starts = under.map(({ id, size }) => ({
+      id,
+      start: grid.underExtension(size, y + height),
+    }));
+    kept.place(team.id, LaneExtensions.over(lane, starts, kept));
+    for (const { id } of [team, ...under]) this.#plan.place(id, kept.at(id));
+    for (const id of this.#ties.of(team.id, "right")) this.#keep(id, kept);
+  }
+
+  /** the least that a team right of lanes needs, once all of those are drawn */
+  #keep(id: string, kept: Sheet): void {
+    const isRow = (other: string): boolean =>
+      ["stream-aligned", "platform"].includes(this.#teams.get(other)!.type);
+    const rows = this.#ties.of(id, "left").filter(isRow);
+    if (!rows.every((row) => kept.has(row))) return;
+    const boxes = rows.map((row) => kept.at(row));
+    kept.place(id, LaneGrid.lowestBeside(boxes, "right", this.#teams.get(id)!));
   }
 
   #report(sheet: Sheet, lanes: readonly Lane[], others: readonly TeamNode[]): void {

@@ -52,6 +52,11 @@ export class Box implements Rect {
     return { width: this.width, height: this.height };
   }
 
+  /** in the hundredths the format writes: a sum or a difference may miss one in its last bit */
+  static hundredths(value: number): number {
+    return Math.round(value * 100) / 100;
+  }
+
   /** the box moved by a distance, which is added to its corner: a corner given anew can differ from the sum in its last bit */
   shifted(dx: number, dy: number): Box {
     return new Box({ x: this.x + dx, y: this.y + dy, width: this.width, height: this.height });

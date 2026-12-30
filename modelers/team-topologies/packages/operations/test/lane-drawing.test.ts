@@ -31,6 +31,8 @@ import {
 } from "./lane-fixtures.js";
 
 const redraw = (text: string) => TOPOLOGY.layout(text, "redraw");
+/** a subsystem right of the second lane */
+const S2: Rect = [880, 249, 170, 150];
 /** the triangle of a platform right below the second of two lanes, 60 below the first */
 const SERVES_SECOND = ["x-as-a-service", 520, 430] as const;
 
@@ -48,6 +50,16 @@ test("a drawing on the guide's grid stays as it is", async () => {
     "two platforms that share the lanes' width": drawn(
       { ...LANES, p1: [220, 552, 270, 110], p2: [550, 552, 270, 110] },
       { p1: ["x-as-a-service", 355, 525], p2: ["x-as-a-service", 685, 525] },
+    ),
+    "a team under the end of the lowest lane, past two platforms": drawn(
+      {
+        l1: L1,
+        l2: [220, 276, 1490, 96],
+        p1: [220, 426, 600, 110],
+        p2: [880, 426, 600, 110],
+        s: [1540, 426, 170, 150],
+      },
+      { p1: ["x-as-a-service", 520, 399], s: ["x-as-a-service", 1625, 399] },
     ),
     "an enabling team beside the third lane alone": drawn(
       { ...LANES, p: P, e: [40, 390, 120, 120] },
@@ -481,19 +493,77 @@ test("a team beside a lane is as low as it may be beside another it would crowd 
   assert.deepEqual(teamsAt(under.text)["s2"], [880, 400, 170, 100]);
   // as low as it may be too: it goes past s1, out of reach of its lane
   const past = drawn(
-    {
-      l1: L1,
-      l2: [220, 276, 830, 96],
-      l3: [220, 402, 360, 96],
-      s1: [880, 426, 170, 150],
-      s2: [640, 402, 170, 100],
-    },
-    { s1: ["x-as-a-service", 965, 399], s2: ["collaboration", 610, 450] },
+    { l1: [220, 150, 600, 140], s1: [880, 110, 170, 100], s2: [880, 230, 170, 100], l2: L3 },
+    { s1: ["collaboration", 850, 180], s2: ["collaboration", 850, 260] },
   );
   await assert.rejects(
     redraw(past),
-    /^EngineRefusal: redraw cannot seat int_s2 on team_l3 and team_s2 in the lanes/,
+    /^EngineRefusal: redraw cannot seat int_s2 on team_l1 and team_s2 in the lanes/,
   );
+});
+
+test("a team under an extension leaves the room beside the lanes below to the teams that work with them", async () => {
+  // s1 comes under l1, s2 beside l3; at 880 there is room for one of them
+  const { text } = await redraw(
+    drawn(
+      {
+        l1: L1,
+        l2: [220, 276, 830, 96],
+        l3: [220, 402, 360, 96],
+        s1: [880, 426, 170, 150],
+        s2: [640, 402, 170, 100],
+      },
+      { s1: ["x-as-a-service", 965, 399], s2: ["collaboration", 610, 450] },
+    ),
+  );
+  const at = teamsAt(text);
+  assert.deepEqual(
+    [at["l2"], at["s1"], at["s2"]],
+    [
+      [220, 276, 1060, 96],
+      [1110, 426, 170, 150],
+      [880, 400, 170, 100],
+    ],
+  );
+  const cases: Readonly<Record<string, string>> = {
+    "beside the lane it serves": drawn(
+      { l1: [220, 150, 1060, 96], l2: L2, l3: L3, p: P, s1: [1110, 300, 170, 150], s2: S2 },
+      { p: SERVES, s1: ["x-as-a-service", 1195, 273], s2: ["collaboration", 850, 324] },
+    ),
+    "past one that stands at the end of an extension": drawn(
+      {
+        l1: [220, 150, 1290, 96],
+        l2: [220, 276, 830, 96],
+        l3: L3,
+        p: P,
+        s1: [1340, 300, 170, 150],
+        s2: [1110, 249, 170, 150],
+        s3: [880, 426, 170, 150],
+      },
+      {
+        p: SERVES,
+        s1: ["x-as-a-service", 1425, 273],
+        s2: ["collaboration", 1080, 324],
+        s3: ["x-as-a-service", 965, 399],
+      },
+    ),
+    "over one that stands beside two lanes": drawn(
+      {
+        l1: [220, 150, 1060, 96],
+        l2: L2,
+        l3: L3,
+        s1: [1110, 300, 170, 150],
+        s2: [880, 276, 170, 222],
+      },
+      {
+        s1: ["x-as-a-service", 1195, 273],
+        s22: ["collaboration", 850, 324],
+        s23: ["collaboration", 850, 450],
+      },
+    ),
+  };
+  for (const [name, drawing] of Object.entries(cases))
+    assert.deepEqual((await redraw(drawing)).report.format ?? [], [], name);
 });
 
 test("a team that works with none of them stays level with the lane it stood nearest to, on the side it stood on", async () => {
@@ -649,6 +719,34 @@ test("a note past the right edge of a team that gets wider goes with that edge",
   const out = await redraw(text);
   assert.deepEqual(notesAt(out.text), { lane: [844, 170], platform: [844, 560], left: [36, 170] });
   assert.ok(out.report.format?.includes("moved ann_lane with team_l1"));
+});
+
+test("a note below a team beside the lanes goes with its lower edge", async () => {
+  // it reaches past its two lanes by 60, so it ends at the second one after
+  const text = noted(
+    drawn(
+      { ...LANES, p: P, e: [40, 90, 120, 342] },
+      { p: SERVES, e1: ["facilitating", 190, 198], e2: ["facilitating", 190, 324] },
+    ),
+    { below: [[40, 456, 156, 72], "team_e"], above: [[40, 0, 156, 72], "team_e"] },
+  );
+  const out = await redraw(text);
+  assert.deepEqual(teamsAt(out.text)["e"], [40, 150, 120, 222]);
+  assert.deepEqual(notesAt(out.text), { below: [40, 396], above: [40, 60] });
+  // one whose upper edge alone moves takes no note along with the other
+  const up = noted(
+    drawn(
+      { ...LANES, p: P, e: [40, 200, 120, 172] },
+      { p: SERVES, e1: ["facilitating", 190, 220], e2: ["facilitating", 190, 324] },
+    ),
+    { below: [[40, 396, 156, 72], "team_e"] },
+  );
+  const grown = await redraw(up);
+  assert.deepEqual(grown.report.format, [
+    "redrew team_e left of the stream-aligned teams",
+    "resized team_e to the teams it works with",
+    "re-seated int_e1 on team_e and team_l1",
+  ]);
 });
 
 test("a note on nothing goes with the lane it stands level with, one level with none stays", async () => {

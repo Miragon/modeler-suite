@@ -63,7 +63,7 @@ export class LaneGrid {
 
   /** the guide's gap for two lanes that stand `apart` */
   static gap(apart: number): number {
-    if (LaneGrid.#written(apart) > MAX_LANE_GAP) return BREAK_GAP;
+    if (Box.hundredths(apart) > MAX_LANE_GAP) return BREAK_GAP;
     return apart < (LANE_GAP + MAX_LANE_GAP) / 2 ? LANE_GAP : MAX_LANE_GAP;
   }
 
@@ -102,7 +102,7 @@ export class LaneGrid {
 
   /** how wide a lane is that ends at `right` */
   widthTo(right: number): number {
-    return LaneGrid.#written(right - this.x);
+    return Box.hundredths(right - this.x);
   }
 
   /** the first place for a team under the extension of a lane that ends at `bottom`; down, so that `of` reads no larger width off it */
@@ -129,11 +129,6 @@ export class LaneGrid {
   ): Box {
     const least = Math.min(height, TEAM_TYPE_SPECS[type].minSize.height);
     return LaneGrid.beside(teams, side, { width, height: least });
-  }
-
-  /** a difference in the hundredths the format writes: it may miss one in its last bit */
-  static #written(difference: number): number {
-    return Math.round(difference * 100) / 100;
   }
 
   /** the lowest y the flows of change may stand STACK_GAP above: the first lane's, or a little over a team that reaches higher */

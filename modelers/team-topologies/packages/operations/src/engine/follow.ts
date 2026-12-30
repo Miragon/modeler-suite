@@ -1,11 +1,12 @@
 /**
  * What follows the teams and flows a layout mode moved: their interactions, then the
  * annotations on any of them, one that stands past the end of a flow with that end. In a
- * drawing of lanes also one past the end of a team that got wider, and one on nothing with
- * the lane it stands level with (level-lanes.ts).
+ * drawing of lanes also one past the right or the lower edge of a team that got another
+ * size, and one on nothing with the lane it stands level with (level-lanes.ts).
  */
-import { cut, type Rect } from "@miragon/modeler-operations";
+import { cut, type Point, type Rect } from "@miragon/modeler-operations";
 
+import { Box } from "./box.js";
 import { ById } from "./by-id.js";
 import type { InteractionShape, TtDocument } from "./draft.js";
 import type { PairEnds } from "./ends.js";
@@ -26,8 +27,8 @@ export class Followers {
   /** how far each element moved, by its id: the teams and flows, then the interactions as they follow */
   readonly #shifts = new Map<string, Shift>();
   readonly #lanes: LevelLanes | undefined;
-  /** the flows, and in lanes the teams, of another length than before: where each ended, and by how much it is longer */
-  readonly #resized = new Map<string, { readonly end: number; readonly by: number }>();
+  /** the flows, and in lanes the teams, of another size than before: what each was, and how far its far edges went from the others */
+  readonly #resized = new Map<string, { readonly was: Box; readonly by: Shift }>();
   readonly #format: string[] = [];
 
   /**
@@ -50,8 +51,9 @@ export class Followers {
     }
     for (const { id, size } of lanes === undefined ? doc.flows : [...doc.flows, ...doc.nodes]) {
       const old = was.get(id);
-      if (old !== undefined && size.width !== old.width)
-        this.#resized.set(id, { end: old.x + old.width, by: size.width - old.width });
+      if (old === undefined) continue;
+      const by = { dx: size.width - old.width, dy: size.height - old.height };
+      if (by.dx !== 0 || by.dy !== 0) this.#resized.set(id, { was: new Box(old), by });
     }
   }
 
@@ -65,7 +67,7 @@ export class Followers {
     for (const i of new ById(this.#doc.interactions)) this.#interaction(i, reseatAll);
     for (const n of new ById(this.#doc.annotations)) {
       const on = n.attachedTo ?? this.#lanes?.levelWith(n);
-      const by = on === undefined ? undefined : this.#shiftOn(on, n.position.x);
+      const by = on === undefined ? undefined : this.#shiftOn(on, n.position);
       if (on === undefined || by === undefined) continue;
       n.position = { x: n.position.x + by.dx, y: n.position.y + by.dy };
       this.#format.push(`moved ${cut(n.id)} with ${cut(on)}`);
@@ -93,13 +95,15 @@ export class Followers {
     this.#format.push(`moved ${cut(i.id)} with ${cut(pair[0])} and ${cut(pair[1])}`);
   }
 
-  /** how far an annotation at `x` goes with what it is on; undefined where that did not move */
-  #shiftOn(id: string, x: number): Shift | undefined {
+  /** how far an annotation at a point goes with what it is on; undefined where it stays */
+  #shiftOn(id: string, { x, y }: Point): Shift | undefined {
     const shift = this.#shifts.get(id);
     const resized = this.#resized.get(id);
-    if (resized === undefined || x < resized.end) return shift;
-    const { dx, dy } = shift ?? STILL;
-    return { dx: dx + resized.by, dy };
+    if (resized === undefined) return shift;
+    const { was, by } = resized;
+    const dx = (shift?.dx ?? 0) + (x < was.right ? 0 : by.dx);
+    const dy = (shift?.dy ?? 0) + (y < was.bottom ? 0 : by.dy);
+    return dx === 0 && dy === 0 ? undefined : { dx, dy };
   }
 
   #shift(id: string, by: Shift): void {
