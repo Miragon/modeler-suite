@@ -10,13 +10,19 @@
  * placed between the teams it connects, with a `mode` (collaboration, x-as-a-service, facilitating) and no
  * endpoints: the relation is spatial, so it is a node too, never an edge. The teams it connects are read from
  * where it sits (interactionEnds): `between` names the two it is seated on, or lies in the gap between, and
- * `provider` the lower one of an x-as-a-service; an interaction that resolves to no pair names neither. A flow
- * of change and an annotation are placed shapes too: the flow is named by its label, the annotation by its text.
+ * `provider` the lower one of an x-as-a-service; an interaction that resolves to no pair names neither. A
+ * platform under a stack of lanes serves every lane of it through that one interaction (lanesStackedAbove):
+ * `alsoServes` names the lanes over the one it is seated on, the nearest first, and is there only when there
+ * are any. A flow of change and an annotation are placed shapes too: the flow is named by its label, the
+ * annotation by its text.
  */
 import type { ModelGraph, ModelNode } from "@miragon/modeler-operations";
 
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
-import { interactionEnds } from "@miragon/team-topologies-schema-model/interactions";
+import {
+  interactionEnds,
+  lanesStackedAbove,
+} from "@miragon/team-topologies-schema-model/interactions";
 
 /** the parsed file: a file the schema refuses can hold any JSON in each field */
 interface TopologyFile {
@@ -94,16 +100,22 @@ export class TeamTopologySource {
    * file its finding names.
    */
   static #interactions(file: TopologyFile): ModelNode[] {
-    const ends = new Map(interactionEnds(file).map((end) => [end.index, end]));
+    const read = interactionEnds(file);
+    const ends = new Map(read.map((end) => [end.index, end]));
+    const above = new Map(lanesStackedAbove(file, read).map(({ index, lanes }) => [index, lanes]));
     return TeamTopologySource.#list(file.interactions).flatMap((interaction, index) => {
       if (!TeamTopologySource.#isObject(interaction)) return [];
       const isPlaced = "position" in interaction && "size" in interaction;
       if (file.version === EDGE_INTERACTIONS_VERSION && !isPlaced) return [];
-      return [TeamTopologySource.#interaction(interaction, ends.get(index))];
+      return [TeamTopologySource.#interaction(interaction, ends.get(index), above.get(index))];
     });
   }
 
-  static #interaction(interaction: Shape, ends: InteractionEnds | undefined): ModelNode {
+  static #interaction(
+    interaction: Shape,
+    ends: InteractionEnds | undefined,
+    above: readonly string[] | undefined,
+  ): ModelNode {
     const { between, provider } = ends ?? {};
     return {
       id: interaction.id,
@@ -113,6 +125,7 @@ export class TeamTopologySource {
         mode: interaction.mode,
         ...(between ? { between: [...between] } : {}),
         ...(provider ? { provider } : {}),
+        ...(above ? { alsoServes: [...above] } : {}),
       },
     };
   }

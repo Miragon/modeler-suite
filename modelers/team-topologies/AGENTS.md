@@ -157,7 +157,8 @@ exception: every break counts. What it looks like:
 
 - The schema model's data is read-only; `Topology` (`Topology.of(document)`) reads the teams of a
   type, the teams an interaction connects (the rule is `src/interactions.ts`, the entry
-  `./interactions`) and the annotations whose connector the canvas drops, finds the colliding ids
+  `./interactions`), the lanes a platform serves through a stack besides (`src/lane-stacks.ts`, the same
+  entry) and the annotations whose connector the canvas drops, finds the colliding ids
   and makes a changed diagram. The schema model also holds the PNG
   embedding of a diagram that the extension host and the IDE editor share.
 - The schema model's `./notation` entry is the `NotationDescriptor` (`teamTopologiesNotation`):

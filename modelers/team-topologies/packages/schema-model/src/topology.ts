@@ -1,5 +1,5 @@
 import { DocumentIdRules, type DocumentIdProblem } from "./ids.js";
-import { interactionEnds } from "./interactions.js";
+import { interactionEnds, lanesStackedAbove } from "./interactions.js";
 import { DocumentParser } from "./schema.js";
 import { canonicalize } from "./serialize.js";
 import { DOCUMENT_VERSION } from "./types.js";
@@ -8,6 +8,7 @@ import type { InteractionShape, TeamNode, TeamType, TextAnnotation, TtDocument }
 /** A diagram and what it can do; the data stays the read-only `document`, a change returns a new one. */
 export class Topology {
   #parties: ReadonlyMap<InteractionShape, readonly TeamNode[]> | undefined;
+  #lanesAbove: ReadonlyMap<InteractionShape, readonly TeamNode[]> | undefined;
 
   private constructor(readonly document: TtDocument) {}
 
@@ -83,6 +84,16 @@ export class Topology {
   }
 
   /**
+   * The lanes a platform serves through one of the diagram's interactions besides the one that it is
+   * seated on: those stacked above it, the nearest first (`lanesStackedAbove`). `partiesOf` leaves them
+   * out, since the interaction lies on none of them.
+   */
+  lanesServedAbove(interaction: InteractionShape): readonly TeamNode[] {
+    this.#lanesAbove ??= this.#lanesAboveEach();
+    return this.#lanesAbove.get(interaction) ?? [];
+  }
+
+  /**
    * The annotations whose connector the canvas drops: attached to an element the diagram does not
    * hold, or to another annotation, which takes no connector.
    */
@@ -123,6 +134,17 @@ export class Topology {
 
   withTitle(title: string): Topology {
     return new Topology({ ...this.document, title });
+  }
+
+  #lanesAboveEach(): ReadonlyMap<InteractionShape, readonly TeamNode[]> {
+    const { nodes, interactions } = this.document;
+    const teamById = new Map(nodes.map((team) => [team.id, team]));
+    return new Map(
+      lanesStackedAbove(this.document).map(({ index, lanes }) => [
+        interactions[index]!,
+        lanes.flatMap((id) => teamById.get(id) ?? []),
+      ]),
+    );
   }
 
   #partiesOfEach(

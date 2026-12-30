@@ -103,6 +103,22 @@ describe("the notation's reading of a diagram", () => {
       );
     });
 
+    it("names the lanes a platform serves through the stack over the one it is drawn next to", () => {
+      const lanes = ["Search", "Orders", "Pick and Pack"].map((label, row) =>
+        team(label, "stream-aligned", [0, row * 126 - 378, 600, 96]),
+      );
+      const service = [260, 90, 80, 80] as const;
+      expect(interactionLine([...lanes, lane, platform], "x-as-a-service", service)).toBe(
+        "X-as-a-Service between Checkout and Platform, also for Pick and Pack, Orders and Search stacked above",
+      );
+      expect(interactionLine([lanes[2]!, lane, platform], "x-as-a-service", service)).toBe(
+        "X-as-a-Service between Checkout and Platform, also for Pick and Pack stacked above",
+      );
+      expect(interactionLine([...lanes, lane, platform], "collaboration", service)).toBe(
+        "Collaboration between Checkout and Platform",
+      );
+    });
+
     it("names the two teams of a gap it lies in", () => {
       expect(interactionLine([lane, platform], "x-as-a-service", [260, 110, 80, 30])).toBe(
         "X-as-a-Service between Checkout and Platform",

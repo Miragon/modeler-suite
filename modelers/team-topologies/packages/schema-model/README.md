@@ -195,6 +195,23 @@ interactionEnds(JSON.parse(text));
 lower one as its `provider`, because the triangle points up. `Topology.partiesOf()`, the outline and
 the `tt-format` skill's checker follow the same rule.
 
+A platform under a stack of stream-aligned teams, drawn as lanes, serves every lane of the stack through
+the one triangle in the lowest. `lanesStackedAbove` names the others, the nearest first:
+
+```ts
+import { lanesStackedAbove } from "@miragon/team-topologies-schema-model/interactions";
+
+lanesStackedAbove(JSON.parse(text));
+// [{ id: "int_platform_payments", provider: "team_platform", consumer: "team_payments",
+//    lanes: ["team_booking", "team_onboarding"], … }]
+```
+
+A lane belongs to the stack when it ends at most 60 px above the one below it, overlaps that lane and the
+platform horizontally, and no other team lies between the two lanes, except one drawn around both. A lane
+with a triangle of its own from that platform is not named again. A file of thousands of platforms over
+thousands of lanes is followed up to a limit, and only the lanes found up to there are named.
+`Topology.lanesServedAbove()`, the outline and the checker follow this rule too.
+
 ## Determinism & migrations
 
 - **Determinism:** `Topology.text()` runs `canonicalize()` first: arrays are sorted by `id`,

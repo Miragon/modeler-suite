@@ -1,0 +1,211 @@
+{
+  "notation": "team-topologies",
+  "name": "Stacked",
+  "summary": "Team Topology with 27 teams, 6 interactions",
+  "stats": {
+    "teams": 27,
+    "interactions": 6,
+    "flows": 0,
+    "annotations": 0
+  },
+  "detail": {
+    "teams": [
+      {
+        "id": "th_3",
+        "label": "Team \"th_3\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "th_2",
+        "label": "Team \"th_2\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "th_1",
+        "label": "Team \"th_1\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "th_platform",
+        "label": "Team \"th_platform\"",
+        "type": "platform",
+        "description": null
+      },
+      {
+        "id": "gr_2",
+        "label": "Team \"gr_2\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "gr_1",
+        "label": "Team \"gr_1\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "gr_platform",
+        "label": "Team \"gr_platform\"",
+        "type": "platform",
+        "description": null
+      },
+      {
+        "id": "gr_runtime",
+        "label": "Team \"gr_runtime\"",
+        "type": "platform",
+        "description": null
+      },
+      {
+        "id": "gr_maps",
+        "label": "Team \"gr_maps\"",
+        "type": "platform",
+        "description": null
+      },
+      {
+        "id": "ei_8",
+        "label": "Team \"ei_8\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_7",
+        "label": "Team \"ei_7\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_6",
+        "label": "Team \"ei_6\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_5",
+        "label": "Team \"ei_5\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_4",
+        "label": "Team \"ei_4\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_3",
+        "label": "Team \"ei_3\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_2",
+        "label": "Team \"ei_2\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_1",
+        "label": "Team \"ei_1\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ei_platform",
+        "label": "Team \"ei_platform\"",
+        "type": "platform",
+        "description": null
+      },
+      {
+        "id": "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text ",
+        "label": "Team \"ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text \"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "br_3",
+        "label": "Team \"br_3\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "br_2",
+        "label": "Team \"br_2\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "br_1",
+        "label": "Team \"br_1\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "br_platform",
+        "label": "Team \"br_platform\"",
+        "type": "platform",
+        "description": null
+      },
+      {
+        "id": "br_between",
+        "label": "Team \"br_between\"",
+        "type": "enabling",
+        "description": null
+      },
+      {
+        "id": "ow_upper",
+        "label": "Team \"ow_upper\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ow_lower",
+        "label": "Team \"ow_lower\"",
+        "type": "stream-aligned",
+        "description": null
+      },
+      {
+        "id": "ow_platform",
+        "label": "Team \"ow_platform\"",
+        "type": "platform",
+        "description": null
+      }
+    ],
+    "interactions": [
+      {
+        "id": "th_service",
+        "label": "CI/CD",
+        "mode": "x-as-a-service"
+      },
+      {
+        "id": "gr_service",
+        "label": "CI/CD",
+        "mode": "x-as-a-service"
+      },
+      {
+        "id": "ei_service",
+        "label": "CI/CD",
+        "mode": "x-as-a-service"
+      },
+      {
+        "id": "br_service",
+        "label": "CI/CD",
+        "mode": "x-as-a-service"
+      },
+      {
+        "id": "ow_lower_service",
+        "label": null,
+        "mode": "x-as-a-service"
+      },
+      {
+        "id": "ow_upper_service",
+        "label": null,
+        "mode": "x-as-a-service"
+      }
+    ],
+    "flows": [],
+    "annotations": []
+  }
+}
