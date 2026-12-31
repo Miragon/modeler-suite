@@ -19,6 +19,7 @@ test("the gap of two lanes is one of the guide's, the nearest, and 90 where a st
   const gaps = [-20, 0, 30, 44, 45, 60, 61, 90, 300].map((apart) => LaneGrid.gap(apart));
   assert.deepEqual(gaps, [30, 30, 30, 30, 60, 60, 90, 90, 90]);
   assert.equal(LaneGrid.gap(306.6 - 246.6), 60, "not 60.00000000000003, which is past the stack");
+  assert.equal(LaneGrid.gap(291.09 - 246.09), 60, "not 44.99999999999997, which is nearer to 30");
 });
 
 test("a lane stands no further below another than its gap, on a whole unit", () => {

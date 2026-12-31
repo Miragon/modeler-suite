@@ -63,8 +63,9 @@ export class LaneGrid {
 
   /** the guide's gap for two lanes that stand `apart` */
   static gap(apart: number): number {
-    if (Box.hundredths(apart) > MAX_LANE_GAP) return BREAK_GAP;
-    return apart < (LANE_GAP + MAX_LANE_GAP) / 2 ? LANE_GAP : MAX_LANE_GAP;
+    const gap = Box.hundredths(apart);
+    if (gap > MAX_LANE_GAP) return BREAK_GAP;
+    return gap < (LANE_GAP + MAX_LANE_GAP) / 2 ? LANE_GAP : MAX_LANE_GAP;
   }
 
   /**

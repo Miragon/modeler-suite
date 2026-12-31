@@ -6,7 +6,7 @@
  * right of its target. The next
  * stream-aligned team goes on with the arrangement (next-stream.ts).
  */
-import { cut, type Rect, Rectangle } from "@miragon/modeler-operations";
+import { cut, type Rect } from "@miragon/modeler-operations";
 import { TEAM_TYPE_SPECS } from "@miragon/team-topologies-schema-model";
 
 import { COLUMN_GAP, NOTE_GAP, ORIGIN, SIDE_GAP, STACK_GAP } from "./arrangement.js";
@@ -72,7 +72,7 @@ export class DefaultPlaces {
     const sweep = { direction: "down", gap: NOTE_GAP, further: "further down" } as const;
     const { size } = this.#scene.box(id);
     if (target !== undefined && this.#scene.isPlaced(target)) {
-      const start = new Rectangle(this.#scene.box(target)).beside(size, "rightOf", NOTE_GAP);
+      const start = this.#scene.box(target).beside(size, "rightOf", NOTE_GAP);
       return { ...sweep, start, where: `right of ${cut(target)}` };
     }
     const all = Box.around(this.#scene.shapes()) ?? new Box({ ...ORIGIN, width: 0, height: 0 });

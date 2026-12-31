@@ -34,11 +34,14 @@ export class FlowSpan implements FlowEnds {
   readonly right: number;
   /** the upper edge of the topmost team */
   readonly top: number;
+  /** the box around the teams, as they stand */
+  readonly #teams: Box;
 
-  private constructor({ x, right, y }: Box) {
-    this.x = Math.round(x);
-    this.right = Math.round(right);
-    this.top = y;
+  private constructor(teams: Box) {
+    this.x = Math.round(teams.x);
+    this.right = Math.round(teams.right);
+    this.top = teams.y;
+    this.#teams = teams;
   }
 
   /** the span over `teams`, undefined for none */
@@ -61,7 +64,8 @@ export class FlowSpan implements FlowEnds {
   }
 
   isReachedBy(box: Box): boolean {
-    return box.x <= this.x + SHORT && box.right >= this.right - SHORT;
+    const { x, right } = this.#teams;
+    return Box.hundredths(box.x - x) <= SHORT && Box.hundredths(right - box.right) <= SHORT;
   }
 }
 

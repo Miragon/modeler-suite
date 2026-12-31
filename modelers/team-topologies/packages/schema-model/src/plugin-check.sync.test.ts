@@ -678,6 +678,23 @@ describe("plugin checker: stream-aligned teams side by side", () => {
   });
 });
 
+describe("plugin checker: the label of a team drawn around others", () => {
+  // centred at 520, 556, 109.62 wide and 16.2 high, as the checker estimates it
+  const hidden = (x: number, y: number): number => {
+    const document = topology([
+      team("grp", "platform", "Cloud Platform", { x: 220, y: 426, width: 600, height: 260 }),
+      team("team_inner", "platform", "In", { x, y, width: 200, height: 90 }),
+    ]);
+    const { warnings } = checker.checkDocument(document);
+    return warnings.filter(({ message }) => message.includes("covers the centred label")).length;
+  };
+
+  it("warns of a team that reaches a hundredth into it, not of one that only meets it", () => {
+    expect([hidden(420, 564.1), hidden(420, 564.09)]).toEqual([0, 1]);
+    expect([hidden(574.81, 500), hidden(574.8, 500)]).toEqual([0, 1]);
+  });
+});
+
 describe("plugin checker: interaction labels", () => {
   const labelWarnings = (label: string): Finding[] => {
     const document = stackedLanes();

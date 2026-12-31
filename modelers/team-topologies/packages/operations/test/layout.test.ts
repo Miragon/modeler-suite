@@ -15,6 +15,7 @@ import { Topology } from "@miragon/team-topologies-schema-model";
 
 import { BOUND } from "../src/engine/bounds.js";
 import { boxes, parsed, TOPOLOGY, topology } from "./engine-team-topology-fixtures.js";
+import { answersEverywhere } from "./moved-drawings.js";
 
 const MANY = SWEEP_TRIES + 10;
 const many = Array.from({ length: MANY }, (_, i) => i);
@@ -126,6 +127,73 @@ test("tidy moves no team where its interaction would only touch one of its two",
     "tidy",
   );
   assert.deepEqual(report.format, ["moved team_t right, off its overlap with team_s"]);
+});
+
+test("tidy moves no team that only meets another, at any hundredth of the canvas", async () => {
+  const lines = async (text: string): Promise<readonly string[]> =>
+    (await TOPOLOGY.layout(text, "tidy")).report.format ?? [];
+  const lane = (id: string, y: number) =>
+    ({ id, type: "stream-aligned", x: 220, y, width: 600.3, height: 95.3 }) as const;
+  const meeting = topology([
+    lane("team_a", 150),
+    lane("team_b", 245.3),
+    { id: "team_p", type: "platform", x: 220, y: 340.6, width: 600 },
+    { id: "team_s", type: "complicated-subsystem", x: 820.3, y: 150 },
+  ]);
+  assert.deepEqual(await answersEverywhere(meeting, lines), [[]]);
+  // down is the shorter way off team_a, but would put team_b on the platform it only meets
+  const over = topology([
+    lane("team_a", 150),
+    lane("team_b", 235.3),
+    { id: "team_p", type: "platform", x: 220, y: 330.6, width: 600 },
+  ]);
+  assert.deepEqual(await answersEverywhere(over, lines), [
+    ["moved team_b up, off its overlap with team_a"],
+  ]);
+});
+
+test("tidy never takes a team over an interaction it only meets, at any hundredth of the canvas", async () => {
+  // down is as short a way off team_s as up, but int_x starts where team_t ends
+  const text = topology(
+    [
+      { id: "team_s", type: "stream-aligned", x: 220, y: 150.01, width: 600, height: 96.1 },
+      { id: "team_t", type: "stream-aligned", x: 220, y: 236.11, width: 600, height: 96.1 },
+    ],
+    [{ id: "int_x", mode: "collaboration", x: 400, y: 332.21 }],
+  );
+  const moved = await answersEverywhere(
+    text,
+    async (drawing) => (await TOPOLOGY.layout(drawing, "tidy")).report.format,
+  );
+  assert.deepEqual(moved, [["moved team_t up, off its overlap with team_s"]]);
+});
+
+test("tidy reads more than two decimals as it writes them, so a second one changes nothing", async () => {
+  // 340.004 is 340 as written, and team_a ends at 340.01 then
+  const text = topology([
+    { id: "team_a", type: "stream-aligned", x: 100.005, y: 150 },
+    { id: "team_b", type: "stream-aligned", x: 340.004, y: 150 },
+  ]);
+  const first = await TOPOLOGY.layout(text, "tidy");
+  assert.ok(first.report.format!.includes("moved team_b right, off its overlap with team_a"));
+  const second = await TOPOLOGY.layout(first.text, "tidy");
+  assert.deepEqual([second.text, second.report.format], [first.text, undefined]);
+});
+
+test("repair seats an interaction beside a team that only meets its seat", async () => {
+  // the right edge of team_e is on 220, where the seat starts; -300.07 + 520.07 is a hair more
+  const { report } = await TOPOLOGY.layout(
+    topology(
+      [
+        { id: "team_a", type: "stream-aligned", x: 164, y: 150, width: 200 },
+        { id: "team_p", type: "platform", x: 164, y: 306, width: 200 },
+        { id: "team_e", type: "enabling", x: -300.07, y: 250, width: 520.07, height: 52 },
+      ],
+      [{ id: "int_pa", mode: "x-as-a-service", x: 230, y: 240 }],
+    ),
+    "repair",
+  );
+  assert.deepEqual(report.format, ["re-seated int_pa on team_a and team_p"]);
 });
 
 test("the lines go by code unit, an upper-case letter before a lower-case one", async () => {

@@ -1,10 +1,26 @@
 /** A box on the canvas: an element's, one it may take, or the one around several. */
-import type { Point, Rect, Size } from "@miragon/modeler-operations";
+import {
+  type Point,
+  type Rect,
+  Rectangle,
+  type Side,
+  type Size,
+} from "@miragon/modeler-operations";
+
+/** how far an element went, or an edge of it */
+export interface Shift {
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/** half of what two boxes overlap at least, and far more than a sum of their numbers misses */
+const HAIR = 0.005;
 
 /**
- * Its right and bottom edges are the sums of what it holds, also where it was
- * made from the edges (`around`): an edge kept beside the width can differ from
- * their sum in its last bit, and what is placed next to it with it.
+ * Its right and bottom edges, and the size it has around several, are in the hundredths the
+ * format writes: a sum such as x + width can miss one in its last bit, and two boxes that meet
+ * would overlap or not by where they stand. A file with more decimals is read as its first
+ * write rounds it, position and size each by itself, as the schema model reads it.
  */
 export class Box implements Rect {
   readonly x: number;
@@ -30,18 +46,20 @@ export class Box implements Rect {
     for (const r of rects) {
       x0 = Math.min(x0, r.x);
       y0 = Math.min(y0, r.y);
-      x1 = Math.max(x1, r.x + r.width);
-      y1 = Math.max(y1, r.y + r.height);
+      x1 = Math.max(x1, Box.#end(r.x, r.width));
+      y1 = Math.max(y1, Box.#end(r.y, r.height));
     }
-    return x0 === Infinity ? undefined : new Box({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+    if (x0 === Infinity) return undefined;
+    const [width, height] = [Box.hundredths(x1 - x0), Box.hundredths(y1 - y0)];
+    return new Box({ x: x0, y: y0, width, height });
   }
 
   get right(): number {
-    return this.x + this.width;
+    return Box.#end(this.x, this.width);
   }
 
   get bottom(): number {
-    return this.y + this.height;
+    return Box.#end(this.y, this.height);
   }
 
   get position(): Point {
@@ -52,12 +70,47 @@ export class Box implements Rect {
     return { width: this.width, height: this.height };
   }
 
-  /** in the hundredths the format writes: a sum or a difference may miss one in its last bit */
+  /** in the hundredths the format writes: a sum or a difference may miss one in its last bit, so it is compared as this gives it */
   static hundredths(value: number): number {
     return Math.round(value * 100) / 100;
   }
 
-  /** the box moved by a distance, which is added to its corner: a corner given anew can differ from the sum in its last bit */
+  /** how far it is from one place to another; the same for two that went alike */
+  static shift(from: Point, to: Point): Shift {
+    return { dx: Box.hundredths(to.x - from.x), dy: Box.hundredths(to.y - from.y) };
+  }
+
+  /** whether the two share some of the canvas: more than an edge */
+  overlaps(other: Rect): boolean {
+    return new Rectangle(Box.core(this)).overlaps(Box.written(other));
+  }
+
+  /** a rect as the format writes it, in hundredths */
+  static written({ x, y, width, height }: Rect): Rect {
+    const [left, top] = [Box.hundredths(x), Box.hundredths(y)];
+    return { x: left, y: top, width: Box.hundredths(width), height: Box.hundredths(height) };
+  }
+
+  /** what another rect as written reaches into where the two overlap, and does not where they only meet: the kit compares the bare sums */
+  static core(rect: Rect): Rect {
+    const { x, y, width, height } = Box.written(rect);
+    return { x: x + HAIR, y: y + HAIR, width: width - 2 * HAIR, height: height - 2 * HAIR };
+  }
+
+  /** a box of `size` on `side` of it, `gap` away and centred on its other axis: the kit's, but from its far edges in hundredths */
+  beside(size: Size, side: Side, gap: number): Rect {
+    const beside = new Rectangle(this).beside(size, side, gap);
+    if (side === "rightOf") return { ...beside, x: Math.round(this.right + gap) };
+    if (side === "below") return { ...beside, y: Math.round(this.bottom + gap) };
+    return beside;
+  }
+
+  /** where a position and a size end, each as the format writes it */
+  static #end(position: number, size: number): number {
+    return (Math.round(position * 100) + Math.round(size * 100)) / 100;
+  }
+
+  /** the box moved by a distance, which is added to its corner */
   shifted(dx: number, dy: number): Box {
     return new Box({ x: this.x + dx, y: this.y + dy, width: this.width, height: this.height });
   }

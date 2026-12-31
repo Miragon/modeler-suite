@@ -71,21 +71,26 @@ export class JsonObject {
   }
 }
 
-/** a box's extent on one axis */
+/**
+ * A box's extent on one axis, in hundredths of the canvas's unit: the format keeps two decimals. As
+ * whole numbers its edges, and the gaps between those of two, are exact wherever a drawing stands, and
+ * a drawing reads before a save as after it. In the canvas's unit 306.04 - 246.04 is a hair over 60.
+ */
 class Extent {
   readonly from: number;
   readonly to: number;
   readonly length: number;
 
-  constructor(from: number, length: number) {
-    this.from = from;
-    this.to = from + length;
-    this.length = length;
+  /** from a position and a size as a shape has them */
+  constructor(position: number, size: number) {
+    this.from = Math.round(position * 100);
+    this.length = Math.round(size * 100);
+    this.to = this.from + this.length;
   }
 
-  /** an edge in hundredths, the two decimals the format keeps: the sum x + width can be off in its last bit */
-  static #hundredths(edge: number): number {
-    return Math.round(edge * 100);
+  /** edges as the canvas has them */
+  static onCanvas([from, to]: readonly [number, number]): readonly [number, number] {
+    return [from / 100, to / 100];
   }
 
   centre(): number {
@@ -102,6 +107,11 @@ class Extent {
     return Math.max(this.from, other.from) - Math.min(this.to, other.to);
   }
 
+  /** how far after the end of `before` it starts, in the canvas's unit; negative where it starts earlier */
+  distanceFrom(before: Extent): number {
+    return (this.from - before.to) / 100;
+  }
+
   sharedWith(other: Extent): readonly [number, number] {
     return [Math.max(this.from, other.from), Math.min(this.to, other.to)];
   }
@@ -114,14 +124,14 @@ class Extent {
   /** of two extents that do not cross: which comes first, and their facing edges */
   facing(other: Extent): Pick<Facing, "aFirst" | "gap"> {
     return this.from <= other.from
-      ? { aFirst: true, gap: [this.to, other.from] }
-      : { aFirst: false, gap: [other.to, this.from] };
+      ? { aFirst: true, gap: Extent.onCanvas([this.to, other.from]) }
+      : { aFirst: false, gap: Extent.onCanvas([other.to, this.from]) };
   }
 
-  /** how much longer it is than `inner`, in hundredths, edges may meet; undefined when `inner` reaches out of it */
+  /** how much longer it is than `inner`, edges may meet; undefined when `inner` reaches out of it */
   roomAround(inner: Extent): number | undefined {
-    const before = Extent.#hundredths(inner.from) - Extent.#hundredths(this.from);
-    const after = Extent.#hundredths(this.to) - Extent.#hundredths(inner.to);
+    const before = inner.from - this.from;
+    const after = this.to - inner.to;
     return before >= 0 && after >= 0 ? before + after : undefined;
   }
 }
@@ -153,19 +163,19 @@ export class CanvasBox implements Box {
   }
 
   get x(): number {
-    return this.across.from;
+    return this.across.from / 100;
   }
 
   get y(): number {
-    return this.down.from;
+    return this.down.from / 100;
   }
 
   get width(): number {
-    return this.across.length;
+    return this.across.length / 100;
   }
 
   get height(): number {
-    return this.down.length;
+    return this.down.length / 100;
   }
 
   /** its extent on the axis that an arrangement puts boxes along */
@@ -198,13 +208,13 @@ export class CanvasBox implements Box {
       return {
         arrangement: "stacked",
         ...this.down.facing(other.down),
-        overlap: this.across.sharedWith(other.across),
+        overlap: Extent.onCanvas(this.across.sharedWith(other.across)),
       };
     if (across >= 0 && down < 0)
       return {
         arrangement: "side-by-side",
         ...this.across.facing(other.across),
-        overlap: this.down.sharedWith(other.down),
+        overlap: Extent.onCanvas(this.down.sharedWith(other.down)),
       };
     return undefined;
   }

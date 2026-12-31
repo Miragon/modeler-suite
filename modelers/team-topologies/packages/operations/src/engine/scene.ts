@@ -11,10 +11,11 @@ import {
   partiesAmong,
   surrounds,
 } from "@miragon/team-topologies-schema-model/interactions";
-import { type Rect, RectIndex, type Size } from "@miragon/modeler-operations";
+import type { Rect, Size } from "@miragon/modeler-operations";
 
 import { type Orientation, TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import type { InteractionShape, TeamNode, TextAnnotation, TtDocument } from "./draft.js";
 import { DocumentElements, type ElementKind, type TopologyElement } from "./elements.js";
 import type { Pair } from "./ends.js";
@@ -25,7 +26,7 @@ import { type Direction, type FreeSlot, Sweep } from "./sweep.js";
 interface Start {
   readonly elements: ReadonlyMap<string, TopologyElement>;
   /** the boxes of what had a place then */
-  readonly index: RectIndex<string>;
+  readonly index: BoxIndex<string>;
   /** what the batch found the stream-aligned teams as (`TeamArrangement.of`) */
   readonly began: Orientation | undefined;
 }
@@ -35,7 +36,7 @@ export class Scene {
   /** the boxes the pass gave */
   readonly #given: Map<string, Box>;
   /** each box the pass gave, also where the element got another since */
-  readonly #gave = new RectIndex<string>();
+  readonly #gave = new BoxIndex<string>();
   readonly #unplaced: Set<string>;
 
   private constructor(start: Start, given: Map<string, Box>, unplaced: Set<string>) {
@@ -49,7 +50,7 @@ export class Scene {
   static of(doc: TtDocument, fresh: ReadonlySet<string>, began?: Orientation): Scene {
     const elements = new DocumentElements(doc).byId();
     const unplaced = new Set([...fresh].filter((id) => elements.has(id)));
-    const index = new RectIndex<string>();
+    const index = new BoxIndex<string>();
     for (const [id, { shape }] of elements) if (!unplaced.has(id)) index.add(Box.of(shape), id);
     return new Scene({ elements, index, began }, new Map(), unplaced);
   }

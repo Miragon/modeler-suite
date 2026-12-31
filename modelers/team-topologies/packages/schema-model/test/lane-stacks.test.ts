@@ -7,6 +7,7 @@ import {
   lanesStackedAbove,
 } from "@miragon/team-topologies-schema-model/interactions";
 import { box, interaction, team } from "./support/grid-documents";
+import { HUNDREDTHS, drawingMoved } from "./support/moved-drawings";
 
 /** Lanes of the drawing guide's grid, named from the top: 600 x 96, 30 apart, the platform 54 below. */
 const lane = (id: string, row: number, { x = 220, y = 0, width = 600 } = {}) =>
@@ -66,6 +67,18 @@ describe("lanesStackedAbove", () => {
     // over the lane below, and past the platform's end
     const [wide, apart] = [lane("middle", 1, { width: 900 }), lane("top", 0, { x: 820 })];
     expect(lanes(apart, wide, LOWEST, PLATFORM)).toEqual(["middle"]);
+  });
+
+  it("reads a gap of 60 as one, and 60.01 as none, at every hundredth of the canvas", () => {
+    // 306.04 - 246.04 is a hair over 60
+    const apart = (gap: number) => ({
+      nodes: [lane("top", 0, { y: 30 - gap }), MIDDLE, LOWEST, PLATFORM],
+      interactions: [triangle()],
+    });
+    const stacks = (gap: number) =>
+      HUNDREDTHS.map((by) => lanesStackedAbove(drawingMoved(apart(gap), ...by))[0]?.lanes);
+    expect(stacks(60)).toEqual(HUNDREDTHS.map(() => ["middle", "top"]));
+    expect(stacks(60.01)).toEqual(HUNDREDTHS.map(() => ["middle"]));
   });
 
   it("ends the stack at another team between two lanes, but not at one drawn around both", () => {

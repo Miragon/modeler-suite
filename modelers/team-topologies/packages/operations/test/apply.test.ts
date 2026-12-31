@@ -2562,9 +2562,14 @@ const NUMBERS: readonly Case[] = [
     "tidy",
   ),
   on(
-    "the far edge of the teams is read again from their box, not kept",
+    "the far edge of the teams is in hundredths: 301.5, where the sum is a hair less",
     drawing(stream("team_a", -434.8, 200), stream("team_b", 61.5, 200)),
     [{ op: "add", kind: "complicated-subsystem", name: "C" }],
+  ),
+  on(
+    "a neighbour's far edge is in hundredths too: 301.5",
+    drawing(stream("team_b", -511.8, 200, 813.3)),
+    [{ op: "add", kind: "complicated-subsystem", name: "C", rightOf: "team_b" }],
   ),
   on(
     "a gap is added before the rounding: a far edge just under a half",

@@ -8,7 +8,7 @@ import { cut, type Rect, Rectangle } from "@miragon/modeler-operations";
 
 import { NOTE_GAP } from "./arrangement.js";
 import { BOUND } from "./bounds.js";
-import { Box } from "./box.js";
+import { Box, type Shift } from "./box.js";
 import type { Pair } from "./ends.js";
 import type { KeptPairs } from "./kept-pairs.js";
 import type { PassLog } from "./pass-log.js";
@@ -94,7 +94,7 @@ class PushPlan {
           kind !== "interaction" && id !== self && id !== this.#cause.id && !this.#shapes.has(id),
       ),
     );
-    const area = new Rectangle(room);
+    const area = new Box(room);
     for (const [id, box] of this.#shapes) if (id !== self && area.overlaps(box)) ids.add(id);
     return [...ids].sort();
   }
@@ -109,7 +109,7 @@ class PushPlan {
     // the walk comes to what is added on the way; the room is the cause's when it was, wherever it went since
     for (const { id, cause } of queue) {
       const box = this.#boxOf(id);
-      if (!new Rectangle(box).overlaps(cause.room)) continue;
+      if (!new Box(box).overlaps(cause.room)) continue;
       // what meets a team inside another meets that one too
       if (this.#scene.inside(id).length > 0) return { ok: false, why: "grouping" };
       const room = this.#past(cause.room, box);
@@ -154,11 +154,9 @@ class PushPlan {
     return interactions;
   }
 
-  #shift(id: string): { readonly dx: number; readonly dy: number } | undefined {
+  #shift(id: string): Shift | undefined {
     const to = this.#shapes.get(id);
-    if (to === undefined) return undefined;
-    const from = this.#scene.box(id);
-    return { dx: to.x - from.x, dy: to.y - from.y };
+    return to && Box.shift(this.#scene.box(id), to);
   }
 }
 

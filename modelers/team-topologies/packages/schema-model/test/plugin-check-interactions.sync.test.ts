@@ -11,6 +11,7 @@ import {
 } from "@miragon/team-topologies-schema-model/interactions";
 import { GridDocuments, box, interaction, team } from "./support/grid-documents";
 import { LaneDocuments } from "./support/lane-documents";
+import { HUNDREDTHS, drawingMoved } from "./support/moved-drawings";
 
 /**
  * Drift guard: the plugin's checker travels alone, so it carries a copy of the rules that name the
@@ -56,6 +57,11 @@ function sameEnds(document: unknown): CheckerEnds[] {
   expect(ends).toStrictEqual(modelEnds(document));
   return ends;
 }
+
+/** The files of the tests and the drawing guide's examples. */
+const FILES = [FIXTURES, join(SKILL, "assets/examples")].flatMap((folder) =>
+  readdirSync(folder).map((name) => join(folder, name)),
+);
 
 const PLATFORM = "platform";
 const SERVICE = "x-as-a-service";
@@ -166,12 +172,7 @@ describe("plugin checker ↔ schema-model: the teams an interaction connects", (
     expect(sameEnds(document)).toMatchObject([reads]);
   });
 
-  it.each([
-    ...readdirSync(FIXTURES).map((name) => join(FIXTURES, name)),
-    ...readdirSync(join(SKILL, "assets/examples")).map((name) =>
-      join(SKILL, "assets/examples", name),
-    ),
-  ])("are the same in %s", (path) => {
+  it.each(FILES)("are the same in %s", (path) => {
     const ends = sameEnds(JSON.parse(readFileSync(path, "utf8")));
     expect(ends.length).toBeGreaterThan(0);
   });
@@ -248,6 +249,30 @@ describe("plugin checker ↔ schema-model: the lanes a platform serves through a
     let stacked = 0;
     for (let round = 0; round < 3000; round++) stacked += sameStacks(documents.next()).length;
     expect(stacked).toBeGreaterThan(500);
+  });
+});
+
+describe("plugin checker ↔ schema-model: a drawing at another place", () => {
+  /** All that the two read of a drawing: the ends, the stacks, and what the checker says. */
+  const readings = (drawing: Diagram) => ({
+    ends: sameEnds(drawing),
+    stacks: lanesStackedAbove(drawing),
+    told: checker.checkDocument(drawing),
+  });
+  const sameEverywhere = (drawing: Diagram) => {
+    const here = readings(drawingMoved(drawing, 0, 0));
+    for (const by of HUNDREDTHS)
+      expect(readings(drawingMoved(drawing, ...by)), by.join()).toEqual(here);
+  };
+
+  it.each(FILES)("is read the same at every hundredth: %s", (path) => {
+    sameEverywhere(JSON.parse(readFileSync(path, "utf8")) as Diagram);
+  });
+
+  it("is read the same at every hundredth in 10 random diagrams and 20 random stacks", () => {
+    const [grids, lanes] = [new GridDocuments(), new LaneDocuments()];
+    for (let round = 0; round < 10; round++) sameEverywhere(grids.next());
+    for (let round = 0; round < 20; round++) sameEverywhere(lanes.next());
   });
 });
 

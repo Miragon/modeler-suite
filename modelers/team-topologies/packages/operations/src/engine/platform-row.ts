@@ -9,14 +9,7 @@
  * pairs. A column that lies left of where the row puts the platform cannot be
  * reached: `pair-broken`, naming the platform below it.
  */
-import {
-  cut,
-  EngineRefusal,
-  idList,
-  type Point,
-  type Rect,
-  Rectangle,
-} from "@miragon/modeler-operations";
+import { cut, EngineRefusal, idList, type Point, type Rect } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
 
 import { COLUMN_GAP } from "./arrangement.js";
@@ -104,15 +97,14 @@ export class PlatformRow {
   /** whether `t` at `box` keeps a pair: seated on its seat, or carried along because the column moved as `t` did */
   #keeps(t: TeamNode, box: Box, { column: id, size, arrangement }: ServedColumn): boolean {
     const column = this.#sheet.at(id);
-    const [columnWas, platformWas] = [this.#sheet.was(id), this.#sheet.was(t.id)];
-    if (
-      column.x - columnWas.x === box.x - platformWas.x &&
-      column.y - columnWas.y === box.y - platformWas.y
-    )
-      return true;
+    const [ofColumn, ofPlatform] = [
+      Box.shift(this.#sheet.was(id), column),
+      Box.shift(this.#sheet.was(t.id), box),
+    ];
+    if (ofColumn.dx === ofPlatform.dx && ofColumn.dy === ofPlatform.dy) return true;
     const teamsAt = (rect: Rect): string[] => [
       ...this.#sheet.covered(rect),
-      ...(new Rectangle(rect).overlaps(box) ? [t.id] : []),
+      ...(box.overlaps(rect) ? [t.id] : []),
     ];
     return new Seats(teamsAt).on({ id, box: column }, { id: t.id, box }, size, arrangement).ok;
   }

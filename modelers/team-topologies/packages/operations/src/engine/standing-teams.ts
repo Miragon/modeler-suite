@@ -3,10 +3,11 @@ import {
   type InteractionEnds,
   partiesAmong,
 } from "@miragon/team-topologies-schema-model/interactions";
-import { cut, RectIndex } from "@miragon/modeler-operations";
+import { cut } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
 
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import type { InteractionShape } from "./draft.js";
 import type { Pair } from "./ends.js";
 import { type Seat, Seats, type StandingTeam } from "./seat.js";
@@ -21,7 +22,7 @@ export class StandingTeams {
 
   constructor(teams: readonly TeamNode[]) {
     this.#boxes = new Map(teams.map((t) => [t.id, Box.of(t)]));
-    const index = new RectIndex<StandingTeam>();
+    const index = new BoxIndex<StandingTeam>();
     for (const [id, box] of this.#boxes) index.add(box, { id, box });
     // in the file's order, in which repair's note names the team in the way; the placement pass goes by id
     this.#seats = new Seats((rect) =>

@@ -67,6 +67,7 @@ import type { TtDocument } from "../src/engine/draft.js";
 import { teamTopologyEngine } from "../src/engine/engine.js";
 import { TopologyText } from "../src/engine/read.js";
 import { arrangementOf, endsOf, rectOf } from "./engine-team-topology-fixtures.js";
+import { answersEverywhere } from "./moved-drawings.js";
 import { input } from "./engine-team-topology-inputs.js";
 import {
   apart,
@@ -366,6 +367,35 @@ test("a push carries a seated pair whole: both teams move alike, and their inter
     "with both its teams",
   );
   assert.deepEqual(pairs(doc), new Map([["int_ce", "team_c|team_e"]]), "the pair moved whole");
+});
+
+test("a push carries two teams side by side as far as each other, at every hundredth of the canvas", async () => {
+  const text = topology(
+    [
+      { id: "team_a", type: "stream-aligned", x: 240, y: 200 },
+      { id: "team_b", type: "stream-aligned", x: 560, y: 200 },
+      { id: "team_c", type: "complicated-subsystem", x: 1000, y: 150, width: 200 },
+      { id: "team_e", type: "complicated-subsystem", x: 1240, y: 150, width: 200 },
+    ],
+    [{ id: "int_ce", mode: "collaboration", x: 1164, y: 189 }],
+  );
+  const added = await answersEverywhere(text, (moved) => {
+    const { format, doc } = pass(
+      moved,
+      [{ team: "team_d", type: "stream-aligned" }],
+      [{ kind: "add", id: "team_d", op: 0 }],
+    );
+    return [...format, pairs(doc).get("int_ce")];
+  });
+  assert.deepEqual(added, [
+    [
+      "placed team_d as the next column",
+      "pushed team_c right of team_d",
+      "pushed team_e right of team_c",
+      "moved int_ce with team_c and team_e",
+      "team_c|team_e",
+    ],
+  ]);
 });
 
 test("a push moves what lies beyond the new column and names it; it never parts a seated pair", () => {
@@ -1718,6 +1748,13 @@ test("redraw widens no platform for a pair that moves with both its teams: team_
     "int_pc2 as it was",
   );
   assert.deepEqual(pairs(parsed(out.text)), pairs(before), "every pair kept");
+  const elsewhere = await answersEverywhere(text, async (moved) => {
+    const { text: redrawn, report } = await layout(moved, "redraw");
+    const doc = parsed(redrawn);
+    const isCarried = report.format!.includes("moved int_pc2 with team_c2 and team_p");
+    return [boxes(doc).get("team_p")!.width, pairs(doc).get("int_pc2"), isCarried];
+  });
+  assert.deepEqual(elsewhere, [[320, "team_c2|team_p", true]], "wherever the drawing stands");
 });
 
 test("redraw refuses, naming why, a platform whose column lies left of where the row puts it, under another platform", async () => {

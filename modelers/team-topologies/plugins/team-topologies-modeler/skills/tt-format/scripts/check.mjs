@@ -95,8 +95,8 @@ const BASELINE_BELOW_CENTRE = 0.3;
 
 // Stacked stream-aligned lanes sit 30px apart in the documented grid, while separate groups of
 // lanes (business areas, value streams) start ≥ 120px apart; a wider gap therefore starts another
-// group that the platform's one triangle does not reach.
-const MAX_STACKED_LANE_GAP = 60;
+// group that the platform's one triangle does not reach. In hundredths of a pixel, as a Box has its edges.
+const MAX_STACKED_LANE_GAP = 60 * 100;
 
 // Over more teams than this an interaction is read as it lies, whatever is drawn around what.
 const CROWD = 16;
@@ -143,7 +143,10 @@ export const MAX_NESTING_DEPTH = 100;
 // The modeler reports no more: one wide array beyond the limit would give millions of errors.
 const MAX_NESTING_ERRORS = 100;
 
-/** A rectangle on the canvas. */
+/**
+ * A rectangle on the canvas, its edges in hundredths of a pixel: the format keeps two decimals. As whole
+ * numbers they are exact, and so is a gap between two; in pixels 306.04 - 246.04 is a hair over 60.
+ */
 class Box {
   constructor({ left, top, right, bottom }) {
     this.left = left;
@@ -153,20 +156,32 @@ class Box {
   }
 
   static of({ position, size }) {
-    return new Box({
-      left: position.x,
-      top: position.y,
-      right: position.x + size.width,
-      bottom: position.y + size.height,
-    });
+    const [left, top] = [position.x, position.y].map(Box.#hundredths);
+    const [width, height] = [size.width, size.height].map(Box.#hundredths);
+    return new Box({ left, top, right: left + width, bottom: top + height });
   }
 
-  static centredAt({ x, y }, { width, height }) {
+  static #hundredths(pixels) {
+    return Math.round(pixels * 100);
+  }
+
+  get width() {
+    return this.right - this.left;
+  }
+
+  get height() {
+    return this.bottom - this.top;
+  }
+
+  /** A box of a size in pixels on the centre of this one. */
+  centred({ width, height }) {
+    const beside = (this.width - Box.#hundredths(width)) / 2;
+    const above = (this.height - Box.#hundredths(height)) / 2;
     return new Box({
-      left: x - width / 2,
-      top: y - height / 2,
-      right: x + width / 2,
-      bottom: y + height / 2,
+      left: this.left + beside,
+      top: this.top + above,
+      right: this.right - beside,
+      bottom: this.bottom - above,
     });
   }
 
@@ -183,10 +198,10 @@ class Box {
 
   contains(inner) {
     return (
-      Box.#inHundredths(this.left) <= Box.#inHundredths(inner.left) &&
-      Box.#inHundredths(this.top) <= Box.#inHundredths(inner.top) &&
-      Box.#inHundredths(this.right) >= Box.#inHundredths(inner.right) &&
-      Box.#inHundredths(this.bottom) >= Box.#inHundredths(inner.bottom)
+      this.left <= inner.left &&
+      this.top <= inner.top &&
+      this.right >= inner.right &&
+      this.bottom >= inner.bottom
     );
   }
 
@@ -194,20 +209,14 @@ class Box {
   surrounds(inner) {
     return this.contains(inner) && !inner.contains(this);
   }
-
-  // The format keeps two decimals, but a sum such as x + width can be off in its last bit.
-  static #inHundredths(edge) {
-    return Math.round(edge * 100);
-  }
 }
 
-/** One direction of the canvas, by the names a box and a size have for it. */
+/** One direction of the canvas, by the names a box has for its edges. */
 class Axis {
-  constructor({ arrangement, start, end, length }) {
+  constructor({ arrangement, start, end }) {
     this.arrangement = arrangement;
     this.start = start;
     this.end = end;
-    this.length = length;
   }
 
   /** Negative where the two boxes share an extent, 0 where they touch. */
@@ -217,18 +226,13 @@ class Axis {
     );
   }
 
-  centreOf({ box, size }) {
-    return box[this.start] + size[this.length] / 2;
+  centreOf({ box }) {
+    return (box[this.start] + box[this.end]) / 2;
   }
 }
 
-const DOWN = new Axis({ arrangement: "stacked", start: "top", end: "bottom", length: "height" });
-const ACROSS = new Axis({
-  arrangement: "side-by-side",
-  start: "left",
-  end: "right",
-  length: "width",
-});
+const DOWN = new Axis({ arrangement: "stacked", start: "top", end: "bottom" });
+const ACROSS = new Axis({ arrangement: "side-by-side", start: "left", end: "right" });
 
 /** A label's text wrapped into its shape, by the estimated width of its characters. */
 class WrappedLabel {
@@ -319,11 +323,7 @@ class DiagramElement {
   get labelBox() {
     const { width, fontSize } = this.#labelArea;
     const label = new WrappedLabel(this.label, width, fontSize);
-    const centre = {
-      x: this.box.left + this.size.width / 2,
-      y: this.box.top + this.size.height / 2,
-    };
-    return Box.centredAt(centre, {
+    return this.box.centred({
       width: Math.min(width, label.longestLine * label.characterWidth),
       height: label.height,
     });
@@ -807,7 +807,7 @@ class TeamLayout {
       Math.min(first.box.right, second.box.right) - Math.max(first.box.left, second.box.left);
     return (
       verticalGap <= MAX_STACKED_LANE_GAP &&
-      horizontalOverlap < Math.min(first.size.width, second.size.width) / 2
+      horizontalOverlap < Math.min(first.box.width, second.box.width) / 2
     );
   }
 

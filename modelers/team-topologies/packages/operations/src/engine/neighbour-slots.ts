@@ -18,7 +18,7 @@
  * - **Everything else** keeps STACK_GAP below or above a neighbour and SIDE_GAP
  *   beside it, centred on it.
  */
-import { type Rect, Rectangle, type Side, type Size } from "@miragon/modeler-operations";
+import type { Rect, Side, Size } from "@miragon/modeler-operations";
 
 import { NOTE_GAP, SIDE_GAP, STACK_GAP, type TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
@@ -118,7 +118,7 @@ export class NeighbourSlots {
 
   #aboveLeftAligned(size: Size, platform: string): NeighbourSlot {
     const box = this.#scene.box(platform);
-    const rect = new Rectangle(box).beside(size, "above", STACK_GAP);
+    const rect = box.beside(size, "above", STACK_GAP);
     return { rect: { ...rect, x: Math.round(box.x) }, gap: STACK_GAP };
   }
 
@@ -127,7 +127,7 @@ export class NeighbourSlots {
     { side, anchor }: Anchor,
     gap: number = NeighbourSlots.#gapOn(side),
   ): NeighbourSlot {
-    return { rect: new Rectangle(this.#scene.box(anchor)).beside(size, side, gap), gap };
+    return { rect: this.#scene.box(anchor).beside(size, side, gap), gap };
   }
 
   /** a stack's gap, or a side's */

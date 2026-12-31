@@ -21,6 +21,7 @@ import {
 } from "@miragon/team-topologies-schema-model";
 import { teamTopologiesNotation } from "@miragon/team-topologies-schema-model/notation";
 import { type GridDocument, GridDocuments, box, interaction, team } from "./support/grid-documents";
+import { HUNDREDTHS, drawingMoved } from "./support/moved-drawings";
 
 /** Files the modeler wrote, versions 2 and 3. */
 const MODELER_MADE = [
@@ -282,6 +283,29 @@ describe("interactionEnds where no two teams can be told", () => {
   });
 });
 
+describe("interactionEnds at every hundredth of the canvas", () => {
+  /** a triangle over the gap from 246 to 306, and past both ends of it by `over` */
+  const readings = (over: number) => {
+    const nodes = [
+      team("lane", box(220, 150, 600, 96)),
+      team("platform", box(220, 306, 600, 110), "platform"),
+    ];
+    const service = interaction("i", box(476, 246 - over, 88, 60 + 2 * over), "x-as-a-service");
+    const seatings = HUNDREDTHS.map(
+      (by) => interactionEnds(drawingMoved({ nodes, interactions: [service] }, ...by))[0]!.seating,
+    );
+    return [...new Set(seatings)];
+  };
+
+  it("reads an interaction that fills a gap as lying in it", () => {
+    expect(readings(0)).toEqual(["corridor"]);
+  });
+
+  it("reads one that reaches a hundredth over both teams as seated", () => {
+    expect(readings(0.01)).toEqual(["seated"]);
+  });
+});
+
 describe("interactionEnds with a team drawn around others", () => {
   it("connects the two teams inside it, or it and a team outside", () => {
     expect(endsOn(GROUPING, interaction("inside", box(260, 320, 80, 40)))).toEqual([
@@ -363,6 +387,16 @@ describe("facing", () => {
       aFirst: true,
       gap: [100, 100],
       overlap: [0, 10],
+    });
+  });
+
+  it("says every number in the hundredths a file has", () => {
+    // 150.04 + 95.3 is 245.33999999999997, and 0.1 + 0.2 is 0.30000000000000004
+    expect(facing(box(0.1, 150.04, 0.2, 95.3), box(0, 306.04, 600, 96))).toEqual({
+      arrangement: "stacked",
+      aFirst: true,
+      gap: [245.34, 306.04],
+      overlap: [0.1, 0.3],
     });
   });
 

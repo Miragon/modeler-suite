@@ -1,7 +1,8 @@
 /** What a redraw has drawn so far, and the free slots beside it. */
-import { cut, EngineRefusal, type Rect, RectIndex, SWEEP_TRIES } from "@miragon/modeler-operations";
+import { cut, EngineRefusal, type Rect, SWEEP_TRIES } from "@miragon/modeler-operations";
 
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import { type Direction, Sweep } from "./sweep.js";
 
 export class Sheet {
@@ -10,7 +11,7 @@ export class Sheet {
   /** where it drew them */
   readonly #boxes = new Map<string, Box>();
   /** every element that takes a slot, in the order it came */
-  readonly #taken = new RectIndex<string>();
+  readonly #taken = new BoxIndex<string>();
   readonly #sweep = new Sweep((slot) => this.#taken.all(slot).map((h) => h.rect));
   readonly #lines: string[] = [];
 

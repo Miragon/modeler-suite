@@ -1,9 +1,10 @@
 /** The teams of a topology while tidy takes them off each other, one after another. */
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
-import { type Rect, Rectangle, RectIndex, type Size } from "@miragon/modeler-operations";
+import type { Rect, Size } from "@miragon/modeler-operations";
 import type { TeamNode, TtDocument } from "@miragon/team-topologies-schema-model";
 
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import type { Pair, PairEnds } from "./ends.js";
 import { Seats } from "./seat.js";
 import { type Direction, Sweep } from "./sweep.js";
@@ -19,11 +20,11 @@ interface Connection {
 export class Separation {
   readonly #teams: ReadonlyMap<string, TeamNode>;
   /** every team where the file has it: it counts until it is separated */
-  readonly #waiting = new RectIndex<TeamNode>();
+  readonly #waiting = new BoxIndex<TeamNode>();
   /** the teams separated so far, where they stay */
-  readonly #separated = new RectIndex<TeamNode>();
+  readonly #separated = new BoxIndex<TeamNode>();
   readonly #isSeparated = new Set<TeamNode>();
-  readonly #interactions = new RectIndex<string>();
+  readonly #interactions = new BoxIndex<string>();
   /** the connections of each team, by its id */
   readonly #connections: ReadonlyMap<string, readonly Connection[]>;
   readonly #sweep: Sweep;
@@ -63,9 +64,7 @@ export class Separation {
     return (place) =>
       [...this.#teamsOver(place, t)].every((team) => overlapped.has(team)) &&
       connections.every((c) => this.#keeps(c, t, place)) &&
-      this.#interactions
-        .all(place)
-        .every((h) => own.has(h.value) || new Rectangle(now).overlaps(h.rect));
+      this.#interactions.all(place).every((h) => own.has(h.value) || now.overlaps(h.rect));
   }
 
   /** `t` stays where it stands now */
@@ -90,8 +89,7 @@ export class Separation {
     const seat = Seats.between(a, b, size);
     if (seat === undefined || !seat.facing.aFirst || seat.facing.arrangement !== arrangement)
       return false;
-    const box = new Rectangle(seat.box);
-    return box.overlaps(a) && box.overlaps(b);
+    return seat.box.overlaps(a) && seat.box.overlaps(b);
   }
 
   static #connectionsOf(doc: TtDocument, before: PairEnds): Map<string, Connection[]> {
