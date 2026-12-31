@@ -2,7 +2,7 @@
  * Where a new lane stands among the others when no hint says so: next to the one it has an
  * interaction with, a provider right below the lane it serves; else next to one that shares
  * a team beside the lanes with it, as such a team spans neighbours; else lowest. Never
- * between two lanes that an interaction holds together.
+ * between two lanes that an interaction holds together, or a further platform that has both.
  */
 import type { AreaLanes } from "./area-lanes.js";
 import type { FoundLanes } from "./found-lanes.js";
@@ -36,6 +36,7 @@ export class LaneNeighbours {
       this.#below.add(q, p);
       if (!isService) this.#below.add(p, q);
     }
+    for (const { ends } of found.hubs.links) this.#below.add(ends[1], ends[0]);
     for (const { team, row } of found.asks.beside) this.#asked.add(row, team);
   }
 
@@ -71,21 +72,52 @@ export class LaneNeighbours {
   }
 
   /**
-   * Whether the lowest lane of a stack works with a team right below it, other than a platform that
-   * serves it or a team under its extension: the grouping around the lane would come on that too
+   * Whether the lowest lane of a stack stays that: it is tied there, or its grouping would come on
+   * a team under its extension, but where that is to work with another lane there
    */
   isHeld(lane: string): boolean {
-    const { asks, ties, served, extensions, groups } = this.#found;
+    const { asks, groups, hubs, extensions } = this.#found;
+    if (this.isTied(lane)) return true;
+    const isAsked = hubs.links.some(({ ends }) => ends[1] === lane);
+    if (isAsked || !groups.holds(lane)) return false;
+    return extensions.under(lane).length > 0 || asks.under.some(({ row }) => row === lane);
+  }
+
+  /**
+   * Whether the lowest lane of a stack works with a team right below it, other than a platform that
+   * serves it or a team under its extension, or has a platform there that works with the one beside it
+   */
+  isTied(lane: string): boolean {
+    const { asks, ties, served, extensions, drawn } = this.#found;
+    // it may have the id of one that the ops took away
+    if (asks.isNew(lane)) return false;
+    if (extensions.anchoring(lane).length > 0) return true;
     const below = ties.of(lane, "below").filter((team) => !served.lanesOf(team).has(lane));
-    if (groups.holds(lane)) return below.length > 0 || asks.under.some(({ row }) => row === lane);
-    return below.length > 0 && !extensions.arePast(below, this.#found.drawn.of(lane).lanes);
+    return below.length > 0 && !extensions.arePast(below, drawn.of(lane).lanes);
+  }
+
+  /** whether the edge of a grouping lies between two lanes, so that no platform serves both through their stack */
+  areParted(one: string, other: string): boolean {
+    return this.#found.groups.between(one, other) !== undefined;
+  }
+
+  /** the index of the first lane that has to stay level with a platform, as a team under its end works with that and is not to serve the `lane` that comes too */
+  anchored(rows: readonly StackRow[], lane?: string): number | undefined {
+    const { asks, extensions } = this.#found;
+    const isOther = (id: string): boolean => lane === undefined || !asks.serves(id, lane);
+    const at = rows.findIndex(
+      ({ id }) => !asks.isNew(id) && extensions.anchoring(id).some(isOther),
+    );
+    return at < 0 ? undefined : at;
   }
 
   /** the pairs of neighbours that an interaction of the topology holds together */
   held(rows: readonly StackRow[]): LaneLink[] {
-    const { ties, served } = this.#found;
+    const { ties, served, hubs } = this.#found;
     return rows.slice(1).flatMap(({ id: lower }, i) => {
       const { id: upper } = rows[i]!;
+      const link = hubs.links.find(({ ends }) => ends[0] === lower && ends[1] === upper);
+      if (link !== undefined) return [link];
       if (!ties.of(upper, "below").includes(lower)) return [];
       return [{ ends: [lower, upper], isService: served.isDirect(lower, upper) }];
     });
@@ -134,7 +166,8 @@ export class LaneNeighbours {
   /** how much two lanes belong together, one right above the other */
   #nearness(upper: string | undefined, lower: string | undefined): number {
     if (upper === undefined || lower === undefined) return 0;
-    const isPair = this.#below.of(upper).includes(lower);
+    const { further } = this.#found;
+    const isPair = this.#below.of(upper).includes(lower) || further.areTogether(upper, lower);
     if (isPair || this.#found.ties.of(upper, "below").includes(lower)) return HELD;
     const besideUpper = this.#beside(upper);
     return this.#beside(lower).some((team) => besideUpper.includes(team)) ? 1 : 0;

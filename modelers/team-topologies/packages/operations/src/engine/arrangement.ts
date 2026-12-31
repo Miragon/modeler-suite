@@ -129,13 +129,18 @@ export class TeamArrangement {
     const streams = TeamArrangement.#boxesOf(teams, "stream-aligned");
     // where the uppermost platform under a team ends: it stands over none further down
     const ends = new Map<Box, number>();
+    // those down to a platform that none further up ends over: a large drawing has too many to ask all each time
+    let open: Box[] = [];
+    let next = 0;
     const isOverColumns = (platform: Box): boolean => {
-      const over = streams.filter(
+      for (; Box.hundredths((streams[next]?.y ?? Infinity) - platform.y) <= TOUCH; next += 1)
+        open.push(streams[next]!);
+      open = open.filter((s) => platform.y < (ends.get(s) ?? Infinity));
+      const over = open.filter(
         (s) =>
           Box.hundredths(s.bottom - platform.y) <= TOUCH &&
           s.x < platform.right &&
-          platform.x < s.right &&
-          platform.y < (ends.get(s) ?? Infinity),
+          platform.x < s.right,
       );
       for (const s of over) ends.set(s, Math.min(ends.get(s) ?? Infinity, platform.bottom));
       return TeamArrangement.#areLevel(over);
@@ -145,11 +150,6 @@ export class TeamArrangement {
       (ends.size === 0 &&
         TeamArrangement.#areLevel(streams.filter((s) => s.width < LEAST_LANE_WIDTH)))
     );
-  }
-
-  /** whether two stream-aligned teams stand beside each other at the same height, which reads as a hand-off */
-  static areAbreast(teams: readonly TeamNode[]): boolean {
-    return TeamArrangement.#areLevel(TeamArrangement.#boxesOf(teams, "stream-aligned"));
   }
 
   /** the teams of a type, from the top */

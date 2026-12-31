@@ -39,8 +39,6 @@ const INNER = drawn(
   { l1: L1, l2: L2, p: [220, 426, 600, 260], e: [260, 576, 240, 90], s: [540, 576, 240, 90] },
   { p: ["x-as-a-service", 520, 399] },
 );
-/** beside the first two lanes */
-const SPAN = [40, 150, 120, 222] as const;
 /** the first of three lanes stands above the break */
 const BROKEN = drawn(
   { l1: L1, l2: [220, 336, 600, 96], l3: [220, 462, 600, 96], p: [220, 612, 600, 110] },
@@ -66,6 +64,22 @@ const TURNS = drawn(
 );
 
 batchTests({
+  "a new platform works with one and with the lane that this serves: it stands right of that": {
+    from: drawn({ l1: L1 }),
+    ops: [add("p"), add("p2"), work("l1", "p"), work("p", "p2"), use("p2", "l1")],
+    teams: { p2: [220, 300, 380, 110], p: [660, 300, 380, 110] },
+    reads: "p2 > l1, l1 - p, p - p2",
+    lines: [
+      "collaboration interaction int_l1_p: between team_l1 and team_p",
+      "collaboration interaction int_p_p2: between team_p and team_p2",
+      "x-as-a-service interaction int_p2_l1: team_p2 provides to team_l1",
+      "placed team_p2 under team_l1",
+      "placed team_p under team_l1",
+      "seated int_l1_p on team_l1 and team_p",
+      "seated int_p_p2 on team_p2 and team_p",
+      "seated int_p2_l1 on team_l1 and team_p2",
+    ],
+  },
   "a new lane works with the platform from beside it": {
     from: THREE,
     ops: [add("l4"), move(["l4"], "rightOf", "p"), work("l4", "p")],
@@ -447,11 +461,6 @@ test("a batch that no drawing of lanes can say is refused, with what is in the w
       [{ op: "set", id: "int_e", set: { mode: "x-as-a-service" } }],
       "op 0 (set): int_e sits between team_e and team_p side by side, and an x-as-a-service needs its provider below the team it serves; leave this set out",
     ],
-    [
-      SIDES,
-      [{ op: "set", id: "int_s", set: { mode: "x-as-a-service" } }, work("s", "l1")],
-      "op 0 (set): team_s and team_l2 do not face each other; leave this set out",
-    ],
     // where a connect would be told to send the move below first
     [
       drawn({ l1: L1, s: [880, 123, 170, 150] }, { s: ["collaboration", 850, 198] }),
@@ -497,29 +506,6 @@ test("a batch that no drawing of lanes can say is refused, with what is in the w
       "op 1 (set): team_s would not stand below team_l2, and so not read as serving it; leave this set out",
     ],
     [
-      drawn(
-        { l1: L1, l2: L2, l3: [220, 402, 830, 96], p: P, s: [880, 552, 170, 150] },
-        { p: SERVES, s: ["x-as-a-service", 965, 525] },
-      ),
-      [{ op: "retype", id: "team_s", kind: "platform" }, use("s", "l1")],
-      "op 1 (connect): team_s would not stand below team_l1, and so not read as serving it; leave this connect out",
-    ],
-    // a team under the end of one lane that helps the next goes with one of them
-    [
-      drawn(
-        { l1: L1, l2: [220, 276, 830, 96], l3: LANES.l3, p: P, e: SPAN, s: [880, 426, 170, 150] },
-        {
-          p: SERVES,
-          e1: ["facilitating", 190, 198],
-          e2: ["facilitating", 190, 324],
-          s: ["x-as-a-service", 965, 399],
-          w: ["collaboration", 850, 462],
-        },
-      ),
-      [add("l4"), use("l4", "l1")],
-      "the lanes that this batch asks for would part int_s from team_l2 and team_s; remove int_s first",
-    ],
-    [
       SIDES,
       [move(["l1", "e"], "below", "l3")],
       "op 0 (move): team_p lies below team_l3, where team_l1 and team_e would go; name another neighbour",
@@ -528,11 +514,6 @@ test("a batch that no drawing of lanes can say is refused, with what is in the w
       PARTED,
       [add("l5", { below: "team_l1" }), add("p"), use("p", "l5")],
       "the lanes that this batch asks for would put team_p on flow_f",
-    ],
-    [
-      PARTED,
-      [add("p"), add("p2"), add("p3"), use("p", "l4"), use("p2", "l4"), use("p3", "l4")],
-      "op 5 (connect): team_p stands under the lanes, which leaves team_p3 no room beside it there; a person makes team_p narrower in the Team Topology modeler, or team_p3 serves lanes of its own",
     ],
     // one that finds no room itself stays where it is, in the way of the next
     [
@@ -594,19 +575,11 @@ test("a batch that no drawing of lanes can say is refused, with what is in the w
     ],
     [
       drawn(
-        { ...LANES, p: P, e: [40, 284, 120, 80], s: [40, 150, 120, 80] },
-        { p: SERVES, e: ["facilitating", 190, 324], w: ["collaboration", 100, 257] },
-      ),
-      [add("l4", { above: "team_l1" })],
-      "the lanes that this batch asks for would part int_w from team_s and team_e; remove int_w first",
-    ],
-    [
-      drawn(
         { l1: [220, 150, 1300, 96], l2: L2, l3: LANES.l3, p: P, p2: [900, 300, 600, 110] },
         { p: SERVES, p2: ["x-as-a-service", 1200, 273] },
       ),
       [add("l4"), use("p2", "l4")],
-      "the lanes that this batch asks for would put team_l1 on team_p2",
+      "op 1 (connect): no place for team_p2 under team_l4 and team_l1: team_p serves team_l1 and not team_l4, so a gap parts them; connect team_p to team_l4 too, or leave this connect out",
     ],
     [
       drawn({ l1: L1, l2: L2 }),
@@ -623,27 +596,6 @@ test("a batch that no drawing of lanes can say is refused, with what is in the w
       drawn({ ...LANES, p: P, s2: [1000, 390, 300, 150], e: [1200, 410, 80, 40] }, { p: SERVES }),
       [add("s"), use("s", "l3")],
       "the lanes that this batch asks for would put team_l3 on team_s2",
-    ],
-    // a lane that a platform serves through the stack below it works with that, too
-    [
-      drawn(
-        {
-          l1: L1,
-          l2: L2,
-          p1: [220, 426, 600, 110],
-          s: [880, 249, 170, 150],
-          l3: [880, 450, 600, 96],
-          l4: [880, 576, 600, 96],
-          p2: [880, 726, 600, 110],
-        },
-        {
-          p1: ["x-as-a-service", 520, 399],
-          s: ["collaboration", 850, 324],
-          p2: ["x-as-a-service", 1180, 699],
-        },
-      ),
-      [add("l5", { above: "team_l1" })],
-      "the lanes that this batch asks for would put team_s on team_l3",
     ],
   ];
   for (const [from, ops, message] of cases)

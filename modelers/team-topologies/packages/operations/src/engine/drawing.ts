@@ -79,7 +79,7 @@ export class Drawing {
    * above that team as above a lane, so flows that stand in between stay.
    */
   #drawLanes(served: ServedLanes): Box {
-    const drawing = new LaneDrawing(this.#doc, this.#before, this.#arrangement, served);
+    const drawing = new LaneDrawing(this.#doc, this.#before, served);
     const lanes = drawing.draw(this.#sheet);
     this.#moveTeams();
     const teams = Box.around(this.#doc.nodes.map((t) => Box.of(t)))!;

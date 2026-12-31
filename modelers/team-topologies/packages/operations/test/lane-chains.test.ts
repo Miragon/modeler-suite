@@ -231,8 +231,6 @@ test("what no order of the lanes can say is refused, and nothing that stands is 
   const cases = [
     // a lane has two neighbours
     [together, [add("l4"), work("l2", "l4")]],
-    // the lowest lane is served through the one it provides to
-    [drawn({ ...LANES, p: P }, { a: ["x-as-a-service", 520, 387] }), [work("l2", "p")]],
     // a move of the batch says where a lane stands
     [THREE, [move(["l1"], "below", "l3"), work("l1", "l2")]],
     [IDLE, [move(["l1"], "above", "l2"), work("l1", "p")]],
@@ -243,5 +241,5 @@ test("what no order of the lanes can say is refused, and nothing that stands is 
     between.push(`${code}${/: team_\w+ lies between them/.exec(message)?.[0]}`);
   }
   const lies = (lane: string): string => `not-facing: team_${lane} lies between them`;
-  assert.deepEqual(between, ["l3", "l3", "l3", "l2"].map(lies));
+  assert.deepEqual(between, ["l3", "l3", "l2"].map(lies));
 });

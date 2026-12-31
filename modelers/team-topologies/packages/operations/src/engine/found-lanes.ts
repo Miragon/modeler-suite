@@ -6,10 +6,13 @@ import type { InteractionEnds } from "@miragon/team-topologies-schema-model/inte
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
 
 import type { DrawnStacks } from "./drawn-stacks.js";
+import type { FurtherPlatforms } from "./further-platforms.js";
+import type { HubTeams } from "./hub-teams.js";
 import type { LaneAsks } from "./lane-asks.js";
 import type { LaneExtensions } from "./lane-extensions.js";
 import type { LaneGroups } from "./lane-groups.js";
 import type { LaneLog } from "./lane-log.js";
+import type { SideMates } from "./side-mates.js";
 import type { Scene } from "./scene.js";
 import type { ServedLanes } from "./served-lanes.js";
 import type { Ties } from "./ties.js";
@@ -37,4 +40,14 @@ export interface FoundLanes {
   /** who stood under the extension of a lane, and who does by `ends` */
   readonly extensionsBefore: LaneExtensions;
   readonly extensions: LaneExtensions;
+  /** the teams at the sides that work with nobody, that no op names, and that lie in no other nor around one: they get out of the way (lane-clearance.ts) */
+  readonly idle: ReadonlySet<string>;
+  /** the further platforms, as the batch leaves them once each stack has its lanes and platforms (batch-stacks.ts) */
+  readonly further: FurtherPlatforms;
+  /** the teams at the lanes that one place serves for more than one interaction */
+  readonly hubs: HubTeams;
+  /** whether a team goes under the end of a lane that it is to work with, where it can: beside it there was no room (engine.ts) */
+  readonly isUnder: boolean;
+  /** the teams that go with one at the lanes */
+  readonly mates: SideMates;
 }

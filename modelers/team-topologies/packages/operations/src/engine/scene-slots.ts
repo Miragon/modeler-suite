@@ -25,6 +25,8 @@ export class SceneSlots implements Slots {
   readonly #leaving: Set<string>;
   /** where a team stood before the batch */
   readonly #drawn: (id: string) => Box | undefined;
+  /** whether one team goes along with another, and so is not in its way */
+  readonly #isWith: (id: string, other: string) => boolean;
   /** the boxes kept for teams, also one that got another since */
   readonly #kept = new BoxIndex<string>();
   readonly #keptFor = new Map<string, Rect>();
@@ -33,10 +35,12 @@ export class SceneSlots implements Slots {
     scene: Scene,
     leaving: Iterable<string>,
     drawn: (id: string) => Box | undefined = () => undefined,
+    isWith: (id: string, other: string) => boolean = () => false,
   ) {
     this.#scene = scene;
     this.#leaving = new Set(leaving);
     this.#drawn = drawn;
+    this.#isWith = isWith;
   }
 
   has(id: string): boolean {
@@ -104,6 +108,6 @@ export class SceneSlots implements Slots {
       const stood = this.#drawn(other);
       return !was || !stood || !was.overlaps(stood);
     };
-    return this.#taken(rect).filter((taken) => isNew(taken.id));
+    return this.#taken(rect).filter((taken) => isNew(taken.id) && !this.#isWith(id, taken.id));
   }
 }

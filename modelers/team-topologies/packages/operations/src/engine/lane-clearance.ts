@@ -9,6 +9,7 @@ import { surrounds } from "@miragon/team-topologies-schema-model/interactions";
 import { SIDE_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
 import { BoxIndex } from "./box-index.js";
+import type { DrawnStacks } from "./drawn-stacks.js";
 import type { FoundLanes } from "./found-lanes.js";
 import type { LaneGroups } from "./lane-groups.js";
 import type { LaneLog } from "./lane-log.js";
@@ -22,18 +23,28 @@ export class LaneClearance {
   readonly #before: ReadonlyMap<string, Box>;
   readonly #log: LaneLog;
   readonly #groups: LaneGroups;
+  readonly #idle: ReadonlySet<string>;
+  readonly #drawn: DrawnStacks;
   /** the teams where they stood */
   readonly #stood = new BoxIndex<string>();
 
   /** `before`: where everything stood */
   constructor(
-    { scene, log, groups }: Pick<FoundLanes, "scene" | "log" | "groups">,
+    {
+      scene,
+      log,
+      groups,
+      idle,
+      drawn,
+    }: Pick<FoundLanes, "scene" | "log" | "groups" | "idle" | "drawn">,
     before: ReadonlyMap<string, Box>,
   ) {
     this.#scene = scene;
     this.#before = before;
     this.#log = log;
     this.#groups = groups;
+    this.#idle = idle;
+    this.#drawn = drawn;
     for (const [id, box] of before) if (scene.kindOf(id) === "team") this.#stood.add(box, id);
   }
 
@@ -44,10 +55,21 @@ export class LaneClearance {
     // what comes to lie on a note, or a note on it, is looked at once all of it stands (lane-batch.ts)
     const isNote = (id: string): boolean => this.#scene.kindOf(id) === "annotation";
     const isAtWork = (team: string): boolean => ties.all(team).length > 0 || served.isServed(team);
+    // one that works with nobody makes room too where it went along with the lanes
+    const isFirm = (team: string): boolean =>
+      !this.#idle.has(team) && (drawn.has(team) || isAtWork(team) || this.#isGrouped(team));
     for (const id of [...drawn].filter((other) => !isNote(other)))
       for (const other of this.#coveredBy(id).filter((team) => !leaving.has(team)))
-        if (drawn.has(other) || isAtWork(other) || this.#isGrouped(other)) this.#refuse(id, other);
-        else this.#sweep(other, id, around!);
+        // a lane stands with the others of its stack, whatever a grouping of some takes in beside them
+        if (this.#groups.has(id) && this.#isInStack(other)) this.#refuse(id, other);
+        else if (!isFirm(other)) this.#sweep(other, id, around!);
+        else if (this.#idle.has(id)) this.#sweep(id, other, around!);
+        else this.#refuse(id, other);
+  }
+
+  #isInStack(team: string): boolean {
+    const isLane = this.#scene.team(team)!.type === "stream-aligned" && this.#drawn.has(team);
+    return isLane && this.#drawn.of(team).lanes.length > 1;
   }
 
   /** whether a person drew the team around another one, or inside one: it goes nowhere without that */

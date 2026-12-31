@@ -124,14 +124,6 @@ export class ServedLanes {
     return this.#others(drawn, isRemoved).some(({ less }) => less.length > 0);
   }
 
-  /** whether every platform serves in `drawn` whom it does here, and else only whom an interaction of its own says */
-  isKeptIn(drawn: ServedLanes): boolean {
-    return this.#others(drawn).every(
-      ({ platform, more, less }) =>
-        less.length === 0 && more.every((lane) => drawn.isDirect(platform, lane)),
-    );
-  }
-
   /** refuses a drawing where a platform serves a lane that it did not serve and `isAsked` does not know of */
   refuseUnasked(drawn: ServedLanes, { isAsked, isRemoved }: Said): void {
     for (const { platform, more } of this.#others(drawn, isRemoved)) {
@@ -164,7 +156,9 @@ export class ServedLanes {
       const isFirst = (lane: string): boolean =>
         this.#of(platform).size === 0 && drawn.isDirect(platform, lane);
       const more = unasked.filter((lane) => !isFirst(lane));
-      return { ...other, more, first: unasked.filter(isFirst) };
+      // what takes the interaction of a team that is no lane away says so itself
+      const less = other.less.filter((lane) => this.lanesOf(platform).has(lane));
+      return { ...other, more, less, first: unasked.filter(isFirst) };
     });
     return [
       ...others.flatMap(({ platform, first }) =>

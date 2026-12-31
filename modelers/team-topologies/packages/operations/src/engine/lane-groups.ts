@@ -9,17 +9,21 @@
  */
 import { cut, idList } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
-import { surrounds } from "@miragon/team-topologies-schema-model/interactions";
+import { MAX_LANE_GAP, surrounds } from "@miragon/team-topologies-schema-model/interactions";
 
+import { SIDE_GAP, STACK_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
 import { BoxIndex } from "./box-index.js";
 import type { LaneAsks, NewTeam } from "./lane-asks.js";
+import type { LaneExtensions } from "./lane-extensions.js";
 import type { LaneLog } from "./lane-log.js";
+import { BREAK_GAP, type LaneSide } from "./lane-grid.js";
 import { ListsByKey } from "./lists-by-key.js";
 import { NAMED } from "./named.js";
 import type { MoveRequest } from "./requests.js";
 import type { Scene } from "./scene.js";
 import type { ServedLanes } from "./served-lanes.js";
+import type { StackRows } from "./stack-rows.js";
 
 /** a grouping as it was drawn, with the teams in it then, and those in it as the batch leaves them */
 interface Group {
@@ -33,6 +37,7 @@ interface Found {
   readonly asks: LaneAsks;
   readonly scene: Scene;
   readonly log: LaneLog;
+  readonly extensions: LaneExtensions;
 }
 
 /** a stack of lanes: as drawn, and what comes into it (batch-stacks.ts) */
@@ -88,6 +93,11 @@ export class LaneGroups {
     return this.#groups.has(id);
   }
 
+  /** whether a team is a grouping, or was one until its last lane went: no lane of a stack, whatever its type */
+  isAround(id: string): boolean {
+    return this.has(id) || this.#empty.has(id);
+  }
+
   /** a team as the stacks have it: one that no lane is left in is none itself, and parts those above and below it */
   asTeam(team: TeamNode): TeamNode {
     return this.#empty.has(team.id) ? { ...team, type: "enabling" } : team;
@@ -111,6 +121,22 @@ export class LaneGroups {
   /** whether a lane stood in a grouping */
   holds(lane: string): boolean {
     return this.#around(lane).length > 0;
+  }
+
+  /** whether a team that comes under the end of a lane would stand in a grouping around that */
+  reachesUnder(lane: string): boolean {
+    const bottomOf = (id: string): number => this.#boxes.get(id)!.bottom;
+    return this.#around(lane).some(({ id }) => bottomOf(id) - bottomOf(lane) > STACK_GAP);
+  }
+
+  /** whether a team at one side of a lane would stand in a grouping around that, as another team in it reaches further there */
+  reachesPast(lane: string, side: LaneSide, scene: Scene): boolean {
+    const { x, right } = scene.box(lane);
+    const isPast = (box: Box): boolean =>
+      side === "left" ? box.x < x - SIDE_GAP : box.right > right + SIDE_GAP;
+    return this.#around(lane).some(({ has }) =>
+      [...has].some((id) => scene.isPlaced(id) && isPast(scene.box(id))),
+    );
   }
 
   /** the grouping whose edge lies between two lanes, if any: no platform serves both through their stack */
@@ -164,7 +190,7 @@ export class LaneGroups {
 
   /** the lanes of a stack from the top as the batch leaves them: those that come into it or go elsewhere in it may go out of a grouping, or into one */
   take(stack: Stack, lanes: readonly string[], found: Found): void {
-    const { scene, asks } = found;
+    const { scene, asks, extensions } = found;
     const come = this.#coming(stack, lanes, asks);
     const next = LaneGroups.#nextOf(lanes, new Set(come));
     const named = [...LaneGroups.#anchors(stack).values()].flatMap((id) => id ?? []);
@@ -186,6 +212,9 @@ export class LaneGroups {
     for (const group of groups) {
       const { has } = group;
       const was = new Set(come.filter((lane) => has.has(lane)));
+      // below the last lane in it, it would come on a team under that one
+      const isPast = (lane: string): boolean =>
+        extensions.under(lanes[lanes.indexOf(lane) - 1] ?? "").some(({ id }) => !has.has(id));
       // new lanes in the place of all that stood there
       const isAll =
         come.length === lanes.length &&
@@ -195,7 +224,9 @@ export class LaneGroups {
         if (isAll) return true;
         if (together.has(lane)) return was.has(lane);
         const beside = next.get(lane)!.map((other) => has.has(other));
-        return was.has(lane) ? beside.includes(true) : beside.length > 0 && !beside.includes(false);
+        if (was.has(lane)) return beside.includes(true);
+        const isBetween = beside.length > 1;
+        return beside.length > 0 && !beside.includes(false) && (isBetween || !isPast(lane));
       };
       const stand = new Set(come.filter(isIn));
       for (const lane of come)
@@ -203,6 +234,28 @@ export class LaneGroups {
         else has.delete(lane);
       const free = come.filter((lane) => !together.has(lane));
       LaneGroups.#say(group, { was, come: free }, stack, found.log);
+    }
+  }
+
+  /**
+   * The lanes below a gap make room where a team comes under the end of a lane above it that is
+   * not the last of its grouping: that goes around the team, which reaches further down than its
+   * lanes. Not where all these stand in one grouping, as that goes around the lanes below anyway
+   */
+  makeRoom(rows: StackRows, { scene, asks }: Found): void {
+    for (const [at, { id: next, gap }] of rows.all.entries()) {
+      const last = rows.all[at - 1]?.id;
+      if (last === undefined || gap <= MAX_LANE_GAP) continue;
+      if (!this.holds(last) || this.between(last, next) === undefined) continue;
+      let [reach, up] = [0, 0];
+      for (const { id, gap: over } of rows.all.slice(0, at).reverse()) {
+        if (this.between(id, last) !== undefined) break;
+        for (const { team, row } of asks.under)
+          if (row === id && id !== last && asks.isAlone(team))
+            reach = Math.max(reach, STACK_GAP + scene.box(team).height - up);
+        up += over + scene.box(id).height;
+      }
+      if (reach > 0) rows.widen(at, BREAK_GAP + reach);
     }
   }
 
@@ -263,11 +316,15 @@ export class LaneGroups {
     return next;
   }
 
-  /** draws them around what stands in them now, a platform or a team beside the lanes that the batch puts there too */
+  /** draws them around what stands in them now, a platform or a team at the lanes that the batch puts there too */
   draw({ scene, asks, log }: Found): void {
-    const teams = [...asks.under, ...asks.beside].map(({ team }) => team);
-    const platforms = [...asks.platforms.map(({ id }) => id), ...asks.services.keys()];
-    const given = [...new Set([...platforms, ...teams])].filter(
+    const teams = [...asks.under, ...asks.beside, ...asks.over].map(({ team }) => team);
+    const mates = asks.mates.flatMap(({ ends }) => ends);
+    const platforms = [
+      ...asks.platforms.map(({ id }) => id),
+      ...[...asks.partners.all].map(([id]) => id),
+    ];
+    const given = [...new Set([...platforms, ...teams, ...mates])].filter(
       (id) => scene.kindOf(id) === "team" && scene.given.has(id),
     );
     for (const group of this.#groups.values()) {

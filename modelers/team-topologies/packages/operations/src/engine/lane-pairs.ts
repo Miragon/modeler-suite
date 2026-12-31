@@ -4,36 +4,38 @@
  * high: one between the two gets as high as the gap needs, and as low as its mode makes it
  * again once they stand closer. So does the triangle of a platform on a lane that is not the
  * lowest. Where the two changed places it goes on between them, as that of a lane and a team
- * that changed sides does.
+ * that changed sides does, or a platform that it stood over.
  */
 import { cut, EngineRefusal } from "@miragon/modeler-operations";
 import { facing, type InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
-import { INTERACTION_MODE_SPECS } from "@miragon/team-topologies-schema-model";
 
-import { STACK_GAP } from "./arrangement.js";
+import { TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
 import type { InteractionShape } from "./draft.js";
 import type { Pair } from "./ends.js";
 import type { LaneAsks } from "./lane-asks.js";
-import { BREAK_GAP } from "./lane-grid.js";
+import { BREAK_GAP, INTO_LANES, LaneGrid } from "./lane-grid.js";
 import type { BatchParts } from "./parts.js";
 import type { Scene } from "./scene.js";
-
-/** how far an interaction reaches into both lanes: as far as a platform's triangle does */
-const INTO_LANES = INTERACTION_MODE_SPECS["x-as-a-service"].defaultSize.height - STACK_GAP;
 
 export class LanePairs {
   readonly #parts: BatchParts;
   readonly #scene: Scene;
   readonly #before: ReadonlyMap<string, Box>;
+  readonly #stood: ReadonlyMap<string, Box>;
   readonly #reseated = new Set<string>();
   /** those that got another size or other ends, which the report says */
   readonly reseated: ReadonlySet<string> = this.#reseated;
 
-  /** `before`: where everything stood */
-  constructor(parts: BatchParts, scene: Scene, before: ReadonlyMap<string, Box>) {
+  /** `stood`: where everything stood, `before`: of that what the ops left */
+  constructor(
+    parts: BatchParts,
+    scene: Scene,
+    { stood, before }: Readonly<Record<"stood" | "before", ReadonlyMap<string, Box>>>,
+  ) {
     this.#parts = parts;
     this.#scene = scene;
+    this.#stood = stood;
     this.#before = before;
   }
 
@@ -46,20 +48,29 @@ export class LanePairs {
     for (const { id, ends } of asks.pairs)
       if (ends.every((lane) => this.#scene.isPlaced(lane)))
         this.#fit(draft.interaction(id), this.#gapOf(ends));
+    // a team that works with a lane too may stand far over the platform (hub-teams.ts)
+    for (const { request } of asks.over)
+      if (request.ends.every((team) => this.#scene.isPlaced(team)))
+        this.#fit(draft.interaction(request.id), this.#gapOf(request.ends), { most: Infinity });
     for (const [id, { between, arrangement, provider }] of still) {
       if (between === undefined) continue;
       const areLanes = between.every(isLane);
       const isJoining = areLanes && between.some((lane) => asks.joining.has(lane));
-      if (arrangement !== "stacked" && !isJoining) {
-        this.#turn(id, between);
+      const isLevel = provider === undefined && this.#areMates(between);
+      if (isLevel || (arrangement !== "stacked" && !isJoining)) {
+        this.#turn(id, between, arrangement === "stacked");
         continue;
       }
       const sits = this.#parts.connections.before.get(id)?.between?.[0];
-      // a new lane that took the id of one has its triangle from triangles.ts
-      const isOn = provider !== undefined && sits === between[0] && this.#before.has(sits);
-      if (asks.typeOf(between[1]) === "platform" && isOn)
+      // a new lane that took the id of one has its triangle from triangles.ts, as another lane has
+      const isOn = sits === between[0] && this.#before.has(sits);
+      const isService = provider !== undefined && sits !== undefined;
+      if (isService && !isOn) this.#reach(draft.interaction(id), [sits, between[1]], between);
+      else if (isService && asks.typeOf(between[1]) === "platform")
         this.#lengthen(draft.interaction(id), between);
-      if (!areLanes) continue;
+      // one of a lane that stood over a platform and goes below it
+      const isUnder = provider === undefined && asks.joining.has(between[0]);
+      if (!areLanes && !isUnder) continue;
       if (this.#fell(between[0]) !== this.#fell(between[1]))
         this.#keep(draft.interaction(id), between, provider !== undefined);
     }
@@ -77,7 +88,7 @@ export class LanePairs {
     const pair: Pair = isTurned ? [b, a] : was;
     this.#parts.connections.reseat(id, pair, "stacked");
     const { height } = shape.size;
-    this.#fit(shape, this.#gapOf(pair), this.#gapOf(was, this.#before));
+    this.#fit(shape, this.#gapOf(pair), { was: this.#gapOf(was, this.#before) });
     if (!this.#scene.seatOn(pair, shape.size).ok) throw this.#parted(id, pair);
     const isResized = shape.size.height !== height;
     if (!isTurned && !isResized) return;
@@ -85,11 +96,24 @@ export class LanePairs {
     this.#say(id, pair, size);
   }
 
-  /** one of a team that went to the other side of its lanes (lane-sides.ts) */
-  #turn(id: string, [left, right]: Pair): void {
-    if (this.#scene.box(left).x <= this.#scene.box(right).x) return;
-    this.#parts.connections.reseat(id, [right, left]);
-    this.#say(id, [right, left]);
+  /** whether two teams that are no lanes stood one above the other and stand side by side now (side-mates.ts) */
+  #areMates(pair: Pair): boolean {
+    const teams = pair.flatMap((id) => this.#scene.team(id) ?? []);
+    const [a, b] = teams.flatMap((team) =>
+      TeamArrangement.isRow(team.type) ? [] : [Box.of(team)],
+    );
+    if (a === undefined || b === undefined) return false;
+    return facing(a, b)?.arrangement === "side-by-side";
+  }
+
+  /** one of a team that went to the other side of its lanes (lane-sides.ts), or beside the other one */
+  #turn(id: string, was: Pair, isStacked: boolean): void {
+    const [a, b] = was;
+    const isTurned = this.#scene.box(a).x > this.#scene.box(b).x;
+    if (!isTurned && !isStacked) return;
+    const pair: Pair = isTurned ? [b, a] : was;
+    this.#parts.connections.reseat(id, pair, "side-by-side");
+    this.#say(id, pair);
   }
 
   #say(id: string, pair: Pair, size = ""): void {
@@ -104,10 +128,36 @@ export class LanePairs {
   #lengthen(shape: InteractionShape, pair: Pair): void {
     const [was, gap] = [this.#gapOf(pair, this.#before), this.#gapOf(pair)];
     if (was === undefined || gap === undefined || was === gap) return;
-    shape.size = { ...shape.size, height: LanePairs.#heightOver(gap, shape) };
-    const y = Box.hundredths(this.#scene.box(pair[0]).bottom - INTO_LANES / 2);
+    const [dx, aside] = pair.map(
+      (id) => Box.shift(this.#before.get(id)!, this.#scene.box(id)).dx,
+    ) as [number, number];
+    // a platform that went under the end of the lane takes its triangle along (follow.ts)
+    if (aside !== 0 && aside !== dx) return;
+    const { height } = shape.size;
+    this.#stretch(shape, pair, gap);
+    // a team over the platform may have gone to a lane beside it (hub-teams.ts)
+    shape.position = { ...shape.position, x: Box.hundredths(shape.position.x + dx) };
+    const size = height === shape.size.height ? "" : ", as high as the gap between them needs";
+    this.#say(shape.id, pair, size);
+  }
+
+  /** a triangle on another lane than before: a team may stand between it and the platform there, or no longer (hub-teams.ts); its line is that of triangles.ts */
+  #reach(shape: InteractionShape, pair: Pair, was: Pair): void {
+    const { height } = shape.size;
+    const gap = this.#gapOf(pair);
+    this.#fit(shape, gap, { was: this.#gapOf(was, this.#stood), most: Infinity });
+    if (gap === undefined) return;
+    // one that a person made higher than its gap may go past the platform here
+    const past = gap + INTO_LANES / 2 + this.#scene.box(pair[1]).height;
+    if (shape.size.height === height && height < past) return;
+    this.#stretch(shape, pair, gap);
+    this.#reseated.add(shape.id);
+  }
+
+  #stretch(shape: InteractionShape, [upper]: Pair, gap: number): void {
+    shape.size = { ...shape.size, height: LaneGrid.heightOver(gap, shape.mode) };
+    const y = Box.hundredths(this.#scene.box(upper).bottom - INTO_LANES / 2);
     shape.position = { ...shape.position, y };
-    this.#say(shape.id, pair, ", as high as the gap between them needs");
   }
 
   /** the gap between two lanes, one above the other */
@@ -118,23 +168,17 @@ export class LanePairs {
     return Box.hundredths(face.gap[1] - face.gap[0]);
   }
 
-  /** over the break, not over a wider gap; `was`: the one it was drawn in, where the topology had it */
-  #fit(shape: InteractionShape, gap: number | undefined, was?: number): void {
-    if (gap === undefined || gap > BREAK_GAP) return;
+  /** over the break, not over a gap wider than `most`; `was`: the one it was drawn in, where the topology had it */
+  #fit(
+    shape: InteractionShape,
+    gap: number | undefined,
+    { was, most = BREAK_GAP }: { readonly was?: number | undefined; readonly most?: number } = {},
+  ): void {
+    if (gap === undefined || gap > most) return;
     const { height } = shape.size;
-    const isStretched = was !== undefined && height === LanePairs.#across(was);
+    const isStretched = was !== undefined && LaneGrid.isStretched(height, was);
     if (height > gap && !isStretched) return;
-    shape.size = { ...shape.size, height: LanePairs.#heightOver(gap, shape) };
-  }
-
-  /** as high as the gap needs, and no lower than its mode makes it */
-  static #heightOver(gap: number, { mode }: InteractionShape): number {
-    return Math.max(INTERACTION_MODE_SPECS[mode].defaultSize.height, LanePairs.#across(gap));
-  }
-
-  /** how high an interaction is that reaches over a gap */
-  static #across(gap: number): number {
-    return Math.ceil(gap) + INTO_LANES;
+    shape.size = { ...shape.size, height: LaneGrid.heightOver(gap, shape.mode) };
   }
 
   #parted(id: string, pair: Pair): EngineRefusal {

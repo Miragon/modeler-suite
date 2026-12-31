@@ -17,6 +17,7 @@ import {
   TOPOLOGY,
   walkBatches,
 } from "./engine-team-topology-fixtures.js";
+import { redrawTests } from "./lane-batches.js";
 import {
   drawn,
   L1,
@@ -300,14 +301,12 @@ test("platforms keep their order; one that serves a lane goes before an idle one
     { p2: ["x-as-a-service", 685, 525] },
   );
   assert.equal((await redraw(near)).unchanged, true, "the idle one stays first");
-  // a platform that works with another one alone serves no lane
-  const pair = await redraw(
-    drawn(
-      { l1, l2, p1: [220, 426, 380, 110], p2: [660, 426, 380, 110], p3: [660, 590, 380, 110] },
-      { p1: ["x-as-a-service", 410, 399], p3: ["x-as-a-service", 850, 563] },
-    ),
-  ).catch(({ message }: Error) => ({ text: message }));
-  assert.match(pair.text, /^redraw cannot seat int_p3 on team_p2 and team_p3 in the lanes/);
+  // a platform that works with another one alone stays below that
+  const pair = drawn(
+    { l1, l2, p1: [220, 426, 380, 110], p2: [660, 426, 380, 110], p3: [660, 590, 380, 110] },
+    { p1: ["x-as-a-service", 410, 399], p3: ["x-as-a-service", 850, 563] },
+  );
+  assert.equal((await redraw(pair)).unchanged, true);
 });
 
 test("lanes that no width of theirs seats every platform widen to the last one that serves a lane", async () => {
@@ -317,9 +316,9 @@ test("lanes that no width of theirs seats every platform widen to the last one t
         l1: [220, 150, 240, 96],
         l2: [220, 276, 700, 96],
         p1: [220, 426, 380, 110],
-        p2: [700, 426, 380, 110],
+        p2: [440, 426, 380, 110],
       },
-      { p1: ["x-as-a-service", 410, 399], p2: ["collaboration", 810, 399] },
+      { p1: ["x-as-a-service", 330, 399], p2: ["collaboration", 710, 399] },
     ),
   );
   assert.deepEqual(teamsAt(text), {
@@ -701,7 +700,7 @@ test("the order of the file changes nothing, not where two teams stand on one sp
   assert.equal((await redraw(reversed)).text, out.text);
   const at = teamsAt(out.text);
   const platforms = ["p1", "p2", "p4", "p3"].map((id) => at[id]![0]);
-  assert.deepEqual(platforms, [220, 480, 740, 1000], "from the left, the upper one first, by id");
+  assert.deepEqual(platforms, [220, 480, 220, 480], "from the left, the upper one first, by id");
 });
 
 test("an interaction that connects no two teams stays loose", async () => {
@@ -861,4 +860,102 @@ test("after any answered batch in lanes a redraw keeps who is served, stacks eve
   await t.annotate(`redraw in lanes over random topologies: ${JSON.stringify(counts)}`);
   assert.deepEqual(problems, []);
   assert.ok(counts.redrawn > 100, "many batches end in lanes to redraw");
+});
+
+redrawTests({
+  "one over the lanes beside one that hangs on another": {
+    from: drawn(
+      {
+        l1: [215, 150, 600, 96],
+        s3: [-15, 138, 170, 150],
+        s: [-5, -66, 170, 150],
+        s2: [225, -56, 170, 100],
+      },
+      {
+        i2: ["collaboration", 185, 198],
+        i3: ["x-as-a-service", 75, 111],
+        i4: ["collaboration", 195, -6],
+      },
+    ),
+    teams: {
+      s: [-5, -81, 170, 150],
+      s2: [225, -71, 170, 100],
+      s3: [-15, 123, 170, 150],
+    },
+    lines: [
+      "redrew team_s left of the stream-aligned teams",
+      "redrew team_s2 above the stream-aligned teams",
+      "redrew team_s3 left of the stream-aligned teams",
+      "re-seated int_i3 on team_s and team_s3",
+      "re-seated int_i4 on team_s and team_s2",
+    ],
+  },
+  "one at the end of a platform below another": {
+    from: drawn(
+      {
+        l1: [218, 150, 600, 96],
+        p2: [213, 494, 600, 110],
+        p3: [223, 688, 380, 110],
+        s: [663, 679, 170, 150],
+      },
+      { i1: ["collaboration", 633, 743] },
+    ),
+    teams: {
+      p2: [218, 300, 600, 110],
+      p3: [218, 464, 380, 110],
+      s: [658, 444, 170, 150],
+    },
+    lines: [
+      "redrew team_p2 below the stream-aligned teams",
+      "redrew team_p3 below team_p2",
+      "redrew team_s below the stream-aligned teams",
+      "re-seated int_i1 on team_p3 and team_s",
+    ],
+  },
+  "an enabling team at the end of the platform and one below that": {
+    from: drawn(
+      {
+        e: [876, 536, 120, 120],
+        l2: [214, 336, 600, 96],
+        p: [216, 546, 600, 110],
+        s: [816, 710, 170, 150],
+      },
+      { i1: ["facilitating", 931, 683], i2: ["facilitating", 846, 601] },
+    ),
+    teams: {
+      e: [874, 481, 120, 120],
+      p: [214, 486, 600, 110],
+      s: [814, 655, 170, 150],
+    },
+    lines: [
+      "redrew team_p below the stream-aligned teams",
+      "redrew team_e right of the stream-aligned teams",
+      "redrew team_s right of the stream-aligned teams",
+      "re-seated int_i1 on team_e and team_s",
+      "re-seated int_i2 on team_p and team_e",
+    ],
+  },
+  "one below the end of a lane, over the next": {
+    from: drawn(
+      {
+        e: [1136, 552, 120, 120],
+        l3: [219, 402, 1040, 96],
+        l4: [220, 806, 600, 96],
+        s2: [1316, 553, 170, 150],
+      },
+      { i1: ["facilitating", 1286, 613], i4: ["facilitating", 1196, 525] },
+    ),
+    teams: {
+      e: [879, 552, 120, 120],
+      l4: [219, 588, 600, 96],
+      s2: [1059, 553, 170, 150],
+    },
+    lines: [
+      "redrew team_l4 as lane 2",
+      "redrew team_e below team_l3",
+      "redrew team_s2 right of the stream-aligned teams",
+      "re-seated int_i1 on team_e and team_s2",
+      "re-seated int_i4 on team_l3 and team_e",
+    ],
+  },
 });

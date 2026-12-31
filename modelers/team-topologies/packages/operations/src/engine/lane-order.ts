@@ -8,7 +8,7 @@ import type { TeamNode } from "@miragon/team-topologies-schema-model";
 import { LANE_GAP, type TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
 import { BREAK_GAP, LaneGrid } from "./lane-grid.js";
-import type { ServedLanes } from "./served-lanes.js";
+import type { RedrawnRows } from "./redrawn-rows.js";
 
 /** a lane, and the gap to the one above it; `isApart`: whether that one is the last that no platform serves */
 export interface LaneRow {
@@ -19,18 +19,15 @@ export interface LaneRow {
 
 export class LaneOrder {
   readonly #arrangement: TeamArrangement;
-  readonly #served: ServedLanes;
-  readonly #isOverPlatform: (lane: string) => boolean;
+  readonly #platforms: Pick<RedrawnRows, "isServed" | "isOverPlatform">;
 
-  /** `isOverPlatform`: whether a lane has an interaction with a platform below it, a service or another */
+  /** `platforms`: those in the row below the lanes */
   constructor(
     arrangement: TeamArrangement,
-    served: ServedLanes,
-    isOverPlatform: (lane: string) => boolean,
+    platforms: Pick<RedrawnRows, "isServed" | "isOverPlatform">,
   ) {
     this.#arrangement = arrangement;
-    this.#served = served;
-    this.#isOverPlatform = isOverPlatform;
+    this.#platforms = platforms;
   }
 
   /** the rows, top to bottom; the gap of the first is 0 */
@@ -41,7 +38,7 @@ export class LaneOrder {
     return drawn.map((team, i) => {
       const upper = drawn[i - 1];
       if (upper === undefined) return { team, gap: 0, isApart: false };
-      const isApart = this.#served.isServed(team.id) && !this.#served.isServed(upper.id);
+      const isApart = this.#platforms.isServed(team.id) && !this.#platforms.isServed(upper.id);
       if (isApart) return { team, gap: BREAK_GAP, isApart };
       const wereNeighbours = stoodUnder.get(team) === upper;
       const apart = wereNeighbours ? team.position.y - Box.of(upper).bottom : LANE_GAP;
@@ -50,6 +47,6 @@ export class LaneOrder {
   }
 
   #isLow({ id }: TeamNode): boolean {
-    return this.#served.isServed(id) || this.#isOverPlatform(id);
+    return this.#platforms.isServed(id) || this.#platforms.isOverPlatform(id);
   }
 }

@@ -18,6 +18,8 @@ import { type Drawn, DrawnStacks } from "./drawn-stacks.js";
 import { PairEnds } from "./ends.js";
 import { Followers } from "./follow.js";
 import type { FoundLanes } from "./found-lanes.js";
+import { FurtherPlatforms } from "./further-platforms.js";
+import { HubTeams } from "./hub-teams.js";
 import { LaneAsks } from "./lane-asks.js";
 import { LaneClearance } from "./lane-clearance.js";
 import { LaneExtensions } from "./lane-extensions.js";
@@ -32,6 +34,7 @@ import { NAMED } from "./named.js";
 import { NeighbourSlots } from "./neighbour-slots.js";
 import { NoteClearance } from "./note-clearance.js";
 import type { OfferedBatches } from "./offered-batches.js";
+import { OverPlatforms } from "./over-platforms.js";
 import { Parted } from "./parted.js";
 import type { BatchParts } from "./parts.js";
 import {
@@ -42,11 +45,13 @@ import {
 } from "./requests.js";
 import { Scene } from "./scene.js";
 import { ServedLanes } from "./served-lanes.js";
+import { SideMates } from "./side-mates.js";
 import { StackDrawing } from "./stack-drawing.js";
 import { StackOrder } from "./stack-order.js";
 import { StackRows } from "./stack-rows.js";
 import { Ties } from "./ties.js";
 import { Triangles } from "./triangles.js";
+import { UnderPlatforms } from "./under-platforms.js";
 import { UprightOffer } from "./upright-offer.js";
 
 export class LaneBatch {
@@ -70,16 +75,21 @@ export class LaneBatch {
   #drawn: ReadonlyMap<string, string> = new Map();
   #followed = new Map<string, string>();
   /** the interactions of the pairs that a connect of the batch names, or a `set` that makes a service, and the lanes it moves in their stack */
-  readonly #asked = new Map<string, string>();
+  readonly #asked = new Map<string, ConnectRequest>();
   readonly #moved = new Set<string>();
   /** the services that the ops ask for, on the teams they name */
   #services: readonly ConnectRequest[] = [];
   /** whom the platforms serve but for the lanes that the ops name, where they name some */
   #unnamed: ServedLanes | undefined;
 
+  /** whether teams go under the end of a lane that they are to work with, not beside it, and whether one could */
+  readonly #isUnder: boolean;
+  #mayGoUnder = false;
+
   /** made before the first op runs */
-  constructor(parts: BatchParts) {
+  constructor(parts: BatchParts, isUnder = false) {
     this.#parts = parts;
+    this.#isUnder = isUnder;
     const { doc, elements } = parts.draft;
     this.#teams = doc.nodes.map((team) => ({ ...team }));
     this.#boxes = new Map([...elements].map(([id, { shape }]) => [id, Box.of(shape)]));
@@ -104,11 +114,11 @@ export class LaneBatch {
    * what goes along with any of these.
    */
   run(offered?: OfferedBatches): void {
-    let found = this.#found();
-    let stacks = new BatchStacks(found).run(this.#shorter(found));
+    let found = this.#found(offered);
+    let stacks = this.#stacks(found, offered);
     if (this.#groups.release(stacks, found)) {
-      found = this.#found();
-      stacks = new BatchStacks(found).run(this.#shorter(found));
+      found = this.#found(offered);
+      stacks = this.#stacks(found, offered);
     }
     this.#lift(found);
     const areas = new AreaLanes(this.#areas.areas, found.asks);
@@ -117,6 +127,20 @@ export class LaneBatch {
     this.#settle(found, stacks);
     this.#followed = this.#follow(reseated);
     this.#drawAreas(found.asks.leaving, areas);
+  }
+
+  /** whether a team went beside a lane that could go under the end of that */
+  get mayGoUnder(): boolean {
+    return this.#mayGoUnder;
+  }
+
+  /** every stack that the ops change, with the lanes that go below a platform in one of their own */
+  #stacks(found: FoundLanes, offered: OfferedBatches | undefined): readonly BatchStack[] {
+    const lower = new UnderPlatforms(found, offered).all();
+    const stacks = new BatchStacks(found, lower);
+    const all = stacks.run(this.#shorter(found));
+    this.#mayGoUnder = found.hubs.hasChoice || stacks.hasChoice;
+    return all;
   }
 
   /** the lines of what that changed, once everything has its place and the notes are off what lies there now */
@@ -155,10 +179,12 @@ export class LaneBatch {
       isAsked: (platform, lane) => isJoined(platform, lane) || isAsked(platform, lane),
       isRemoved,
     });
-    // that of a `set`, whose interaction was there, names no team
+    // that of a `set` names no team, but where another triangle stands for it now (stand-in.ts)
     const isSaid = (platform: string, lane: string): boolean => {
-      const id = this.#asked.get(PairEnds.keyOf(platform, lane));
-      return id !== undefined && !this.#isStill(id);
+      const request = this.#asked.get(PairEnds.keyOf(platform, lane));
+      return (
+        request !== undefined && (request.verb === undefined || !draft.elements.has(request.id))
+      );
     };
     return [
       ...this.#served.linesOfChange(drawn, { isAsked: isSaid, isRemoved }),
@@ -168,10 +194,9 @@ export class LaneBatch {
 
   // ── what stood ──
 
-  #found(): FoundLanes {
+  #found(offered: OfferedBatches | undefined): FoundLanes {
     const { draft, requests, connections } = this.#parts;
     this.#standing = new Map([...this.#boxes].filter(([id]) => this.#isStill(id)));
-    const ends = this.#endsStill();
     const stood = this.#teamsNow();
     const teams = stood
       .filter(
@@ -183,7 +208,10 @@ export class LaneBatch {
     requests.keepLastMoves((id) => draft.typeOf(id) === "stream-aligned");
     requests.drop((r) => r.kind === "move" && this.#isThere(r, scene));
     const connects = requests.all.filter((r) => r.kind === "connect");
-    for (const { id, ends: pair } of connects) this.#asked.set(PairEnds.keyOf(...pair), id);
+    // a team that stays under the end of a lane that it works with now is drawn as when it served that
+    const staying = connections.stacked(this.#ends, this.#isUnder ? connects : []);
+    const ends = new Map([...this.#endsStill(), ...staying]);
+    for (const connect of connects) this.#asked.set(PairEnds.keyOf(...connect.ends), connect);
     this.#services = connects.filter(({ id }) => draft.interaction(id).mode === "x-as-a-service");
     const doc = { ...draft.doc, nodes: teams };
     const servedBy = (byId: ReadonlyMap<string, InteractionEnds>): ServedLanes =>
@@ -193,25 +221,39 @@ export class LaneBatch {
     const unnamed = new Map(ends);
     for (const { id } of connects) unnamed.delete(id);
     const servedUnnamed = unnamed.size === ends.size ? served : servedBy(unnamed);
-    const asks = new LaneAsks(draft, requests.all, connections.confirmed, ends);
+    const isThere = (r: ConnectRequest): boolean => staying.has(r.id) || this.#isBeside(r, scene);
+    const asked = requests.all.filter((r) => r.kind !== "connect" || !isThere(r));
+    const asks = new LaneAsks(draft, asked, connections.confirmed, ends);
     if (asks.namesServed) this.#unnamed = new ServedLanes(doc, { byId: unnamed });
     asks.leave(this.#teams.filter((team) => this.#leavesAsOther(team)).map(({ id }) => id));
     const ties = new Ties({ byId: ends });
+    const left = stood.filter(({ id }) => this.#groups.hasLeft(id));
+    const drawn = new DrawnStacks({ teams: single, left, ...this.#loose }, served, ties);
+    const tiesBefore = new Ties({ byId: this.#ends });
+    const extensions = new LaneExtensions(scene.teams(), ties, { drawn, served });
+    const isFree = (id: string): boolean =>
+      asks.isIdle(id) && scene.around(id).length === 0 && scene.inside(id).length === 0;
+    const further = {
+      ...{ asks, drawn, ties, extensions },
+      ...{ servedBefore: this.#served, servedUnnamed },
+    };
+    const idle = new Set(scene.teams().flatMap(({ id }) => (isFree(id) ? [id] : [])));
+    const at = { asks, scene, log: this.#log, stood, groups: this.#groups, ties, idle };
+    const extensionsBefore = new LaneExtensions(stood, tiesBefore, { drawn, served: this.#served });
     return {
-      asks,
-      scene,
-      log: this.#log,
-      stood,
+      ...at,
       teams: single,
-      groups: this.#groups,
-      drawn: new DrawnStacks({ teams: single, ...this.#loose }, served),
+      drawn,
       endsBefore: this.#ends,
       ends,
-      ties,
       served,
       servedUnnamed,
-      extensionsBefore: new LaneExtensions(stood, new Ties({ byId: this.#ends })),
-      extensions: new LaneExtensions(scene.teams(), ties),
+      extensionsBefore,
+      extensions,
+      further: new FurtherPlatforms(further, offered),
+      hubs: new HubTeams({ asks, ties, scene, served, extensionsBefore }),
+      isUnder: this.#isUnder,
+      mates: new SideMates(at),
     };
   }
 
@@ -256,16 +298,31 @@ export class LaneBatch {
    * no stack: they stay in theirs. What the batch moves too is elsewhere by then.
    */
   #isThere({ ids, hint }: MoveRequest, scene: Scene): boolean {
-    const { draft, requests } = this.#parts;
+    const { draft } = this.#parts;
     const { anchor, side } = hint;
     const isBeside = side === "leftOf" || side === "rightOf";
-    const isMoved = (id: string): boolean =>
-      requests.all.some((r) => r.kind === "move" && r.ids.includes(id));
-    if (![...ids, anchor].every((id) => this.#isStill(id)) || isMoved(anchor)) return false;
+    if (![...ids, anchor].every((id) => this.#isStill(id)) || this.#isMoved(anchor)) return false;
     if (!isBeside && TeamArrangement.isRow(draft.typeOf(anchor))) return false;
     if (!ids.every((id) => draft.typeOf(id) === "stream-aligned")) return false;
     const group = Box.around(ids.map((id) => scene.box(id)))!;
     return group.is(new Box(new NeighbourSlots(scene).of(ids, group.size, hint).rect));
+  }
+
+  /** whether a connect has a lane work with a platform that it stands beside already: neither takes another place for that */
+  #isBeside({ id, ends }: ConnectRequest, scene: Scene): boolean {
+    const { draft } = this.#parts;
+    const types = ends.map((team) => draft.typeOf(team)).sort();
+    if (types[0] !== "platform" || types[1] !== "stream-aligned") return false;
+    if (!ends.every((team) => scene.isPlaced(team) && !this.#isMoved(team))) return false;
+    const [a, b] = [scene.box(ends[0]), scene.box(ends[1])];
+    const { mode, size } = draft.interaction(id);
+    return mode !== "x-as-a-service" && a.isLevel(b) && scene.areFacing(ends, size);
+  }
+
+  /** whether an op moves a team */
+  #isMoved(team: string): boolean {
+    const { requests } = this.#parts;
+    return requests.all.some((r) => r.kind === "move" && r.ids.includes(team));
   }
 
   /**
@@ -274,13 +331,13 @@ export class LaneBatch {
    */
   #lift({ asks, scene }: FoundLanes): void {
     const { draft, requests } = this.#parts;
-    const isMoved = (id: string): boolean => {
+    const isMovedFirst = (id: string): boolean => {
       const names = (r: PlaceRequest): boolean =>
         r.kind === "move" ? r.ids.includes(id) : r.kind === "connect" && r.ends.includes(id);
       return requests.all.find(names)?.kind === "move";
     };
     for (const id of asks.leaving)
-      if (isMoved(id) && scene.around(id).length === 0 && scene.inside(id).length === 0)
+      if (isMovedFirst(id) && scene.around(id).length === 0 && scene.inside(id).length === 0)
         draft.lift(id);
   }
 
@@ -307,7 +364,7 @@ export class LaneBatch {
   #shorter({ teams, extensionsBefore, extensions }: FoundLanes): string[] {
     const ids = teams.map(({ id }) => id);
     const isShorter = (id: string): boolean =>
-      extensionsBefore.under(id).length > extensions.under(id).length;
+      extensionsBefore.reached(id).length > extensions.reached(id).length;
     return [...ids.filter((id) => !this.#isStill(id)), ...ids.filter(isShorter)];
   }
 
@@ -335,6 +392,9 @@ export class LaneBatch {
       const lanes = rows.all.map(({ id }) => id);
       this.#groups.take(stack, lanes, found);
       rows.settle((a, b) => this.#groups.between(a, b) === undefined && areas.areTogether(a, b));
+      order.makeRoom();
+      this.#groups.makeRoom(rows, found);
+      found.further.settle(stack, rows);
       drawing.draw(stack, rows.all);
       this.#move(stack, rows);
       const lowest = rows.all.at(-1)?.id;
@@ -342,7 +402,16 @@ export class LaneBatch {
       if (lowest === undefined) continue;
       for (const platform of order.serving)
         triangles.seat(platform, { lanes: stack.lanes, lowest }, order.connectsOf(platform));
-      const isNear = (id: string): boolean => found.asks.isNew(id) || near.has(id);
+      for (const platform of stack.further) {
+        const lanes = found.extensionsBefore.further.get(platform) ?? stack.lanes;
+        const at = found.further.lowestOf(platform);
+        if (at === undefined) continue;
+        triangles.seat(platform, { lanes, lowest: at }, order.connectsOf(platform));
+      }
+      const { asks } = found;
+      const named = [...asks.services.values()].flat().map(({ ends }) => ends[1]);
+      const isNear = (id: string): boolean =>
+        !named.includes(id) && (asks.isNew(id) || near.has(id));
       for (const platform of order.serving)
         if (order.connectsOf(platform).length > 0) this.#sayLeftOut(platform, stack, rows, isNear);
     }
@@ -353,7 +422,7 @@ export class LaneBatch {
 
   /**
    * A line where the ops name lanes for a platform and leave out others that stood right over it
-   * or that they add: who has another platform take over may mean them all
+   * or that they add, for any platform: who has another one take over may mean them all
    */
   #sayLeftOut(
     platform: string,
@@ -378,13 +447,14 @@ export class LaneBatch {
   }
 
   /** a line for each lane that stands where its move puts it: one that a platform is to serve alone goes below the others, one that is served no longer above those that are */
-  #move({ moves, below }: BatchStack, rows: StackRows): void {
+  #move({ moves, below, under = below }: BatchStack, rows: StackRows): void {
     const { all, unserved } = rows;
     const at = (id: string): number => rows.indexOf(id);
     for (const { ids, hint } of moves)
       for (const id of ids) {
         this.#moved.add(id);
-        const isOverPlatform = at(hint.anchor) < 0 && hint.anchor !== below;
+        if (!this.#isStill(id)) continue;
+        const isOverPlatform = at(hint.anchor) < 0 && hint.anchor !== under;
         const isAbove = isOverPlatform || at(id) < at(hint.anchor);
         const isToServed = at(hint.anchor) < 0 || at(hint.anchor) >= unserved;
         const first = all[unserved]?.id;
@@ -407,20 +477,27 @@ export class LaneBatch {
     upright: UprightOffer,
   ): ReadonlySet<string> {
     const { scene, asks, ends, ties, served } = found;
-    new LaneSides(found, upright).draw(grids);
+    const over = new OverPlatforms(found);
+    const sides = new LaneSides(found, upright, over.teams);
+    sides.draw(grids);
+    over.draw(sides);
+    found.mates.draw();
     this.#groups.draw(found);
     new LaneClearance(found, this.#standing).run(asks.leaving, ties, served);
-    const pairs = new LanePairs(this.#parts, scene, this.#standing);
+    const pairs = new LanePairs(this.#parts, scene, {
+      stood: this.#boxes,
+      before: this.#standing,
+    });
     pairs.run(asks, ends);
-    this.#carry(scene);
+    this.#carry(scene, pairs.reseated);
     return pairs.reseated;
   }
 
   /** a triangle on another lane goes as far as its platform: that is its place where it has no seat of its own (follow.ts); so does one that lay on more than two teams */
-  #carry(scene: Scene): void {
+  #carry(scene: Scene, reseated: ReadonlySet<string>): void {
     for (const [id, { between, overlaps }] of this.#parts.connections.before) {
       const isLoose = between === undefined;
-      if (!isLoose && !this.#isOnAnother(id)) continue;
+      if (!isLoose && (reseated.has(id) || !this.#isOnAnother(id))) continue;
       const platform = overlaps.find((team) => scene.team(team)?.type === "platform");
       if (platform === undefined) continue;
       const { dy } = Box.shift(this.#boxes.get(platform)!, scene.box(platform));
@@ -431,10 +508,10 @@ export class LaneBatch {
 
   /** whether a platform's triangle sits on another lane than before the batch, which the report says (triangles.ts) */
   #isOnAnother(id: string): boolean {
-    const [lane] = this.#parts.connections.before.get(id)?.between ?? [];
+    const [lane, platform] = this.#parts.connections.before.get(id)?.between ?? [];
     const was = this.#ends.get(id);
-    if (was?.provider === undefined || lane === undefined) return false;
-    return lane !== was.between?.[0];
+    // one that serves no more may have its lane below the platform now
+    return platform !== undefined && was?.provider === platform && lane !== was.between?.[0];
   }
 
   /** whether a triangle that went along with its platform reaches the lane it is to sit on, as it was drawn */

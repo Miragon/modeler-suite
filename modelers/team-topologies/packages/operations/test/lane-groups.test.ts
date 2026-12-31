@@ -10,7 +10,7 @@ import type { Ops } from "@miragon/modeler-operations/conformance";
 
 import { TOPOLOGY } from "./engine-team-topology-fixtures.js";
 import { add, batchTests, help, move, remove, retype, use, work } from "./lane-batches.js";
-import { AREA_SERVES, AREA_TEAMS, drawn, L1, L2, LANES, P, SERVES } from "./lane-fixtures.js";
+import { AREA_SERVES, AREA_TEAMS, drawn, L1, L2, L3, LANES, P, SERVES } from "./lane-fixtures.js";
 
 /** two lanes in a grouping, their platform under it */
 const AREA = drawn(
@@ -114,10 +114,152 @@ const MIDDLE = drawn(
 const AROUND = { p9: [200, 130, 640, 514], ...LANES, l4: [220, 528, 600, 96] } as const;
 const ALL = drawn({ ...AROUND, p: [220, 678, 600, 110] }, { p: ["x-as-a-service", 520, 651] });
 const BUSY = drawn({ ...AROUND, s: [880, 375, 170, 150] }, { s: ["collaboration", 850, 450] });
+/** two lanes in one that no platform serves, a subsystem under the end of the lower one */
+const PAST = drawn(
+  {
+    l9: [200, 130, 870, 262],
+    l1: L1,
+    l2: [220, 276, 830, 96],
+    p: [220, 426, 600, 110],
+    s: [880, 426, 170, 150],
+  },
+  { s: ["x-as-a-service", 965, 399] },
+);
 /** a platform under three lanes, a wide team drawn into it */
 const INNER = drawn({ ...LANES, p: [220, 552, 600, 260], l9: [260, 702, 520, 90] }, { p: SERVES });
 
 batchTests({
+  "a team that comes under the end of a lane over a grouping makes no room below that": {
+    from: drawn(
+      {
+        l1: L1,
+        p9: [200, 256, 640, 136],
+        l2: L2,
+        l3: [220, 462, 600, 96],
+        p: [220, 612, 600, 110],
+      },
+      { p: ["x-as-a-service", 520, 585] },
+    ),
+    ops: [add("s"), use("s", "l1")],
+    teams: { l1: [220, 150, 830, 96], s: [880, 300, 170, 150] },
+    reads: "p > l3, s > l1, l2 in p9",
+    lines: [
+      "x-as-a-service interaction int_s_l1: team_s provides to team_l1",
+      "placed team_s under team_l1",
+      "widened team_l1 over team_s",
+      "seated int_s_l1 on team_l1 and team_s",
+    ],
+  },
+  "a new platform that works with a lane of a grouping stands beside that, out of the grouping": {
+    from: AREA,
+    ops: [add("p2"), work("p2", "l1")],
+    teams: { p2: [880, 133, 380, 130] },
+    reads: "p > l1 l2, l1 - p2, l1 in p9, l2 in p9",
+    lines: [
+      "collaboration interaction int_p2_l1: between team_p2 and team_l1",
+      "placed team_p2 right of team_l1",
+      "seated int_p2_l1 on team_l1 and team_p2",
+    ],
+  },
+  "a new lane with the id of the one that a grouping lost goes on with the others": {
+    from: drawn(
+      { p9: [200, 256, 640, 300], l1: L1, l2: L2, p: [220, 426, 600, 110] },
+      { p: ["x-as-a-service", 520, 399] },
+    ),
+    ops: [remove("team_l2"), add("l2")],
+    teams: {
+      p: [220, 552, 600, 110],
+      p9: [200, 382, 640, 300],
+    },
+    reads: "p in p9",
+    lines: [
+      "placed team_l2 below team_l1",
+      "moved team_p down with the lanes",
+      "moved team_p9 down with the lanes",
+      "no lane stands in team_p9 any more",
+    ],
+  },
+  "a new lane that a platform is to serve goes below a grouping which would come on a team there": {
+    from: PAST,
+    ops: [add("l3"), use("p", "l3")],
+    teams: {
+      l3: [220, 462, 600, 96],
+      p: [220, 612, 600, 110],
+    },
+    reads: "p > l3, s > l2, l1 in l9, l2 in l9",
+    lines: [
+      "x-as-a-service interaction int_p_l3: team_p provides to team_l3",
+      "placed team_l3 below team_l2",
+      "moved team_p down with the lanes",
+      "seated int_p_l3 on team_l3 and team_p",
+    ],
+  },
+  "and a line says so where a hint puts it beside a lane of that": {
+    from: PAST,
+    ops: [add("l3", { below: "team_l2" }), use("p", "l3")],
+    teams: {
+      l3: [220, 462, 600, 96],
+      p: [220, 612, 600, 110],
+    },
+    reads: "p > l3, s > l2, l1 in l9, l2 in l9",
+    lines: [
+      "x-as-a-service interaction int_p_l3: team_p provides to team_l3",
+      "placed team_l3 below team_l2",
+      "moved team_p down with the lanes",
+      "team_l9 is not drawn around team_l3",
+      "seated int_p_l3 on team_l3 and team_p",
+    ],
+  },
+  "the lanes below a gap make room for a grouping that goes around a new team under the end of a lane":
+    {
+      from: drawn(
+        {
+          l9: [208, 138, 624, 246],
+          ...{ l1: L1, l2: L2, l3: [220, 462, 600, 96], p: [220, 612, 600, 110] },
+        },
+        { p: ["x-as-a-service", 520, 585] },
+      ),
+      ops: [add("s"), use("s", "l1")],
+      teams: {
+        l1: [220, 150, 830, 96],
+        l3: [220, 540, 600, 96],
+        l9: [208, 138, 854, 324],
+        p: [220, 690, 600, 110],
+        s: [880, 300, 170, 150],
+      },
+      reads: "p > l3, s > l1, l1 in l9, l2 in l9, s in l9",
+      lines: [
+        "x-as-a-service interaction int_s_l1: team_s provides to team_l1",
+        "moved team_l3 down with the lanes",
+        "moved team_p down with the lanes",
+        "placed team_s under team_l1",
+        "widened team_l1 over team_s",
+        "resized team_l9 to the lanes in it",
+        "team_l9 is drawn around team_s too now",
+        "moved int_p with team_l3 and team_p",
+        "seated int_s_l1 on team_l1 and team_s",
+      ],
+    },
+  "and stay where they are in the grouping": {
+    from: drawn(
+      {
+        l9: [200, 130, 640, 448],
+        ...{ l1: L1, l2: L2, l3: [220, 462, 600, 96], p: [220, 612, 600, 110] },
+      },
+      { p: ["x-as-a-service", 520, 585] },
+    ),
+    ops: [add("s"), use("s", "l1")],
+    teams: { l1: [220, 150, 830, 96], l9: [200, 130, 870, 448], s: [880, 300, 170, 150] },
+    reads: "p > l3, s > l1, l1 in l9, l2 in l9, l3 in l9, s in l9",
+    lines: [
+      "x-as-a-service interaction int_s_l1: team_s provides to team_l1",
+      "placed team_s under team_l1",
+      "widened team_l1 over team_s",
+      "resized team_l9 to the lanes in it",
+      "team_l9 is drawn around team_s too now",
+      "seated int_s_l1 on team_l1 and team_s",
+    ],
+  },
   "a new lane between two of a grouping stands in it, which grows with them": {
     from: AREA,
     ops: [add("l4", { below: "team_l1" })],
@@ -722,6 +864,80 @@ batchTests({
       "seated int_s_l2 on team_l2 and team_s",
     ],
   },
+  "nor below one with a second platform under its end": {
+    from: drawn(
+      {
+        ...{ p9: [200, 130, 900, 262], l1: L1, l2: [220, 276, 860, 96] },
+        ...{ p: [220, 426, 600, 110], p2: [880, 426, 200, 110] },
+      },
+      { p: ["x-as-a-service", 520, 399], p2: ["x-as-a-service", 980, 399] },
+    ),
+    ops: [add("l3")],
+    teams: {
+      l2: [220, 402, 860, 96],
+      l3: [220, 276, 600, 96],
+      p2: [880, 552, 200, 110],
+      p9: [200, 130, 900, 388],
+      p: [220, 552, 600, 110],
+    },
+    reads: "p > l1 l2 l3, p2 > l2, l1 in p9, l2 in p9, l3 in p9",
+    lines: [
+      "team_p serves team_l3 too now, stacked over it",
+      "placed team_l3 below team_l1",
+      "moved team_l2 down with the lanes",
+      "moved team_p2 down with the lanes",
+      "moved team_p down with the lanes",
+      "resized team_p9 to the lanes in it",
+      "team_p9 is drawn around team_l3 too now",
+      "moved int_p with team_l2 and team_p",
+      "moved int_p2 with team_l2 and team_p2",
+    ],
+  },
+  "a lane outside the grouping goes below that one, to work with the team": {
+    from: drawn(
+      { p9: [200, 256, 870, 136], l1: L1, l2: [220, 276, 830, 96], s: [880, 426, 170, 150] },
+      { s: ["x-as-a-service", 965, 399] },
+    ),
+    ops: [work("l1", "s")],
+    teams: { l1: L2, l2: [220, 150, 830, 96], p9: [200, 130, 870, 136], s: [880, 300, 170, 150] },
+    reads: "l1 - s, s > l2, l2 in p9",
+    lines: [
+      "collaboration interaction int_l1_s: between team_l1 and team_s",
+      "moved team_l2 up with the lanes",
+      "moved team_s up with the lanes",
+      "moved team_l1 down with the lanes",
+      "moved team_p9 up with the lanes",
+      "moved int_s with team_l2 and team_s",
+      "seated int_l1_s on team_l1 and team_s",
+    ],
+  },
+  "a new one goes between two lanes of the grouping for that, which then holds the team too": {
+    from: drawn(
+      { p9: [200, 130, 870, 262], l1: L1, l2: [220, 276, 830, 96], s: [880, 426, 170, 150] },
+      { s: ["x-as-a-service", 965, 399] },
+    ),
+    ops: [add("l3", { above: "team_l1" }), work("l3", "s")],
+    teams: {
+      l1: [220, 402, 600, 96],
+      l2: [220, 150, 830, 96],
+      l3: [220, 276, 600, 96],
+      p9: [200, 130, 870, 388],
+      s: [880, 300, 170, 150],
+    },
+    reads: "l3 - s, s > l2, l1 in p9, l2 in p9, l3 in p9, s in p9",
+    lines: [
+      "collaboration interaction int_l3_s: between team_l3 and team_s",
+      "moved team_l2 up with the lanes",
+      "moved team_s up with the lanes",
+      "placed team_l3 below team_l2",
+      "moved team_l1 down with the lanes",
+      "resized team_p9 to the lanes in it",
+      "team_p9 is drawn around team_l3 too now",
+      "team_p9 is drawn around team_s too now",
+      "moved int_s with team_l2 and team_s",
+      "seated int_l3_s on team_l3 and team_s",
+    ],
+  },
   "a grouping is drawn around a new team below the end of a lane in it": {
     from: ALL,
     ops: [add("s"), use("s", "l1")],
@@ -1158,6 +1374,19 @@ const REFUSED: Readonly<Record<string, readonly [from: string, ops: Ops, message
     [add("s"), work("s", "l1")],
     "the lanes that this batch asks for would put team_s on team_l9",
   ],
+  "nor does it drive a lane out of its stack, for a team that comes beside the one below": [
+    drawn({
+      ...{ p9: [200, 256, 640, 300], l1: L1, l2: L2 },
+      ...{ p: [220, 426, 600, 110], s: [880, 186, 170, 150] },
+    }),
+    [use("p", "s")],
+    "the lanes that this batch asks for would put team_p9 on team_l1",
+  ],
+  "nor does it go below a platform that it is to work with": [
+    VALUE,
+    [work("l9", "p")],
+    "op 0 (connect): int_p already sits where int_l9_p would sit between team_l9 and team_p; leave this connect out",
+  ],
   "a grouping provides to no lane in it": [
     AREA,
     [use("p9", "l1")],
@@ -1178,6 +1407,151 @@ const REFUSED: Readonly<Record<string, readonly [from: string, ops: Ops, message
     [use("p", "l2")],
     "op 0 (connect): team_p would not stand below team_l2, and so not read as serving it: the edge of team_l9 lies between; leave this connect out",
   ],
+  "the last lane of one goes out of it, and is to be served by the platform that it had": [
+    drawn(
+      { l9: [205, 261, 630, 126], l1: L1, l2: L2, p: [220, 426, 600, 110] },
+      { p: ["x-as-a-service", 520, 399] },
+    ),
+    [use("p", "l2"), { op: "move", ids: ["team_l2"], leftOf: "team_l1" }],
+    "op 0 (connect): int_p already connects team_l2 and team_p; it is an x-as-a-service from team_p already",
+  ],
+  "it goes below a platform that is to serve the team under its end": [
+    drawn(
+      {
+        l9: [208, 138, 854, 120],
+        l1: [220, 150, 830, 96],
+        p: [220, 300, 600, 110],
+        p2: [220, 676, 380, 130],
+        s: [880, 300, 170, 150],
+      },
+      { p: ["x-as-a-service", 520, 273], s: ["x-as-a-service", 965, 273] },
+    ),
+    [move(["l1"], "below", "p2"), use("p2", "s")],
+    "op 0 (move): the move would part int_p from team_l1 and team_p; remove int_p first",
+  ],
+  "the last lane of one does not leave the platform beside it": [
+    drawn(
+      {
+        l9: [208, 138, 624, 120],
+        l1: L1,
+        p: [-220, 133, 380, 130],
+        s: [880, 123, 170, 150],
+      },
+      { p: ["collaboration", 190, 198] },
+    ),
+    [move(["l1"], "above", "s")],
+    "op 0 (move): the move would part int_p from team_p and team_l1; remove int_p first",
+  ],
+  "one whose last lane works with it does not go below the platform with that": [
+    VALUE,
+    [move(["l2"], "leftOf", "l9"), help("p", "l1"), help("l1", "l9")],
+    "op 1 (connect): team_l1 stands over team_p, which serves it; two teams have one interaction, and another mode would end the service; leave this connect out",
+  ],
+  "the last lane of one goes over a new platform while the other goes with one there is": [
+    drawn({
+      ...{ p2: [220, -10, 600, 110], p9: [200, 130, 640, 262] },
+      ...{ l1: L1, l2: L2, p: [220, 426, 600, 110] },
+    }),
+    [move(["p2", "l1"], "above", "p"), add("p3"), move(["l2"], "above", "p3")],
+    "op 0 (move): team_p9 lies above team_p, where team_p2 and team_l1 would go; name another neighbour",
+  ],
+  "one that a new platform is to serve does not go below another platform without its lanes": [
+    VALUE,
+    [add("p2"), move(["l9"], "below", "p"), use("p2", "l9")],
+    "op 1 (move): team_l9 is drawn around team_l1 and team_l2, and the move would leave them behind; name them in the move too",
+  ],
+  "the platform in one is to serve the whole of it while a team in it goes": [
+    drawn({
+      ...{ l9: [20, 110, 1280, 572], l1: L1, l3: L3, p: [220, 552, 600, 110] },
+      l5: [880, 249, 170, 150],
+    }),
+    [remove("team_l5"), use("p", "l9")],
+    'op 1 (connect): team_p and team_l9 do not face each other; send instead {"op":"move","ids":["team_l9"],"below":"team_l3"}, then this connect again',
+  ],
 };
 for (const [name, [from, ops, message]] of Object.entries(REFUSED))
   test(name, async () => assert.equal((await TOPOLOGY.refusal(from, ops)).message, message));
+
+/** the grouping reaches past the first of two lanes, to the platform under the end of the second or to a team on either side */
+const PAST_FIRST = drawn(
+  {
+    p9: [200, 130, 900, 262],
+    l1: L1,
+    l2: [220, 276, 860, 96],
+    p: [220, 426, 600, 110],
+    p2: [880, 426, 200, 110],
+  },
+  { p: ["x-as-a-service", 520, 399], p2: ["x-as-a-service", 980, 399] },
+);
+const PAST_BOTH = drawn(
+  {
+    p9: [20, 130, 1080, 262],
+    l1: L1,
+    l2: [220, 276, 860, 96],
+    e: [40, 276, 120, 96],
+    p: [220, 426, 600, 110],
+    p2: [880, 426, 200, 110],
+  },
+  {
+    e: ["facilitating", 190, 324],
+    p: ["x-as-a-service", 520, 399],
+    p2: ["x-as-a-service", 980, 399],
+  },
+);
+batchTests({
+  "a new platform goes left of a lane where the grouping around that reaches past its right side": {
+    from: PAST_FIRST,
+    ops: [add("p3"), work("p3", "l1")],
+    teams: { p3: [-220, 133, 380, 130] },
+    reads: "p > l1 l2, p2 > l2, l1 - p3, l1 in p9, l2 in p9",
+    lines: [
+      "collaboration interaction int_p3_l1: between team_p3 and team_l1",
+      "placed team_p3 left of team_l1",
+      "seated int_p3_l1 on team_p3 and team_l1",
+    ],
+  },
+  "but a subsystem goes right, into the grouping": {
+    from: PAST_FIRST,
+    ops: [add("s"), work("s", "l1")],
+    teams: { p9: [200, 103, 900, 289], s: [880, 123, 170, 150] },
+    reads: "p > l1 l2, p2 > l2, l1 - s, l1 in p9, l2 in p9, s in p9",
+    lines: [
+      "collaboration interaction int_s_l1: between team_s and team_l1",
+      "placed team_s right of team_l1",
+      "resized team_p9 to the lanes in it",
+      "team_p9 is drawn around team_s too now",
+      "seated int_s_l1 on team_l1 and team_s",
+    ],
+  },
+  "and so does a platform where the grouping reaches past both sides": {
+    from: PAST_BOTH,
+    ops: [add("p3"), work("p3", "l1")],
+    teams: { p3: [880, 133, 380, 130], p9: [20, 113, 1260, 279] },
+    reads: "p > l1 l2, p2 > l2, e ~ l2, l1 - p3, e in p9, l1 in p9, l2 in p9, p3 in p9",
+    lines: [
+      "collaboration interaction int_p3_l1: between team_p3 and team_l1",
+      "placed team_p3 right of team_l1",
+      "resized team_p9 to the lanes in it",
+      "team_p9 is drawn around team_p3 too now",
+      "seated int_p3_l1 on team_l1 and team_p3",
+    ],
+  },
+});
+
+batchTests({
+  "a grouping that is to work with a platform beside it stays with its lanes": {
+    from: drawn({
+      s9: [200, 130, 900, 300],
+      l1: [220, 150, 860, 96],
+      p: [-460, 426, 600, 110],
+      p2: [880, 300, 200, 110],
+    }),
+    ops: [work("s9", "p")],
+    teams: {},
+    reads: "p - s9, l1 in s9, p2 in s9",
+    lines: [
+      "collaboration interaction int_s9_p: between team_s9 and team_p",
+      "seated int_s9_p on team_p and team_s9",
+    ],
+  },
+});

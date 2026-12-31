@@ -66,6 +66,26 @@ export class StackRows {
     if (below !== undefined) this.#rows[at + 1] = { ...below, gap: under };
   }
 
+  /** has a number of lanes from one on stand in one stack */
+  close(from: number, count: number): void {
+    this.#rows = this.#rows.map((row, at) => {
+      const isWithin = at > from && at < from + count;
+      return isWithin && row.gap > MAX_LANE_GAP ? { ...row, gap: LANE_GAP } : row;
+    });
+  }
+
+  /** has a lane stand in another stack than the one above it */
+  part(at: number): void {
+    const row = this.#rows[at]!;
+    if (row.gap <= MAX_LANE_GAP) this.#rows[at] = { ...row, gap: BREAK_GAP };
+  }
+
+  /** has a lane stand at least that far below the one above it */
+  widen(at: number, gap: number): void {
+    const row = this.#rows[at]!;
+    this.#rows[at] = { ...row, gap: Math.max(row.gap, gap) };
+  }
+
   /** who is served from now on, wherever it stands */
   serve(isServed: (id: string) => boolean): void {
     this.#rows = this.#rows.map((row) => ({ ...row, isServed: isServed(row.id) }));

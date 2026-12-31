@@ -6,6 +6,7 @@
  */
 import { cut } from "@miragon/modeler-operations";
 
+import { TeamArrangement } from "./arrangement.js";
 import type { BatchOp } from "./batch-op.js";
 import type { Connections } from "./connections.js";
 import type { Pair } from "./ends.js";
@@ -39,6 +40,26 @@ export class ServiceRules {
     const isAside = type === "enabling" || type === "complicated-subsystem";
     if (!this.#isLane(lane) || !isAside) return undefined;
     return this.#connections.on(team).length === 1 ? pair : undefined;
+  }
+
+  /**
+   * The team under the end of a lane and that lane, where a `set` has them work together otherwise:
+   * it goes beside the lane, but where others stand on both sides of that
+   */
+  aside(id: string): Pair | undefined {
+    const { between, arrangement } = this.#connections.before.get(id) ?? {};
+    if (this.#draft.began !== "lanes" || between === undefined || arrangement !== "stacked")
+      return undefined;
+    const [lane, team] = between;
+    if (!this.#isLane(lane) || TeamArrangement.isRow(this.#draft.typeOf(team))) return undefined;
+    // one that was a platform or a lane stands under all of it, and stays there
+    const [on, under] = between.map((end) => this.#draft.elements.get(end)!.shape.position.x);
+    if (under! <= on!) return undefined;
+    const beside = this.#connections.on(lane).flatMap((other) => {
+      const ends = this.#connections.before.get(other);
+      return ends?.arrangement === "side-by-side" ? [ends.between![0] === lane] : [];
+    });
+    return new Set(beside).size < 2 ? [team, lane] : undefined;
   }
 
   /** the platform and the lane right over it that an interaction the topology had connects as no service, in lanes */

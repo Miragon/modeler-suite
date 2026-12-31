@@ -368,12 +368,28 @@ batchTests({
   },
 });
 
-test("what else a platform does with a lane does not get as high as the way past another one", async () => {
-  const from = drawn({ ...LANES, p: P }, { p: ["collaboration", 520, 525] });
-  assert.match(
-    await TOPOLOGY.refusal(from, [use("p", "l2"), add("l4")]).then((r) => r.message, String),
-    /would part int_p from team_l3 and team_p/,
-  );
+batchTests({
+  "what else a platform does with a lane does not get as high as the way past another one": {
+    from: drawn({ ...LANES, p: P }, { p: ["collaboration", 520, 525] }),
+    ops: [use("p", "l2"), add("l4")],
+    teams: {
+      l2: [220, 462, 600, 96],
+      l3: [220, 776, 600, 96],
+      l4: [220, 276, 600, 96],
+      p: [220, 612, 600, 110],
+    },
+    reads: "p > l2, l3 - p",
+    lines: [
+      "x-as-a-service interaction int_p_l2: team_p provides to team_l2",
+      "re-seated int_p on team_p and team_l3",
+      "placed team_l4 below team_l1",
+      "moved team_l2 down with the lanes",
+      "moved team_p down with the lanes",
+      "moved team_l3 below team_p",
+      "team_p serves team_l2 only; team_l1 and team_l4 stand above the gap, connect them too if the platform serves them",
+      "seated int_p_l2 on team_l2 and team_p",
+    ],
+  },
 });
 
 test("the triangle that has another one's place is removed, and the report says so", async () => {

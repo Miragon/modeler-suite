@@ -9,7 +9,8 @@ import { cut, type Point, type Rect } from "@miragon/modeler-operations";
 import { Box, type Shift } from "./box.js";
 import { ById } from "./by-id.js";
 import type { InteractionShape, TtDocument } from "./draft.js";
-import type { PairEnds } from "./ends.js";
+import type { Pair, PairEnds } from "./ends.js";
+import { LaneGrid } from "./lane-grid.js";
 import type { LevelLanes } from "./level-lanes.js";
 import { StandingTeams } from "./standing-teams.js";
 
@@ -90,15 +91,33 @@ export class Followers {
     if (pair === undefined) return undefined;
     const [a, b] = pair.map((id) => this.#shifts.get(id) ?? STILL) as [Shift, Shift];
     const isAlike = a.dx === b.dx && a.dy === b.dy;
+    // two that both got lower share another middle, though they went alike
+    const areLower = pair.every((id) => (this.#resized.get(id)?.by.dy ?? 0) !== 0);
     const was = this.#was.get(i.id);
     const isMoved = was !== undefined && (was.x !== i.position.x || was.y !== i.position.y);
-    if (isReseated || (!isAlike && !isMoved)) {
+    if (isReseated || areLower || (!isAlike && !isMoved)) {
+      const isLower = this.#lanes !== undefined && arrangement === "stacked" && this.#fit(i, pair);
       const seated = this.#teams.reseat(i, pair, arrangement);
+      if (seated.ok && isLower)
+        return `resized ${cut(i.id)} to the gap between ${cut(pair[0])} and ${cut(pair[1])}`;
       if (seated.ok) return seated.line;
     }
     if (!isAlike || isMoved || (a.dx === 0 && a.dy === 0)) return undefined;
     i.position = Box.of(i).movedBy(a).position;
     return `moved ${cut(i.id)} with ${cut(pair[0])} and ${cut(pair[1])}`;
+  }
+
+  /** whether one that was made as high as the gap between two rows gets lower, as they stand closer now */
+  #fit(i: InteractionShape, [upper, lower]: Pair): boolean {
+    const [over, under] = [this.#was.get(upper), this.#was.get(lower)];
+    if (over === undefined || under === undefined) return false;
+    const was = Box.hundredths(under.y - new Box(over).bottom);
+    const gap = Box.hundredths(this.#teams.box(lower).y - this.#teams.box(upper).bottom);
+    const { width, height } = i.size;
+    const own = LaneGrid.heightOver(gap, i.mode);
+    if (own >= height || !LaneGrid.isStretched(height, was)) return false;
+    i.size = { width, height: own };
+    return true;
   }
 
   /** how far an annotation at a point goes with what it is on; undefined where it stays */

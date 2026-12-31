@@ -9,6 +9,7 @@ import type { InteractionEnds } from "@miragon/team-topologies-schema-model/inte
 import { TeamArrangement } from "./arrangement.js";
 import type { Pair } from "./ends.js";
 import type { LaneLink } from "./lane-chains.js";
+import { ListsByKey } from "./lists-by-key.js";
 import type { AddRequest, Anchor, ConnectRequest, MoveRequest, PlaceRequest } from "./requests.js";
 import type { TopologyDraft } from "./topology-draft.js";
 
@@ -19,10 +20,16 @@ export interface NewTeam {
   readonly request: AddRequest | MoveRequest;
 }
 
-/** a team that a connect of the batch has work with a lane or a platform, from beside it or as a service from below */
-interface AtRow {
+/** a team that a connect of the batch has work with a lane or a platform, from beside it or as a service from below or above */
+export interface AtRow {
   readonly team: string;
   readonly row: string;
+  readonly request: ConnectRequest;
+}
+
+/** a lane that a connect of the batch names with a platform */
+export interface Partner {
+  readonly lane: string;
   readonly request: ConnectRequest;
 }
 
@@ -40,7 +47,12 @@ export class LaneAsks {
   readonly #pairs: LanePair[] = [];
   readonly #under: AtRow[] = [];
   readonly #beside: AtRow[] = [];
-  readonly #workingWith = new Map<string, string>();
+  readonly #mates: ConnectRequest[] = [];
+  readonly #over: AtRow[] = [];
+  /** the platforms that work together by its connects, each with the other */
+  readonly #platformPairs = new ListsByKey<string>();
+  readonly #workingWith = new ListsByKey<Partner>();
+  readonly #partners = new ListsByKey<Partner>();
   readonly #moves: MoveRequest[] = [];
   readonly #leaving = new Set<string>();
   readonly #joining = new Set<string>();
@@ -56,8 +68,13 @@ export class LaneAsks {
   /** the other teams it has serve a lane, and those it has stand beside a lane or a platform */
   readonly under: readonly AtRow[] = this.#under;
   readonly beside: readonly AtRow[] = this.#beside;
-  /** the last lane that it has work with a platform, by the platform */
-  readonly workingWith: ReadonlyMap<string, string> = this.#workingWith;
+  /** those of its connects that have two other teams work together */
+  readonly mates: readonly ConnectRequest[] = this.#mates;
+  /** the other teams that it has a platform serve */
+  readonly over: readonly AtRow[] = this.#over;
+  /** the lanes that it has work with a platform, other than as one that this serves, and all that it names with one, by the platform */
+  readonly workingWith: Pick<ListsByKey<Partner>, "all" | "of"> = this.#workingWith;
+  readonly partners: Pick<ListsByKey<Partner>, "all" | "of"> = this.#partners;
   /** the moves of lanes it had above or below something */
   readonly moves: readonly MoveRequest[] = this.#moves;
   /** the lanes that it has go elsewhere, with what it has go along, and those that it has go into another stack */
@@ -96,6 +113,13 @@ export class LaneAsks {
     return this.services.get(platform)?.some(({ ends }) => ends[1] === lane) === true;
   }
 
+  /** the lanes that a hint or a move puts right over a platform */
+  lanesOver(platform: string): string[] {
+    const isOver = (hint?: Anchor): boolean => hint?.side === "above" && hint.anchor === platform;
+    const lanes = this.lanes.filter(({ hint }) => isOver(hint)).map(({ id }) => id);
+    return [...lanes, ...this.moves.flatMap(({ ids, hint }) => (isOver(hint) ? ids : []))];
+  }
+
   /** a move takes lanes out of their stack, and what it names with them */
   leave(ids: readonly string[]): void {
     for (const id of ids) this.#leaving.add(id);
@@ -110,6 +134,33 @@ export class LaneAsks {
   get onlyReorder(): MoveRequest | ConnectRequest | undefined {
     const ops = [...this.#moves, ...this.#pairs.map(({ request }) => request)];
     return ops.length === 1 ? ops[0] : undefined;
+  }
+
+  /** whether a team that is no lane and no platform works with nobody, and is to work with none: it makes room */
+  isIdle(team: string): boolean {
+    const isRow = TeamArrangement.isRow(this.typeOf(team));
+    return !isRow && !this.isNew(team) && !this.#tied.has(team) && this.#named(team).length === 0;
+  }
+
+  /** whether a connect with a lane or a platform is all that the batch has the team work with */
+  isAlone(team: string): boolean {
+    return this.#named(team).length === 1;
+  }
+
+  /** the platform right below which one that the batch adds has its place: it works with that, serves no lane and works with none over that */
+  overNew(platform: string): string | undefined {
+    if (!this.isNew(platform) || this.services.has(platform)) return undefined;
+    const { hint } = this.#platforms.find(({ id }) => id === platform) ?? {};
+    const [on, ...others] = this.#platformPairs.of(platform);
+    const isBelow = hint === undefined || (hint.side === "below" && hint.anchor === on);
+    if (on === undefined || others.length > 0 || !isBelow) return undefined;
+    const isOver = this.workingWith.of(platform).some(({ lane }) => this.serves(on, lane));
+    return isOver || (this.isNew(on) && !this.services.has(on)) ? undefined : on;
+  }
+
+  /** the connects of a team with lanes and platforms */
+  #named(team: string): AtRow[] {
+    return [...this.#under, ...this.#beside, ...this.#over].filter((at) => at.team === team);
   }
 
   /** the platforms it adds, and those that work with nobody and that it moves below a lane */
@@ -127,10 +178,27 @@ export class LaneAsks {
     return this.isNew(id) || this.#arriving.has(id);
   }
 
+  /** a platform of the topology comes in as a new one does */
+  arrive(platform: string): void {
+    this.#arriving.add(platform);
+  }
+
   /** the placement pass moves the platform, or finds it there */
   stay(platform: string): void {
     this.#arriving.delete(platform);
     this.#platforms = this.#platforms.filter(({ id }) => id !== platform);
+  }
+
+  /** a new platform that only works with lanes stands beside these, as a team that is no lane does */
+  seatBeside(platform: string): void {
+    this.#others.set(
+      platform,
+      this.#platforms.find(({ id }) => id === platform)!,
+    );
+    this.#partners.take(platform);
+    for (const { lane, request } of this.#workingWith.take(platform))
+      this.#beside.push({ team: platform, row: lane, request });
+    this.stay(platform);
   }
 
   typeOf(id: string): TeamType | undefined {
@@ -185,7 +253,7 @@ export class LaneAsks {
   #arrive(team: NewTeam): void {
     if (this.typeOf(team.id) !== "platform" || this.#tied.has(team.id)) return;
     this.#platforms.push(team);
-    this.#arriving.add(team.id);
+    this.arrive(team.id);
   }
 
   #connect(request: ConnectRequest): void {
@@ -199,17 +267,26 @@ export class LaneAsks {
     else if (TeamArrangement.isRow(first) !== TeamArrangement.isRow(second)) {
       const [team, row] = TeamArrangement.isRow(second) ? [p, q] : [q, p];
       this.#beside.push({ team, row, request });
+    } else if (!TeamArrangement.isRow(first)) this.#mates.push(request);
+    else if (first === second) {
+      this.#platformPairs.add(p, q);
+      this.#platformPairs.add(q, p);
+    } else {
+      const [platform, lane] = second === "stream-aligned" ? [p, q] : [q, p];
+      this.#workingWith.add(platform, { lane, request });
+      this.#partners.add(platform, { lane, request });
     }
-    // a lane and a platform; of two other teams no stack knows
-    else if (first === "platform") this.#workingWith.set(p, q);
-    else if (second === "platform") this.#workingWith.set(q, p);
   }
 
   /** a service of which one team at least is no lane */
   #serve(request: ConnectRequest): void {
     const [team, row] = request.ends;
-    if (this.typeOf(row) !== "stream-aligned") return;
-    if (this.typeOf(team) !== "platform") this.#under.push({ team, row, request });
-    else this.#services.set(team, [...(this.#services.get(team) ?? []), request]);
+    const [provider, consumer] = [this.typeOf(team), this.typeOf(row)];
+    if (provider === "platform" && !TeamArrangement.isRow(consumer))
+      this.#over.push({ team: row, row: team, request });
+    if (consumer !== "stream-aligned") return;
+    if (provider !== "platform") return void this.#under.push({ team, row, request });
+    this.#services.set(team, [...(this.#services.get(team) ?? []), request]);
+    this.#partners.add(team, { lane: row, request });
   }
 }

@@ -8,8 +8,8 @@ import { test } from "vitest";
 import type { Ops } from "@miragon/modeler-operations/conformance";
 
 import { parsed, TOPOLOGY } from "./engine-team-topology-fixtures.js";
-import { add, help, move, remove, SIDES, THREE, use, work } from "./lane-batches.js";
-import { drawn, LANES, P, SERVES } from "./lane-fixtures.js";
+import { add, batchTests, help, move, remove, SIDES, THREE, use, work } from "./lane-batches.js";
+import { drawn, L1, LANES, P, SERVES } from "./lane-fixtures.js";
 
 /** a set of the mode */
 const set = (id: string, mode: string): Ops[number] => ({ op: "set", id, set: { mode } });
@@ -31,8 +31,9 @@ const CASES: readonly (readonly [from: string, ops: Ops, way: string, then: Ops]
     "the move would part int_s from team_l2 and team_s; remove int_s first",
     [remove("int_s"), move(["s"], "rightOf", "l3")],
   ],
+  // the lowest lane provides to the one over it, so it cannot go below the platform
   [
-    drawn({ ...LANES, p: P }, { p: ["collaboration", 520, 525] }),
+    drawn({ ...LANES, p: P }, { p: ["collaboration", 520, 525], a: ["x-as-a-service", 520, 387] }),
     [add("l4"), use("p", "l4")],
     "two teams have one interaction; remove int_p first",
     [remove("int_p"), add("l4"), use("p", "l1"), use("p", "l2"), use("p", "l3"), use("p", "l4")],
@@ -42,12 +43,6 @@ const CASES: readonly (readonly [from: string, ops: Ops, way: string, then: Ops]
     [move(["p"], "rightOf", "l3")],
     "team_p is drawn around team_p2, and the move would leave it behind; name it in the move too",
     [move(["p", "p2"], "rightOf", "l3")],
-  ],
-  [
-    THREE,
-    [add("p2"), use("p2", "l3")],
-    "a person makes team_p narrower in the Team Topology modeler, or team_p2 serves lanes of its own",
-    [add("p2"), add("l4"), use("p2", "l4")],
   ],
   [
     drawn({ ...LANES, p: P }, { p: SERVES, x: ["collaboration", 850, 198] }),
@@ -145,4 +140,77 @@ test("in columns what a set makes a service stays where it is", async () => {
     parsed(t).interactions.find((i) => i.id === "int_p1"),
   );
   assert.deepEqual(is, { ...was, mode: "x-as-a-service" });
+});
+
+batchTests({
+  "a team under the end of a lane stays where others stand on both sides of that": {
+    from: drawn(
+      {
+        l1: [220, 150, 830, 96],
+        s: [880, 300, 170, 150],
+        e: [40, 138, 120, 120],
+        e2: [1110, 138, 120, 120],
+      },
+      {
+        s: ["x-as-a-service", 965, 273],
+        e: ["facilitating", 190, 198],
+        e2: ["facilitating", 1080, 198],
+      },
+    ),
+    ops: [set("int_s", "collaboration")],
+    teams: {},
+    reads: "e ~ l1, e2 ~ l1, l1 - s (78)",
+    lines: ["collaboration interaction int_s: mode x-as-a-service -> collaboration"],
+  },
+  "so does one whose lane has another one on its right": {
+    from: drawn(
+      { l1: [220, 150, 830, 96], s: [880, 300, 170, 150], l2: [1110, 150, 240, 96] },
+      { s: ["x-as-a-service", 965, 273] },
+    ),
+    ops: [set("int_s", "collaboration")],
+    teams: {},
+    reads: "l1 - s (78)",
+    lines: ["collaboration interaction int_s: mode x-as-a-service -> collaboration"],
+  },
+  "a platform under the end of a lane that no longer serves it stays": {
+    from: drawn(
+      { l1: [220, 150, 1040, 96], p: [880, 300, 380, 130] },
+      { p: ["x-as-a-service", 1070, 273] },
+    ),
+    ops: [set("int_p", "facilitating")],
+    teams: {},
+    reads: "l1 ~ p (78)",
+    lines: [
+      "facilitating interaction int_p: mode x-as-a-service -> facilitating",
+      "team_p no longer serves team_l1, stacked over it before",
+    ],
+  },
+  "a team that served the lane with another above goes beside it": {
+    from: drawn(
+      { l1: L1, l2: [220, 276, 830, 96], s: [880, 426, 170, 150] },
+      { l: ["collaboration", 520, 261], s: ["x-as-a-service", 965, 399] },
+    ),
+    ops: [set("int_s", "facilitating")],
+    teams: {
+      l2: [220, 276, 600, 96],
+      s: [880, 249, 170, 150],
+    },
+    reads: "l1 - l2, l2 ~ s",
+    lines: [
+      "facilitating interaction int_s: mode x-as-a-service -> facilitating",
+      "narrowed team_l2, as team_s no longer stands under its end",
+      "moved team_s right of team_l2",
+      "seated int_s on team_l2 and team_s",
+    ],
+  },
+  "one drawn under the end of a lane to work with it stays in another such mode": {
+    from: drawn(
+      { l1: [220, 150, 830, 96], s: [880, 300, 170, 150] },
+      { s: ["collaboration", 965, 273] },
+    ),
+    ops: [set("int_s", "facilitating")],
+    teams: {},
+    reads: "l1 ~ s (72)",
+    lines: ["facilitating interaction int_s: mode collaboration -> facilitating"],
+  },
 });
