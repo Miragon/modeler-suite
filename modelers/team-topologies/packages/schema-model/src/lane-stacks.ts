@@ -83,7 +83,7 @@ class LaneStacks {
     this.#looks -= near.length;
     return near.filter((upper) => {
       if (upper.type !== LANE || this.#looks <= 0) return false;
-      const gap = lane.box.down.from - upper.box.down.to;
+      const gap = lane.box.down.distanceFrom(upper.box.down);
       if (gap < 0 || gap > MAX_LANE_GAP) return false;
       return LaneStacks.#overlapAcross(upper, platform) && this.#isFreeBetween(upper, lane, near);
     });

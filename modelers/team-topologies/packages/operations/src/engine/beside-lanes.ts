@@ -5,11 +5,12 @@
  * with, over another team, or closer to the next one on its side than two lanes are. A team
  * without such an interaction stays level with the lane it stood nearest to.
  */
-import { type Rect, RectIndex } from "@miragon/modeler-operations";
+import type { Rect } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
 
 import { LANE_GAP, SIDE_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import { ById } from "./by-id.js";
 import { LaneGrid } from "./lane-grid.js";
 import type { Sheet } from "./sheet.js";
@@ -51,7 +52,7 @@ export class BesideLanes {
   draw(teams: readonly TeamNode[]): void {
     const ordered = [...teams].sort((a, b) => this.#compare(a, b));
     const seated = new Map(ordered.flatMap((t) => this.#seated(t) ?? []).map((s) => [s.team, s]));
-    const places = new RectIndex<Seated>();
+    const places = new BoxIndex<Seated>();
     for (const s of seated.values()) places.add(s.box, s);
     for (const s of seated.values()) {
       const { team, side, at } = s;
@@ -84,7 +85,7 @@ export class BesideLanes {
   }
 
   /** whether the team at its own height would stand beside a lane or platform it has no interaction with, over a team, or crowd another */
-  #isAmiss(seated: Seated, places: RectIndex<Seated>): boolean {
+  #isAmiss(seated: Seated, places: BoxIndex<Seated>): boolean {
     const { at, box } = seated;
     if (this.#sheet.covered(box).length > 0) return true;
     const { x, width } = Box.around(at.values())!;
@@ -97,8 +98,9 @@ export class BesideLanes {
   /** a team without an interaction with one of them: level with the lane it stood nearest to, on the side of it that it stood on */
   #drawLoose(team: TeamNode): void {
     const was = Box.of(team);
-    const middle = (box: Box): number => box.y + box.height / 2;
-    const away = (lane: TeamNode): number => Math.abs(middle(Box.of(lane)) - middle(was));
+    const twiceMiddle = (box: Box): number => box.y + box.bottom;
+    const away = (lane: TeamNode): number =>
+      Math.abs(Box.hundredths(twiceMiddle(Box.of(lane)) - twiceMiddle(was)));
     const nearest = this.#lanes.reduce((best, lane) => (away(lane) < away(best) ? lane : best));
     const [stood, lane] = [Box.of(nearest), this.#sheet.at(nearest.id)];
     const isLevel = was.y < stood.bottom && stood.y < was.bottom;
@@ -113,8 +115,9 @@ export class BesideLanes {
 
   /** the side of a lane that the middle of a team lies past; for one over or under the lane its type's */
   static #sideOf(team: TeamNode, lane: Box): "left" | "right" {
-    const middle = team.position.x + team.size.width / 2;
-    if (middle < lane.x) return "left";
-    return middle < lane.right && team.type === "enabling" ? "left" : "right";
+    const twiceMiddle = team.position.x + Box.of(team).right;
+    if (Box.hundredths(twiceMiddle - 2 * lane.x) < 0) return "left";
+    const isOver = Box.hundredths(twiceMiddle - 2 * lane.right) < 0;
+    return isOver && team.type === "enabling" ? "left" : "right";
   }
 }

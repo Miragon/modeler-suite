@@ -29,6 +29,7 @@ import {
   SERVES,
   teamsAt,
 } from "./lane-fixtures.js";
+import { answersEverywhere } from "./moved-drawings.js";
 
 const redraw = (text: string) => TOPOLOGY.layout(text, "redraw");
 /** a subsystem right of the second lane */
@@ -607,6 +608,29 @@ test("a team that works with none of them stays level with the lane it stood nea
   assert.deepEqual(await nearest(208, 120), [40, 208, 120, 120], "stays with the first");
 });
 
+test("a loose team goes to the same lane and side of it at every hundredth of the canvas", async () => {
+  // e1 is as near to l1 as to l2; the middle of s is on the lanes' left edge, that of e2 on their right one
+  const text = drawn({
+    l1: L1,
+    l2: [220, 290, 600, 96],
+    e1: [40, 208, 120, 120],
+    s: [135, 900, 170, 150],
+    e2: [754.7, 1200, 130.6, 120],
+  });
+  const fromFirstLane = async (moved: string): Promise<number[][]> => {
+    const at = teamsAt((await redraw(moved)).text);
+    const [x, y] = at["l1"]!;
+    return [at["e1"]!, at["s"]!, at["e2"]!].map((team) => [team[0] - x, team[1] - y]);
+  };
+  assert.deepEqual(await answersEverywhere(text, fromFirstLane), [
+    [
+      [-180, 58],
+      [660, 99],
+      [890, 114],
+    ],
+  ]);
+});
+
 test("the upper of two teams beside the lanes keeps its place, the other goes further out", async () => {
   const { text } = await redraw(
     drawn({ l1: L1, l2: [220, 290, 600, 96], e2: [40, 140, 120, 110], e1: [40, 260, 120, 110] }),
@@ -719,6 +743,17 @@ test("a note past the right edge of a team that gets wider goes with that edge",
   const out = await redraw(text);
   assert.deepEqual(notesAt(out.text), { lane: [844, 170], platform: [844, 560], left: [36, 170] });
   assert.ok(out.report.format?.includes("moved ann_lane with team_l1"));
+});
+
+test("a note that only meets the lane it goes with stays beside it, at every hundredth of the canvas", async () => {
+  const text = noted(drawn({ l1: [220, 150, 583.33, 96], l2: [220, 276, 583.33, 96] }), {
+    note: [[803.33, 280, 160, 60]],
+  });
+  const downFromLane = async (moved: string): Promise<number> => {
+    const out = await redraw(moved);
+    return Math.round(notesAt(out.text)["note"]![1] - teamsAt(out.text)["l2"]![1]);
+  };
+  assert.deepEqual(await answersEverywhere(text, downFromLane), [4]);
 });
 
 test("a note below a team beside the lanes goes with its lower edge", async () => {

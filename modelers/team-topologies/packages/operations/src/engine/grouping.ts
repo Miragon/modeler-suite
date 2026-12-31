@@ -14,12 +14,12 @@ import {
   EngineRefusal,
   idList,
   type ModelLayoutMode,
-  RectIndex,
   type ToolWords,
 } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
 
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import { ById } from "./by-id.js";
 import { MODELER } from "./modeler.js";
 
@@ -40,7 +40,7 @@ export class Grouping {
   /** the first of `teams`, by id, that is drawn around others; undefined where none is */
   static first(teams: readonly TeamNode[]): Grouping | undefined {
     const byId = new ById(teams);
-    const index = new RectIndex<string>();
+    const index = new BoxIndex<string>();
     for (const team of byId) index.add(Box.of(team), team.id);
     for (const team of byId) {
       const box = Box.of(team);

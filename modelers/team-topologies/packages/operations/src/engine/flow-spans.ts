@@ -15,7 +15,7 @@
  * An arrow that the change puts beside something, or moves as one with a team, stays
  * where that puts it.
  */
-import { cut, type Rect, Rectangle } from "@miragon/modeler-operations";
+import { cut, type Rect } from "@miragon/modeler-operations";
 
 import { NOTE_GAP, STACK_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
@@ -59,8 +59,7 @@ class Arrow {
 
   /** gives the arrow its course, past what it would cover there unless `isHeld` */
   stretch({ x, right, y }: Course, isHeld: boolean): Stretched {
-    // a file may keep decimals: the difference is taken in the hundredths the format writes
-    const width = Math.round((right - x) * 100) / 100;
+    const width = Box.hundredths(right - x);
     const start = new Box({ x, y, width, height: this.#box.height });
     const [by] = this.#covered(start);
     const direction = by === undefined || isHeld ? undefined : this.#awayFromTeams(start);
@@ -72,14 +71,13 @@ class Arrow {
 
   /** what the arrow would cover at `rect` that it does not cover now; its notes go with it, and one behind the teams may lie behind more of them */
   #covered(rect: Rect): string[] {
-    const now = new Rectangle(this.#box);
     const isBehind = this.#isBehindTeams;
     return this.#scene.hits(
       rect,
       (id, kind) =>
         !(isBehind && (kind === "team" || kind === "interaction")) &&
         !this.#notes.includes(id) &&
-        !now.overlaps(this.#scene.box(id)),
+        !this.#box.overlaps(this.#scene.box(id)),
     );
   }
 
@@ -100,13 +98,12 @@ class Arrow {
 
   /** its notes go up or down with it, one it grows over with that end, on down where something lies there; answers those that moved */
   #carryNotes(box: Box): string[] {
-    const was = new Rectangle(this.#box);
-    const grown = new Rectangle({ ...box.size, x: box.x, y: this.#box.y });
+    const grown = new Box({ ...box.size, x: box.x, y: this.#box.y });
     const going = new Map<string, Box>();
     for (const id of this.#notes) {
       const note = this.#scene.box(id);
       const end = note.x < this.#box.x ? box.x - this.#box.x : box.right - this.#box.right;
-      const dx = grown.overlaps(note) && !was.overlaps(note) ? end : 0;
+      const dx = grown.overlaps(note) && !this.#box.overlaps(note) ? end : 0;
       const dy = box.y - this.#box.y;
       if (dx !== 0 || dy !== 0) going.set(id, note.shifted(dx, dy));
     }

@@ -5,6 +5,7 @@
 import { type Rect, Rectangle, SWEEP_TRIES } from "@miragon/modeler-operations";
 
 import { BOUND } from "./bounds.js";
+import { Box } from "./box.js";
 
 export type Direction = "right" | "left" | "down" | "up";
 
@@ -42,23 +43,16 @@ export class Sweep {
 
   /** `slot` moved just past everything that covers it */
   static #past(covering: readonly Rect[], slot: Rect, direction: Direction, gap: number): Rect {
+    const { x, y, right, bottom } = Box.around(covering)!;
     switch (direction) {
-      case "right": {
-        const edge = covering.reduce((max, r) => Math.max(max, r.x + r.width), -Infinity);
-        return { ...slot, x: Math.round(edge + gap) };
-      }
-      case "left": {
-        const edge = covering.reduce((min, r) => Math.min(min, r.x), Infinity);
-        return { ...slot, x: Math.round(edge - gap - slot.width) };
-      }
-      case "down": {
-        const edge = covering.reduce((max, r) => Math.max(max, r.y + r.height), -Infinity);
-        return { ...slot, y: Math.round(edge + gap) };
-      }
-      case "up": {
-        const edge = covering.reduce((min, r) => Math.min(min, r.y), Infinity);
-        return { ...slot, y: Math.round(edge - gap - slot.height) };
-      }
+      case "right":
+        return { ...slot, x: Math.round(right + gap) };
+      case "left":
+        return { ...slot, x: Math.round(x - gap - slot.width) };
+      case "down":
+        return { ...slot, y: Math.round(bottom + gap) };
+      case "up":
+        return { ...slot, y: Math.round(y - gap - slot.height) };
     }
   }
 }

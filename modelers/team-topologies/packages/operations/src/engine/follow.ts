@@ -6,17 +6,12 @@
  */
 import { cut, type Point, type Rect } from "@miragon/modeler-operations";
 
-import { Box } from "./box.js";
+import { Box, type Shift } from "./box.js";
 import { ById } from "./by-id.js";
 import type { InteractionShape, TtDocument } from "./draft.js";
 import type { PairEnds } from "./ends.js";
 import type { LevelLanes } from "./level-lanes.js";
 import { StandingTeams } from "./standing-teams.js";
-
-interface Shift {
-  readonly dx: number;
-  readonly dy: number;
-}
 
 const STILL: Shift = { dx: 0, dy: 0 };
 
@@ -47,7 +42,7 @@ export class Followers {
     this.#teams = new StandingTeams(doc.nodes);
     for (const { id, position } of [...doc.nodes, ...doc.flows]) {
       const old = was.get(id);
-      if (old !== undefined) this.#shift(id, { dx: position.x - old.x, dy: position.y - old.y });
+      if (old !== undefined) this.#shift(id, Box.shift(old, position));
     }
     for (const { id, size } of lanes === undefined ? doc.flows : [...doc.flows, ...doc.nodes]) {
       const old = was.get(id);

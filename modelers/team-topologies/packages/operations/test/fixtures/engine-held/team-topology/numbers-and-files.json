@@ -221,7 +221,7 @@
     }
   },
   {
-    "name": "the far edge of the teams is read again from their box, not kept",
+    "name": "the far edge of the teams is in hundredths: 301.5, where the sum is a hair less",
     "does": [
       {
         "op": "add",
@@ -230,7 +230,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": -434.8,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 61.5,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"C\",\n      \"position\": {\n        \"x\": 361,\n        \"y\": 173\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": -434.8,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 61.5,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"C\",\n      \"position\": {\n        \"x\": 362,\n        \"y\": 173\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -241,6 +241,39 @@
         "notes": [],
         "format": [
           "placed team_c right of the stream-aligned teams"
+        ]
+      },
+      "ids": {
+        "created": [
+          "team_c"
+        ],
+        "changed": [],
+        "removed": []
+      }
+    }
+  },
+  {
+    "name": "a neighbour's far edge is in hundredths too: 301.5",
+    "does": [
+      {
+        "op": "add",
+        "kind": "complicated-subsystem",
+        "name": "C",
+        "rightOf": "team_b"
+      }
+    ],
+    "answer": {
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": -511.8,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 813.3,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_c\",\n      \"type\": \"complicated-subsystem\",\n      \"label\": \"C\",\n      \"position\": {\n        \"x\": 362,\n        \"y\": 173\n      },\n      \"size\": {\n        \"width\": 170,\n        \"height\": 150\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "unchanged": false,
+      "report": {
+        "created": [
+          "complicated-subsystem team team_c \"C\""
+        ],
+        "changed": [],
+        "removed": [],
+        "notes": [],
+        "format": [
+          "placed team_c right of team_b"
         ]
       },
       "ids": {

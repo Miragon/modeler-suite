@@ -20,6 +20,7 @@ import {
   topology,
   walkBatches,
 } from "./engine-team-topology-fixtures.js";
+import { answersEverywhere } from "./moved-drawings.js";
 
 type Rect = readonly [x: number, y: number, width: number, height: number];
 type Team = readonly [id: string, type: TeamType, ...Rect];
@@ -176,6 +177,22 @@ test("a longer arrow covers nothing it did not cover: it goes on away from the t
   // what it lies on already is not in its way
   const on = await apply(drawn(COLUMNS, { flow_a: [0, 60, 560, 56] }, [["ann_q", 500, 70]]), THIRD);
   assert.deepEqual(at(on.text, "flow_a"), [0, 60, 880, 56]);
+});
+
+test("a longer arrow stays level with what it only meets, and goes past what it met with its end, at every hundredth of the canvas", async () => {
+  // which way the arrow goes, and whether the note goes with its end
+  const beside = async (note: Note): Promise<string[]> => {
+    const text = drawn(COLUMNS, { flow_a: [0, 60, 560.7, 56.7] }, [note]);
+    return answersEverywhere(text, async (moved) => {
+      const { text: grown } = await apply(moved, THIRD);
+      const isLevel = at(moved, "flow_a")[1] === at(grown, "flow_a")[1];
+      const isCarried = at(moved, note[0])[0] !== at(grown, note[0])[0];
+      return `${isLevel ? "level" : "up"}, the note ${isCarried ? "goes" : "stays"}`;
+    });
+  };
+  assert.deepEqual(await beside(["ann_below", 600, 116.7]), ["level, the note stays"]);
+  assert.deepEqual(await beside(["ann_end", 560.7, 60]), ["up, the note stays"]);
+  assert.deepEqual(await beside(["ann_own", 560.7, 60, "flow_a"]), ["level, the note goes"]);
 });
 
 test("at the engine's bound there is no way on: the arrow keeps its length, its note goes with its end onto what lies there", async () => {

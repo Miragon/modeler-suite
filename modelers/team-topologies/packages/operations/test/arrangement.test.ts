@@ -8,12 +8,13 @@ import { test } from "vitest";
 
 import { arrangementOf, parsed, TOPOLOGY, topology } from "./engine-team-topology-fixtures.js";
 import { drawn, type Rect as Team, teamsAt } from "./lane-fixtures.js";
+import { answersEverywhere } from "./moved-drawings.js";
 
 type Rect = readonly [x: number, y: number, width: number, height?: number];
 
-/** what the stream-aligned teams `team_0`, `team_1`, … are read as, and the ones a new one goes on from */
-function readAs(streams: readonly Rect[]): string {
-  const text = topology(
+/** the stream-aligned teams `team_0`, `team_1`, … */
+const streamsAt = (streams: readonly Rect[]): string =>
+  topology(
     streams.map(([x, y, width, height = 96], i) => ({
       id: `team_${i}`,
       type: "stream-aligned",
@@ -23,9 +24,14 @@ function readAs(streams: readonly Rect[]): string {
       height,
     })),
   );
+
+/** what the teams of a text are read as, and the ones a new one goes on from */
+function arrangedIn(text: string): string {
   const { orientation, members, gap } = arrangementOf(parsed(text).nodes);
   return [orientation, ...members.map((t) => t.id.slice(5)), `gap ${gap}`].join(" ");
 }
+
+const readAs = (streams: readonly Rect[]): string => arrangedIn(streamsAt(streams));
 
 test("two stream-aligned teams at one y are columns, at one x lanes, and as many of each columns", () => {
   const two: Rect = [320, 0, 240];
@@ -47,6 +53,20 @@ test("two stream-aligned teams at one y are columns, at one x lanes, and as many
     ]),
     "lanes 0 1 gap 30",
   );
+});
+
+test("lanes are lanes, and their gap the same, at every hundredth of the canvas", async () => {
+  // half of the narrower one lies under the other to the hundredth, 60.5 below it
+  const lanes = streamsAt([
+    [0, 0, 600.4],
+    [450.3, 156.5, 300.2],
+  ]);
+  assert.deepEqual(await answersEverywhere(lanes, arrangedIn), ["lanes 0 1 gap 61"]);
+  const columns = streamsAt([
+    [0, 0, 240],
+    [300.5, 0, 240],
+  ]);
+  assert.deepEqual(await answersEverywhere(columns, arrangedIn), ["columns 0 1 gap 61"]);
 });
 
 test("lanes that a person dragged are lanes: no two at one x, each wholly below the one before it", () => {

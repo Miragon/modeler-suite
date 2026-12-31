@@ -157,7 +157,8 @@ export class TeamArrangement {
     return boxes.slice(1).every((lower, i) => {
       const upper = boxes[i]!;
       const shared = Math.min(upper.right, lower.right) - Math.max(upper.x, lower.x);
-      return lower.y >= upper.bottom && shared * 2 >= Math.min(upper.width, lower.width);
+      const narrower = Math.min(upper.width, lower.width);
+      return lower.y >= upper.bottom && Box.hundredths(shared * 2 - narrower) >= 0;
     });
   }
 
@@ -186,9 +187,8 @@ export class TeamArrangement {
 
   /** the gap from `a` to `b` along the arrangement, or undefined where they keep none */
   static #gapBetween(a: TeamNode, b: TeamNode, orientation: Orientation): number | undefined {
-    const gap = Math.round(
-      orientation === "columns" ? b.position.x - Box.of(a).right : b.position.y - Box.of(a).bottom,
-    );
+    const { dx, dy } = Box.shift({ x: Box.of(a).right, y: Box.of(a).bottom }, b.position);
+    const gap = Math.round(orientation === "columns" ? dx : dy);
     return gap > 0 ? gap : undefined;
   }
 }

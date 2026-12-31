@@ -3,16 +3,17 @@
  * per the drawing guide a note right of the lanes names an area of them, and goes where
  * they go.
  */
-import { type Rect, RectIndex } from "@miragon/modeler-operations";
+import type { Rect } from "@miragon/modeler-operations";
 import type { TeamNode, TextAnnotation } from "@miragon/team-topologies-schema-model";
 
 import { Box } from "./box.js";
+import { BoxIndex } from "./box-index.js";
 import { ById } from "./by-id.js";
 
 export class LevelLanes {
   /** top to bottom, each with its id */
   readonly #lanes: readonly (readonly [string, Box])[];
-  readonly #index = new RectIndex<number>();
+  readonly #index = new BoxIndex<number>();
 
   constructor(teams: readonly TeamNode[]) {
     this.#lanes = [...new ById(teams.filter((t) => t.type === "stream-aligned"))]
@@ -29,7 +30,7 @@ export class LevelLanes {
     // top to bottom, as the index answers in the order they were added
     for (const { value: i } of this.#index.all(LevelLanes.#row(Box.of(note)))) {
       const [id, lane] = this.#lanes[i]!;
-      const shared = Math.min(bottom, lane.bottom) - Math.max(y, lane.y);
+      const shared = Box.hundredths(Math.min(bottom, lane.bottom) - Math.max(y, lane.y));
       if (shared > most) [most, level] = [shared, id];
     }
     return level;
