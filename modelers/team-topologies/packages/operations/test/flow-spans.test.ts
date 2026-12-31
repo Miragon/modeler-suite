@@ -93,6 +93,7 @@ test("an arrow that starts and ends at most 40 inside the outermost teams reache
     ["41 short at its start", [41, 60, 519, 56]],
     ["over the first column alone", [0, 60, 240, 56]],
     ["longer than the new end already", [0, 60, 900, 56]],
+    ["to the new end already, 879.9999999999999 as a sum", [-199.87, 60, 1079.87, 56]],
   ] as const) {
     const out = await apply(drawn(COLUMNS, { flow_a: was }), THIRD);
     assert.deepEqual(at(out.text, "flow_a"), was, name);

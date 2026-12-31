@@ -12,7 +12,7 @@ interface Tie {
 export class Ties {
   readonly #byTeam = new Map<string, Tie[]>();
 
-  constructor(before: PairEnds) {
+  constructor(before: Pick<PairEnds, "byId">) {
     for (const { between, arrangement } of before.byId.values()) {
       if (between === undefined) continue;
       const [first, second] = between;
@@ -20,6 +20,11 @@ export class Ties {
       this.#add(first, { team: second, side: isStacked ? "below" : "right" });
       this.#add(second, { team: first, side: isStacked ? "above" : "left" });
     }
+  }
+
+  /** the teams that `id` has an interaction with */
+  all(id: string): string[] {
+    return (this.#byTeam.get(id) ?? []).map((t) => t.team);
   }
 
   /** the teams on one side of `id` that it has an interaction with, each once */

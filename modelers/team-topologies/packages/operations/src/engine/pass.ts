@@ -39,16 +39,17 @@ export class PlacementPass {
   run({ requests, before, areAlone = false }: PassWork): string[] {
     const scene = this.#scene;
     const log = new PassLog();
-    const pairs = new KeptPairs(before, (id) => scene.has(id));
+    const pairs = new KeptPairs(before);
     const inBatch = new OtherSidesInBatch(scene, requests, before, this.#rehearse);
     const otherSides = new OtherSides(scene, pairs, this.#rehearse);
     const adds = new Adds(
       scene,
       new Arrivals(scene, log, new Pushes(scene, pairs, log), otherSides),
       requests,
+      (connect) => this.#connect(connect, adds, connects),
     );
     const moves = new Moves(scene, pairs, log, otherSides);
-    const connects = new Connects(scene, pairs, log, this.#rehearse);
+    const connects = new Connects(scene, pairs, log, { rehearse: this.#rehearse, requests });
     for (const request of requests) {
       if (request.kind === "add") adds.place(request);
       else if (request.kind === "move") this.#move(request, adds, moves);
@@ -66,8 +67,9 @@ export class PlacementPass {
     const { op, hint } = request;
     const ids = [...new Set(request.ids)].filter((id) => this.#scene.has(id));
     const [id, ...others] = ids;
-    if (id !== undefined && others.length === 0 && this.#scene.isUnplaced(id)) {
-      // a move of what the batch added is where it goes
+    const isAlone = id !== undefined && others.length === 0;
+    if (isAlone && this.#scene.isUnplaced(id) && this.#scene.kindOf(id) !== "interaction") {
+      // a move of what the batch added is where it goes, but an interaction goes on its teams
       adds.place({ kind: "add", id, op, hint, skeleton: { op: "move", ids } });
       return;
     }
@@ -77,7 +79,7 @@ export class PlacementPass {
 
   #connect(request: ConnectRequest, adds: Adds, connects: Connects): void {
     const interaction = this.#scene.interaction(request.id);
-    // one that has its place was not added by the batch, so it is the operations' business, not the pass's
+    // another one stands in for it (stand-in.ts), or it has its place: then it was not added by the batch, so it is the operations' business, not the pass's
     if (interaction === undefined || !this.#scene.isUnplaced(request.id)) return;
     for (const team of request.ends) adds.ensure(team);
     connects.seat(request, interaction);

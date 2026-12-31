@@ -78,7 +78,7 @@
     "answer": {
       "refused": {
         "code": "pair-exists",
-        "message": "op 0 (connect): int_a already connects team_b and team_a; send instead {\"op\":\"set\",\"id\":\"int_a\",\"set\":{\"mode\":\"collaboration\"}}",
+        "message": "op 0 (connect): team_b stands over team_a, which serves it through int_a; two teams have one interaction, and another mode would end the service",
         "category": "model",
         "details": {
           "op": 0,
@@ -86,14 +86,7 @@
             "int_a",
             "team_b",
             "team_a"
-          ],
-          "send": {
-            "op": "set",
-            "id": "int_a",
-            "set": {
-              "mode": "collaboration"
-            }
-          }
+          ]
         }
       }
     }
@@ -529,21 +522,14 @@
     "answer": {
       "refused": {
         "code": "not-facing",
-        "message": "op 0 (connect): team_a and team_c do not face each other: team_b lies between them; send instead {\"op\":\"move\",\"ids\":[\"team_c\"],\"rightOf\":\"team_a\"}, then this connect again",
+        "message": "op 0 (connect): team_a and team_c do not face each other: team_b lies between them; leave this connect out",
         "category": "model",
         "details": {
           "op": 0,
           "ids": [
             "team_a",
             "team_c"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "team_c"
-            ],
-            "rightOf": "team_a"
-          }
+          ]
         }
       }
     }
@@ -563,21 +549,14 @@
     "answer": {
       "refused": {
         "code": "not-facing",
-        "message": "op 0 (connect): team_a and team_b do not face each other: their gap is wider than the interaction; send instead {\"op\":\"move\",\"ids\":[\"team_b\"],\"rightOf\":\"team_a\"}, then this connect again",
+        "message": "op 0 (connect): team_a and team_b do not face each other: their gap is wider than the interaction; leave this connect out",
         "category": "model",
         "details": {
           "op": 0,
           "ids": [
             "team_a",
             "team_b"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "team_b"
-            ],
-            "rightOf": "team_a"
-          }
+          ]
         }
       }
     }

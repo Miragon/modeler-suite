@@ -20,17 +20,13 @@ import { BOUND } from "./bounds.js";
 import { Box } from "./box.js";
 import type { KeptPairs } from "./kept-pairs.js";
 import { MODELER } from "./modeler.js";
+import { FEW, NAMED } from "./named.js";
 import { NeighbourSlots } from "./neighbour-slots.js";
 import type { OtherSides } from "./other-sides.js";
 import { PartedPair } from "./parted-pair.js";
 import type { PassLog } from "./pass-log.js";
 import { type MoveRequest, type OpSkeleton, RequestRefusals } from "./requests.js";
 import type { Scene } from "./scene.js";
-
-/** how many ids a line names before it counts the rest */
-const FEW = 3;
-/** how many teams left behind a refusal names: enough to send the move again with all of them */
-const NAMED = 12;
 
 /** the interactions on the teams a move names, by id */
 interface OnItsTeams {
@@ -71,7 +67,11 @@ export class Moves {
       new Set([...ids, ...onTeams.follow, ...onTeams.reseat]),
     );
     const [dx, dy] = [slot.x - group.x, slot.y - group.y];
-    if (dx === 0 && dy === 0) return;
+    if (dx === 0 && dy === 0) {
+      // now it stands there for the others too
+      for (const id of ids) this.#scene.put(id, this.#scene.box(id));
+      return;
+    }
     this.#shift(request, onTeams.follow, dx, dy);
     this.#reseat(request, onTeams.reseat);
   }
@@ -108,7 +108,8 @@ export class Moves {
       const them = behind.length === 1 ? "it" : "them";
       const what =
         `${cut(outer)} is drawn around ${idList(behind, NAMED, "and")}, and the move would leave ${them} behind; ` +
-        `name ${them} in the move too, or a person moves them in ${MODELER}`;
+        `name ${them} in the move too` +
+        this.#byHand(`a person moves them in ${MODELER}`);
       throw new RequestRefusals(request).refusal("grouping", what, "model", {
         ids: [outer, ...behind.slice(0, NAMED)],
       });
@@ -148,11 +149,16 @@ export class Moves {
       `where ${idList(ids, FEW, "and")} would go; ` +
       (send
         ? `send instead ${JSON.stringify(send)}`
-        : `name another neighbour, or a person makes room in ${MODELER}`);
+        : `name another neighbour${this.#byHand(`a person makes room in ${MODELER}`)}`);
     return new RequestRefusals(request).refusal("no-room", what, "model", {
       ids: [...ids, hint.anchor, ...named.slice(0, FEW)],
       send,
     });
+  }
+
+  /** a further way out; in lanes a batch can do it too, so nothing says that a person has to */
+  #byHand(way: string): string {
+    return this.#scene.areLanes ? "" : `, or ${way}`;
   }
 
   #instead(request: MoveRequest): OpSkeleton | undefined {

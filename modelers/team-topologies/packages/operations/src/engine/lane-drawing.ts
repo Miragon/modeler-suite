@@ -12,7 +12,7 @@
 import { cut, idList } from "@miragon/modeler-operations";
 import type { TeamNode, TeamType, TtDocument } from "@miragon/team-topologies-schema-model";
 
-import type { TeamArrangement } from "./arrangement.js";
+import { TeamArrangement } from "./arrangement.js";
 import { BesideLanes } from "./beside-lanes.js";
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
@@ -20,12 +20,10 @@ import type { PairEnds } from "./ends.js";
 import { LaneExtensions } from "./lane-extensions.js";
 import { LaneGrid } from "./lane-grid.js";
 import { LaneOrder } from "./lane-order.js";
+import { FEW } from "./named.js";
 import type { ServedLanes } from "./served-lanes.js";
 import { Sheet } from "./sheet.js";
 import { Ties } from "./ties.js";
-
-/** how many teams a line names before it counts the rest */
-const FEW = 3;
 
 /** a lane, its top, and the teams under its extension, left to right */
 interface Lane {
@@ -76,8 +74,12 @@ export class LaneDrawing {
     const under = lanes.flatMap((lane) => lane.under);
     const isDrawn = new Set([...lanes.map(({ team }) => team), ...platforms, ...under]);
     const beside = [...this.#teams.values()].filter((t) => !isDrawn.has(t));
+    const heightOf = ({ id, type, size }: TeamNode): number =>
+      this.#ties.all(id).length > 0 ? size.height : LaneGrid.idleHeight(type, size.height);
     const rows = { lanes: lanes.map(({ team }) => team), platforms };
-    new BesideLanes(this.#plan, this.#ties, rows).draw(beside);
+    new BesideLanes(this.#plan, this.#ties, rows).draw(
+      beside.map((t) => ({ ...t, size: { ...t.size, height: heightOf(t) } })),
+    );
     this.#report(sheet, lanes, [...platforms, ...under, ...new ById(beside)]);
     return Box.around(lanes.map(({ team }) => this.#plan.at(team.id)))!;
   }
@@ -138,8 +140,7 @@ export class LaneDrawing {
 
   /** the least that a team right of lanes needs, once all of those are drawn */
   #keep(id: string, kept: Sheet): void {
-    const isRow = (other: string): boolean =>
-      ["stream-aligned", "platform"].includes(this.#teams.get(other)!.type);
+    const isRow = (other: string): boolean => TeamArrangement.isRow(this.#teams.get(other)!.type);
     const rows = this.#ties.of(id, "left").filter(isRow);
     if (!rows.every((row) => kept.has(row))) return;
     const boxes = rows.map((row) => kept.at(row));
@@ -170,8 +171,9 @@ export class LaneDrawing {
         lane === undefined ? `${at} the stream-aligned teams` : `below ${cut(lane)}`,
       );
       if (box.width !== team.size.width) sheet.say(`widened ${cut(team.id)} to the lanes' width`);
-      if (box.height !== team.size.height)
-        sheet.say(`resized ${cut(team.id)} to the teams it works with`);
+      const isIdle = this.#ties.all(team.id).length === 0;
+      const to = isIdle ? "its own height, as it works with no team" : "the teams it works with";
+      if (box.height !== team.size.height) sheet.say(`resized ${cut(team.id)} to ${to}`);
     }
   }
 

@@ -9,11 +9,13 @@
 import { cut, EngineRefusal, Rectangle } from "@miragon/modeler-operations";
 import { TEAM_TYPE_SPECS, type TeamType } from "@miragon/team-topologies-schema-model";
 
+import { AreaLanes } from "./area-lanes.js";
+import { AreaNotes } from "./area-notes.js";
 import { NOTE_GAP, ORIGIN, SIDE_GAP, STACK_GAP, TeamArrangement } from "./arrangement.js";
 import { BOUND, OutOfBounds } from "./bounds.js";
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
-import type { TeamNode, TtDocument } from "./draft.js";
+import type { TeamNode, TextAnnotation, TtDocument } from "./draft.js";
 import type { PairEnds } from "./ends.js";
 import { FlowSpan } from "./flow-span.js";
 import { Followers } from "./follow.js";
@@ -55,15 +57,20 @@ export class Drawing {
     const areLanes = this.#arrangement.orientation === "lanes";
     const served = new ServedLanes(this.#doc, this.#before);
     const stood = areLanes ? new LevelLanes(this.#doc.nodes) : undefined;
+    const areas = stood && new AreaNotes(this.#doc, stood);
     this.#drawFlows(areLanes ? this.#drawLanes(served) : this.#drawColumns());
-    const followed = new Followers(this.#doc, this.#before, this.#was, stood).run(true);
-    const cleared = this.#clearNotes();
+    const followed = [
+      ...new Followers(this.#doc, this.#before, this.#was, stood).run(() => true).values(),
+    ];
+    const beside = areas?.draw(this.#doc, new AreaLanes(areas.areas), true);
+    const cleared = this.#clearNotes(new Set(areas?.areas.keys()));
     const parted = Parted.in(this.#doc, this.#before);
     if (parted !== undefined) throw this.#severalStacks(served) ?? this.#pairBroken(parted);
     const drawn = new ServedLanes(this.#doc, this.#before);
     if (areLanes) served.refuseOthers(drawn, "redraw", KEEPS);
-    const notes = areLanes ? [] : served.linesOfLess(drawn);
-    return { format: [...this.#sheet.lines, ...followed, ...cleared], notes };
+    const notes = beside === undefined ? served.linesOfLess(drawn) : [...beside.besides];
+    const others = [...(beside?.lines.values() ?? []), ...cleared];
+    return { format: [...this.#sheet.lines, ...followed, ...others], notes };
   }
 
   /**
@@ -179,11 +186,13 @@ export class Drawing {
     }
   }
 
-  /** every annotation off what it would cover; one with no free slot below it stays: it covers no team's place in the drawing */
-  #clearNotes(): string[] {
+  /** every annotation but the `areas` off what it would cover; one with no free slot below it stays: it covers no team's place in the drawing */
+  #clearNotes(areas: ReadonlySet<string>): string[] {
     const lines: string[] = [];
     for (const i of this.#doc.interactions) this.#sheet.take(i.id, Box.of(i));
-    for (const n of new ById(this.#doc.annotations)) {
+    const isArea = ({ id }: TextAnnotation): boolean => areas.has(id);
+    for (const n of this.#doc.annotations.filter(isArea)) this.#sheet.take(n.id, Box.of(n));
+    for (const n of new ById(this.#doc.annotations.filter((note) => !isArea(note)))) {
       const box = Box.of(n);
       const [under] = this.#sheet.covered(box);
       const slot = under === undefined ? undefined : this.#sheet.slot(box, "down", NOTE_GAP);

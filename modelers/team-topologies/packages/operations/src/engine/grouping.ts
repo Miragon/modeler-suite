@@ -22,9 +22,7 @@ import { Box } from "./box.js";
 import { BoxIndex } from "./box-index.js";
 import { ById } from "./by-id.js";
 import { MODELER } from "./modeler.js";
-
-/** the ids a refusal's words name before they count the rest */
-const FEW = 3;
+import { FEW } from "./named.js";
 
 export class Grouping {
   /** the team drawn around the others */

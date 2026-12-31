@@ -165,18 +165,20 @@ test("Grouping.first: two equal boxes or an overlap are none, so tidy still sepa
   assert.deepEqual(nested?.inner, ["team_a", "team_b"]);
 });
 
-test("a push meets no team inside another: the new lane or column goes past them, the platform keeps its teams", async () => {
+test("a platform goes down under a new lane with the teams inside it; a push meets none of them and goes past the platform", async () => {
   const add = { op: "add", kind: "stream-aligned", name: "Loyalty" };
   for (const before of [[], LOOSE]) {
     const out = await apply([...before, add]);
-    assert.deepEqual(out.report.format, [
-      "placed team_loyalty as the next lane, below grp_platform, the first slot that parts no seated pair and " +
-        "takes no team out of another",
+    assert.deepEqual(out.report.format?.slice(0, 4), [
+      "placed team_loyalty below team_payments",
+      "moved grp_platform down with the lanes",
+      "moved team_maps down with the lanes",
+      "moved team_runtime down with the lanes",
     ]);
     const doc = parsed(out.text);
     assert.deepEqual(inside(doc), KEPT);
-    for (const { id } of parsed(GROUPING).nodes)
-      assert.deepEqual(boxAt(doc, id), boxAt(parsed(GROUPING), id));
+    const pair = before.length === 0 ? ["team_runtime", "team_maps"] : undefined;
+    assert.deepEqual(pairOf(doc, "int_runtime_maps"), pair);
   }
   // nor behind another team it pushes first
   const between = topology([
@@ -217,9 +219,9 @@ test("drawings without a team around another are pushed as before: a note on a p
     JSON.stringify(noted),
   );
   assert.deepEqual(lane.report.format, [
-    "placed team_loyalty as the next lane",
-    "pushed ann_note below team_p",
-    "pushed team_p below ann_note",
+    "placed team_loyalty below team_b",
+    "moved team_p down with the lanes",
+    "moved ann_note down with the lanes",
   ]);
   const wide = topology([
     { id: "team_a", type: "platform", x: -10, y: -10, width: 600, height: 400 },
@@ -304,7 +306,7 @@ test("a move of the outer team alone is refused, naming every team to send with 
   assert.equal(
     first.message,
     "op 0 (move): grp_platform is drawn around team_maps and team_runtime, and the move would leave them behind; " +
-      "name them in the move too, or a person moves them in the Team Topology modeler",
+      "name them in the move too",
   );
   // sent again with all of them it goes as one
   const whole = await apply([...UNSERVED, { ...alone, ids: ALL }]);
@@ -418,11 +420,10 @@ test("no refusal offers to take a team out of the one around it, or to move that
     ids: ["team_pricing"],
     rightOf: "team_maps",
   });
-  assert.deepEqual(await send([...LOOSE, connect("team_pricing", "grp_platform")]), {
-    op: "move",
-    ids: ["team_pricing"],
-    rightOf: "grp_platform",
-  });
+  // one beside the platform itself stands beside those inside too, and next to nobody else
+  const aside = await apply([...LOOSE, connect("team_pricing", "grp_platform")]);
+  assert.deepEqual(aside.report.format?.slice(0, 1), ["moved team_pricing right of grp_platform"]);
+  assert.deepEqual(inside(parsed(aside.text)), KEPT);
   // Maps below Onboarding would take Maps out, Onboarding above Maps meets the platform
   const up = [
     { op: "connect", mode: "x-as-a-service", provider: "team_maps", consumer: "team_onboarding" },
@@ -445,18 +446,18 @@ test("no refusal offers to take a team out of the one around it, or to move that
     parted.message,
     "op 0 (move): the move would part int_runtime_maps from team_runtime and team_maps; remove int_runtime_maps first",
   );
-  const outer = await refusalOf([{ op: "move", ids: ["team_payments"], above: "team_onboarding" }]);
-  assert.match(
-    outer.message,
-    /; move team_payments and grp_platform together, or remove int_platform_payments first$/,
-  );
-  // the platform with its teams is one group, so another side is offered for all three
+  // in lanes the platform serves the lane then lowest, and keeps its teams
+  const above = await apply([{ op: "move", ids: ["team_payments"], above: "team_onboarding" }]);
+  const doc = parsed(above.text);
+  assert.deepEqual(pairOf(doc, "int_platform_payments"), ["team_onboarding", "grp_platform"]);
+  assert.deepEqual(inside(doc), KEPT);
+  // the platform stands under the lanes it serves: no refusal offers to take it from there with its teams
   assert.deepEqual(
     await send([
       ...LOOSE,
       { op: "move", ids: ["grp_platform", "team_maps", "team_runtime"], above: "team_pricing" },
     ]),
-    { op: "move", ids: ["grp_platform", "team_maps", "team_runtime"], rightOf: "team_pricing" },
+    undefined,
   );
   // a move inside the platform finds the platform there: the way out is no side past its edge
   const room = topology([

@@ -8,6 +8,7 @@ import { cut } from "@miragon/modeler-operations";
 
 import type { BatchOp } from "./batch-op.js";
 import type { Connections } from "./connections.js";
+import type { Pair } from "./ends.js";
 import { MODELER } from "./modeler.js";
 import type { TopologyDraft } from "./topology-draft.js";
 
@@ -20,6 +21,41 @@ export class ServiceRules {
     this.#connections = connections;
   }
 
+  /**
+   * The provider and its lane where a `set` to x-as-a-service connects the two anew in lanes, as a
+   * remove and a connect would. A team that stands beside the lane goes under the end of that,
+   * where it works with no other; a platform that does not stand below its lane serves it in a stack
+   */
+  anew(id: string): Pair | undefined {
+    if (this.#draft.began !== "lanes") return undefined;
+    const { between, arrangement } = this.#connections.before.get(id) ?? {};
+    if (between === undefined) return undefined;
+    const pair: Pair = this.#isLane(between[0]) ? [between[1], between[0]] : between;
+    const [team, lane] = pair;
+    const type = this.#draft.typeOf(team);
+    const isBelow = arrangement === "stacked" && between[0] === lane;
+    if (this.#isLane(lane) && type === "platform") return isBelow ? undefined : pair;
+    if (arrangement !== "side-by-side") return undefined;
+    const isAside = type === "enabling" || type === "complicated-subsystem";
+    if (!this.#isLane(lane) || !isAside) return undefined;
+    return this.#connections.on(team).length === 1 ? pair : undefined;
+  }
+
+  /** the platform and the lane right over it that an interaction the topology had connects as no service, in lanes */
+  overPlatform(id: string): Pair | undefined {
+    const { between, arrangement, provider } = this.#connections.before.get(id) ?? {};
+    if (this.#draft.began !== "lanes" || arrangement !== "stacked") return undefined;
+    // what a batch only sets back serves whom it served
+    if (provider !== undefined) return undefined;
+    const [lane, platform] = between!;
+    const isServed = this.#isLane(lane) && this.#draft.typeOf(platform) === "platform";
+    return isServed ? [platform, lane] : undefined;
+  }
+
+  #isLane(id: string): boolean {
+    return this.#draft.typeOf(id) === "stream-aligned";
+  }
+
   /** refuses a `set` that makes an interaction an x-as-a-service it cannot be where it sits */
   checkInteraction(id: string, op: BatchOp): void {
     if (this.#draft.fresh.has(id)) return;
@@ -27,18 +63,21 @@ export class ServiceRules {
     if (between === undefined) return;
     const [upper, lower] = between;
     const ids = [id, upper, lower];
+    // in lanes a batch can move what a person can, which nothing offers here
+    const areLanes = this.#draft.began === "lanes";
+    const out = "leave this set out";
     if (arrangement !== "stacked") {
       const what =
         `${cut(id)} sits between ${cut(upper)} and ${cut(lower)} side by side, and an x-as-a-service ` +
-        `needs its provider below the team it serves; a person moves one of them in ${MODELER}`;
+        "needs its provider below the team it serves; " +
+        (areLanes ? out : `a person moves one of them in ${MODELER}`);
       throw op.refusal("not-facing", what, "model", { ids });
     }
-    const top = this.#draft.elements.get(upper);
-    if (top?.kind === "team" && top.shape.type === "platform") {
+    if (this.#draft.typeOf(upper) === "platform") {
       const what =
         `the platform ${cut(upper)} sits above ${cut(lower)}, so ${cut(id)} as an x-as-a-service would ` +
-        `read as ${cut(lower)} providing to a platform; a platform provides from below the team it serves, so a ` +
-        `person moves the two in ${MODELER}`;
+        `read as ${cut(lower)} providing to a platform; a platform provides from below the team it serves` +
+        (areLanes ? `; ${out}` : `, so a person moves the two in ${MODELER}`);
       throw op.refusal("direction", what, "model", { ids });
     }
   }
@@ -52,9 +91,10 @@ export class ServiceRules {
     const [id] = services.sort();
     if (id === undefined) return;
     const lower = this.#connections.before.get(id)!.between![1];
+    const byHand = this.#draft.began === "lanes" ? "" : `a person moves the two in ${MODELER}, or `;
     const what =
       `${cut(team)} sits above ${cut(lower)}, which provides to it as an x-as-a-service (${cut(id)}); a platform ` +
-      `provides from below the team it serves, so a person moves the two in ${MODELER}, or set ${cut(id)} to ` +
+      `provides from below the team it serves, so ${byHand}set ${cut(id)} to ` +
       "another mode first";
     throw op.refusal("direction", what, "model", { ids: [team, lower, id] });
   }

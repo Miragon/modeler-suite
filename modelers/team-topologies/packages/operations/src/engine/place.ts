@@ -3,6 +3,8 @@
  * (docs/local-designiq-phase-2.md, 3.5 and 4.4): after the batch's model
  * operations, one deterministic placement pass in op order (pass.ts), worked out
  * on a scene and written into the topology once every request has its place. Pure.
+ * Where the stream-aligned teams are lanes, lane-batch.ts has drawn those and what
+ * goes with them before: the pass finds them where they stay, and does the rest.
  *
  * - **What a batch adds** goes next to its hint's neighbour, else by its kind
  *   (arrivals.ts, default-places.ts), past what is in the way; the next column or
@@ -25,45 +27,58 @@
  */
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
 
-import type { Orientation } from "./arrangement.js";
-import type { TtDocument } from "./draft.js";
+import { cut } from "@miragon/modeler-operations";
+
+import { TeamArrangement } from "./arrangement.js";
+import type { OfferedBatches } from "./offered-batches.js";
 import { PlacementPass } from "./pass.js";
-import type { PlaceRequest } from "./requests.js";
+import { type PlaceRequest, RequestRefusals } from "./requests.js";
 import { Scene } from "./scene.js";
+import type { TopologyDraft } from "./topology-draft.js";
+
+/** the topology with the ops done, what of it has no place yet or leaves its own, and what the stream-aligned teams were arranged as before */
+type DraftToPlace = Pick<TopologyDraft, "doc" | "unplaced" | "leaving" | "began">;
 
 export class Placement {
-  readonly #doc: TtDocument;
-  readonly #fresh: ReadonlySet<string>;
+  readonly #draft: DraftToPlace;
   readonly #before: ReadonlyMap<string, InteractionEnds>;
-  readonly #began: Orientation;
 
-  /**
-   * `fresh`: the ids the batch added, which have no place yet; `before`: the interactions' ends
-   * before the batch; `began`: what the stream-aligned teams were arranged as then
-   */
-  constructor(
-    doc: TtDocument,
-    fresh: ReadonlySet<string>,
-    before: ReadonlyMap<string, InteractionEnds>,
-    began: Orientation,
-  ) {
-    this.#doc = doc;
-    this.#fresh = fresh;
+  /** `before`: the interactions' ends before the batch */
+  constructor(draft: DraftToPlace, before: ReadonlyMap<string, InteractionEnds>) {
+    this.#draft = draft;
     this.#before = before;
-    this.#began = began;
   }
 
   /**
    * Gives every element of the topology its place and answers the format lines.
    * Throws the refusal of the first request it cannot place, the topology as it was.
+   * `offered`: the batches it may offer to send, every one that this pass knows of without that.
    */
-  run(requests: readonly PlaceRequest[]): string[] {
-    const scene = Scene.of(this.#doc, this.#fresh, this.#began);
-    const pass = new PlacementPass(this.#doc, scene, (copy, work) => {
-      new PlacementPass(this.#doc, copy).run(work);
+  run(requests: readonly PlaceRequest[], offered?: OfferedBatches): string[] {
+    const { doc, unplaced, began, leaving } = this.#draft;
+    const scene = Scene.of(doc, unplaced, began, leaving);
+    const pass = new PlacementPass(doc, scene, {
+      place: (copy, work) => {
+        new PlacementPass(doc, copy).run(work);
+        if (scene.areLanes) this.#checkLanes(scene, copy);
+      },
+      helps: (offer) => offered === undefined || offered.has(offer),
     });
     const lines = pass.run({ requests, before: this.#before });
     scene.write();
     return lines;
+  }
+
+  /** no refusal offers to move a lane or a platform, which would end what the stack says of the two */
+  #checkLanes(scene: Scene, copy: Scene): void {
+    const { doc, unplaced } = this.#draft;
+    for (const { id, type } of doc.nodes) {
+      if (TeamArrangement.isRow(type) && !unplaced.has(id) && !scene.box(id).is(copy.box(id)))
+        throw new RequestRefusals(undefined).refusal(
+          "no-room",
+          `${cut(id)} left its place`,
+          "model",
+        );
+    }
   }
 }

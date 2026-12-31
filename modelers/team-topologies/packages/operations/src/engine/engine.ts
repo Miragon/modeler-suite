@@ -16,18 +16,29 @@ import type {
   EngineOutput,
   ModelEngine,
   ModelLayoutMode,
+  ParsedOp,
 } from "@miragon/modeler-operations";
-import { cut, EngineRefusal, parseOps, WORD_CAP } from "@miragon/modeler-operations";
+import {
+  cut,
+  EngineRefusal,
+  isEngineRefusal,
+  parseOps,
+  WORD_CAP,
+} from "@miragon/modeler-operations";
 
-import { TopologyBatch } from "./apply.js";
+import { type DrawnBatch, TopologyBatch } from "./apply.js";
+import { TeamArrangement } from "./arrangement.js";
 import { OutOfBounds } from "./bounds.js";
 import type { TtDocument } from "./draft.js";
+import { PairEnds } from "./ends.js";
 import type { LayoutResult } from "./layout.js";
+import { OfferedBatches } from "./offered-batches.js";
 import { CATALOG, FORMATS, HINTS, SPECS } from "./ops.js";
 import { TopologyText } from "./read.js";
 import { Redraw } from "./redraw.js";
 import { Repair } from "./repair.js";
 import { Rounding } from "./rounding.js";
+import { ServedLanes } from "./served-lanes.js";
 import { Tidy } from "./tidy.js";
 
 const LAYOUT_MODES: readonly ModelLayoutMode[] = ["tidy", "redraw", "repair"];
@@ -50,9 +61,9 @@ class EngineCall {
       { specs: SPECS, placement: HINTS, formats: FORMATS },
       words.operations,
     );
-    const read = new TopologyText(this.#text).read(words);
-    const batch = new TopologyBatch(read.doc);
-    const placed = batch.run(ops);
+    const source = new TopologyText(this.#text);
+    const read = source.read(words);
+    const { batch, placed } = EngineCall.#drawn(ops, () => source.read(words).doc);
     const { created, aliases, changed, removed, notes, ids } = batch.report;
     const format = [...placed, ...new Rounding(batch.doc).lines()];
     const text = this.#written(batch.doc, "the change");
@@ -69,6 +80,50 @@ class EngineCall {
       },
       ids: { created: [...ids.created], changed: [...ids.changed], removed: [...ids.removed] },
     };
+  }
+
+  /** `read`: the topology, a copy of its own each time; `offered`: the batches that a refusal may offer */
+  static #drawn(
+    ops: readonly ParsedOp[],
+    read: () => TtDocument,
+    offered: OfferedBatches = new OfferedBatches(
+      read,
+      ops,
+      (others, further) => EngineCall.#drawn(others, read, further).batch.doc,
+    ),
+  ): DrawnBatch {
+    const doc = read();
+    const batch = new TopologyBatch(doc);
+    // columns answer as they always did
+    if (!batch.areLanes) return { batch, placed: batch.run(ops) };
+    try {
+      return { batch, placed: batch.run(ops, offered) };
+    } catch (e) {
+      const other = isEngineRefusal(e) ? EngineCall.#besideStacks(ops, read) : undefined;
+      if (other === undefined) throw e;
+      return other;
+    }
+  }
+
+  /**
+   * What the stacks have no place for, as a grid takes it: a lane that works with the platform goes
+   * below that. Only for a connect among ops that end nothing, and only where the platforms then serve
+   * whom they did and whom the connects name, and no lane stands beside another where none did.
+   */
+  static #besideStacks(ops: readonly ParsedOp[], read: () => TtDocument): DrawnBatch | undefined {
+    if (!TopologyBatch.areMore(ops) || !ops.some(({ verb }) => verb === "connect"))
+      return undefined;
+    const [was, batch] = [read(), new TopologyBatch(read(), "grid")];
+    try {
+      const placed = batch.run(ops);
+      const [served, drawn] = [was, batch.doc].map((d) => new ServedLanes(d, new PairEnds(d)));
+      const isAbreast = TeamArrangement.areAbreast(batch.doc.nodes);
+      const isRight = !isAbreast || TeamArrangement.areAbreast(was.nodes);
+      return isRight && served!.isKeptIn(drawn!) ? { batch, placed } : undefined;
+    } catch (e) {
+      if (isEngineRefusal(e)) return undefined;
+      throw e;
+    }
   }
 
   /** a layout pass on the text */

@@ -4,8 +4,8 @@
  * (sample.tt: side by side, each over the platform), at one x lanes (ride-hailing.tt:
  * stacked, only the lowest over the platform). With neither they are lanes where all of
  * them stand one above the other, as a person dragged them, and where the only one is
- * drawn as wide as a lane. Else a topology gets columns (decision E17 (a)): in columns
- * every stream-aligned team can sit over a platform that is wide enough.
+ * drawn as wide as a lane, else columns; one that stands beside a platform does not
+ * count for that where others are left.
  *
  * The gaps are those the fixtures keep; a platform 54 below the stream-aligned
  * teams lets an x-as-a-service glyph, 78 high, reach 12 into each. A new column
@@ -13,10 +13,13 @@
  * hint or a move puts along the arrangement (`along`), measured on the teams it
  * does not move.
  */
-import type { TeamNode } from "@miragon/team-topologies-schema-model";
+
+import type { TeamNode, TeamType } from "@miragon/team-topologies-schema-model";
+import { surrounds } from "@miragon/team-topologies-schema-model/interactions";
 
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
+import { ListsByKey } from "./lists-by-key.js";
 
 /** the gap between two columns, between two lanes, beside the stream-aligned teams, and above a platform */
 export const COLUMN_GAP = 80;
@@ -25,12 +28,19 @@ export const SIDE_GAP = 60;
 export const STACK_GAP = 54;
 /** the gap of a note beside its target, and of whatever a push moves out of the way */
 export const NOTE_GAP = 40;
+/** the gap the drawing guide has between a note and the lanes, the team above it, or the teams left of the note of an area */
+export const NOTE_MARGIN = 24;
 /** where the first stream-aligned team of a topology goes */
 export const ORIGIN = { x: 240, y: 200 } as const;
-/** the only stream-aligned team is a lane from this width on: a column is 240 wide, a lane of the drawing guide 600 */
+/** where only its width tells, a stream-aligned team is a lane from this one on: a column is 240 wide, a lane of the drawing guide 600 */
 const LEAST_LANE_WIDTH = 360;
 
 export type Orientation = "columns" | "lanes";
+/** what a batch finds the teams as: where a new one goes in a grid the lanes say, but no rule of a stack holds */
+export type Began = Orientation | "grid";
+
+/** how far what a person dragged may reach past the edge it is to stand at */
+export const TOUCH = 4;
 
 /** the gap of an arrangement whose teams keep none */
 const DEFAULT_GAP: Readonly<Record<Orientation, number>> = { columns: COLUMN_GAP, lanes: LANE_GAP };
@@ -48,6 +58,11 @@ export class TeamArrangement {
     this.gap = gap;
   }
 
+  /** whether a type is drawn across the others: a lane, or a platform under them */
+  static isRow(type: TeamType | undefined): boolean {
+    return type === "stream-aligned" || type === "platform";
+  }
+
   /**
    * The arrangement of the stream-aligned teams among `teams`: columns where two
    * or more share a y (at least as many as share an x), lanes where two or more
@@ -58,12 +73,100 @@ export class TeamArrangement {
    * stay lanes to its end, whatever it does to them. Of what began as columns the shared
    * edges alone tell: a wide column that the batch leaves on its own is no lane.
    */
-  static of(teams: readonly TeamNode[], began?: Orientation): TeamArrangement {
+  static of(teams: readonly TeamNode[], began?: Began): TeamArrangement {
     const streams = TeamArrangement.#streams(teams);
     const byEdges = TeamArrangement.#byEdges(streams);
-    if (byEdges.orientation === "lanes") return byEdges;
-    const areLanes = began === undefined ? TeamArrangement.#areLanes(streams) : began === "lanes";
-    return areLanes ? TeamArrangement.#standing("lanes", streams) : byEdges;
+    if (byEdges.orientation === "lanes" || began === "columns") return byEdges;
+    const rows = TeamArrangement.#butAround(TeamArrangement.#butBeside(streams, teams));
+    const areLanes = began !== undefined || TeamArrangement.#areLanes(rows);
+    return areLanes ? TeamArrangement.#standing("lanes", rows) : byEdges;
+  }
+
+  /** `streams` without those that stand beside a platform, level with it, unless all of them do */
+  static #butBeside(streams: readonly TeamNode[], teams: readonly TeamNode[]): readonly TeamNode[] {
+    // a wide drawing has thousands of both: of the platforms at one height the outermost edges tell
+    const levels = new ListsByKey<Box>();
+    for (const box of teams.filter((t) => t.type === "platform").map(Box.of))
+      levels.add(`${box.y} ${box.bottom}`, box);
+    const rows = [...levels.all].map(([, boxes]) => ({
+      y: boxes[0]!.y,
+      bottom: boxes[0]!.bottom,
+      x: boxes.reduce((most, box) => Math.max(most, box.x), -Infinity),
+      right: boxes.reduce((least, box) => Math.min(least, box.right), Infinity),
+    }));
+    const others = streams.filter((team) => {
+      const { x, y, right, bottom } = Box.of(team);
+      return !rows.some(
+        (p) =>
+          Box.hundredths(p.bottom - y) > TOUCH &&
+          Box.hundredths(bottom - p.y) > TOUCH &&
+          (right <= p.x || x >= p.right),
+      );
+    });
+    return others.length > 0 ? others : streams;
+  }
+
+  /** `streams` without those drawn around the next one down, as a grouping of lanes is */
+  static #butAround(streams: readonly TeamNode[]): readonly TeamNode[] {
+    const down = [...streams].sort((a, b) => a.position.y - b.position.y);
+    return down.filter((team, i) => {
+      const next = down[i + 1];
+      return next === undefined || !surrounds(Box.of(team), Box.of(next));
+    });
+  }
+
+  /** what a batch finds `teams` as */
+  static found(teams: readonly TeamNode[]): Began {
+    const { orientation } = TeamArrangement.of(teams);
+    return orientation === "lanes" && TeamArrangement.#isGrid(teams) ? "grid" : orientation;
+  }
+
+  /**
+   * Whether two stream-aligned teams stand level with each other over the same platform: they are
+   * columns of several rows. Over none their width tells them from lanes.
+   */
+  static #isGrid(teams: readonly TeamNode[]): boolean {
+    const streams = TeamArrangement.#boxesOf(teams, "stream-aligned");
+    // where the uppermost platform under a team ends: it stands over none further down
+    const ends = new Map<Box, number>();
+    const isOverColumns = (platform: Box): boolean => {
+      const over = streams.filter(
+        (s) =>
+          Box.hundredths(s.bottom - platform.y) <= TOUCH &&
+          s.x < platform.right &&
+          platform.x < s.right &&
+          platform.y < (ends.get(s) ?? Infinity),
+      );
+      for (const s of over) ends.set(s, Math.min(ends.get(s) ?? Infinity, platform.bottom));
+      return TeamArrangement.#areLevel(over);
+    };
+    return (
+      TeamArrangement.#boxesOf(teams, "platform").some(isOverColumns) ||
+      (ends.size === 0 &&
+        TeamArrangement.#areLevel(streams.filter((s) => s.width < LEAST_LANE_WIDTH)))
+    );
+  }
+
+  /** whether two stream-aligned teams stand beside each other at the same height, which reads as a hand-off */
+  static areAbreast(teams: readonly TeamNode[]): boolean {
+    return TeamArrangement.#areLevel(TeamArrangement.#boxesOf(teams, "stream-aligned"));
+  }
+
+  /** the teams of a type, from the top */
+  static #boxesOf(teams: readonly TeamNode[], type: TeamType): readonly Box[] {
+    const boxes = teams.filter((t) => t.type === type).map(Box.of);
+    return boxes.sort((a, b) => a.y - b.y);
+  }
+
+  /** whether two of `boxes`, from the top, stand beside each other at the same height */
+  static #areLevel(boxes: readonly Box[]): boolean {
+    let lowest: Box | undefined;
+    for (const box of boxes) {
+      const isLevel = lowest !== undefined && Box.hundredths(lowest.bottom - box.y) > TOUCH;
+      if (isLevel && !lowest!.overlaps(box)) return true;
+      if (lowest === undefined || box.bottom > lowest.bottom) lowest = box;
+    }
+    return false;
   }
 
   /**
@@ -86,7 +189,7 @@ export class TeamArrangement {
   static along(
     teams: readonly TeamNode[],
     moving: ReadonlySet<string>,
-    began: Orientation | undefined,
+    began: Began | undefined,
   ): TeamArrangement {
     const staying = teams.filter((t) => !moving.has(t.id));
     if (staying.length === teams.length) return TeamArrangement.of(teams, began);

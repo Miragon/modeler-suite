@@ -20,19 +20,26 @@ export class RemovedTeams {
     this.#teams.set(team, op);
   }
 
+  /** the op that removed a team */
+  opOf(team: string): BatchOp {
+    return this.#teams.get(team)!;
+  }
+
   /** refuses the first interaction by id that would connect other teams, on the remove of the team that held it */
   check(draft: TopologyDraft, connections: Connections): void {
     if (this.#teams.size === 0) return;
-    const now = new PairEnds(draft.doc, draft.fresh).byId;
+    const { leaving } = draft;
+    const now = new PairEnds(draft.doc, new Set([...draft.unplaced, ...leaving])).byId;
     const [id] = [...connections.before]
-      .filter(([id, was]) => draft.elements.has(id) && !PairEnds.same(was, now.get(id)))
+      .filter(([, { between }]) => !between?.some((team) => leaving.has(team)))
+      .filter(([id, was]) => !PairEnds.same(was, now.get(id)))
       .map(([id]) => id)
       .sort();
     if (id !== undefined) this.#refuse(connections.before.get(id)!, id, now.get(id));
   }
 
   #refuse(was: InteractionEnds, id: string, is: InteractionEnds | undefined): never {
-    const held = [...was.overlaps, ...(was.between ?? [])].find((team) => this.#teams.has(team));
+    const held = was.overlaps.find((team) => this.#teams.has(team));
     const team = held ?? [...this.#teams.keys()].at(-1)!;
     const would = is?.between
       ? `connect ${cut(is.between[0])} and ${cut(is.between[1])}`
@@ -43,8 +50,8 @@ export class RemovedTeams {
     const what =
       `without ${cut(team)}, ${cut(id)} would ${would}${had}; remove ${cut(id)} too, or a person places it in ` +
       MODELER;
-    throw this.#teams
-      .get(team)!
-      .refusal("pair-broken", what, "model", { ids: [id, team, ...(is?.between ?? [])] });
+    throw this.opOf(team).refusal("pair-broken", what, "model", {
+      ids: [id, team, ...(is?.between ?? [])],
+    });
   }
 }

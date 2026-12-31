@@ -2,18 +2,23 @@
  * Who a platform serves before and after a layout mode (src/engine/served-lanes.ts): the
  * lanes stacked over the one its triangle is on, which is where the teams stand. Redraw
  * refuses to change that, and so does tidy for a lane that would no longer be served; in
- * columns a note says so.
+ * columns a note says so. In a batch two platforms under one stack serve the same lanes of it,
+ * or it is refused (lane-batch.ts).
  */
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { ModelLayoutMode } from "@miragon/modeler-operations";
+import type { Ops } from "@miragon/modeler-operations/conformance";
 
 import { Topology } from "@miragon/team-topologies-schema-model";
 
 import { PairEnds } from "../src/engine/ends.js";
+import { LaneBatch } from "../src/engine/lane-batch.js";
+import { BatchParts } from "../src/engine/parts.js";
 import { ServedLanes } from "../src/engine/served-lanes.js";
 import { parsed, TOPOLOGY } from "./engine-team-topology-fixtures.js";
+import { add, batchTests, IDLE, move, remove, THREE, use } from "./lane-batches.js";
 import { drawn, LANES, P, type Rect, servedIn, SERVES, teamsAt } from "./lane-fixtures.js";
 
 const refusal = async (text: string, mode: ModelLayoutMode) => {
@@ -201,6 +206,8 @@ test("the lanes of a platform are those over it, a subsystem that it serves is n
   assert.equal(shared.lanesOf("team_p1").size, 5);
   assert.equal(shared.lanesOf("team_l1").size, 0);
   assert.equal(shared.twoStacks(), undefined, "both serve l5");
+  assert.equal(shared.areTogether("team_l1", "team_l2"), true, "over one of the two");
+  assert.equal(shared.areTogether("team_l1", "team_p2"), false);
   const idle = over(
     drawn(
       { ...LANES, p1: P, s: [880, 300, 170, 198], p2: [880, 552, 270, 110] },
@@ -210,6 +217,20 @@ test("the lanes of a platform are those over it, a subsystem that it serves is n
   assert.equal(idle.lanesOf("team_p2").size, 0);
   assert.equal(idle.isServed("team_s"), false);
   assert.equal(idle.twoStacks(), undefined);
+});
+
+test("where the ops add and connect alone, a drawing that ends a service is refused", () => {
+  const parts = new BatchParts(parsed(THREE));
+  const lanes = new LaneBatch(parts);
+  assert.deepEqual(lanes.check(true), []);
+  parts.draft.elements.get("team_l1")!.shape.position.y -= 100;
+  assert.throws(() => lanes.check(true), {
+    code: "pair-broken",
+    message:
+      "the lanes that this batch asks for would have team_p no longer serve team_l1; no op ends that",
+  });
+  // one that takes something away says so in a line
+  assert.deepEqual(lanes.check(false), ["team_p no longer serves team_l1, stacked over it before"]);
 });
 
 test("past the bound of the stack rule redraw answers as below it", async () => {
@@ -226,4 +247,146 @@ test("past the bound of the stack rule redraw answers as below it", async () => 
   assert.ok(servedIn(text).length < lanes * platforms, "the rule names only a part of them");
   const { unchanged } = await TOPOLOGY.layout(text, "redraw");
   assert.equal(unchanged, true);
+});
+
+const HALVES: Readonly<Record<string, Rect>> = {
+  ...LANES,
+  p1: [220, 552, 285, 110],
+  p2: [535, 552, 285, 110],
+};
+/** both serve the three lanes */
+const BOTH = drawn(HALVES, { p1: ["x-as-a-service", 360, 525], p2: ["x-as-a-service", 677, 525] });
+/** the first alone does, the second stands beside it */
+const FIRST = drawn(HALVES, { p1: ["x-as-a-service", 360, 525] });
+
+/** one platform that would serve more than the ops name */
+const would = (platform: string, lanes: string): string =>
+  `team_${platform} would serve ${lanes} too, as a platform serves every lane of the stack over it; connect ` +
+  `team_${platform} to ${lanes} too`;
+
+test("two platforms that would serve different lanes of one stack are refused", async () => {
+  const cases: readonly (readonly [string, Ops, string])[] = [
+    [BOTH, [add("l4"), use("p1", "l4")], would("p2", "team_l4")],
+    [BOTH, [add("l4"), use("p2", "l4")], would("p1", "team_l4")],
+    [FIRST, [use("p2", "l3")], would("p2", "team_l1 and team_l2")],
+    // all of them, for one batch to connect
+    [
+      BOTH,
+      ["l4", "l5", "l6", "l7"].flatMap((lane) => [add(lane), use("p1", lane)]),
+      would("p2", "team_l4, team_l5, team_l6 and team_l7"),
+    ],
+    // no room for one that the batch adds
+    [
+      BOTH,
+      [add("p3"), use("p3", "l3")],
+      "op 1 (connect): team_p1 stands under the lanes, which leaves team_p3 no room beside it there; a person makes team_p1 narrower in the Team Topology modeler, or team_p3 serves lanes of its own",
+    ],
+    [
+      THREE,
+      [add("p2"), use("p2", "l1")],
+      "op 1 (connect): team_p stands under the lanes, which leaves team_p2 no room beside it there; a person makes team_p narrower in the Team Topology modeler, or team_p2 serves lanes of its own",
+    ],
+    [
+      IDLE,
+      [add("p2"), use("p", "l1"), use("p2", "l3")],
+      "op 2 (connect): team_p stands under the lanes, which leaves team_p2 no room beside it there; a person makes team_p narrower in the Team Topology modeler, or team_p2 serves lanes of its own",
+    ],
+    [
+      drawn({ l0: LANES.l1 }),
+      [
+        add("l1"),
+        add("l2"),
+        add("p1"),
+        use("p1", "l2"),
+        add("p2"),
+        use("p2", "l1"),
+        use("p2", "l2"),
+      ],
+      would("p1", "team_l1"),
+    ],
+  ];
+  for (const [from, ops, message] of cases)
+    assert.equal((await TOPOLOGY.refusal(from, ops)).message, message);
+});
+
+batchTests({
+  "a lane above the break that goes among theirs is served by both, though an op names one": {
+    from: drawn(
+      { ...HALVES, l0: [220, -36, 600, 96] },
+      { p1: ["x-as-a-service", 360, 525], p2: ["x-as-a-service", 677, 525] },
+    ),
+    ops: [use("p1", "l0"), move(["l0"], "below", "l3")],
+    teams: {
+      l0: [220, 342, 600, 96],
+      l1: [220, -36, 600, 96],
+      l2: [220, 90, 600, 96],
+      l3: [220, 216, 600, 96],
+      p1: [220, 492, 285, 110],
+      p2: [535, 492, 285, 110],
+    },
+    reads: "p1 > l0 l1 l2 l3, p2 > l0 l1 l2 l3",
+    lines: [
+      "re-seated int_p1 on team_l0, the lowest lane over team_p1 now",
+      "re-seated int_p2 on team_l0, the lowest lane over team_p2 now",
+      "team_p1 serves team_l0 through int_p1, the one triangle of its stack",
+      "team_p2 serves team_l0 too now, stacked over it",
+      "moved team_l1 up with the lanes",
+      "moved team_l2 up with the lanes",
+      "moved team_l3 up with the lanes",
+      "moved team_l0 below team_l3",
+      "moved team_p1 up with the lanes",
+      "moved team_p2 up with the lanes",
+    ],
+  },
+  "a second platform comes to serve the lanes of the first": {
+    from: FIRST,
+    ops: [use("p2", "l1"), use("p2", "l2"), use("p2", "l3")],
+    teams: {},
+    reads: "p1 > l1 l2 l3, p2 > l1 l2 l3",
+    lines: [
+      "x-as-a-service interaction int_p2_l3: team_p2 provides to team_l3",
+      "team_p2 serves team_l1 and team_l2 through int_p2_l3, the one triangle of its stack",
+      "seated int_p2_l3 on team_l3 and team_p2",
+    ],
+  },
+  "a lane that goes among those of two platforms is served by both, though an op names one": {
+    from: drawn(
+      { ...HALVES, l1: [220, 90, 600, 96] },
+      { p1: ["x-as-a-service", 360, 525], p2: ["x-as-a-service", 677, 525] },
+    ),
+    ops: [use("p1", "l2"), move(["l1"], "below", "l2")],
+    teams: {
+      l1: [220, 216, 600, 96],
+      l2: [220, 90, 600, 96],
+      l3: [220, 342, 600, 96],
+      p1: [220, 492, 285, 110],
+      p2: [535, 492, 285, 110],
+    },
+    reads: "p1 > l1 l2 l3, p2 > l1 l2 l3",
+    lines: [
+      "team_p1 serves team_l2 through int_p1, the one triangle of its stack",
+      "team_p1 serves team_l1 too now, stacked over it",
+      "team_p2 serves team_l1 too now, stacked over it",
+      "moved team_l2 up with the lanes",
+      "moved team_l1 below team_l2",
+      "moved team_l3 up with the lanes",
+      "moved team_p1 up with the lanes",
+      "moved team_p2 up with the lanes",
+      "moved int_p1 with team_l3 and team_p1",
+      "moved int_p2 with team_l3 and team_p2",
+    ],
+  },
+  "a lane that a platform serves alone stands below the others, whatever a move says": {
+    from: THREE,
+    ops: [remove("int_p"), move(["l3"], "above", "l2"), use("p", "l3")],
+    teams: { l3: [220, 462, 600, 96], p: [220, 612, 600, 110] },
+    reads: "p > l3",
+    lines: [
+      "x-as-a-service interaction int_p_l3: team_p provides to team_l3",
+      "team_p no longer serves team_l1 and team_l2, stacked over it before",
+      "moved team_l3 down with the lanes",
+      "moved team_p down with the lanes",
+      "seated int_p_l3 on team_l3 and team_p",
+    ],
+  },
 });

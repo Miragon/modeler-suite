@@ -4,9 +4,7 @@ import { cut, idList } from "@miragon/modeler-operations";
 import type { TtDocument } from "@miragon/team-topologies-schema-model";
 
 import { type Pair, PairEnds } from "./ends.js";
-
-/** how many of them a refusal names after the first */
-const FEW = 3;
+import { FEW } from "./named.js";
 
 export class Parted {
   /** the first of them, by id */
@@ -17,17 +15,27 @@ export class Parted {
   readonly #now: Pair | undefined;
   readonly #others: readonly string[];
 
-  private constructor(ids: readonly [string, ...string[]], before: PairEnds, after: PairEnds) {
+  private constructor(
+    ids: readonly [string, ...string[]],
+    before: Pick<PairEnds, "byId">,
+    after: PairEnds,
+  ) {
     [this.first, ...this.#others] = ids;
     this.pair = before.byId.get(this.first)?.between;
     this.#now = after.byId.get(this.first)?.between;
   }
 
-  /** what a mode that left `doc` as it is parted of the pairs `before` it, undefined where it kept every one */
-  static in(doc: TtDocument, before: PairEnds): Parted | undefined {
+  /**
+   * What a mode that left `doc` as it is parted of the pairs `before` it, undefined where it kept
+   * every one; `isToSit`: also one that sat on its two teams and lies in the gap between them now
+   */
+  static in(doc: TtDocument, before: Pick<PairEnds, "byId">, isToSit = false): Parted | undefined {
     const after = new PairEnds(doc);
-    const broken = (id: string, ends: InteractionEnds): boolean =>
-      !PairEnds.same(ends, after.byId.get(id));
+    const broken = (id: string, ends: InteractionEnds): boolean => {
+      const now = after.byId.get(id);
+      const isLoose = isToSit && ends.seating === "seated" && now?.seating !== "seated";
+      return isLoose || !PairEnds.same(ends, now);
+    };
     const [first, ...others] = [...before.byId]
       .filter(([id, ends]) => broken(id, ends))
       .map(([id]) => id)

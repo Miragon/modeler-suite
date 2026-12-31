@@ -106,9 +106,9 @@ export const SPECS: readonly OpSpec[] = [
     }),
     doc:
       "mode*(collaboration|x-as-a-service|facilitating) between[a,b] provider consumer id as ifAbsent set{label}  " +
-      "seated on two teams that face each other: collaboration and facilitating name them in between " +
-      "(facilitator first), x-as-a-service its provider (below) and consumer; a platform widens to reach a " +
-      "stream-aligned consumer",
+      "on two teams that face each other: collaboration and facilitating name them in between " +
+      "(facilitator first), x-as-a-service its provider (below) and consumer; a platform widens to its " +
+      "consumer; connect it to each lane it serves",
   },
   {
     op: "set",
@@ -152,7 +152,7 @@ export const SPECS: readonly OpSpec[] = [
       ids: z.array(ref).min(1),
       ifExists: z.boolean().optional(),
     }),
-    doc: "ids* ifExists  a team goes with its interactions; an annotation on what goes is detached",
+    doc: "ids* ifExists  a team goes with its interactions; an annotation on it is detached",
   },
   {
     op: "title",

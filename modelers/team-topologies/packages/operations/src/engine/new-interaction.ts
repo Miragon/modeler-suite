@@ -63,6 +63,7 @@ export class NewInteraction {
     const { refs, report, connections } = this.#parts;
     const there = connections.between(a, b);
     if (there === undefined) return false;
+    connections.confirm([a, b]);
     const [first, second] = there.pair;
     refs.alias(there.id, this.#op);
     report.note(

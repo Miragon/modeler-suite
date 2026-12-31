@@ -255,7 +255,7 @@
     "answer": {
       "refused": {
         "code": "no-room",
-        "message": "op 0 (move): ann_a, team_1, team_2 and 1 more lie below team_n, where team_p would go; name another neighbour, or a person makes room in the Team Topology modeler",
+        "message": "op 0 (move): ann_a, team_1, team_2 and 1 more lie below team_n, where team_p would go; name another neighbour",
         "category": "model",
         "details": {
           "op": 0,

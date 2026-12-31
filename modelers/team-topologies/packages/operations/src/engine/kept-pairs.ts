@@ -21,19 +21,13 @@ interface Before {
 }
 
 export class KeptPairs {
-  /** the ends before the batch */
+  /** the ends before the batch, of those that it left */
   readonly before: ReadonlyMap<string, InteractionEnds>;
-  readonly #isThere: (interaction: string) => boolean;
   readonly #seated = new Map<string, Pair>();
   #indexed: Before | undefined;
 
-  /** `isThere`: whether the topology still has an interaction, which the batch may have removed */
-  constructor(
-    before: ReadonlyMap<string, InteractionEnds>,
-    isThere: (interaction: string) => boolean,
-  ) {
+  constructor(before: ReadonlyMap<string, InteractionEnds>) {
     this.before = before;
-    this.#isThere = isThere;
   }
 
   /** the new interactions seated so far, in the order they were */
@@ -83,7 +77,7 @@ export class KeptPairs {
     const byTeam = new ListsByKey<string>();
     const byPair = new Map<string, Connection>();
     for (const [id, { between: pair }] of this.before) {
-      if (pair === undefined || !this.#isThere(id)) continue;
+      if (pair === undefined) continue;
       for (const team of new Set(pair)) byTeam.add(team, id);
       const key = PairEnds.keyOf(...pair);
       const first = byPair.get(key);

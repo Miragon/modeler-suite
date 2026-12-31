@@ -1,8 +1,13 @@
-/** A box's edges and what two boxes share (src/engine/box.ts), in the hundredths a file has. */
+/**
+ * A box's edges and what two boxes share (src/engine/box.ts), in the hundredths a file has: a
+ * sum or a difference can miss one in its last bit, and what is compared must not.
+ */
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { Box } from "../src/engine/box.js";
+import { add, batchTests, help, move, remove } from "./lane-batches.js";
+import { drawn, LANES } from "./lane-fixtures.js";
 import { HUNDREDTHS } from "./moved-drawings.js";
 
 const box = (x: number, y: number, width: number, height: number): Box =>
@@ -65,4 +70,108 @@ test("two that went alike have the same shift", () => {
     return Box.shift(from, to);
   });
   for (const shift of shifts) assert.deepEqual(shift, { dx: 60.1, dy: -30.2 });
+});
+
+test("how far it is from one place to another is the same for two that went alike", () => {
+  const [lane, platform] = [426.21, 552.21].map((y) =>
+    Box.shift({ x: 220.4, y }, { x: 220.4, y: y - 126 }),
+  );
+  assert.deepEqual(platform, lane, "426.21 - 552.21 is -126.00000000000006");
+  assert.deepEqual(platform, { dx: 0, dy: -126 });
+  const box = new Box({ x: 0.1, y: 552.21, width: 600, height: 110 });
+  assert.deepEqual(box.movedBy({ dx: 0.2, dy: -126 }).position, { x: 0.3, y: 426.21 });
+});
+
+/** the platform stands at decimals, its triangle right of the middle, where a person drew it */
+const OFF = drawn(
+  { ...LANES, p: [220, 552.21, 600, 110], l4: [1120, 150, 600, 96] },
+  { p: ["x-as-a-service", 700, 525] },
+);
+/** the lanes at decimals, an enabling team beside two of them that is higher than they need */
+const HIGH = drawn(
+  {
+    l1: [220.33, 150.67, 600, 96],
+    l2: [220.33, 276.67, 600, 96],
+    l3: [220.33, 402.67, 600, 96],
+    p: [220.33, 552.67, 600, 110],
+    e: [40.33, 266.67, 120, 250],
+  },
+  {
+    p: ["x-as-a-service", 520, 525],
+    e2: ["facilitating", 190, 324],
+    e3: ["facilitating", 190, 450],
+  },
+);
+/** a team that works with nobody, 84 left of the lanes, further than an interaction reaches */
+const FAR = drawn(
+  {
+    l1: [220.17, 150, 600, 96],
+    l2: [220.17, 276, 600, 96],
+    p: [220.17, 426, 600, 110],
+    e: [16.17, 138, 120, 120],
+  },
+  { p: ["x-as-a-service", 520, 399] },
+);
+
+batchTests({
+  "a triangle goes with its lane and its platform": {
+    from: OFF,
+    ops: [remove("team_l2")],
+    teams: { l3: [220, 276, 600, 96], p: [220, 426.21, 600, 110] },
+    reads: "p > l1 l3",
+    lines: [
+      "moved team_l3 up with the lanes",
+      "moved team_p up with the lanes",
+      "moved int_p with team_l3 and team_p",
+    ],
+  },
+  "a lane leaves its stack": {
+    from: OFF,
+    ops: [move(["l2"], "rightOf", "l4")],
+    teams: { l2: [2020, 150, 600, 96], l3: [220, 276, 600, 96], p: [220, 426.21, 600, 110] },
+    reads: "p > l1 l3",
+    lines: [
+      "team_p no longer serves team_l2, stacked over it before",
+      "moved team_l3 up with the lanes",
+      "moved team_p up with the lanes",
+      "moved int_p with team_l3 and team_p",
+      "moved team_l2 right of team_l4",
+    ],
+  },
+  "a team keeps the height a person gave it": {
+    from: HIGH,
+    ops: [add("l4", { above: "team_l1" })],
+    teams: {
+      e: [40.33, 392.67, 120, 250],
+      l1: [220.33, 276.67, 600, 96],
+      l2: [220.33, 402.67, 600, 96],
+      l3: [220.33, 528.67, 600, 96],
+      l4: [220.33, 150.67, 600, 96],
+      p: [220.33, 678.67, 600, 110],
+    },
+    reads: "p > l1 l2 l3 l4, e ~ l2, e ~ l3",
+    lines: [
+      "team_p serves team_l4 too now, stacked over it",
+      "placed team_l4 above team_l1",
+      "moved team_l1 down with the lanes",
+      "moved team_l2 down with the lanes",
+      "moved team_l3 down with the lanes",
+      "moved team_p down with the lanes",
+      "moved team_e down with the lanes",
+      "moved int_e2 with team_e and team_l2",
+      "moved int_e3 with team_e and team_l3",
+      "moved int_p with team_l3 and team_p",
+    ],
+  },
+  "a team out of reach of its lane comes closer": {
+    from: FAR,
+    ops: [help("e", "l1")],
+    teams: { e: [40, 138, 120, 120] },
+    reads: "p > l1 l2, e ~ l1",
+    lines: [
+      "facilitating interaction int_e_l1: between team_e and team_l1",
+      "moved team_e left of team_l1",
+      "seated int_e_l1 on team_e and team_l1",
+    ],
+  },
 });

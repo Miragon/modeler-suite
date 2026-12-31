@@ -16,12 +16,10 @@ import { COLUMN_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
 import { ById } from "./by-id.js";
 import { MODELER } from "./modeler.js";
+import { FEW } from "./named.js";
 import { Seats } from "./seat.js";
 import type { ServedColumn, ServedColumns } from "./served-columns.js";
 import type { Sheet } from "./sheet.js";
-
-/** how many columns a line names before it counts the rest */
-const FEW = 3;
 
 export class PlatformRow {
   readonly #sheet: Sheet;

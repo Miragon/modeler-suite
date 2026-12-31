@@ -1,4 +1,5 @@
 /** What the operations of a batch work with, each part over the same topology and report. */
+import type { Began } from "./arrangement.js";
 import { Connections } from "./connections.js";
 import type { TtDocument } from "./draft.js";
 import { ElementIds } from "./element-ids.js";
@@ -18,8 +19,8 @@ export class BatchParts {
   readonly requests: PlacementRequests;
   readonly removedTeams = new RemovedTeams();
 
-  constructor(doc: TtDocument) {
-    this.draft = new TopologyDraft(doc);
+  constructor(doc: TtDocument, began?: Began) {
+    this.draft = new TopologyDraft(doc, began);
     this.refs = new TopologyRefs(this.draft, this.report);
     this.ids = new ElementIds(this.draft);
     this.connections = new Connections(this.draft);

@@ -61,7 +61,7 @@ export class Tidy {
     const served = new ServedLanes(this.#doc, before);
     const format = this.#separate(new Separation(this.#doc, before), arrangement);
     if (format.length === 0) return { format, notes: [] };
-    format.push(...new Followers(this.#doc, before, was).run(false));
+    format.push(...new Followers(this.#doc, before, was).run(() => false).values());
     format.push(...flows.run(this.#doc));
     const parted = Parted.in(this.#doc, before);
     if (parted !== undefined) throw this.#pairBroken(parted);

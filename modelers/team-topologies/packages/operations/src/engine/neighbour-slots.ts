@@ -20,7 +20,7 @@
  */
 import type { Rect, Side, Size } from "@miragon/modeler-operations";
 
-import { NOTE_GAP, SIDE_GAP, STACK_GAP, type TeamArrangement } from "./arrangement.js";
+import { LANE_GAP, NOTE_GAP, SIDE_GAP, STACK_GAP, type TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
 import { FlowSpan, TeamSpans } from "./flow-span.js";
 import type { Anchor } from "./requests.js";
@@ -84,7 +84,9 @@ export class NeighbourSlots {
     const isColumns = arrangement.orientation === "columns";
     const isAlong = (side === "leftOf" || side === "rightOf") === isColumns;
     if (!isAlong || !this.#continues(arrangement, hint)) return this.#centred(size, hint);
-    const slot = this.#centred(size, hint, arrangement.gap);
+    // in lanes the gaps between the stacks and that of a lane which goes are none to keep
+    const gap = this.#scene.areLanes && !isColumns ? LANE_GAP : arrangement.gap;
+    const slot = this.#centred(size, hint, gap);
     const neighbour = this.#scene.box(anchor);
     const lined = new Box(
       isColumns
@@ -94,7 +96,7 @@ export class NeighbourSlots {
     const isFacing = isColumns
       ? lined.y < neighbour.bottom && neighbour.y < lined.bottom
       : lined.x < neighbour.right && neighbour.x < lined.right;
-    return isFacing ? { rect: lined, gap: arrangement.gap } : slot;
+    return isFacing ? { rect: lined, gap } : slot;
   }
 
   /** whether a team next to the neighbour goes on with the arrangement: next to one of its kind, or at its end */
