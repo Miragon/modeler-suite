@@ -22,7 +22,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_checkout\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Checkout\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_cloud\",\n      \"type\": \"platform\",\n      \"label\": \"Cloud\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_cloud_checkout\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 316,\n        \"y\": 284\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_checkout\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Checkout\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_cloud\",\n      \"type\": \"platform\",\n      \"label\": \"Cloud\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 300\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 110\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_cloud_checkout\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 476,\n        \"y\": 234\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -38,8 +38,8 @@
         "removed": [],
         "notes": [],
         "format": [
-          "placed team_checkout as the first stream-aligned team",
-          "placed team_cloud below the stream-aligned teams",
+          "placed team_checkout as the first lane",
+          "placed team_cloud under team_checkout",
           "seated int_cloud_checkout on team_checkout and team_cloud"
         ]
       },

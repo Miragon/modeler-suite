@@ -1,7 +1,11 @@
-/** What a batch draws of the stacks of lanes: the grid that a new lane takes from those that stand. */
+/**
+ * New diagrams, which start as lanes on the drawing guide's grid (src/engine/stack-drawing.ts,
+ * topology-draft.ts, default-places.ts): in one batch and call by call, with hints and without.
+ */
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { parsed, topology } from "./engine-team-topology-fixtures.js";
 import {
   add,
   batch,
@@ -15,6 +19,8 @@ import {
   work,
 } from "./lane-batches.js";
 import { drawn, L1, L2, L3, LANES, P, SERVES, withFlow } from "./lane-fixtures.js";
+
+const NEW = topology([]);
 
 batchTests({
   "a platform comes up with a team on it that stays below a lane over a further platform": {
@@ -243,6 +249,281 @@ batchTests({
       "narrowed team_l1, as team_s no longer stands under its end",
     ],
   },
+  "lanes, a platform and the teams beside them in one batch": {
+    from: NEW,
+    ops: [
+      add("l1"),
+      add("l2"),
+      add("p"),
+      add("e"),
+      add("s"),
+      use("p", "l1"),
+      use("p", "l2"),
+      help("e", "l1"),
+      help("e", "l2"),
+      work("s", "l2"),
+    ],
+    teams: {
+      e: [40, 150, 120, 222],
+      l1: [220, 150, 600, 96],
+      l2: [220, 276, 600, 96],
+      p: [220, 426, 600, 110],
+      s: [880, 249, 170, 150],
+    },
+    reads: "p > l1 l2, e ~ l1, e ~ l2, l2 - s",
+    lines: [
+      "x-as-a-service interaction int_p_l2: team_p provides to team_l2",
+      "facilitating interaction int_e_l1: between team_e and team_l1",
+      "facilitating interaction int_e_l2: between team_e and team_l2",
+      "collaboration interaction int_s_l2: between team_s and team_l2",
+      "team_p serves team_l1 through int_p_l2, the one triangle of its stack",
+      "placed team_l1 above team_l2",
+      "placed team_l2 below team_l1",
+      "placed team_p under team_l2",
+      "placed team_s right of team_l2",
+      "placed team_e left of team_l1 and team_l2",
+      "seated int_p_l2 on team_l2 and team_p",
+      "seated int_e_l1 on team_e and team_l1",
+      "seated int_e_l2 on team_e and team_l2",
+      "seated int_s_l2 on team_l2 and team_s",
+    ],
+  },
+  "a lane that the platform does not serve stands above the break": {
+    from: NEW,
+    ops: [add("l1"), add("l2"), add("l3"), add("p"), use("p", "l1"), use("p", "l3")],
+    teams: {
+      l1: [220, 336, 600, 96],
+      l2: [220, 150, 600, 96],
+      l3: [220, 462, 600, 96],
+      p: [220, 612, 600, 110],
+    },
+    reads: "p > l1 l3",
+    lines: [
+      "x-as-a-service interaction int_p_l3: team_p provides to team_l3",
+      "team_p serves team_l1 through int_p_l3, the one triangle of its stack",
+      "placed team_l2 above team_l1",
+      "placed team_l1 below team_l2",
+      "placed team_l3 below team_l1",
+      "placed team_p under team_l3",
+      "team_p serves team_l1 and team_l3 only; team_l2 stands above the gap, connect it too if the platform serves it",
+      "seated int_p_l3 on team_l3 and team_p",
+    ],
+  },
+  "each next to the one before": {
+    from: NEW,
+    ops: [
+      add("l1"),
+      add("l2", { below: "team_l1" }),
+      add("p", { below: "team_l2" }),
+      add("e", { leftOf: "team_l1" }),
+      add("s", { below: "team_l1" }),
+      use("p", "l2"),
+      use("p", "l1"),
+      help("e", "l1"),
+      use("s", "l1"),
+    ],
+    teams: {
+      e: [40, 138, 120, 120],
+      l1: [220, 150, 830, 96],
+      l2: [220, 276, 600, 96],
+      p: [220, 426, 600, 110],
+      s: [880, 300, 170, 150],
+    },
+    reads: "p > l1 l2, e ~ l1, s > l1",
+    lines: [
+      "x-as-a-service interaction int_p_l2: team_p provides to team_l2",
+      "facilitating interaction int_e_l1: between team_e and team_l1",
+      "x-as-a-service interaction int_s_l1: team_s provides to team_l1",
+      "team_p serves team_l1 through int_p_l2, the one triangle of its stack",
+      "widened team_l1 over team_s",
+      "placed team_l2 below team_l1",
+      "placed team_p under team_l2",
+      "placed team_s under team_l1",
+      "placed team_e left of team_l1",
+      "seated int_p_l2 on team_l2 and team_p",
+      "seated int_e_l1 on team_e and team_l1",
+      "seated int_s_l1 on team_l1 and team_s",
+    ],
+  },
+  "a lane above the platform that came before it": {
+    from: NEW,
+    ops: [add("p"), add("l1", { above: "team_p" })],
+    teams: { l1: [220, 150, 600, 96], p: [220, 300, 600, 110] },
+    reads: "",
+    lines: ["placed team_l1 as the first lane", "placed team_p under team_l1"],
+  },
+  "a platform and the teams beside the lanes, before any lane": {
+    from: NEW,
+    ops: [add("e"), add("s"), add("p")],
+    teams: { e: [40, 150, 120, 200], p: [220, 300, 600, 110], s: [880, 123, 170, 150] },
+    reads: "",
+    lines: [
+      "placed team_p with room for the first lane above",
+      "placed team_e left of the stream-aligned teams",
+      "placed team_s right of the stream-aligned teams",
+    ],
+  },
+  "two platforms, each with a lane of its own": {
+    from: NEW,
+    ops: [add("l1"), add("l2"), add("p1"), add("p2"), use("p1", "l1"), use("p2", "l2")],
+    teams: {
+      l1: [220, 150, 600, 96],
+      l2: [220, 530, 600, 96],
+      p1: [220, 300, 600, 110],
+      p2: [220, 680, 600, 110],
+    },
+    reads: "p1 > l1, p2 > l2",
+    lines: [
+      "x-as-a-service interaction int_p1_l1: team_p1 provides to team_l1",
+      "x-as-a-service interaction int_p2_l2: team_p2 provides to team_l2",
+      "placed team_l1 as the first lane",
+      "placed team_p1 under team_l1",
+      "placed team_l2 in a stack of its own",
+      "placed team_p2 under team_l2",
+      "seated int_p1_l1 on team_l1 and team_p1",
+      "seated int_p2_l2 on team_l2 and team_p2",
+    ],
+  },
+  "the first lane goes over the uppermost of two platforms": {
+    from: drawn({ p1: [220, 600, 600, 110], p2: [220, 300, 600, 110] }),
+    ops: [add("l1")],
+    teams: { l1: [220, 150, 600, 96] },
+    reads: "",
+    lines: ["placed team_l1 as the first lane"],
+  },
+  "the first lane over a platform stands in the place that is free there": {
+    from: drawn({ p: [220, 300, 600, 110] }),
+    ops: [add("l1"), use("p", "l1")],
+    teams: { l1: [220, 150, 600, 96] },
+    reads: "p > l1",
+    lines: [
+      "x-as-a-service interaction int_p_l1: team_p provides to team_l1",
+      "placed team_l1 as the first lane",
+      "seated int_p_l1 on team_l1 and team_p",
+    ],
+  },
+  "a platform with less room over it than its lanes need gives way": {
+    from: drawn(
+      { p: [220, 100, 600, 110], e: [40, 100, 120, 110] },
+      { e: ["facilitating", 190, 155] },
+    ),
+    ops: [add("l1"), add("l2"), use("p", "l1"), use("p", "l2")],
+    teams: {
+      e: [40, 226, 120, 110],
+      l1: [220, -50, 600, 96],
+      l2: [220, 76, 600, 96],
+      p: [220, 226, 600, 110],
+    },
+    reads: "p > l1 l2, e ~ p",
+    lines: [
+      "x-as-a-service interaction int_p_l2: team_p provides to team_l2",
+      "team_p serves team_l1 through int_p_l2, the one triangle of its stack",
+      "placed team_l1 above team_l2",
+      "placed team_l2 below team_l1",
+      "moved team_p down with the lanes",
+      "moved team_e down with the lanes",
+      "moved int_e with team_e and team_p",
+      "seated int_p_l2 on team_l2 and team_p",
+    ],
+  },
+  "groups one below the other on a new diagram": {
+    from: NEW,
+    ops: [
+      add("l1"),
+      add("p1", { below: "team_l1" }),
+      use("p1", "l1"),
+      add("l2", { below: "team_p1" }),
+      add("p2", { below: "team_l2" }),
+      use("p2", "l2"),
+    ],
+    teams: {
+      l1: [220, 150, 600, 96],
+      l2: [220, 530, 600, 96],
+      p1: [220, 300, 600, 110],
+      p2: [220, 680, 600, 110],
+    },
+    reads: "p1 > l1, p2 > l2",
+    lines: [
+      "x-as-a-service interaction int_p1_l1: team_p1 provides to team_l1",
+      "x-as-a-service interaction int_p2_l2: team_p2 provides to team_l2",
+      "placed team_l1 as the first lane",
+      "placed team_p1 under team_l1",
+      "placed team_l2 below team_p1",
+      "placed team_p2 under team_l2",
+      "seated int_p1_l1 on team_l1 and team_p1",
+      "seated int_p2_l2 on team_l2 and team_p2",
+    ],
+  },
+  "a new lane that no connect names goes to the first of two new stacks": {
+    from: withFlow(drawn({}), [220, 40, 600, 56]),
+    ops: [add("p1"), add("l1"), use("p1", "l1"), add("p2"), add("l2"), use("p2", "l2"), add("l3")],
+    teams: {
+      l1: [220, 336, 600, 96],
+      l2: [220, 716, 600, 96],
+      l3: [220, 150, 600, 96],
+      p1: [220, 486, 600, 110],
+      p2: [220, 866, 600, 110],
+    },
+    reads: "p1 > l1, p2 > l2",
+    lines: [
+      "x-as-a-service interaction int_p1_l1: team_p1 provides to team_l1",
+      "x-as-a-service interaction int_p2_l2: team_p2 provides to team_l2",
+      "placed team_l3 above team_l1",
+      "placed team_l1 below team_l3",
+      "placed team_p1 under team_l1",
+      "placed team_l2 in a stack of its own",
+      "placed team_p2 under team_l2",
+      "team_p1 serves team_l1 only; team_l3 stands above the gap, connect it too if the platform serves it",
+      "seated int_p1_l1 on team_l1 and team_p1",
+      "seated int_p2_l2 on team_l2 and team_p2",
+    ],
+  },
+  "a flow of change over the first lane": {
+    from: NEW,
+    ops: [{ op: "add", kind: "flow", name: "F", id: "flow_f" }, add("l1")],
+    teams: { l1: [220, 150, 600, 96] },
+    reads: "",
+    lines: ['flow flow_f "F"', "placed team_l1 as the first lane", "placed flow_f above the teams"],
+  },
+  "the first lane stands clear of a flow of change that a person drew lower": {
+    from: withFlow(NEW, [220, 90.4, 600, 56]),
+    ops: [add("l1")],
+    teams: { l1: [220, 200, 600, 96] },
+    reads: "",
+    lines: ["placed team_l1 as the first lane"],
+  },
+  "a team that stands higher than the only platform is none that lanes stand on": {
+    from: drawn({ e: [0, 100, 120, 120], p: [220, 400, 600, 110] }),
+    ops: [add("l1")],
+    teams: { l1: [220, 250, 600, 96] },
+    reads: "",
+    lines: ["placed team_l1 as the first lane"],
+  },
+  "a platform below another one": {
+    from: NEW,
+    ops: [add("l1"), add("p1"), add("p2", { below: "team_p1" }), use("p1", "l1")],
+    teams: { l1: [220, 150, 600, 96], p1: [220, 300, 600, 110], p2: [330, 464, 380, 130] },
+    reads: "p1 > l1",
+    lines: [
+      "x-as-a-service interaction int_p1_l1: team_p1 provides to team_l1",
+      "placed team_l1 as the first lane",
+      "placed team_p1 under team_l1",
+      "placed team_p2 below team_p1",
+      "seated int_p1_l1 on team_l1 and team_p1",
+    ],
+  },
+  "the decimals of a team over a platform do not go on to its first lane": {
+    from: drawn({ p1: [220, 100.3, 600, 110.4], p2: [220, 380, 600, 110] }),
+    ops: [add("l1"), use("p2", "l1")],
+    teams: { l1: [220, 331, 600, 96], p2: [220, 481, 600, 110] },
+    reads: "p2 > l1",
+    lines: [
+      "x-as-a-service interaction int_p2_l1: team_p2 provides to team_l1",
+      "placed team_l1 as the first lane",
+      "moved team_p2 down with the lanes",
+      "seated int_p2_l1 on team_l1 and team_p2",
+    ],
+  },
   "a new lane ends further out where as many lanes end there": {
     from: drawn(
       {
@@ -346,6 +627,17 @@ batchTests({
       "seated int_e_l1 on team_e and team_l1",
     ],
   },
+});
+
+test("a flow of change that a hint puts above the first lane stands where the guide has it", async () => {
+  const flow = { op: "add", kind: "flow", name: "F", id: "flow_f", above: "team_l1" };
+  const { teams, text } = await batch(NEW, [add("l1"), flow]);
+  assert.deepEqual(teams, { l1: [220, 150, 600, 96] });
+  const [drawnFlow] = parsed(text).flows.map(({ position, size }) => [position, size]);
+  assert.deepEqual(drawnFlow, [
+    { x: 220, y: 40 },
+    { width: 600, height: 56 },
+  ]);
 });
 
 test("a new platform does not come between a lane and the one that serves it from far below", async () => {

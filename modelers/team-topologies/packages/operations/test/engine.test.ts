@@ -450,15 +450,19 @@ async function redrawWalk(
  * works with, columns of one height, and no interaction between two columns,
  * whose seat would depend on the gap redraw reads from the last two columns. So
  * after every answered batch redraw answers with every pair seated, nothing on
- * anything else and a fixed point, or refuses no-room near the bounds;
- * pair-broken is a failure here. The next test takes every operation.
+ * anything else and a fixed point, or refuses no-room near the bounds, lanes in
+ * several stacks as such, or a platform under lanes of its own, which redraw would
+ * have serve the others; any other pair-broken is a failure here. The next test
+ * takes every operation.
  */
 test("redraw after any answered batch of columns, platforms and x-as-a-service: every pair seated, no overlap, a fixed point, never pair-broken (seeded topologies, each pair with a seat)", async (t) => {
   const problems: string[] = [];
-  const counts = { redrawn: 0, widened: 0, noRoom: 0 };
+  const counts = { redrawn: 0, widened: 0, noRoom: 0, stacks: 0, further: 0 };
   const walked = await redrawWalk(SEATED_WALK, async (where, text, redrawn) => {
     if (isEngineRefusal(redrawn)) {
       if (redrawn.code === "no-room") counts.noRoom++;
+      else if (redrawn.message.startsWith("redraw draws one stack of lanes")) counts.stacks++;
+      else if (/^redraw would have \S+ (serve|no longer)/.test(redrawn.message)) counts.further++;
       else problems.push(`${where}: redraw refused ${redrawn.code}: ${redrawn.message}`);
       return;
     }

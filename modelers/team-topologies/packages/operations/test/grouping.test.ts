@@ -227,9 +227,7 @@ test("drawings without a team around another are pushed as before: a note on a p
     { id: "team_a", type: "platform", x: -10, y: -10, width: 600, height: 400 },
   ]);
   const first = await apply([{ op: "add", kind: "stream-aligned", name: "Loyalty" }], wide);
-  assert.deepEqual(first.report.format, [
-    "placed team_loyalty as the first stream-aligned team, above team_a",
-  ]);
+  assert.deepEqual(first.report.format, ["placed team_loyalty as the first lane"]);
   // nor does a new team without a place yet count as inside it: another side is offered
   const gap = topology(
     [

@@ -102,7 +102,7 @@
     }
   },
   {
-    "name": "a side is tried without the ops that follow",
+    "name": "no side is offered where an op that follows is refused with it too",
     "does": [
       {
         "op": "move",
@@ -121,7 +121,7 @@
     "answer": {
       "refused": {
         "code": "no-room",
-        "message": "op 0 (move): team_d lies below team_c, where team_a would go; send instead {\"op\":\"move\",\"ids\":[\"team_a\"],\"rightOf\":\"team_c\"}",
+        "message": "op 0 (move): team_d lies below team_c, where team_a would go; name another neighbour",
         "category": "model",
         "details": {
           "op": 0,
@@ -129,14 +129,7 @@
             "team_a",
             "team_c",
             "team_d"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "team_a"
-            ],
-            "rightOf": "team_c"
-          }
+          ]
         }
       }
     }
@@ -228,7 +221,7 @@
     "answer": {
       "refused": {
         "code": "no-room",
-        "message": "op 0 (move): team_1 lies below team_n, where team_e would go; name another neighbour, or a person makes room in the Team Topology modeler",
+        "message": "op 0 (move): team_1 lies below team_n, where team_e would go; name another neighbour",
         "category": "model",
         "details": {
           "op": 0,

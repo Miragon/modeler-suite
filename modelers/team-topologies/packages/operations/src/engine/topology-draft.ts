@@ -18,7 +18,7 @@ import { DocumentElements, type TopologyElement } from "./elements.js";
 import { FLOW_HEIGHT } from "./flow-span.js";
 
 export class TopologyDraft {
-  /** what the stream-aligned teams count as: what they were arranged as before the ops */
+  /** what the stream-aligned teams count as: what they were arranged as before the ops, or what the engine tries them as */
   readonly began: Began;
   readonly #doc: TtDocument;
   readonly #elements: Map<string, TopologyElement>;
@@ -30,10 +30,11 @@ export class TopologyDraft {
   /** what the batch dropped and the document still lists: a list is walked once for many of them */
   readonly #dropped = new Set<object>();
 
-  constructor(doc: TtDocument) {
+  /** `began`: where the drawing is not to say it */
+  constructor(doc: TtDocument, began?: Began) {
     this.#doc = doc;
     this.#elements = new DocumentElements(doc).byId();
-    this.began = TeamArrangement.found(doc.nodes);
+    this.began = began ?? TeamArrangement.found(doc.nodes);
   }
 
   /** the document as the batch has it now */

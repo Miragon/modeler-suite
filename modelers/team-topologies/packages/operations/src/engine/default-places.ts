@@ -5,7 +5,7 @@
  * the first column, a flow above everything and over all teams (flow-span.ts), a note
  * right of its target, below one that has lanes there, beside the lanes for what stands
  * between them. The next stream-aligned team goes
- * on with the arrangement (next-stream.ts); lanes are lane-batch.ts's.
+ * on with the arrangement (next-stream.ts); lanes, the first ones too, are lane-batch.ts's.
  */
 import { cut, type Rect } from "@miragon/modeler-operations";
 import { TEAM_TYPE_SPECS } from "@miragon/team-topologies-schema-model";

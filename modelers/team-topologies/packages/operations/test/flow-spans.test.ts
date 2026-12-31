@@ -333,12 +333,12 @@ test("a new arrow goes over all teams, 56 high and 54 above everything, also ove
   // a new topology: the arrow alone, then with teams in the same batch and in the next one
   const alone = await apply(topology([]), [FLOW]);
   const [x, y, , height] = at(alone.text, "flow_n");
+  const over = [x, y, 600, height];
+  assert.deepEqual(over, [220, 40, 600, 56]);
   const batch = await apply(topology([]), [FLOW, team, { op: "add", kind: "platform", name: "P" }]);
-  const teams = parsed(batch.text).nodes.map(rectOf);
-  const right = Math.max(...teams.map((t) => t.x + t.width));
-  assert.deepEqual(at(batch.text, "flow_n"), [x, y, right - x, height]);
+  assert.deepEqual(at(batch.text, "flow_n"), over);
   const next = await apply(alone.text, [team, { ...team, name: "D" }]);
-  assert.deepEqual(at(next.text, "flow_n"), [x, y, 560, height]);
+  assert.deepEqual(at(next.text, "flow_n"), over);
   // one with the id of an arrow the batch removed is a new one
   const short = drawn(COLUMNS, { flow_n: [0, 60, 240, 56] });
   const again = await apply(short, [{ op: "remove", ids: ["flow_n"] }, FLOW, team]);
