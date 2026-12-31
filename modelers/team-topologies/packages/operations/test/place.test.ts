@@ -1755,6 +1755,30 @@ test("redraw widens no platform for a pair that moves with both its teams: team_
     return [boxes(doc).get("team_p")!.width, pairs(doc).get("int_pc2"), isCarried];
   });
   assert.deepEqual(elsewhere, [[320, "team_c2|team_p", true]], "wherever the drawing stands");
+  // nor where both go the same way, to a column that comes 20 nearer
+  const beside = <T extends { id: string; position: object }>(
+    element: T,
+    id: string,
+    x: number,
+  ) => ({ ...element, id, position: { ...element.position, x } });
+  const { nodes, interactions } = before;
+  const moved = Topology.of({
+    ...before,
+    nodes: [
+      beside(nodes[0]!, "team_c0", -100),
+      { ...beside(nodes[4]!, "team_p0", -100), size: { width: 240, height: 130 } },
+      ...nodes,
+    ],
+    interactions: [...interactions, beside(interactions[0]!, "int_p0c0", -44)],
+  }).text();
+  const again = boxes(parsed((await layout(moved, "redraw")).text));
+  assert.deepEqual(
+    [again.get("team_p"), again.get("int_pc2")],
+    [
+      { x: 220, y: 350, width: 320, height: 130 },
+      { x: 496, y: 284, width: 88, height: 78 },
+    ],
+  );
 });
 
 test("redraw refuses, naming why, a platform whose column lies left of where the row puts it, under another platform", async () => {

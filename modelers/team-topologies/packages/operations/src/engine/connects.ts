@@ -17,11 +17,17 @@ import { MODELER } from "./modeler.js";
 import type { PassLog } from "./pass-log.js";
 import { Pushes } from "./push.js";
 import type { Rehearsal } from "./rehearsal.js";
-import { type ConnectRequest, RequestRefusals } from "./requests.js";
+import { type ConnectRequest, type PlaceRequest, RequestRefusals } from "./requests.js";
 import type { Scene } from "./scene.js";
 import type { Seat } from "./seat.js";
 import { TakenPair } from "./taken-pair.js";
 import { Widening } from "./widening.js";
+
+/** what a refusal offers to send first goes by: it is tried, and may be for several connects of the batch */
+interface Offering {
+  readonly rehearse: Rehearsal | undefined;
+  readonly requests: readonly PlaceRequest[];
+}
 
 export class Connects {
   readonly #scene: Scene;
@@ -29,22 +35,23 @@ export class Connects {
   readonly #log: PassLog;
   readonly #widening: Widening;
   readonly #firstMoves: FirstMoves;
+  readonly #rehearse: Rehearsal | undefined;
 
-  constructor(scene: Scene, pairs: KeptPairs, log: PassLog, rehearse: Rehearsal | undefined) {
+  constructor(scene: Scene, pairs: KeptPairs, log: PassLog, { rehearse, requests }: Offering) {
     this.#scene = scene;
     this.#pairs = pairs;
     this.#log = log;
     this.#widening = new Widening(scene, pairs, log, new Pushes(scene, pairs, log));
-    this.#firstMoves = new FirstMoves(scene, pairs, rehearse);
+    this.#firstMoves = new FirstMoves(scene, pairs, rehearse, requests);
+    this.#rehearse = rehearse;
   }
 
   /** seats an interaction of `mode` on the teams of `request`, which have their places */
   seat(request: ConnectRequest, { mode, size }: InteractionShape): void {
     const [p, q] = request.ends;
-    this.#checkTeams(request);
     const there = this.#pairs.between(p, q);
     if (there !== undefined)
-      throw new TakenPair(this.#scene, this.#pairs, there).refusal(request, mode);
+      throw new TakenPair(this.#scene, this.#pairs, there, this.#rehearse).refusal(request, mode);
     if (
       mode === "x-as-a-service" &&
       this.#typeOf(p) === "platform" &&
@@ -67,13 +74,6 @@ export class Connects {
 
   #typeOf(id: string): TeamType | undefined {
     return this.#scene.team(id)?.type;
-  }
-
-  #checkTeams(request: ConnectRequest): void {
-    const [p, q] = request.ends;
-    if (this.#typeOf(p) !== undefined && this.#typeOf(q) !== undefined && p !== q) return;
-    const what = `an interaction sits between two teams; ${cut(p)} and ${cut(q)} are not two teams`;
-    throw new RequestRefusals(request).refusal("not-facing", what, "model", { ids: [p, q] });
   }
 
   /** the two teams in reading order, as they stand now; an x-as-a-service's provider has to be the lower one */
@@ -112,9 +112,14 @@ export class Connects {
     );
     if (other === undefined) return;
     const [p, q] = request.ends;
-    const what =
-      `${cut(other)} already sits where ${cut(request.id)} would sit between ${cut(p)} and ${cut(q)}; ` +
-      `move one of the teams first, or a person moves ${cut(other)} in ${MODELER}`;
+    let way = `move one of the teams first, or a person moves ${cut(other)} in ${MODELER}`;
+    // in lanes nothing says to end a service
+    if (this.#scene.areLanes)
+      way =
+        this.#scene.interaction(other)!.mode === "x-as-a-service"
+          ? `leave this ${request.verb ?? "connect"} out`
+          : `remove ${cut(other)} first`;
+    const what = `${cut(other)} already sits where ${cut(request.id)} would sit between ${cut(p)} and ${cut(q)}; ${way}`;
     throw new RequestRefusals(request).refusal("no-room", what, "model", { ids: [other, p, q] });
   }
 
@@ -141,9 +146,11 @@ export class Connects {
     what: string,
   ): EngineRefusal {
     const send = this.#firstMoves.offer(request, mode);
-    const way = send
-      ? `send instead ${JSON.stringify(send)}, then this connect again`
-      : `a person resizes or moves one of them in ${MODELER}`;
+    const verb = request.verb ?? "connect";
+    let way = `a person resizes or moves one of them in ${MODELER}`;
+    if (send) way = `send instead ${JSON.stringify(send)}, then this ${verb} again`;
+    // a batch can move a lane, out of its stack too, which nothing offers
+    else if (this.#scene.areLanes) way = `leave this ${verb} out`;
     return new RequestRefusals(request).refusal(code, `${what}; ${way}`, "model", {
       ids: request.ends,
       send,

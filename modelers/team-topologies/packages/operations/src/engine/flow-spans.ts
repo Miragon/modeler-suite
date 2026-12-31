@@ -159,7 +159,8 @@ export class FlowSpans {
       const course = was
         ? { ...this.#grown(was, reach, span), y: box.y }
         : FlowSpans.#newCourse(box, span, isHeld);
-      if (course.x === box.x && course.y === box.y && course.right === box.right) continue;
+      const isWider = Box.hundredths(course.right - box.right) !== 0;
+      if (course.x === box.x && course.y === box.y && !isWider) continue;
       const done = new Arrow(scene, id, notes.of(id), teams).stretch(course, isHeld);
       if (was !== undefined || !done.ok) lines.push(FlowSpans.#line(id, reach, done));
       if (!done.ok) continue;

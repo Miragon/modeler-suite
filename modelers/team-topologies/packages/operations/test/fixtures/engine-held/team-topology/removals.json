@@ -305,7 +305,7 @@
     }
   },
   {
-    "name": "an interaction's id taken again after both its teams went is pair-broken, on the first team in the file's order",
+    "name": "an interaction's id taken again after both its teams went",
     "does": [
       {
         "op": "remove",
@@ -328,22 +328,38 @@
       }
     ],
     "answer": {
-      "refused": {
-        "code": "pair-broken",
-        "message": "op 1 (remove): without team_a, int_ab would connect no pair of teams, not team_b and team_a; remove int_ab too, or a person places it in the Team Topology modeler",
-        "category": "model",
-        "details": {
-          "op": 1,
-          "ids": [
-            "int_ab",
-            "team_a"
-          ]
-        }
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_c\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_c\",\n      \"position\": {\n        \"x\": 1000,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_d\",\n      \"type\": \"platform\",\n      \"label\": \"team_d\",\n      \"position\": {\n        \"x\": 1000,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_ab\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 1076,\n        \"y\": 84\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
+      "unchanged": false,
+      "report": {
+        "created": [
+          "x-as-a-service interaction int_ab: team_d provides to team_c"
+        ],
+        "changed": [],
+        "removed": [
+          "stream-aligned team team_b \"team_b\"",
+          "x-as-a-service interaction int_ab, with team_b",
+          "platform team team_a \"team_a\""
+        ],
+        "notes": [],
+        "format": [
+          "seated int_ab on team_c and team_d"
+        ]
+      },
+      "ids": {
+        "created": [
+          "int_ab"
+        ],
+        "changed": [],
+        "removed": [
+          "team_b",
+          "int_ab",
+          "team_a"
+        ]
       }
     }
   },
   {
-    "name": "the same id taken again passes where no team went",
+    "name": "the same id taken again",
     "does": [
       {
         "op": "remove",
@@ -386,7 +402,7 @@
     }
   },
   {
-    "name": "the same id taken again is pair-exists where a retype read the ends first",
+    "name": "the same id taken again where a retype read the ends first",
     "does": [
       {
         "op": "retype",
@@ -407,23 +423,38 @@
       }
     ],
     "answer": {
-      "refused": {
-        "code": "pair-exists",
-        "message": "op 2 (connect): int_p_a already connects team_a and team_p; it is an x-as-a-service from team_p already",
-        "category": "model",
-        "details": {
-          "op": 2,
-          "ids": [
-            "int_p_a",
-            "team_a",
-            "team_p"
-          ]
-        }
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    },\n    {\n      \"id\": \"team_z\",\n      \"type\": \"platform\",\n      \"label\": \"team_z\",\n      \"position\": {\n        \"x\": 2000,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_p_a\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 316,\n        \"y\": 284\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
+      "unchanged": false,
+      "report": {
+        "created": [
+          "x-as-a-service interaction int_p_a: team_p provides to team_a"
+        ],
+        "changed": [
+          "team team_z: stream-aligned -> platform"
+        ],
+        "removed": [
+          "collaboration interaction int_p_a"
+        ],
+        "notes": [],
+        "format": [
+          "seated int_p_a on team_a and team_p"
+        ]
+      },
+      "ids": {
+        "created": [
+          "int_p_a"
+        ],
+        "changed": [
+          "team_z"
+        ],
+        "removed": [
+          "int_p_a"
+        ]
       }
     }
   },
   {
-    "name": "the same id taken again passes where a team went after it",
+    "name": "the same id taken again where a team went after it",
     "does": [
       {
         "op": "remove",
@@ -474,7 +505,7 @@
     }
   },
   {
-    "name": "the same id taken again is pair-broken where a team far off went before it",
+    "name": "the same id taken again where a team far off went before it",
     "does": [
       {
         "op": "remove",
@@ -496,17 +527,31 @@
       }
     ],
     "answer": {
-      "refused": {
-        "code": "pair-broken",
-        "message": "op 0 (remove): without team_z, int_p_a would connect no pair of teams, not team_a and team_p; remove int_p_a too, or a person places it in the Team Topology modeler",
-        "category": "model",
-        "details": {
-          "op": 0,
-          "ids": [
-            "int_p_a",
-            "team_z"
-          ]
-        }
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_p_a\",\n      \"mode\": \"x-as-a-service\",\n      \"position\": {\n        \"x\": 316,\n        \"y\": 284\n      },\n      \"size\": {\n        \"width\": 88,\n        \"height\": 78\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
+      "unchanged": false,
+      "report": {
+        "created": [
+          "x-as-a-service interaction int_p_a: team_p provides to team_a"
+        ],
+        "changed": [],
+        "removed": [
+          "stream-aligned team team_z \"team_z\"",
+          "collaboration interaction int_p_a"
+        ],
+        "notes": [],
+        "format": [
+          "seated int_p_a on team_a and team_p"
+        ]
+      },
+      "ids": {
+        "created": [
+          "int_p_a"
+        ],
+        "changed": [],
+        "removed": [
+          "team_z",
+          "int_p_a"
+        ]
       }
     }
   },

@@ -146,12 +146,38 @@ export class KeyChanges {
     const { id, mode: was } = interaction;
     if (mode === undefined || mode === was) return;
     const { draft, connections } = this.#parts;
-    if (mode === "x-as-a-service")
-      new ServiceRules(draft, connections).checkInteraction(id, this.#op);
+    if (mode === "x-as-a-service") this.#serve(id);
     interaction.mode = mode;
-    // one the batch connected gets the size a connect in that mode gives it; one the topology had keeps its own
+    connections.change(id);
+    // one the batch connects gets the size a connect in that mode gives it; one the topology had keeps its own
     if (draft.fresh.has(id)) interaction.size = { ...INTERACTION_MODE_SPECS[mode].defaultSize };
     changes.say(`mode ${was} -> ${mode}`);
+  }
+
+  /**
+   * In lanes some pairs are connected anew; any other stands as an x-as-a-service does, or is
+   * refused. A platform then serves that lane alone, as with a connect that names it
+   */
+  #serve(id: string): void {
+    const { draft, connections, requests } = this.#parts;
+    const rules = new ServiceRules(draft, connections);
+    const ends = rules.anew(id);
+    if (ends === undefined) {
+      rules.checkInteraction(id, this.#op);
+      const served = rules.overPlatform(id);
+      if (served === undefined) return;
+      return requests.add({
+        kind: "connect",
+        verb: "set",
+        id,
+        op: this.#op.at.op,
+        ends: served,
+      });
+    }
+    draft.connectAnew(id);
+    connections.forget(id);
+    connections.made(id, ends);
+    requests.addFirst({ kind: "connect", verb: "set", id, op: this.#op.at.op, ends });
   }
 
   #setNote(annotation: TextAnnotation, { text, on }: SetValues, changes: Changes): void {

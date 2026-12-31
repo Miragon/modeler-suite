@@ -51,6 +51,11 @@ export class TopologyRefs implements AddressSpace<Named> {
     this.#report.alias(as, id);
   }
 
+  /** every alias of `id` is reported as `other`, which stands for it once all ops have run */
+  standIn(id: string, other: string): void {
+    for (const [as, named] of this.#aliases) if (named === id) this.#report.alias(as, other);
+  }
+
   /** the element `ref` names */
   element(ref: string, op: BatchOp): TopologyElement {
     const { element, note } = resolve(ref, op.at, this);

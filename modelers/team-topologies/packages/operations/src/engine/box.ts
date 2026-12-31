@@ -110,8 +110,19 @@ export class Box implements Rect {
     return (Math.round(position * 100) + Math.round(size * 100)) / 100;
   }
 
+  /** whether it is the same place and size */
+  is({ x, y, width, height }: Rect): boolean {
+    return x === this.x && y === this.y && width === this.width && height === this.height;
+  }
+
   /** the box moved by a distance, which is added to its corner */
   shifted(dx: number, dy: number): Box {
     return new Box({ x: this.x + dx, y: this.y + dy, width: this.width, height: this.height });
+  }
+
+  /** the box a distance on, its corner in hundredths */
+  movedBy({ dx, dy }: Shift): Box {
+    const [x, y] = [Box.hundredths(this.x + dx), Box.hundredths(this.y + dy)];
+    return new Box({ x, y, width: this.width, height: this.height });
   }
 }

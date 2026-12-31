@@ -55,6 +55,8 @@ import {
   VERSION_1,
 } from "./engine-team-topology-fixtures.js";
 import { input } from "./engine-team-topology-inputs.js";
+import { SIDES } from "./lane-batches.js";
+import { withNote } from "./lane-fixtures.js";
 
 /** a `set` of the first team's name, or none on a topology without a team */
 const renamed = (text: string, name: (label: string) => string): Ops | undefined => {
@@ -114,28 +116,67 @@ const block = (index: number): Block => {
   };
 };
 
-/** Rows of 400 blocks, about 95 % of the size cap; the last block of the first row has room on its right. */
-const largeTopology = (): string => {
-  const build = (count: number): string => {
-    const blocks = Array.from({ length: count }, (_, index) => block(index));
-    return Topology.of({
-      version: 3,
-      title: "Large",
-      nodes: blocks.flatMap(({ teams }) => teams),
-      interactions: blocks.flatMap(({ interactions }) => interactions),
-      flows: [],
-      annotations: blocks.map(({ note }) => note),
-    }).text();
-  };
+/** as many as make about 95 % of the size cap */
+const large = (build: (count: number) => string): string => {
   const SAMPLED = 600;
   const perBlock = Buffer.byteLength(build(SAMPLED), "utf8") / SAMPLED;
   return build(Math.floor((KIT_MAX_DOC_BYTES * 0.95) / perBlock));
 };
 
+/** Rows of 400 blocks; the last block of the first row has room on its right. */
+const largeTopology = (count: number): string => {
+  const blocks = Array.from({ length: count }, (_, index) => block(index));
+  return Topology.of({
+    version: 3,
+    title: "Large",
+    nodes: blocks.flatMap(({ teams }) => teams),
+    interactions: blocks.flatMap(({ interactions }) => interactions),
+    flows: [],
+    annotations: blocks.map(({ note }) => note),
+  }).text();
+};
+
+/**
+ * One stack of lanes, each of which works with the next, over a platform; every other one has an
+ * enabling team on its left, and between these stand teams that work with nobody.
+ */
+const largeStack = (count: number): string => {
+  const lanes = Array.from({ length: count }, (_, i) => {
+    const y = 126 * i - 990_000;
+    const at = (x: number, top: number, width: number, height: number) => ({
+      position: { x, y: y + top },
+      size: { width, height },
+    });
+    return {
+      teams: [
+        { id: `team_l${i}`, type: "stream-aligned", label: `Lane ${i}`, ...at(220, 0, 600, 96) },
+        { id: `team_e${i}`, type: "enabling", label: `Helper ${i}`, ...at(40, -12, 120, 120) },
+      ] satisfies TeamNode[],
+      interactions: [
+        ...(i % 2 === 0
+          ? [{ id: `int_e${i}`, mode: "facilitating" as const, ...at(148, 6, 84, 84) }]
+          : []),
+        i < count - 1
+          ? { id: `int_l${i}`, mode: "collaboration" as const, ...at(464, 75, 112, 72) }
+          : { id: "int_p", mode: "x-as-a-service" as const, ...at(476, 84, 88, 78) },
+      ],
+      platform: { id: "team_p", type: "platform", label: "Platform", ...at(220, 150, 600, 110) },
+    };
+  });
+  return Topology.of({
+    version: 3,
+    title: "Stack",
+    nodes: [...lanes.flatMap(({ teams }) => teams), lanes.at(-1)!.platform as TeamNode],
+    interactions: lanes.flatMap(({ interactions }) => interactions),
+    flows: [],
+    annotations: [],
+  }).text();
+};
+
 const subject: KitSubject = {
   engine: teamTopologyEngine,
   path: PATH,
-  fixtures: FIXTURES,
+  fixtures: [...FIXTURES, { name: "lanes", text: withNote(SIDES, [880, 450]), canonical: true }],
   noop: (text) => renamed(text, (label) => label),
   rename: (text) => renamed(text, (label) => `${label} renamed`),
   boxes,
@@ -181,7 +222,7 @@ const subject: KitSubject = {
   // a new column and the service it takes from the platform beside it, which widens; the bound is
   // designIQ's, and the kit gives a slow runner (Windows) more
   large: {
-    text: largeTopology,
+    text: () => large(largeTopology),
     ops: [
       { op: "add", kind: "stream-aligned", name: "Payments", as: "$payments" },
       {
@@ -272,6 +313,17 @@ test("the kit has the engine checks this file binds, so none is dropped without 
 for (const [name, check] of Object.entries(CONFORMANCE)) {
   test(`${name} holds for the Team Topology engine`, () => check(subject, directHost(reading)));
 }
+
+// all of the stack goes down for a new lane above it, and the teams that work with nobody out of the way;
+// alone this takes 1.5 s, beside the other test files twice as long
+test("K13 holds for a stack of lanes that hang together", async () => {
+  const ops: Ops = [
+    { op: "add", kind: "stream-aligned", name: "First", as: "$first", above: "team_l0" },
+    { op: "connect", mode: "collaboration", between: ["$first", "team_l0"] },
+  ];
+  const stack = { ...subject.large, text: () => large(largeStack), ops };
+  await CONFORMANCE.K13!({ ...subject, large: stack }, directHost(reading));
+});
 
 /** the fields of a text the format does not know, by what carries them */
 const foreignIn = (text: string): object => {

@@ -13,7 +13,7 @@ import {
 } from "@miragon/team-topologies-schema-model/interactions";
 import type { Rect, Size } from "@miragon/modeler-operations";
 
-import { type Orientation, TeamArrangement } from "./arrangement.js";
+import { type Began, TeamArrangement } from "./arrangement.js";
 import { Box } from "./box.js";
 import { BoxIndex } from "./box-index.js";
 import type { InteractionShape, TeamNode, TextAnnotation, TtDocument } from "./draft.js";
@@ -28,7 +28,9 @@ interface Start {
   /** the boxes of what had a place then */
   readonly index: BoxIndex<string>;
   /** what the batch found the stream-aligned teams as (`TeamArrangement.of`) */
-  readonly began: Orientation | undefined;
+  readonly began: Began | undefined;
+  /** what is in nobody's way until the pass gives it another box */
+  readonly leaving: ReadonlySet<string>;
 }
 
 export class Scene {
@@ -46,13 +48,18 @@ export class Scene {
     for (const [id, box] of given) this.#gave.add(box, id);
   }
 
-  /** the scene of `doc`, where the elements of `fresh` have no place yet; `began`: `TeamArrangement.of`'s */
-  static of(doc: TtDocument, fresh: ReadonlySet<string>, began?: Orientation): Scene {
+  /** the scene of `doc`, where the elements of `fresh` have no place yet; `began`: `TeamArrangement.of`'s; `leaving`: what is in nobody's way until it has another one */
+  static of(
+    doc: TtDocument,
+    fresh: ReadonlySet<string>,
+    began?: Began,
+    leaving: ReadonlySet<string> = new Set(),
+  ): Scene {
     const elements = new DocumentElements(doc).byId();
     const unplaced = new Set([...fresh].filter((id) => elements.has(id)));
     const index = new BoxIndex<string>();
     for (const [id, { shape }] of elements) if (!unplaced.has(id)) index.add(Box.of(shape), id);
-    return new Scene({ elements, index, began }, new Map(), unplaced);
+    return new Scene({ elements, index, began, leaving }, new Map(), unplaced);
   }
 
   /** a scene to try requests in */
@@ -98,6 +105,11 @@ export class Scene {
     return teams;
   }
 
+  /** whether the batch found the stream-aligned teams as lanes */
+  get areLanes(): boolean {
+    return this.#start.began === "lanes";
+  }
+
   /** how the stream-aligned teams are arranged where they stand */
   arrangement(): TeamArrangement {
     return TeamArrangement.of(this.teams(), this.#start.began);
@@ -108,11 +120,12 @@ export class Scene {
     return TeamArrangement.along(this.teams(), moving, this.#start.began);
   }
 
-  /** the boxes of the placed elements that are no interaction */
-  shapes(): Box[] {
+  /** the boxes of the placed elements that are no interaction, or of those of one kind */
+  shapes(only?: ElementKind): Box[] {
     const boxes: Box[] = [];
     for (const [id, { kind }] of this.#elements)
-      if (kind !== "interaction" && !this.#unplaced.has(id)) boxes.push(this.box(id));
+      if ((only ? kind === only : kind !== "interaction") && !this.#unplaced.has(id))
+        boxes.push(this.box(id));
     return boxes;
   }
 
@@ -169,12 +182,17 @@ export class Scene {
   hits(rect: Rect, accept: (id: string, kind: ElementKind) => boolean = () => true): string[] {
     const hits = new Set<string>();
     for (const { value: id } of this.#start.index.all(rect)) {
-      if (!this.#given.has(id) && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
+      if (this.#isInItsPlace(id) && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
     }
     for (const { rect: box, value: id } of this.#gave.all(rect)) {
       if (this.#given.get(id) === box && accept(id, this.#elements.get(id)!.kind)) hits.add(id);
     }
     return [...hits].sort();
+  }
+
+  /** whether an element stands where it stood at the start */
+  #isInItsPlace(id: string): boolean {
+    return !this.#given.has(id) && !this.#start.leaving.has(id);
   }
 
   /** `start`, or the first slot after it toward `direction` that nothing placed covers (sweep.ts) */
@@ -217,8 +235,15 @@ export class Scene {
     return this.#nested(id, (other, box) => surrounds(box, other));
   }
 
+  /** whether a team would leave one drawn around it for a place at `other` */
+  leavesOuter(id: string, other: string): boolean {
+    const around = this.around(other);
+    return this.around(id).some((outer) => !around.includes(outer));
+  }
+
   #nested(id: string, isNested: (other: Rect, box: Rect) => boolean): string[] {
-    if (!this.isPlaced(id) || this.kindOf(id) !== "team") return [];
+    const isLeaving = this.#start.leaving.has(id);
+    if (!this.isPlaced(id) || isLeaving || this.kindOf(id) !== "team") return [];
     const box = this.box(id);
     return this.hits(
       box,

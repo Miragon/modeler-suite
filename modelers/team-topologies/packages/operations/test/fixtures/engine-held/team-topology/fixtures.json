@@ -208,6 +208,7 @@
         ],
         "notes": [],
         "format": [
+          "team_test_automation also stands beside team_checkout, which it does not work with",
           "placed ann_fraud right of team_fraud",
           "moved ann_fraud_handover below team_fraud",
           "placed team_security_enablement left of the stream-aligned teams, further left where it was free",

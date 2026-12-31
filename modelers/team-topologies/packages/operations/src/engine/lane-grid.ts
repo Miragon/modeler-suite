@@ -15,11 +15,16 @@ import {
 import { MAX_LANE_GAP } from "@miragon/team-topologies-schema-model/interactions";
 import type { Rect, Size } from "@miragon/modeler-operations";
 
-import { LANE_GAP, SIDE_GAP, STACK_GAP } from "./arrangement.js";
+import { LANE_GAP, SIDE_GAP, STACK_GAP, TOUCH } from "./arrangement.js";
 import { Box } from "./box.js";
 
 /** the gap over the lanes a platform serves, below the ones it does not */
 export const BREAK_GAP = 90;
+/** the first lane of a diagram, and how high a platform under it is */
+export const FIRST_LANE: Rect = { x: 220, y: 150, width: 600, height: 96 };
+export const PLATFORM_HEIGHT = 110;
+/** the gap between one stack with its platform and the next */
+export const GROUP_GAP = 120;
 /** how much of a platform lies under the lanes at least: half as wide as the triangle that stands there */
 const SEAT_WIDTH = INTERACTION_MODE_SPECS["x-as-a-service"].defaultSize.width / 2;
 /** how far a flow of change stays from a team beside the lanes that reaches higher than the first of them */
@@ -50,7 +55,7 @@ export class LaneGrid {
     const plain = lanes.filter(({ under }) => under === undefined).map(({ box }) => box.width);
     if (plain.length > 0) return new LaneGrid(x, Math.max(...plain));
     const upToTeam = lanes.map(({ box, under }) => {
-      const width = under!.x - SIDE_GAP - x;
+      const width = Box.hundredths(under!.x - SIDE_GAP - x);
       // a team that stands further left is not under an extension yet
       return width >= TEAM_TYPE_SPECS["stream-aligned"].minSize.width ? width : box.width;
     });
@@ -58,7 +63,7 @@ export class LaneGrid {
   }
 
   get right(): number {
-    return this.x + this.width;
+    return Box.hundredths(this.x + this.width);
   }
 
   /** the guide's gap for two lanes that stand `apart` */
@@ -93,12 +98,17 @@ export class LaneGrid {
 
   /** whether enough of a platform lies under the lanes for its triangle */
   isOver(platform: Box): boolean {
-    return this.right - platform.x >= SEAT_WIDTH;
+    return Box.hundredths(this.right - platform.x) >= SEAT_WIDTH;
   }
 
   /** the grid with lanes that end at `right`, where they end before */
   widenedTo(right: number): LaneGrid {
     return new LaneGrid(this.x, Math.max(this.width, this.widthTo(right)));
+  }
+
+  /** the grid with lanes that end at `right`, where that is known */
+  endingAt(right: number | undefined): LaneGrid {
+    return right === undefined ? this : new LaneGrid(this.x, this.widthTo(right));
   }
 
   /** how wide a lane is that ends at `right` */
@@ -130,6 +140,18 @@ export class LaneGrid {
   ): Box {
     const least = Math.min(height, TEAM_TYPE_SPECS[type].minSize.height);
     return LaneGrid.beside(teams, side, { width, height: least });
+  }
+
+  /** the height of a team that works with one lane: its own, but no more than the guide's */
+  static ownHeight(type: TeamType, height: number): number {
+    const { minSize, defaultSize } = TEAM_TYPE_SPECS[type];
+    return Math.min(height, type === "enabling" ? minSize.height : defaultSize.height);
+  }
+
+  /** the height of a team that works with nobody: its own, but for one that grew over several lanes */
+  static idleHeight(type: TeamType, height: number): number {
+    const isGrown = height > TEAM_TYPE_SPECS[type].defaultSize.height + TOUCH;
+    return isGrown ? LaneGrid.ownHeight(type, height) : height;
   }
 
   /** the lowest y the flows of change may stand STACK_GAP above: the first lane's, or a little over a team that reaches higher */

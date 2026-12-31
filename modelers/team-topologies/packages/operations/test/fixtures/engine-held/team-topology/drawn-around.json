@@ -126,7 +126,7 @@
     "answer": {
       "refused": {
         "code": "grouping",
-        "message": "op 0 (move): team_p is drawn around team_q and team_r, and the move would leave them behind; name them in the move too, or a person moves them in the Team Topology modeler",
+        "message": "op 0 (move): team_p is drawn around team_q and team_r, and the move would leave them behind; name them in the move too",
         "category": "model",
         "details": {
           "op": 0,
@@ -154,7 +154,7 @@
     "answer": {
       "refused": {
         "code": "grouping",
-        "message": "op 0 (move): team_p is drawn around team_r, and the move would leave it behind; name it in the move too, or a person moves them in the Team Topology modeler",
+        "message": "op 0 (move): team_p is drawn around team_r, and the move would leave it behind; name it in the move too",
         "category": "model",
         "details": {
           "op": 0,
@@ -214,7 +214,7 @@
     "answer": {
       "refused": {
         "code": "grouping",
-        "message": "op 0 (move): team_p is drawn around team_q, and the move would leave it behind; name it in the move too, or a person moves them in the Team Topology modeler",
+        "message": "op 0 (move): team_p is drawn around team_q, and the move would leave it behind; name it in the move too",
         "category": "model",
         "details": {
           "op": 0,
@@ -311,21 +311,14 @@
     "answer": {
       "refused": {
         "code": "not-facing",
-        "message": "op 1 (connect): team_a and team_q do not face each other; send instead {\"op\":\"move\",\"ids\":[\"team_q\"],\"rightOf\":\"team_a\"}, then this connect again",
+        "message": "op 1 (connect): team_a and team_q do not face each other; leave this connect out",
         "category": "model",
         "details": {
           "op": 1,
           "ids": [
             "team_a",
             "team_q"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "team_q"
-            ],
-            "rightOf": "team_a"
-          }
+          ]
         }
       }
     }
@@ -423,7 +416,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 440\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_newer\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Newer\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 880\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 260\n      }\n    },\n    {\n      \"id\": \"team_q\",\n      \"type\": \"platform\",\n      \"label\": \"team_q\",\n      \"position\": {\n        \"x\": 40,\n        \"y\": 300\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 90\n      }\n    },\n    {\n      \"id\": \"team_r\",\n      \"type\": \"platform\",\n      \"label\": \"team_r\",\n      \"position\": {\n        \"x\": 320,\n        \"y\": 300\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 90\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 126\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_newer\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"Newer\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 252\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 402\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 260\n      }\n    },\n    {\n      \"id\": \"team_q\",\n      \"type\": \"platform\",\n      \"label\": \"team_q\",\n      \"position\": {\n        \"x\": 40,\n        \"y\": 552\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 90\n      }\n    },\n    {\n      \"id\": \"team_r\",\n      \"type\": \"platform\",\n      \"label\": \"team_r\",\n      \"position\": {\n        \"x\": 320,\n        \"y\": 552\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 90\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -434,8 +427,11 @@
         "removed": [],
         "notes": [],
         "format": [
-          "placed team_new below team_a, further along where it was free",
-          "placed team_newer as the next lane"
+          "placed team_new below team_a",
+          "placed team_newer below team_new",
+          "moved team_p down with the lanes",
+          "moved team_q down with the lanes",
+          "moved team_r down with the lanes"
         ]
       },
       "ids": {
@@ -458,7 +454,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 126\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 550\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 260\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 260\n      }\n    },\n    {\n      \"id\": \"team_q\",\n      \"type\": \"platform\",\n      \"label\": \"team_q\",\n      \"position\": {\n        \"x\": 40,\n        \"y\": 400\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 90\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 126\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 252\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 386\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 260\n      }\n    },\n    {\n      \"id\": \"team_q\",\n      \"type\": \"platform\",\n      \"label\": \"team_q\",\n      \"position\": {\n        \"x\": 40,\n        \"y\": 526\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 90\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -468,7 +464,9 @@
         "removed": [],
         "notes": [],
         "format": [
-          "placed team_new as the next lane, below team_p, the first slot that parts no seated pair and takes no team out of another"
+          "placed team_new below team_b",
+          "moved team_p down with the lanes",
+          "moved team_q down with the lanes"
         ]
       },
       "ids": {
@@ -585,7 +583,7 @@
     "answer": {
       "refused": {
         "code": "no-room",
-        "message": "op 1 (move): team_onboarding lies above team_pricing, where grp_platform, team_maps and team_runtime would go; send instead {\"op\":\"move\",\"ids\":[\"grp_platform\",\"team_maps\",\"team_runtime\"],\"rightOf\":\"team_pricing\"}",
+        "message": "op 1 (move): team_onboarding lies above team_pricing, where grp_platform, team_maps and team_runtime would go; name another neighbour",
         "category": "model",
         "details": {
           "op": 1,
@@ -595,16 +593,7 @@
             "team_runtime",
             "team_pricing",
             "team_onboarding"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "grp_platform",
-              "team_maps",
-              "team_runtime"
-            ],
-            "rightOf": "team_pricing"
-          }
+          ]
         }
       }
     }
@@ -757,7 +746,7 @@
     "answer": {
       "refused": {
         "code": "not-facing",
-        "message": "op 0 (connect): team_p and team_q do not face each other; a person resizes or moves one of them in the Team Topology modeler",
+        "message": "op 0 (connect): team_p and team_q do not face each other; leave this connect out",
         "category": "model",
         "details": {
           "op": 0,
@@ -784,21 +773,14 @@
     "answer": {
       "refused": {
         "code": "not-facing",
-        "message": "op 0 (connect): team_a and team_q do not face each other: team_p lies between them; send instead {\"op\":\"move\",\"ids\":[\"team_a\"],\"below\":\"team_q\"}, then this connect again",
+        "message": "op 0 (connect): team_a and team_q do not face each other: team_p lies between them; leave this connect out",
         "category": "model",
         "details": {
           "op": 0,
           "ids": [
             "team_a",
             "team_q"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "team_a"
-            ],
-            "below": "team_q"
-          }
+          ]
         }
       }
     }

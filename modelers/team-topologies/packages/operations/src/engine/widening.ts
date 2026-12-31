@@ -10,14 +10,12 @@ import { cut, type EngineRefusal, idList, type Rect } from "@miragon/modeler-ope
 import type { Box } from "./box.js";
 import type { KeptPairs } from "./kept-pairs.js";
 import { MODELER } from "./modeler.js";
+import { FEW } from "./named.js";
 import { PartedPair } from "./parted-pair.js";
 import type { PassLog } from "./pass-log.js";
 import { MAX_PUSHED, type NoPush, type Pushes } from "./push.js";
 import { type PlaceRequest, RequestRefusals } from "./requests.js";
 import type { Scene } from "./scene.js";
-
-/** how many ids a line names before it counts the rest */
-const FEW = 3;
 
 /** a platform, the team it is to reach and the words for that */
 interface Reach {
@@ -42,7 +40,9 @@ export class Widening {
   /** widens `platform` to reach `team`, where that lies above it and to the side */
   toReach(team: string, platform: string, request: PlaceRequest): void {
     const wide = Widening.#wide(this.#scene.box(platform), this.#scene.box(team));
-    if (wide === undefined) return;
+    if (wide === undefined || this.#isOnLane(wide)) return;
+    // over lanes the team can go to the others, which the connect offers
+    if (this.#scene.areLanes && this.#scene.inside(platform).length > 0) return;
     const reach = { platform, team, what: `widening ${cut(platform)} to reach ${cut(team)}` };
     this.#checkGrouping(reach, request);
     this.#checkCovered(reach, wide, request);
@@ -51,6 +51,12 @@ export class Widening {
     this.#scene.put(platform, wide);
     this.#log.did(platform, `widened ${cut(platform)} to reach ${cut(team)}`, request);
     this.#pushes.commit(tried.push, request);
+  }
+
+  /** a platform beside lanes gets none of them out of its way: it stands under those it serves */
+  #isOnLane(wide: Rect): boolean {
+    const isLane = (id: string): boolean => this.#scene.team(id)?.type === "stream-aligned";
+    return this.#scene.areLanes && this.#scene.hits(wide, isLane).length > 0;
   }
 
   /** the platform's box where it reaches the team; undefined where it does already, or where no width makes the two face */

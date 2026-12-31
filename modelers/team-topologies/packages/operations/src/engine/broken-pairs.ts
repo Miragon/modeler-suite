@@ -10,15 +10,13 @@ import { cut, EngineRefusal, idList } from "@miragon/modeler-operations";
 import type { Pair } from "./ends.js";
 import type { KeptPairs } from "./kept-pairs.js";
 import { MODELER } from "./modeler.js";
+import { FEW } from "./named.js";
 import type { OtherSidesInBatch } from "./other-sides.js";
 import type { BrokenPair } from "./pair-check.js";
 import { PartedPair } from "./parted-pair.js";
 import type { PassLog } from "./pass-log.js";
 import { type OpSkeleton, type PlaceRequest, RequestRefusals } from "./requests.js";
 import type { Scene } from "./scene.js";
-
-/** how many of them a refusal names after the first */
-const FEW = 3;
 
 /** an element that comes between the two teams of an interaction, and the request that put it there */
 interface Intruder {

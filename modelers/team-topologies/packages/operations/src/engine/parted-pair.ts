@@ -22,19 +22,24 @@ export class PartedPair {
   /**
    * `pair-broken`: `what` the change is, a move or a widening. Moving the pair
    * together is a way out only where that takes neither team out of one drawn
-   * around it.
+   * around it, and in lanes often parts another pair. A connect that would widen a platform
+   * in lanes goes without: the interaction may be the service of another one.
    */
   refusal(scene: Scene, request: PlaceRequest | undefined, what: string): EngineRefusal {
-    const message = `${what} would ${this.#pair ? this.#parting(scene, this.#pair) : this.#connecting()}`;
+    const isInLanes = scene.areLanes && request?.kind === "connect";
+    const instead = isInLanes ? `leave this ${request.verb ?? "connect"} out` : undefined;
+    const message = `${what} would ${this.#pair ? this.#parting(scene, this.#pair, instead) : this.#connecting()}`;
     const ids = [this.#interaction, ...(this.#pair ?? this.#now ?? [])];
     return new RequestRefusals(request).refusal("pair-broken", message, "model", { ids });
   }
 
-  #parting(scene: Scene, pair: Pair): string {
+  #parting(scene: Scene, pair: Pair, instead: string | undefined): string {
     const i = cut(this.#interaction);
     const teams = `${cut(pair[0])} and ${cut(pair[1])}`;
-    const isNested = pair.some((id) => scene.around(id).some((outer) => !pair.includes(outer)));
-    return `part ${i} from ${teams}; ${isNested ? "" : `move ${teams} together, or `}remove ${i} first`;
+    const isAlone =
+      scene.areLanes || pair.some((id) => scene.around(id).some((outer) => !pair.includes(outer)));
+    const way = instead ?? `${isAlone ? "" : `move ${teams} together, or `}remove ${i} first`;
+    return `part ${i} from ${teams}; ${way}`;
   }
 
   #connecting(): string {

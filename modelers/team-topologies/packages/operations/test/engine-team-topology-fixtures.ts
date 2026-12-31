@@ -52,7 +52,14 @@ export function topology(
     height?: number;
     label?: string;
   }[],
-  interactions: { id: string; mode: InteractionMode; x: number; y: number }[] = [],
+  interactions: {
+    id: string;
+    mode: InteractionMode;
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
+  }[] = [],
   title = "Kit",
 ): string {
   return Topology.of({
@@ -72,7 +79,10 @@ export function topology(
       id: i.id,
       mode: i.mode,
       position: { x: i.x, y: i.y },
-      size: { ...MODE_SIZE[i.mode] },
+      size: {
+        width: i.width ?? MODE_SIZE[i.mode].width,
+        height: i.height ?? MODE_SIZE[i.mode].height,
+      },
     })),
     flows: [],
     annotations: [],

@@ -11,9 +11,8 @@ import { cut, EngineRefusal, idList } from "@miragon/modeler-operations";
 import type { TtDocument } from "@miragon/team-topologies-schema-model";
 
 import type { PairEnds } from "./ends.js";
-
-/** how many lanes a line names before it counts the rest */
-const FEW = 3;
+import { ListsByKey } from "./lists-by-key.js";
+import { FEW, NAMED } from "./named.js";
 
 /** a platform and the lanes it serves in one of two drawings alone, each by id */
 interface OtherLanes {
@@ -22,14 +21,31 @@ interface OtherLanes {
   readonly less: readonly string[];
 }
 
+/** what the ops of a batch say themselves of whom a platform serves */
+interface Said {
+  /** a connect names the two */
+  readonly isAsked: (platform: string, lane: string) => boolean;
+  /** a remove ended it, whatever has its id now */
+  readonly isRemoved: (team: string) => boolean;
+}
+
 export class ServedLanes {
   /** by the platform's id */
   readonly #byPlatform = new Map<string, Set<string>>();
+  /** the teams that any provider serves through an interaction of its own, by its id */
+  readonly #direct = new ListsByKey<string>();
   /** by any platform */
   readonly #all: ReadonlySet<string>;
 
-  /** `ends`: what the interactions of `doc` connect; a layout mode, which keeps every pair, hands on those before it */
-  constructor(doc: TtDocument, ends: PairEnds) {
+  /**
+   * `ends`: what the interactions of `doc` connect; a layout mode, which keeps every pair, hands on
+   * those before it. `inside`: the teams in one drawn around lanes, which a platform serves with that one
+   */
+  constructor(
+    doc: TtDocument,
+    ends: Pick<PairEnds, "byId">,
+    inside: (id: string) => readonly string[] = () => [],
+  ) {
     const all = [...ends.byId.values()];
     const streams = new Set<string>();
     for (const { id, type } of doc.nodes) {
@@ -37,11 +53,14 @@ export class ServedLanes {
       if (type === "stream-aligned") streams.add(id);
     }
     for (const { between, provider } of all) {
-      if (between === undefined || !streams.has(between[0])) continue;
-      this.#byPlatform.get(provider ?? "")?.add(between[0]);
+      if (between === undefined || provider === undefined) continue;
+      this.#direct.add(provider, between[0]);
+      if (streams.has(between[0])) this.#byPlatform.get(provider)?.add(between[0]);
     }
     for (const { provider, lanes } of lanesStackedAbove(doc, all))
       for (const lane of lanes) this.#byPlatform.get(provider)!.add(lane);
+    for (const lanes of this.#byPlatform.values())
+      for (const id of [...lanes].flatMap(inside)) if (streams.has(id)) lanes.add(id);
     this.#all = new Set([...this.#byPlatform.values()].flatMap((lanes) => [...lanes]));
   }
 
@@ -50,9 +69,26 @@ export class ServedLanes {
     return this.#all.has(lane);
   }
 
+  /** whether an interaction of its own has any provider serve the team */
+  isDirect(provider: string, team: string): boolean {
+    return this.#direct.of(provider).includes(team);
+  }
+
+  /** whether one platform serves both, or one of them the other */
+  areTogether(a: string, b: string): boolean {
+    return [...this.#byPlatform].some(([platform, lanes]) =>
+      [a, b].every((id) => id === platform || lanes.has(id)),
+    );
+  }
+
   /** the lanes a platform serves, none for another team */
   lanesOf(platform: string): ReadonlySet<string> {
     return this.#byPlatform.get(platform) ?? new Set();
+  }
+
+  /** the platforms that serve the lane */
+  servingOf(lane: string): string[] {
+    return this.#platforms().filter((id) => this.lanesOf(id).has(lane));
   }
 
   /** the first platform by id that serves a lane, and the first that serves others alone: those of another stack */
@@ -75,29 +111,97 @@ export class ServedLanes {
     const others = this.#others(drawn);
     const other = others.find(({ less }) => less.length > 0);
     if (other !== undefined) throw ServedLanes.#refusal(other, what, instead);
-    return others.map(
-      ({ platform, more }) =>
-        `${cut(platform)} serves ${idList(more, FEW, "and")} too now, stacked over it`,
-    );
+    return others.flatMap((other) => ServedLanes.#lineOfMore(other, FEW));
   }
 
   /** a line for each platform that serves a lane less: one of a stack over it, as each keeps its triangle */
   linesOfLess(drawn: ServedLanes): string[] {
-    return this.#others(drawn).flatMap(({ platform, less }) =>
-      less.length > 0
-        ? [`${cut(platform)} no longer serves ${idList(less, FEW, "and")}, stacked over it before`]
-        : [],
+    return this.#others(drawn).flatMap((other) => ServedLanes.#lineOfLess(other, FEW));
+  }
+
+  /** whether a platform serves a lane less in `drawn`, but for those that `isRemoved` */
+  isLessIn(drawn: ServedLanes, isRemoved: Said["isRemoved"]): boolean {
+    return this.#others(drawn, isRemoved).some(({ less }) => less.length > 0);
+  }
+
+  /** whether every platform serves in `drawn` whom it does here, and else only whom an interaction of its own says */
+  isKeptIn(drawn: ServedLanes): boolean {
+    return this.#others(drawn).every(
+      ({ platform, more, less }) =>
+        less.length === 0 && more.every((lane) => drawn.isDirect(platform, lane)),
     );
   }
 
-  /** the platforms that serve other lanes in `drawn`, by id */
-  #others(drawn: ServedLanes): OtherLanes[] {
-    return this.#platforms().flatMap((platform) => {
-      const [was, is] = [this.lanesOf(platform), drawn.lanesOf(platform)];
+  /** refuses a drawing where a platform serves a lane that it did not serve and `isAsked` does not know of */
+  refuseUnasked(drawn: ServedLanes, { isAsked, isRemoved }: Said): void {
+    for (const { platform, more } of this.#others(drawn, isRemoved)) {
+      const unasked = more.filter((lane) => !isAsked(platform, lane));
+      if (unasked.length === 0) continue;
+      const lanes = idList(unasked, NAMED, "and");
+      throw new EngineRefusal(
+        "pair-broken",
+        `${cut(platform)} would serve ${lanes} too, as a platform serves every lane of the stack over it; connect ` +
+          `${cut(platform)} to ${lanes} too`,
+        "model",
+        { ids: [platform, ...unasked.slice(0, NAMED)] },
+      );
+    }
+  }
+
+  /** refuses a drawing where a platform serves a lane less, which no op says */
+  refuseLess(drawn: ServedLanes): void {
+    const other = this.#others(drawn).find(({ less }) => less.length > 0);
+    if (other !== undefined)
+      throw ServedLanes.#refusal(other, "the lanes that this batch asks for", "no op ends that");
+  }
+
+  /** a line for each platform that serves other lanes in `drawn`, but for what the ops say themselves */
+  linesOfChange(drawn: ServedLanes, { isAsked, isRemoved }: Said): string[] {
+    const others = this.#others(drawn, isRemoved).map((other) => {
+      const { platform } = other;
+      const unasked = other.more.filter((lane) => !isAsked(platform, lane));
+      // the triangle of one that served nobody is new: the lane it sits on is not one more
+      const isFirst = (lane: string): boolean =>
+        this.#of(platform).size === 0 && drawn.isDirect(platform, lane);
+      const more = unasked.filter((lane) => !isFirst(lane));
+      return { ...other, more, first: unasked.filter(isFirst) };
+    });
+    return [
+      ...others.flatMap(({ platform, first }) =>
+        first.map((lane) => `${cut(platform)} serves ${cut(lane)} now`),
+      ),
+      ...others.flatMap((other) => ServedLanes.#lineOfMore(other, NAMED)),
+      ...others.flatMap((other) => ServedLanes.#lineOfLess(other, NAMED)),
+    ];
+  }
+
+  static #lineOfMore({ platform, more }: OtherLanes, named: number): string[] {
+    if (more.length === 0) return [];
+    return [`${cut(platform)} serves ${idList(more, named, "and")} too now, stacked over it`];
+  }
+
+  static #lineOfLess({ platform, less }: OtherLanes, named: number): string[] {
+    if (less.length === 0) return [];
+    return [
+      `${cut(platform)} no longer serves ${idList(less, named, "and")}, stacked over it before`,
+    ];
+  }
+
+  /** the platforms of either drawing that serve other lanes in `drawn`, by id; one that `isRemoved` has served none, and nobody it */
+  #others(drawn: ServedLanes, isRemoved: Said["isRemoved"] = () => false): OtherLanes[] {
+    const platforms = [...new Set([...this.#platforms(), ...drawn.#platforms()])].sort();
+    return platforms.flatMap((platform) => {
+      const had = isRemoved(platform) ? [] : [...this.#of(platform)];
+      const [was, is] = [new Set(had.filter((lane) => !isRemoved(lane))), drawn.#of(platform)];
       const more = [...is].filter((lane) => !was.has(lane)).sort();
       const less = [...was].filter((lane) => !is.has(lane)).sort();
       return more.length + less.length > 0 ? [{ platform, more, less }] : [];
     });
+  }
+
+  /** whom a platform serves, or a team that is one in the other drawing: a type alone ends no interaction */
+  #of(provider: string): ReadonlySet<string> {
+    return new Set([...this.lanesOf(provider), ...this.#direct.of(provider)]);
   }
 
   /** by id */

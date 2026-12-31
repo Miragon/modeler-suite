@@ -457,9 +457,9 @@ const REMOVALS: readonly Case[] = [
     ),
     [{ op: "remove", ids: ["team_d", "team_b"] }],
   ),
-  // An id that comes back: the file's interaction is compared with the new one of its id, which has no place yet.
+  // An id that comes back: nothing goes on of what had it.
   on(
-    "an interaction's id taken again after both its teams went is pair-broken, on the first team in the file's order",
+    "an interaction's id taken again after both its teams went",
     drawing(
       platform("team_a", 0, 150),
       stream("team_b", 0, 0),
@@ -480,7 +480,7 @@ const REMOVALS: readonly Case[] = [
     ],
   ),
   on(
-    "the same id taken again passes where no team went",
+    "the same id taken again",
     drawing(
       stream("team_a", 240, 200),
       platform("team_p", 240, 350),
@@ -492,7 +492,7 @@ const REMOVALS: readonly Case[] = [
     ],
   ),
   on(
-    "the same id taken again is pair-exists where a retype read the ends first",
+    "the same id taken again where a retype read the ends first",
     drawing(
       stream("team_a", 240, 200),
       platform("team_p", 240, 350),
@@ -506,7 +506,7 @@ const REMOVALS: readonly Case[] = [
     ],
   ),
   on(
-    "the same id taken again passes where a team went after it",
+    "the same id taken again where a team went after it",
     drawing(
       stream("team_a", 240, 200),
       platform("team_p", 240, 350),
@@ -520,7 +520,7 @@ const REMOVALS: readonly Case[] = [
     ],
   ),
   on(
-    "the same id taken again is pair-broken where a team far off went before it",
+    "the same id taken again where a team far off went before it",
     drawing(
       stream("team_a", 240, 200),
       platform("team_p", 240, 350),
@@ -1280,9 +1280,9 @@ const UNPLACED: readonly Case[] = [
     { op: "move", ids: ["team_a"], rightOf: "team_b" },
     { op: "remove", ids: ["team_b"] },
   ]),
-  // An id that comes back within the batch: the requests of both elements find the new one.
+  // An id that comes back within the batch: a remove ends the requests of the element that went.
   on(
-    "a removed team's id taken again: the move of the old one places the new one",
+    "a removed team's id taken again: the move of the old one asks nothing of the new one",
     drawing(stream("team_a", 0, 0)),
     [
       { op: "add", kind: "platform", name: "P", as: "$p" },
@@ -1292,7 +1292,7 @@ const UNPLACED: readonly Case[] = [
     ],
   ),
   on(
-    "a removed team's id taken again: no room next to the neighbour is put on an add, and offers a move",
+    "a removed team's id taken again: that the old one had no room there refuses nothing",
     drawing(stream("team_a", 240, 200), platform("team_edge", 999_400, 200)),
     [
       { op: "move", ids: ["team_a"], rightOf: "team_edge" },
@@ -1301,7 +1301,7 @@ const UNPLACED: readonly Case[] = [
     ],
   ),
   on(
-    "a removed team's id taken again, moved with another: placed by its own hint, then moved",
+    "a removed team's id taken again, moved with another: the other one moves alone",
     drawing(enabling("team_a", 0, 600), enabling("team_b", 200, 600), platform("team_p", 0, 0)),
     [
       { op: "move", ids: ["team_a", "team_b"], below: "team_p" },
@@ -1310,7 +1310,7 @@ const UNPLACED: readonly Case[] = [
     ],
   ),
   on(
-    "an id added twice, the first removed: the first add's hint places it",
+    "an id added twice, the first removed: the second add's hint places it",
     drawing(enabling("team_a", 0, 600), enabling("team_b", 200, 600), platform("team_p", 0, 0)),
     [
       { op: "move", ids: ["team_a", "team_b"], below: "team_p" },
@@ -1321,7 +1321,7 @@ const UNPLACED: readonly Case[] = [
     ],
   ),
   on(
-    "an id a new team left behind: the add that went still places the one that has it",
+    "an id a new team left behind: the add that went asks nothing of the one that has it",
     drawing(enabling("team_a", 0, 0)),
     [
       { op: "add", kind: "stream-aligned", name: "New", as: "$n", above: "team_a" },
@@ -1329,19 +1329,15 @@ const UNPLACED: readonly Case[] = [
       { op: "add", kind: "stream-aligned", name: "New" },
     ],
   ),
+  on("an interaction connected twice, its teams gone in between: the last connect counts", SMALL, [
+    { op: "connect", mode: "collaboration", between: ["team_a", "team_b"], id: "int_ab" },
+    { op: "remove", ids: ["team_a", "team_b"] },
+    { op: "add", kind: "stream-aligned", name: "B", id: "team_b" },
+    { op: "add", kind: "stream-aligned", name: "A", id: "team_a" },
+    { op: "connect", mode: "facilitating", between: ["team_b", "team_a"], id: "int_ab" },
+  ]),
   on(
-    "an interaction connected twice, its teams gone in between: the first connect places both",
-    SMALL,
-    [
-      { op: "connect", mode: "collaboration", between: ["team_a", "team_b"], id: "int_ab" },
-      { op: "remove", ids: ["team_a", "team_b"] },
-      { op: "add", kind: "stream-aligned", name: "B", id: "team_b" },
-      { op: "add", kind: "stream-aligned", name: "A", id: "team_a" },
-      { op: "connect", mode: "facilitating", between: ["team_b", "team_a"], id: "int_ab" },
-    ],
-  ),
-  on(
-    "a move of a removed team whose id a new team takes places the new one, by the move",
+    "a move of a removed team near the bound whose id a new team takes asks nothing of the new one",
     drawing(stream("team_a", 240, 200), platform("team_edge", 999_000, 200)),
     [
       { op: "move", ids: ["team_a"], rightOf: "team_edge" },
@@ -3724,7 +3720,7 @@ const LONGER: readonly Case[] = [
   "every key of every kind, set and taken away",
   "the first by id of two interactions a removal parts, whatever the file's order",
   "notes detached in the topology's order, not by id: the file's before the new one",
-  "an interaction's id taken again after both its teams went is pair-broken, on the first team in the file's order",
+  "an interaction's id taken again after both its teams went",
   "a new interaction's id taken again by a team: the pair is free",
   "a push past the bounds is no-room before it is a pair it would cover",
   "a pushed interaction's place is rounded and said so, though the file had two decimals",
@@ -3733,9 +3729,9 @@ const LONGER: readonly Case[] = [
   "an interaction on no pair does not move",
   "a neighbour that moves itself",
   "a neighbour a new team is placed next to does not go",
-  "a removed team's id taken again: no room next to the neighbour is put on an add, and offers a move",
-  "an interaction connected twice, its teams gone in between: the first connect places both",
-  "a move of a removed team whose id a new team takes places the new one, by the move",
+  "a removed team's id taken again: that the old one had no room there refuses nothing",
+  "an interaction connected twice, its teams gone in between: the last connect counts",
+  "a move of a removed team near the bound whose id a new team takes asks nothing of the new one",
   "a pair that exists comes before a widening",
   "a pair side by side cannot become an x-as-a-service",
   "a pair with the platform above cannot become an x-as-a-service",

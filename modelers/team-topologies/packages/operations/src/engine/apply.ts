@@ -4,8 +4,8 @@
  * places what the batch added, moves what it moved, seats what it connected and
  * keeps every pair. An id never changes: a rename is a label, a retype a team's type.
  * No element changes its size but a platform that widens, a flow of change that goes on
- * reaching over the teams (flow-spans.ts), and an interaction the batch connected and then
- * set to another mode.
+ * reaching over the teams (flow-spans.ts), an interaction the batch connected and then
+ * set to another mode, and what spans several lanes (lane-batch.ts).
  *
  * The connect rules hold for every op that could break them, not only for connect:
  * a `set` of an interaction's mode and a `retype` (service-rules.ts), and a `remove`
@@ -14,24 +14,41 @@
 import { cut, joinWords, type ParsedOp, quoted } from "@miragon/modeler-operations";
 import type { TeamType } from "@miragon/team-topologies-schema-model";
 
+import type { Began } from "./arrangement.js";
 import { BatchOp } from "./batch-op.js";
 import type { TtDocument } from "./draft.js";
 import { ElementWords } from "./element-words.js";
 import { KeyChanges } from "./key-changes.js";
+import { LaneBatch } from "./lane-batch.js";
 import { NewElement } from "./new-element.js";
 import { NewInteraction } from "./new-interaction.js";
+import type { OfferedBatches } from "./offered-batches.js";
 import { HINTS } from "./ops.js";
 import { BatchParts } from "./parts.js";
 import { Removal } from "./remove.js";
 import type { BatchReport } from "./report.js";
 import { ServiceRules } from "./service-rules.js";
 
+/** a batch that has run, and the lines of where it put things */
+export interface DrawnBatch {
+  readonly batch: TopologyBatch;
+  readonly placed: readonly string[];
+}
+
 export class TopologyBatch {
   readonly #parts: BatchParts;
+  /** the stream-aligned teams drawn as lanes; undefined where they are columns */
+  readonly #lanes: LaneBatch | undefined;
 
-  /** `doc`: the batch's own, which it changes */
-  constructor(doc: TtDocument) {
-    this.#parts = new BatchParts(doc);
+  /** `doc`: the batch's own, which it changes; `began`: what its stream-aligned teams count as, where that is not for the drawing to say */
+  constructor(doc: TtDocument, began?: Began) {
+    this.#parts = new BatchParts(doc, began);
+    if (this.#parts.draft.began === "lanes") this.#lanes = new LaneBatch(this.#parts);
+  }
+
+  /** whether the ops add and connect alone, which ends nothing */
+  static areMore(ops: readonly ParsedOp[]): boolean {
+    return ops.every(({ verb }) => ["add", "connect", "title"].includes(verb));
   }
 
   /** the topology as the batch leaves it */
@@ -39,17 +56,38 @@ export class TopologyBatch {
     return this.#parts.draft.doc;
   }
 
-  /** what the ops did */
-  get report(): BatchReport["result"] {
-    return this.#parts.report.result;
+  /** whether the topology had its stream-aligned teams as lanes */
+  get areLanes(): boolean {
+    return this.#lanes !== undefined;
   }
 
-  /** the ops in their order, then the placement; answers the lines of what that did */
-  run(ops: readonly ParsedOp[]): string[] {
+  /** what the ops did */
+  get report(): BatchReport["result"] {
+    const { result } = this.#parts.report;
+    return {
+      ...result,
+      created: this.#eachOnce(result.created),
+      changed: this.#eachOnce(result.changed),
+      removed: this.#eachOnce(result.removed),
+      notes: this.#eachOnce(result.notes),
+    };
+  }
+
+  /** the ops in their order, then the placement; answers the lines of what that did; `offered`: the batches a refusal may offer */
+  run(ops: readonly ParsedOp[], offered?: OfferedBatches): string[] {
     for (const parsed of ops) this.#run(parsed.verb, new BatchOp(parsed));
-    const { draft, connections, requests, removedTeams } = this.#parts;
+    const { draft, connections, requests, removedTeams, report } = this.#parts;
+    this.#lanes?.run(offered);
     removedTeams.check(draft, connections);
-    return requests.run(draft, connections);
+    const placed = requests.run(draft, connections, offered);
+    const drawn = this.#lanes?.lines() ?? [];
+    for (const line of this.#lanes?.check(TopologyBatch.areMore(ops)) ?? []) report.note(line);
+    return this.#eachOnce([...drawn, ...placed]);
+  }
+
+  /** an op sent twice says the same again: the last stays, as what came between may have undone the first. Columns answer as they always did */
+  #eachOnce(lines: readonly string[]): string[] {
+    return this.#lanes === undefined ? [...lines] : [...new Set(lines.toReversed())].reverse();
   }
 
   #run(verb: string, op: BatchOp): void {

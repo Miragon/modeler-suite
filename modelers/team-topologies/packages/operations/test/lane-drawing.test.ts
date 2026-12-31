@@ -23,6 +23,8 @@ import {
   L2,
   L3,
   LANES,
+  noted,
+  notesAt,
   P,
   type Rect,
   servedIn,
@@ -604,7 +606,7 @@ test("a team that works with none of them stays level with the lane it stood nea
     const out = await redraw(drawn({ ...lanes, e: [40, y, 120, height] }));
     return teamsAt(out.text)["e"];
   };
-  assert.deepEqual(await nearest(120, 300), [40, 106, 120, 300], "goes up with the second");
+  assert.deepEqual(await nearest(180, 200), [40, 166, 120, 200], "goes up with the second");
   assert.deepEqual(await nearest(208, 120), [40, 208, 120, 120], "stays with the first");
 });
 
@@ -629,6 +631,38 @@ test("a loose team goes to the same lane and side of it at every hundredth of th
       [890, 114],
     ],
   ]);
+});
+
+test("a team that grew over several lanes and works with nobody gets its own height back", async () => {
+  const tall = await redraw(
+    drawn({ ...LANES, e: [40, 150, 120, 348], s: [880, 150, 170, 222], p: P }, { p: SERVES }),
+  );
+  const { e, s } = teamsAt(tall.text);
+  assert.deepEqual(
+    [e, s],
+    [
+      [40, 150, 120, 120],
+      [880, 150, 170, 150],
+    ],
+  );
+  assert.deepEqual(tall.report.format, [
+    "resized team_e to its own height, as it works with no team",
+    "resized team_s to its own height, as it works with no team",
+  ]);
+  const as = async (height: number) => {
+    const { text } = await redraw(
+      drawn({ ...LANES, e: [40, 150, 120, height], p: P }, { p: SERVES }),
+    );
+    return teamsAt(text)["e"]![3];
+  };
+  assert.deepEqual(
+    [await as(200), await as(204), await as(205)],
+    [200, 204, 120],
+    "a new one is 200 high",
+  );
+  // one that works with a lane keeps its own
+  const busy = drawn({ l1: L1, s: [880, 87, 170, 222] }, { s: ["collaboration", 850, 198] });
+  assert.deepEqual(teamsAt((await redraw(busy)).text)["s"], [880, 87, 170, 222]);
 });
 
 test("the upper of two teams beside the lanes keeps its place, the other goes further out", async () => {
@@ -707,26 +741,6 @@ test("the flow goes above the first lane, a little over a subsystem beside it, a
     [13, -97],
   );
 });
-
-/** `text` with notes by id: a box, and what each is on */
-const noted = (
-  text: string,
-  notes: Readonly<Record<string, readonly [Rect, attachedTo?: string]>>,
-): string => {
-  const annotations = Object.entries(notes).map(([id, [[x, y, width, height], attachedTo]]) => ({
-    id: `ann_${id}`,
-    text: id,
-    position: { x, y },
-    size: { width, height },
-    ...(attachedTo === undefined ? {} : { attachedTo }),
-  }));
-  return JSON.stringify({ ...parsed(text), annotations });
-};
-/** where the notes of a text stand, by id without `ann_` */
-const notesAt = (text: string): Record<string, readonly [number, number]> =>
-  Object.fromEntries(
-    parsed(text).annotations.map(({ id, position }) => [id.slice(4), [position.x, position.y]]),
-  );
 
 test("a note past the right edge of a team that gets wider goes with that edge", async () => {
   const text = noted(

@@ -176,7 +176,8 @@ exception: every break counts. What it looks like:
   The same goes for the lanes a platform serves through a stack (`lanesStackedAbove`, which the
   engine asks in `src/engine/served-lanes.ts` alone) and for the widest gap in one
   (`MAX_LANE_GAP`). The numbers lanes stand on, those of the tt-format skill's
-  `references/layout.md`, are `src/engine/lane-grid.ts`'s.
+  `references/layout.md`, are `src/engine/lane-grid.ts`'s. A batch on lanes works out its stacks
+  as one drawing (`src/engine/lane-batch.ts`) before the placement pass, which leaves them there.
   `src/reading` stands below `src/engine`; the `./reading` entry loads the kit and `./interactions`,
   neither zod nor nanoid, and the findings, which need the whole schema model, are the `./findings`
   entry's. Neither loads the engine (`test/built-entries.sync.test.ts` loads the built files). It

@@ -5,33 +5,22 @@
 import { cut, isEngineRefusal, quoted } from "@miragon/modeler-operations";
 
 import type { BatchOp } from "./batch-op.js";
-import type { TeamNode, TextAnnotation } from "./draft.js";
+import type { TeamNode } from "./draft.js";
 import { ElementWords } from "./element-words.js";
 import type { TopologyElement } from "./elements.js";
-import { ListsByKey } from "./lists-by-key.js";
+import { NotesOn } from "./notes-on.js";
 import type { BatchParts } from "./parts.js";
-import type { AddRequest, MoveRequest } from "./requests.js";
-
-/** what hangs on the elements before the op removes any: read once, however many it removes */
-interface Dependents {
-  /** the first op that places next to each element */
-  readonly requests: ReadonlyMap<string, AddRequest | MoveRequest>;
-  /** the annotations on each element, in the topology's order */
-  readonly annotations: ListsByKey<TextAnnotation>;
-}
 
 export class Removal {
   readonly #parts: BatchParts;
   readonly #op: BatchOp;
-  readonly #dependents: Dependents;
+  readonly #notes: NotesOn;
+  readonly #gone: string[] = [];
 
   constructor(parts: BatchParts, op: BatchOp) {
     this.#parts = parts;
     this.#op = op;
-    const annotations = new ListsByKey<TextAnnotation>();
-    for (const a of parts.draft.annotations())
-      if (a.attachedTo !== undefined) annotations.add(a.attachedTo, a);
-    this.#dependents = { requests: parts.requests.byNeighbour(), annotations };
+    this.#notes = new NotesOn(parts.draft, parts.report);
   }
 
   run(): void {
@@ -40,6 +29,7 @@ export class Removal {
       if (element?.kind === "team") this.#removeTeam(element.shape);
       else if (element !== undefined) this.#remove(element);
     }
+    this.#parts.requests.checkNeighbours(this.#gone, this.#op);
   }
 
   /** undefined for one that is not there, where the op says `ifExists` */
@@ -56,17 +46,23 @@ export class Removal {
   #removeTeam(team: TeamNode): void {
     const { draft, report, connections, removedTeams } = this.#parts;
     // read before the team goes
-    const interactions = connections.on(team.id);
+    const interactions = connections.on(team.id).filter((id) => !this.#goesOn(id, team));
     this.#drop({ kind: "team", shape: team });
     report.removed(team.id, `${team.type} team ${cut(team.id)} ${quoted(team.label)}`);
     removedTeams.add(team.id, this.#op);
     for (const id of interactions) {
-      const element = draft.elements.get(id)!;
-      // none for an id the batch gave on to an element of another kind: it fails here, and nothing is written
-      const interaction = draft.interaction(id);
-      this.#drop(element);
-      report.removed(id, `${interaction!.mode} interaction ${cut(id)}, with ${cut(team.id)}`);
+      const shape = draft.interaction(id);
+      this.#drop({ kind: "interaction", shape });
+      report.removed(id, `${shape.mode} interaction ${cut(id)}, with ${cut(team.id)}`);
     }
+  }
+
+  /** whether a platform serves a stack through the interaction, which may have other lanes (triangles.ts) */
+  #goesOn(interaction: string, { type }: TeamNode): boolean {
+    const { draft, connections } = this.#parts;
+    if (draft.began !== "lanes" || type !== "stream-aligned") return false;
+    const provider = connections.before.get(interaction)?.provider ?? "";
+    return draft.typeOf(provider) === "platform";
   }
 
   #remove(element: TopologyElement): void {
@@ -78,29 +74,12 @@ export class Removal {
   }
 
   #drop(element: TopologyElement): void {
-    const { draft, report, connections } = this.#parts;
+    const { draft, connections, requests } = this.#parts;
     const { id } = element.shape;
-    this.#checkNeighbour(id);
+    this.#gone.push(id);
     if (element.kind === "interaction") connections.forget(id);
+    requests.end(id);
     draft.drop(element);
-    if (element.kind === "annotation") return;
-    for (const annotation of this.#dependents.annotations.of(id)) {
-      if (annotation.attachedTo !== id || !draft.holds(annotation)) continue;
-      delete annotation.attachedTo;
-      report.changed(
-        annotation.id,
-        `annotation ${cut(annotation.id)}: detached, ${cut(id)} removed`,
-      );
-    }
-  }
-
-  /** an earlier op places next to it */
-  #checkNeighbour(id: string): void {
-    const request = this.#dependents.requests.get(id);
-    if (request === undefined) return;
-    const what =
-      `op ${request.op} (${request.kind}) places next to ${cut(id)}; name another neighbour there, or remove ` +
-      `${cut(id)} in an op before it`;
-    throw this.#op.usage(what, [id]);
+    if (element.kind !== "annotation") this.#notes.detach(id);
   }
 }

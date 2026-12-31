@@ -900,7 +900,7 @@
     }
   },
   {
-    "name": "a removed team's id taken again: the move of the old one places the new one",
+    "name": "a removed team's id taken again: the move of the old one asks nothing of the new one",
     "does": [
       {
         "op": "add",
@@ -929,7 +929,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 680,\n        \"y\": 367\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"P\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"P\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -946,7 +946,7 @@
         "notes": [],
         "format": [
           "placed team_p below the stream-aligned teams",
-          "placed team_a right of team_p"
+          "placed team_a as the first stream-aligned team, above team_p"
         ]
       },
       "ids": {
@@ -962,7 +962,7 @@
     }
   },
   {
-    "name": "a removed team's id taken again: no room next to the neighbour is put on an add, and offers a move",
+    "name": "a removed team's id taken again: that the old one had no room there refuses nothing",
     "does": [
       {
         "op": "move",
@@ -985,28 +985,34 @@
       }
     ],
     "answer": {
-      "refused": {
-        "code": "no-room",
-        "message": "op 0 (add): no room for team_a right of team_edge within 50 slots; send instead {\"op\":\"move\",\"ids\":[\"team_a\"],\"below\":\"team_edge\"}",
-        "category": "model",
-        "details": {
-          "op": 0,
-          "ids": [
-            "team_a"
-          ],
-          "send": {
-            "op": "move",
-            "ids": [
-              "team_a"
-            ],
-            "below": "team_edge"
-          }
-        }
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"platform\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    },\n    {\n      \"id\": \"team_edge\",\n      \"type\": \"platform\",\n      \"label\": \"team_edge\",\n      \"position\": {\n        \"x\": 999400,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "unchanged": false,
+      "report": {
+        "created": [
+          "platform team team_a \"New\""
+        ],
+        "changed": [],
+        "removed": [
+          "stream-aligned team team_a \"team_a\""
+        ],
+        "notes": [],
+        "format": [
+          "placed team_a below the stream-aligned teams"
+        ]
+      },
+      "ids": {
+        "created": [
+          "team_a"
+        ],
+        "changed": [],
+        "removed": [
+          "team_a"
+        ]
       }
     }
   },
   {
-    "name": "a removed team's id taken again, moved with another: placed by its own hint, then moved",
+    "name": "a removed team's id taken again, moved with another: the other one moves alone",
     "does": [
       {
         "op": "move",
@@ -1031,7 +1037,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": -60,\n        \"y\": 184\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"enabling\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 320,\n        \"y\": 819\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": -180,\n        \"y\": -35\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"enabling\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 130,\n        \"y\": 184\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -1043,9 +1049,8 @@
         ],
         "notes": [],
         "format": [
-          "placed team_a left of team_p",
-          "moved team_a below team_p",
-          "moved team_b below team_p"
+          "moved team_b below team_p",
+          "placed team_a left of team_p"
         ]
       },
       "ids": {
@@ -1060,7 +1065,7 @@
     }
   },
   {
-    "name": "an id added twice, the first removed: the first add's hint places it",
+    "name": "an id added twice, the first removed: the second add's hint places it",
     "does": [
       {
         "op": "move",
@@ -1098,7 +1103,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"Two\",\n      \"position\": {\n        \"x\": -60,\n        \"y\": 184\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"enabling\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 320,\n        \"y\": 819\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"Two\",\n      \"position\": {\n        \"x\": 440,\n        \"y\": -35\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"enabling\",\n      \"label\": \"team_b\",\n      \"position\": {\n        \"x\": 130,\n        \"y\": 184\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"team_p\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -1112,9 +1117,8 @@
         ],
         "notes": [],
         "format": [
-          "placed team_a left of team_p",
-          "moved team_a below team_p",
-          "moved team_b below team_p"
+          "moved team_b below team_p",
+          "placed team_a right of team_p"
         ]
       },
       "ids": {
@@ -1131,7 +1135,7 @@
     }
   },
   {
-    "name": "an id a new team left behind: the add that went still places the one that has it",
+    "name": "an id a new team left behind: the add that went asks nothing of the one that has it",
     "does": [
       {
         "op": "add",
@@ -1153,7 +1157,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": -60,\n        \"y\": -150\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -1169,7 +1173,7 @@
         ],
         "notes": [],
         "format": [
-          "placed team_new above team_a"
+          "placed team_new as the first stream-aligned team"
         ]
       },
       "ids": {
@@ -1185,7 +1189,7 @@
     }
   },
   {
-    "name": "an interaction connected twice, its teams gone in between: the first connect places both",
+    "name": "an interaction connected twice, its teams gone in between: the last connect counts",
     "does": [
       {
         "op": "connect",
@@ -1226,7 +1230,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"A\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"B\",\n      \"position\": {\n        \"x\": 560,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_ab\",\n      \"mode\": \"facilitating\",\n      \"position\": {\n        \"x\": 478,\n        \"y\": 206\n      },\n      \"size\": {\n        \"width\": 84,\n        \"height\": 84\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"A\",\n      \"position\": {\n        \"x\": 560,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"B\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_ab\",\n      \"mode\": \"facilitating\",\n      \"position\": {\n        \"x\": 478,\n        \"y\": 206\n      },\n      \"size\": {\n        \"width\": 84,\n        \"height\": 84\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -1243,9 +1247,9 @@
         ],
         "notes": [],
         "format": [
-          "placed team_a as the first stream-aligned team",
-          "placed team_b as the next column",
-          "seated int_ab on team_a and team_b"
+          "placed team_b as the first stream-aligned team",
+          "placed team_a as the next column",
+          "seated int_ab on team_b and team_a"
         ]
       },
       "ids": {
@@ -1265,7 +1269,7 @@
     }
   },
   {
-    "name": "a move of a removed team whose id a new team takes places the new one, by the move",
+    "name": "a move of a removed team near the bound whose id a new team takes asks nothing of the new one",
     "does": [
       {
         "op": "move",
@@ -1288,7 +1292,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"platform\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 999440,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    },\n    {\n      \"id\": \"team_edge\",\n      \"type\": \"platform\",\n      \"label\": \"team_edge\",\n      \"position\": {\n        \"x\": 999000,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"platform\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    },\n    {\n      \"id\": \"team_edge\",\n      \"type\": \"platform\",\n      \"label\": \"team_edge\",\n      \"position\": {\n        \"x\": 999000,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -1300,7 +1304,7 @@
         ],
         "notes": [],
         "format": [
-          "placed team_a right of team_edge"
+          "placed team_a below the stream-aligned teams"
         ]
       },
       "ids": {

@@ -158,11 +158,8 @@ export function drafted(text: string, fresh: readonly Fresh[]): TopologyDraft {
 }
 
 /** the placement pass on a draft, as a batch runs it: its lines */
-export function place(
-  { doc, fresh, began }: TopologyDraft,
-  requests: readonly PlaceRequest[],
-): string[] {
-  return new Placement(doc, fresh, new PairEnds(doc, fresh).byId, began).run(requests);
+export function place(draft: TopologyDraft, requests: readonly PlaceRequest[]): string[] {
+  return new Placement(draft, new PairEnds(draft.doc, draft.fresh).byId).run(requests);
 }
 
 /**

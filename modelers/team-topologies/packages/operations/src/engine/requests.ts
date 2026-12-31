@@ -35,9 +35,10 @@ export interface MoveRequest {
   readonly hint: Anchor;
 }
 
-/** an interaction the batch added, to seat on its two teams: an x-as-a-service's provider first, then the team it serves */
+/** an interaction the batch added, or `set` to another mode, to seat on its two teams: an x-as-a-service's provider first, then the team it serves */
 export interface ConnectRequest {
   readonly kind: "connect";
+  readonly verb?: "set";
   readonly id: string;
   readonly op: number;
   readonly ends: Pair;
@@ -48,7 +49,8 @@ export type PlaceRequest = AddRequest | MoveRequest | ConnectRequest;
 /** the refusals of what a request asks for; without a request they point to no op */
 export class RequestRefusals extends OpRefusals {
   constructor(request: PlaceRequest | undefined) {
-    super(request?.op === undefined ? undefined : { op: request.op, verb: request.kind });
+    const verb = request?.kind === "connect" ? (request.verb ?? "connect") : request?.kind;
+    super(request?.op === undefined || verb === undefined ? undefined : { op: request.op, verb });
   }
 
   /** `no-room`: a sweep that ran out of slots for `id`; `send`: the op to send instead, where there is one */

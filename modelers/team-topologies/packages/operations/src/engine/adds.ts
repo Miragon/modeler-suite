@@ -5,7 +5,12 @@
 import { cut, EngineRefusal } from "@miragon/modeler-operations";
 
 import type { Arrivals } from "./arrivals.js";
-import { type AddRequest, type PlaceRequest, RequestRefusals } from "./requests.js";
+import {
+  type AddRequest,
+  type ConnectRequest,
+  type PlaceRequest,
+  RequestRefusals,
+} from "./requests.js";
 import type { Scene } from "./scene.js";
 
 export class Adds {
@@ -13,12 +18,22 @@ export class Adds {
   readonly #arrivals: Arrivals;
   /** the first request to add each element */
   readonly #requests: ReadonlyMap<string, AddRequest>;
+  readonly #connects: readonly ConnectRequest[];
+  readonly #seat: (connect: ConnectRequest) => void;
   /** those on the way: two that name each other as neighbours go by their kind, the inner one first */
   readonly #inProgress = new Set<string>();
 
-  constructor(scene: Scene, arrivals: Arrivals, requests: readonly PlaceRequest[]) {
+  /** `seat`: gives the interaction of a connect its place */
+  constructor(
+    scene: Scene,
+    arrivals: Arrivals,
+    requests: readonly PlaceRequest[],
+    seat: (connect: ConnectRequest) => void,
+  ) {
     this.#scene = scene;
     this.#arrivals = arrivals;
+    this.#seat = seat;
+    this.#connects = requests.filter((r) => r.kind === "connect");
     const first = new Map<string, AddRequest>();
     for (const r of requests) if (r.kind === "add" && !first.has(r.id)) first.set(r.id, r);
     this.#requests = first;
@@ -35,11 +50,7 @@ export class Adds {
     const { id, hint } = request;
     const kind = this.#scene.kindOf(id);
     if (kind === undefined || !this.#scene.isUnplaced(id)) return;
-    if (kind === "interaction") {
-      const { where } = new RequestRefusals(request);
-      const what = `${cut(id)} is an interaction the batch did not connect; nothing was written`;
-      throw new EngineRefusal("unexpected-change", `${where}${what}`, "internal");
-    }
+    if (kind === "interaction") return this.#seatNow(request);
     this.#inProgress.add(id);
     try {
       if (hint !== undefined) this.ensure(hint.anchor);
@@ -51,6 +62,19 @@ export class Adds {
     } finally {
       this.#inProgress.delete(id);
     }
+  }
+
+  /**
+   * An interaction that a later op connects, where a note on it is placed before: in lanes one
+   * triangle stands for several connects, and a note on any of them hangs on it (stand-in.ts)
+   */
+  #seatNow(request: AddRequest): void {
+    const { id } = request;
+    const connect = this.#connects.find((r) => r.id === id);
+    if (connect !== undefined && this.#scene.areLanes) return this.#seat(connect);
+    const { where } = new RequestRefusals(request);
+    const what = `${cut(id)} is an interaction the batch did not connect; nothing was written`;
+    throw new EngineRefusal("unexpected-change", `${where}${what}`, "internal");
   }
 
   /** places what the batch added that no request named, by its kind */

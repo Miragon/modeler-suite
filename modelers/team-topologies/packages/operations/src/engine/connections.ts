@@ -8,6 +8,7 @@
  * removal of a team changes them.
  */
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
+import { cut } from "@miragon/modeler-operations";
 
 import { type Pair, PairEnds } from "./ends.js";
 import type { Connection } from "./kept-pairs.js";
@@ -16,11 +17,18 @@ import type { TopologyDraft } from "./topology-draft.js";
 
 export class Connections {
   readonly #draft: TopologyDraft;
-  #before: ReadonlyMap<string, InteractionEnds> | undefined;
+  #before: Map<string, InteractionEnds> | undefined;
   /** the interactions the topology had on each team */
   #onTeam: ListsByKey<string> | undefined;
   /** the teams the batch's connects named, by the interaction */
   readonly #made = new Map<string, Pair>();
+
+  /** the interactions whose mode a `set` of the batch changed */
+  readonly #changed = new Set<string>();
+
+  readonly #confirmed: Pair[] = [];
+  /** the teams of the connects that found an interaction there, and added none */
+  readonly confirmed: readonly Pair[] = this.#confirmed;
 
   constructor(draft: TopologyDraft) {
     this.#draft = draft;
@@ -28,38 +36,64 @@ export class Connections {
 
   /** the ends of the interactions the topology had, without what the batch added */
   get before(): ReadonlyMap<string, InteractionEnds> {
-    this.#before ??= new PairEnds(this.#draft.doc, this.#draft.fresh).byId;
+    this.#before ??= new Map(new PairEnds(this.#draft.doc, this.#draft.fresh).byId);
     return this.#before;
+  }
+
+  /** one that the topology had sits on another pair from here on, or on its own the other way round, as if it always had */
+  reseat(
+    interaction: string,
+    pair: Pair,
+    arrangement: InteractionEnds["arrangement"] = this.before.get(interaction)!.arrangement,
+  ): void {
+    const was = this.before.get(interaction)!;
+    this.#before!.set(interaction, { ...was, arrangement, between: pair, overlaps: pair });
   }
 
   made(interaction: string, pair: Pair): void {
     this.#made.set(interaction, pair);
   }
 
+  change(interaction: string): void {
+    this.#changed.add(interaction);
+  }
+
+  /** what helps where an interaction is in the way of the lanes: a set that names it would fail after its removal */
+  wayPast(interaction: string): string {
+    const id = cut(interaction);
+    return this.#changed.has(interaction) ? `leave the set of ${id} out` : `remove ${id} first`;
+  }
+
+  confirm(pair: Pair): void {
+    this.#confirmed.push(pair);
+  }
+
+  /** one is gone, whoever connected it: another may have its id */
   forget(interaction: string): void {
+    this.#before?.delete(interaction);
     this.#made.delete(interaction);
   }
 
-  /** the interactions of the topology on a team, by id */
+  /** the interactions of the topology on a team, by id: none that sat on another one of its id, now gone */
   on(team: string): string[] {
     this.#onTeam ??= this.#readOnTeams();
-    const ids = new Set(this.#onTeam.of(team));
-    for (const [id, pair] of this.#made) if (pair.includes(team)) ids.add(id);
-    return [...ids].filter((id) => this.#draft.elements.has(id)).sort();
+    const had = this.#draft.fresh.has(team) ? [] : this.#onTeam.of(team);
+    const ids = had.filter((id) => this.before.has(id));
+    for (const [id, pair] of this.#made) if (pair.includes(team)) ids.push(id);
+    return ids.sort();
   }
 
   /** the interaction on a pair, if any: the first by id of those the topology had, else the first the batch connected */
   between(a: string, b: string): Connection | undefined {
     const key = PairEnds.keyOf(a, b);
-    const isThere = (id: string, pair: Pair): boolean =>
-      this.#draft.elements.has(id) && PairEnds.keyOf(...pair) === key;
+    const isOnThem = (pair: Pair | undefined): pair is Pair =>
+      pair !== undefined && PairEnds.keyOf(...pair) === key;
     let had: Connection | undefined;
-    for (const [id, { between: pair }] of this.before) {
-      if (pair !== undefined && isThere(id, pair) && (had === undefined || id < had.id))
-        had = { id, pair };
-    }
+    const isNew = [a, b].some((team) => this.#draft.fresh.has(team));
+    for (const [id, { between: pair }] of isNew ? [] : this.before)
+      if (isOnThem(pair) && (had === undefined || id < had.id)) had = { id, pair };
     if (had !== undefined) return had;
-    for (const [id, pair] of this.#made) if (isThere(id, pair)) return { id, pair };
+    for (const [id, pair] of this.#made) if (isOnThem(pair)) return { id, pair };
     return undefined;
   }
 
