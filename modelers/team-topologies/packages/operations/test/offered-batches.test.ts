@@ -114,6 +114,23 @@ const INSTEAD = `send instead ${JSON.stringify(besideL3)}, then this connect aga
 
 const CASES: readonly Case[] = [
   [
+    "a new team stands beside one new platform and runs on the other",
+    drawn({ l1: LANES.l1, l2: LANES.l2 }),
+    [add("p"), add("p2"), add("s"), work("s", "p"), use("p2", "s")],
+    under("p2", "s"),
+    again(under("p2", "s")),
+  ],
+  [
+    "a lane goes to another platform, and its own stays",
+    drawn(
+      { l1: LANES.l1, p1: [220, 300, 600, 110], l3: [220, 530, 600, 96], p2: [220, 680, 600, 110] },
+      { p1: ["x-as-a-service", 520, 273], p2: ["x-as-a-service", 520, 653] },
+    ),
+    [remove("int_p2"), use("p1", "l3")],
+    { op: "move", ids: ["team_l3"], below: "team_l1" },
+    again({ op: "move", ids: ["team_l3"], below: "team_l1" }),
+  ],
+  [
     "the pair works together in another way",
     SIDES,
     [work("e", "l1")],
@@ -252,13 +269,6 @@ const CASES: readonly Case[] = [
     `send instead ${JSON.stringify(besideL2)}, then this connect again`,
   ],
   [
-    "the move would end the service to the first lane",
-    THREE,
-    [remove("team_l3"), retyped("p"), use("p", "l2")],
-    undefined,
-    `their gap is wider than the interaction; ${LEAVE}`,
-  ],
-  [
     "the service to the lane that moves would end, as it becomes another type",
     THREE,
     [
@@ -337,21 +347,6 @@ const CASES: readonly Case[] = [
     again(under("p2", "l4")),
   ],
   [
-    "a new platform right of another one serves a lane more than that",
-    THREE,
-    [
-      add("l4", { below: "team_p" }),
-      add("l5"),
-      add("p2", { below: "team_l4" }),
-      add("p3", { rightOf: "team_p2" }),
-      use("p2", "l4"),
-      use("p3", "l4"),
-      use("p3", "l5"),
-    ],
-    undefined,
-    "connect team_p2 to team_l5 too",
-  ],
-  [
     "the lanes of a platform that the batch removes go to the one that is to serve them, all with one move",
     GROUPS,
     [remove("team_p2"), use("p1", "l3"), use("p1", "l4")],
@@ -423,6 +418,21 @@ const CASES: readonly Case[] = [
     [use("p", "l4")],
     under("p", "l4"),
     again(under("p", "l4")),
+  ],
+  [
+    "a new platform for a lane that no other serves does not take it over the platform of others",
+    drawn(
+      {
+        ...LANES,
+        s: [220, 528, 600, 96],
+        l4: [220, 654, 600, 96],
+        p: [220, 804, 600, 110],
+      },
+      { p: ["x-as-a-service", 520, 777] },
+    ),
+    [add("p2"), use("p2", "l3")],
+    undefined,
+    `team_l4 lies between them; ${LEAVE}`,
   ],
 ];
 

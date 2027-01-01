@@ -10,6 +10,7 @@ import { DrawnStacks } from "./drawn-stacks.js";
 import { PairEnds } from "./ends.js";
 import type { Offer } from "./rehearsal.js";
 import { ServedLanes } from "./served-lanes.js";
+import { Ties } from "./ties.js";
 
 /** how many batches are run for the offer of one refusal: each takes as long as the batch itself */
 const TRIES = 24;
@@ -32,32 +33,62 @@ export class OfferedBatches {
   }
 
   /** whether the ops up to the offer pass, and the whole batch passes or gets a further offer */
-  has({ send, op, isFirst }: Offer): boolean {
-    const sent: ParsedOp = { index: op, verb: send.op as string, value: { ...send } };
-    const upTo = [...this.#ops.slice(0, op), sent, ...(isFirst ? [this.#ops[op]!] : [])];
-    const others = this.#ops.slice(op + 1);
-    if (this.#movesLane(send, op) || this.#outcome(upTo) !== "passes") return false;
+  has(offer: Offer): boolean {
+    const [upTo, others] = this.#with(offer);
+    if (this.#movesLane(offer.send, offer.op) || this.#outcome(upTo) !== "passes") return false;
     // the same batch need not run twice
     return others.length === 0 || this.#outcome([...upTo, ...others]) !== "refused";
+  }
+
+  /** whether the whole batch passes with ops sent before one of its own, for a refusal that says what these end or ask for */
+  passes(sends: readonly Offer["send"][], op: number): boolean {
+    if (this.#tries.left === 0) return false;
+    this.#tries.left--;
+    const sent = sends.map((send) => OfferedBatches.#parsed(send, op));
+    const ops = [...this.#ops.slice(0, op), ...sent, ...this.#ops.slice(op)];
+    try {
+      // a refusal of that needs no offer, which would run it again and so on
+      this.#run(...this.#numbered(ops, { left: 0 }));
+      return true;
+    } catch (e) {
+      if (!isEngineRefusal(e)) throw e;
+      return false;
+    }
+  }
+
+  /** the ops up to an offer, and those after it */
+  #with({ send, op, isFirst }: Offer): readonly [ParsedOp[], ParsedOp[]] {
+    const sent = OfferedBatches.#parsed(send, op);
+    const upTo = [...this.#ops.slice(0, op), sent, ...(isFirst ? [this.#ops[op]!] : [])];
+    return [upTo, this.#ops.slice(op + 1)];
+  }
+
+  static #parsed(send: Offer["send"], index: number): ParsedOp {
+    return { index, verb: send.op as string, value: { ...send } };
   }
 
   #outcome(ops: readonly ParsedOp[]): "passes" | "goes on" | "refused" {
     if (this.#tries.left === 0) return "refused";
     this.#tries.left--;
-    const numbered = ops.map((op, index) => ({ ...op, index }));
-    const further = new OfferedBatches(this.#read, numbered, this.#run, this.#tries);
     try {
-      return this.#endsService(this.#run(numbered, further)) ? "refused" : "passes";
+      return this.#endsService(this.#run(...this.#numbered(ops))) ? "refused" : "passes";
     } catch (e) {
       if (!isEngineRefusal(e)) throw e;
       return e.details?.send === undefined ? "refused" : "goes on";
     }
   }
 
+  /** a batch of these ops, and what its refusals may offer */
+  #numbered(ops: readonly ParsedOp[], tries = this.#tries): Parameters<Run> {
+    const numbered = ops.map((op, index) => ({ ...op, index }));
+    return [numbered, new OfferedBatches(this.#read, numbered, this.#run, tries)];
+  }
+
   /**
    * A lane leaves its stack with a move, also where the batch makes it another team. One that
    * stands in none, beside or below its platform, may go into one, and so may one that no platform
-   * serves, or none any more, before a connect that gives it to one
+   * serves, or none any more, before a connect that gives it to one, but not to have the platform
+   * of the others there serve it too
    */
   #movesLane({ op, ids, ...hint }: Offer["send"], at: number): boolean {
     if (op !== "move") return false;
@@ -67,8 +98,10 @@ export class OfferedBatches {
     );
     if (moved.length === 0) return false;
     if (!("above" in hint) && !("below" in hint)) return true;
-    const served = new ServedLanes(doc, new PairEnds(doc));
-    const drawn = new DrawnStacks({ teams: doc.nodes, flows: doc.flows, notes: [] }, served);
+    const ends = new PairEnds(doc);
+    const served = new ServedLanes(doc, ends);
+    const teams = { teams: doc.nodes, flows: doc.flows, notes: [] };
+    const drawn = new DrawnStacks(teams, served, new Ties(ends));
     const inStack = moved.filter(({ id }) => {
       const { lanes, platforms } = drawn.of(id);
       return lanes.length + platforms.length > 1;
@@ -80,18 +113,26 @@ export class OfferedBatches {
     const isIn = (anchor: unknown): boolean =>
       lanes.some((id) => drawn.of(id).lanes.includes(anchor as string));
     const mayGo = platforms.length > 0 || ("below" in hint && !isIn(hint.below));
-    return lanes.length > 0 && !(isService && mayGo && this.#areLeft(platforms, lanes, at));
+    const anchor = (hint.below ?? hint.above) as string;
+    return lanes.length > 0 && !(isService && mayGo && this.#areLeft(lanes, at, anchor));
   }
 
-  /** whether no platform serves the lanes after the ops before one, which took all `platforms` away that did */
-  #areLeft(platforms: readonly string[], lanes: readonly string[], at: number): boolean {
+  /**
+   * Whether no platform serves the lanes any more after the ops before a connect, and the lane they
+   * are to go to is served by its platform, one of the batch or none
+   */
+  #areLeft(lanes: readonly string[], at: number, anchor: string): boolean {
     const ops = this.#ops.slice(0, at);
-    if (ops.length === 0) return platforms.length === 0;
+    const { provider } = this.#ops[at]!.value;
+    const before = this.#read();
     try {
-      const doc = this.#run(ops, new OfferedBatches(this.#read, ops, this.#run, { left: 0 }));
+      const offered = new OfferedBatches(this.#read, ops, this.#run, { left: 0 });
+      const doc = ops.length === 0 ? before : this.#run(ops, offered);
       const now = new ServedLanes(doc, new PairEnds(doc));
-      const isGone = (id: string): boolean => doc.nodes.every((team) => team.id !== id);
-      return platforms.every(isGone) && !lanes.some((lane) => now.isServed(lane));
+      const isNew = (id: string): boolean => !before.nodes.some((team) => team.id === id);
+      const there = now.servingOf(anchor);
+      const isTheirs = there.some((id) => id === provider || isNew(id));
+      return (there.length === 0 || isTheirs) && !lanes.some((lane) => now.isServed(lane));
     } catch (e) {
       if (!isEngineRefusal(e)) throw e;
       return false;

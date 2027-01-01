@@ -263,6 +263,7 @@ batchTests({
     reads: "p > l1",
     lines: [
       "x-as-a-service interaction int_w: mode collaboration -> x-as-a-service",
+      "team_p serves team_l1 now",
       "moved team_l1 above team_p",
       "seated int_w on team_l1 and team_p",
     ],

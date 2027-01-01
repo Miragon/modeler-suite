@@ -12,10 +12,11 @@ import { TeamArrangement } from "./arrangement.js";
 import { BesideLanes } from "./beside-lanes.js";
 import { Box } from "./box.js";
 import type { DrawnStacks } from "./drawn-stacks.js";
-import type { Pair } from "./ends.js";
 import type { FoundLanes } from "./found-lanes.js";
+import type { FurtherPlatforms } from "./further-platforms.js";
+import type { HubTeams } from "./hub-teams.js";
 import type { LaneAsks } from "./lane-asks.js";
-import { LaneGrid } from "./lane-grid.js";
+import { LaneGrid, type LaneSide } from "./lane-grid.js";
 import type { LaneGroups } from "./lane-groups.js";
 import type { LaneLog } from "./lane-log.js";
 import { LaneUnders } from "./lane-unders.js";
@@ -24,12 +25,15 @@ import { FEW } from "./named.js";
 import type { Anchor } from "./requests.js";
 import type { Scene } from "./scene.js";
 import { SceneSlots } from "./scene-slots.js";
-import { type Seat, type Side, SideRoom } from "./side-room.js";
+import type { ServedLanes } from "./served-lanes.js";
+import type { SideMates } from "./side-mates.js";
+import { type Seat, SideRoom } from "./side-room.js";
+import type { Ties } from "./ties.js";
 import type { UprightOffer } from "./upright-offer.js";
 
 /** a team beside lanes or platforms as it was drawn */
 interface Beside {
-  readonly side: Side;
+  readonly side: LaneSide;
   /** those it had an interaction with, those of them that still stand, and those it still has one with */
   readonly was: string[];
   readonly stand: string[];
@@ -41,6 +45,8 @@ export class LaneSides {
   readonly #drawn: DrawnStacks;
   readonly #asks: LaneAsks;
   readonly #groups: LaneGroups;
+  readonly #further: FurtherPlatforms;
+  readonly #hubs: HubTeams;
   readonly #log: LaneLog;
   readonly #unders: LaneUnders;
   readonly #upright: UprightOffer;
@@ -52,13 +58,25 @@ export class LaneSides {
   readonly #busy: ReadonlySet<string>;
   /** those that do not just go along with their lanes */
   readonly #seats = new Map<string, Seat>();
-  /** those that work with nobody and stand where one of these goes: they get out of its way (lane-clearance.ts) */
-  readonly #loose = new Set<string>();
+  /** those that get out of the way of these */
+  readonly #idle: ReadonlySet<string>;
+  readonly #mates: SideMates;
+  readonly #ties: Ties;
+  readonly #served: ServedLanes;
+  /** those that get their places after these: over the end of a platform (over-platforms.ts) */
+  readonly #later: readonly string[];
 
-  constructor(found: FoundLanes, upright: UprightOffer) {
-    const { scene, drawn, asks, log, ends, groups } = found;
+  constructor(found: FoundLanes, upright: UprightOffer, later: readonly string[]) {
+    const { scene, drawn, asks, log, ends, groups, further, hubs, mates } = found;
+    this.#further = further;
+    this.#hubs = hubs;
     this.#groups = groups;
     this.#upright = upright;
+    this.#later = later;
+    this.#mates = mates;
+    this.#ties = found.ties;
+    this.#idle = found.idle;
+    this.#served = found.served;
     this.#scene = scene;
     this.#drawn = drawn;
     this.#asks = asks;
@@ -68,17 +86,28 @@ export class LaneSides {
     this.#busy = new Set(
       [...ends.values()].flatMap(({ between }) => between?.filter(stands) ?? []),
     );
-    this.#unders = new LaneUnders(found, (team) => this.#busy.has(team));
-    for (const { team, row } of asks.beside)
-      if (scene.isPlaced(row) && !scene.leavesOuter(team, row)) this.#asked.add(team, row);
+    this.#unders = new LaneUnders(found);
+    for (const { team, row } of asks.beside) {
+      const isThere = scene.isPlaced(row) && !asks.leaving.has(row);
+      // a grouping stays with its lanes, wherever the row stands
+      const isFree = !groups.has(team) && hubs.of(team) === undefined;
+      if (isThere && isFree && !scene.leavesOuter(team, row)) this.#asked.add(team, row);
+    }
+    // one under a lane gets its place with that (lane-unders.ts), and a new platform that no lane needs comes later
+    const isComing = (row: string): boolean => scene.isPlaced(row) || asks.others.has(row);
+    for (const { team, under, beside, isAsked } of hubs.all)
+      if (under === undefined && isAsked && beside.every(isComing))
+        for (const row of beside) this.#asked.add(team, row);
+    const isOther = (id: string): boolean =>
+      hubs.of(id)?.isAsked || hubs.of(id)?.under !== undefined;
     for (const [id, { between, arrangement }] of found.endsBefore) {
       if (between === undefined || arrangement !== "side-by-side") continue;
       const [left, right] = between;
       if (drawn.isRow(left) === drawn.isRow(right)) continue;
       const isLeft = drawn.isRow(right);
       const [team, row] = isLeft ? [left, right] : [right, left];
-      // a grouping goes with the lanes in it
-      if (!stands(team) || groups.has(team)) continue;
+      // a grouping goes with the lanes in it, and a lane that left one as its last stands beside nothing
+      if (!stands(team) || !drawn.has(team) || isOther(team)) continue;
       const side = isLeft ? "left" : "right";
       const beside = this.#beside.get(team) ?? { side, was: [], stand: [], is: [] };
       this.#beside.set(team, beside);
@@ -92,7 +121,9 @@ export class LaneSides {
   /** `grids`: that of its stack, by a lane that is drawn */
   draw(grids: ReadonlyMap<string, LaneGrid>): void {
     for (const [team, at] of this.#beside) this.#follow(team, at);
-    const added = [...this.#asked.all].filter(([team]) => !this.#busy.has(team));
+    const isToCome = (team: string): boolean =>
+      !this.#mates.isSeated(team) || this.#hubs.of(team)?.isAsked === true;
+    const added = [...this.#asked.all].filter(([team]) => isToCome(team));
     const come = added.filter(([team, rows]) => !this.#isAt(team, rows));
     for (const [team, rows] of added.filter((at) => !come.includes(at))) this.#stay(team, rows);
     const lanes = [...grids.keys()].reverse();
@@ -102,15 +133,20 @@ export class LaneSides {
         ...this.#seats.keys(),
         ...come.map(([team]) => team),
         ...lanes.flatMap((lane) => this.#unders.of(lane)),
+        ...this.#idle,
+        ...this.#later,
         ...this.#groups.ids,
       ],
       (id) => (this.#asks.isNew(id) ? undefined : this.#drawn.box(id)),
+      (id, other) => this.#mates.of(id).includes(other),
     );
     const found = { scene: this.#scene, asks: this.#asks, groups: this.#groups };
-    const room = new SideRoom(found, slots, {
-      seatOf: (team) => this.#seatOf(team),
-      isLoose: (team) => this.#isLoose(team),
-    });
+    // one under the end of a lane that works with what is left of it, and could not give way to the right
+    const isHeld = (team: string): boolean =>
+      this.#hubs.of(team)?.isAsked !== true &&
+      !this.#beside.has(team) &&
+      this.#ties.of(team, "left").some((row) => this.#drawn.isRow(row));
+    const room = new SideRoom(found, slots, (team) => this.#seatOf(team), isHeld);
     for (const team of this.#amiss(slots, grids)) {
       this.#seats.set(team, this.#seatOf(team)!);
       slots.leave(team);
@@ -123,12 +159,20 @@ export class LaneSides {
     const after = new ListsByKey<string>();
     for (const [team, rows] of rowsOf) {
       const isLeft = this.#seats.get(team)?.side === "left";
-      const last = isLeft ? -1 : Math.max(-1, ...rows.map((row) => lanes.indexOf(row)));
+      const last = isLeft
+        ? -1
+        : Math.max(-1, ...rows.map((row) => lanes.indexOf(this.#laneOf(row))));
       if (last < 0) this.#seat(team, rows, room);
       else after.add(lanes[last]!, team);
     }
     for (const lane of lanes) {
+      const platforms = this.#further.at(lane).under.filter((id) => this.#scene.isPlaced(id));
+      const stood = platforms.map((id) => this.#scene.box(id));
       const by = this.#unders.draw(lane, grids.get(lane)!, slots);
+      for (const [i, id] of platforms.entries()) {
+        this.#take(id, stood[i]!);
+        this.#carry(id);
+      }
       if (by !== 0) this.#shift(lane, by);
       for (const team of after.of(lane)) this.#seat(team, rowsOf.get(team)!, room);
     }
@@ -140,6 +184,20 @@ export class LaneSides {
     this.#drawSeats();
     for (const team of new Set([...this.#seats.keys(), ...this.#beside.keys()]))
       this.#nameStrangers(team);
+  }
+
+  /** the lane that a row gets its place with: a further platform with the lowest of its lanes */
+  #laneOf(row: string): string {
+    return this.#further.lowestOf(row) ?? row;
+  }
+
+  /** the teams that stand right of a row and of no other, once all are drawn */
+  rightOf(row: string): string[] {
+    const teams = new Set([...this.#beside.keys(), ...this.#seats.keys()]);
+    return [...teams].filter((team) => {
+      const { side, rows } = this.#seatOf(team)!;
+      return side === "right" && rows.length === 1 && rows[0] === row;
+    });
   }
 
   // ── those that stood beside lanes ──
@@ -176,20 +234,35 @@ export class LaneSides {
     this.#seats.set(team, { side, rows, size });
   }
 
-  /** whether the interaction that the batch asks for has its seat between a team and a row as they stand */
+  /** whether the interaction that the batch asks for has its seat between a team and a row as they stand; one that a `set` connects anew has another, and so has that of a team under the end of the lane */
   #faces(team: string, row: string): boolean {
     const { request } = this.#asks.beside.find((at) => at.team === team && at.row === row)!;
-    const { size } = this.#scene.interaction(request.id)!;
-    const pairs: readonly Pair[] = [
-      [team, row],
-      [row, team],
-    ];
-    return pairs.some((pair) => this.#scene.seatOn(pair, size).ok);
+    if (request.verb === "set" || this.#hubs.isUnder(team, row)) return false;
+    return this.#scene.areFacing([team, row], this.#scene.interaction(request.id)!.size);
   }
 
   #move(id: string, dx: number, dy: number): void {
     if (Box.hundredths(dx) === 0 && Box.hundredths(dy) === 0) return;
     this.#scene.put(id, this.#scene.box(id).movedBy({ dx, dy }));
+  }
+
+  /** the teams beside a further platform alone go with it, where one on its other side would lie on something then (`#amiss`) */
+  #take(platform: string, from: Box): void {
+    const { dx, dy } = Box.shift(from, this.#scene.box(platform));
+    for (const [team, { is }] of this.#beside)
+      if (is.length === 1 && is[0] === platform) this.#move(team, dx, dy);
+  }
+
+  /** and so does a platform that works with that alone */
+  #carry(platform: string): void {
+    if (this.#asks.isNew(platform)) return;
+    const by = Box.shift(this.#drawn.box(platform), this.#scene.box(platform));
+    for (const other of this.#ties.of(platform, "right")) {
+      const isAlone = !this.#asks.isNew(other) && this.#ties.all(other).length === 1;
+      if (!isAlone || this.#asks.typeOf(other) !== "platform") continue;
+      const { dx, dy } = Box.shift(this.#scene.box(other), this.#drawn.box(other).movedBy(by));
+      this.#move(other, dx, dy);
+    }
   }
 
   /** the teams beside the end of a lane go with it */
@@ -205,12 +278,17 @@ export class LaneSides {
   // ── those to draw beside other lanes than before ──
 
   /**
-   * Those that went along but may not stay there: they lie on a lane or on a team that works with
-   * others, and did not before, or stand right of several lanes of which one ends further out now
+   * Those that went along but may not stay there: they lie on a lane that is drawn, on a platform or on
+   * a team that works with others, and did not before, or stand right of several lanes of which one
+   * ends further out now
    */
   #amiss(slots: SceneSlots, drawn: Pick<ReadonlyMap<string, LaneGrid>, "has">): string[] {
+    const isAtWork = (id: string): boolean => this.#busy.has(id) || this.#served.isServed(id);
     const isIn = (id: string): boolean =>
-      drawn.has(id) || this.#busy.has(id) || this.#asks.isNew(id);
+      drawn.has(id) ||
+      isAtWork(id) ||
+      this.#asks.isNew(id) ||
+      this.#scene.team(id)?.type === "platform";
     return [...this.#beside.keys()].filter((team) => {
       const { side, rows } = this.#seatOf(team)!;
       // one that has none left is drawn beside those that a connect names for it
@@ -243,32 +321,35 @@ export class LaneSides {
         return room.stay(team);
       throw room.refusal(team, seats, this.#upright);
     }
-    for (const [id, seat] of plan)
-      if (seat === undefined) this.#loose.add(id);
-      else this.#seats.set(id, seat);
+    for (const [id, seat] of plan) this.#seats.set(id, seat);
   }
 
   #newSeats(team: string, rows: readonly string[]): Seat[] {
     const { type, size } = this.#scene.team(team)!;
     const hint = this.#asks.others.get(team)?.hint;
-    const sides = hint ? LaneSides.#sidesBy(hint, rows) : LaneSides.#sidesOf(type);
+    // over the end of a platform (over-platforms.ts)
+    const isOver = this.#hubs.of(team) !== undefined;
+    const sides = isOver
+      ? (["right"] as const)
+      : hint
+        ? LaneSides.#sidesBy(hint, rows)
+        : this.#sidesOf(type, rows);
     const height = LaneGrid.ownHeight(type, size.height);
     return sides.map((side) => ({ side, rows, size: { width: size.width, height } }));
   }
 
-  /** a team that works with nobody and is no lane */
-  #isLoose(team: string): boolean {
-    const isIn = this.#busy.has(team) || this.#asks.isNew(team) || this.#asked.of(team).length > 0;
-    return !isIn && !TeamArrangement.isRow(this.#scene.team(team)!.type);
-  }
-
-  /** the side a type stands on, then the other */
-  static #sidesOf(type: TeamType): Side[] {
-    return type === "enabling" ? ["left", "right"] : ["right", "left"];
+  /** the side a type stands on, then the other; a platform goes where it is out of the grouping of its lanes, if one side is */
+  #sidesOf(type: TeamType, rows: readonly string[]): LaneSide[] {
+    const sides: LaneSide[] = type === "enabling" ? ["left", "right"] : ["right", "left"];
+    if (type !== "platform") return sides;
+    const isIn = (side: LaneSide): boolean =>
+      rows.some((row) => this.#groups.reachesPast(row, side, this.#scene));
+    const out = sides.filter((side) => !isIn(side));
+    return out.length > 0 ? out : sides;
   }
 
   /** the side of its rows that a hint names, none where it names another place: the placement pass goes by that */
-  static #sidesBy({ side, anchor }: Anchor, rows: readonly string[]): Side[] {
+  static #sidesBy({ side, anchor }: Anchor, rows: readonly string[]): LaneSide[] {
     if (!rows.includes(anchor)) return [];
     if (side === "leftOf") return ["left"];
     return side === "rightOf" ? ["right"] : [];
@@ -284,7 +365,8 @@ export class LaneSides {
     });
     const level = this.#level(box, rows);
     const isTheirs = (id: string): boolean => rows.includes(id) || this.#isIn(id, rows);
-    return isNear && level.every(isTheirs) && rows.every((id) => level.includes(id));
+    const isThere = isNear && level.every(isTheirs) && rows.every((id) => level.includes(id));
+    return isThere && (this.#hubs.of(team) === undefined || box.x > this.#scene.box(rows[0]!).x);
   }
 
   /** whether a lane stands in a grouping among `rows` */
@@ -330,8 +412,13 @@ export class LaneSides {
     const others = [...this.#beside.keys()].filter((id) => !seats.has(id));
     // a grouping takes a place only for the teams that work with all of it
     const at = new Set([...seats.values()].flatMap((seat) => seat.rows));
-    const groups = [...this.#groups.ids].filter((id) => !at.has(id));
-    const slots = new SceneSlots(this.#scene, [...seats.keys(), ...this.#loose, ...groups]);
+    const slots = new SceneSlots(this.#scene, [
+      ...seats.keys(),
+      ...[...seats.keys()].flatMap((id) => this.#mates.of(id)),
+      ...this.#idle,
+      ...this.#later,
+      ...[...this.#groups.ids].filter((id) => !at.has(id)),
+    ]);
     new BesideLanes(slots, ties, rows).draw(
       teams,
       others.map((id) => this.#scene.box(id)),

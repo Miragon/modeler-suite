@@ -8,6 +8,13 @@ export class ListsByKey<T> {
     else list.push(value);
   }
 
+  /** takes a list out */
+  take(key: string): readonly T[] {
+    const list = this.of(key);
+    this.#lists.delete(key);
+    return list;
+  }
+
   /** every list with its key, in the order of their first values */
   get all(): Iterable<readonly [string, readonly T[]]> {
     return this.#lists;

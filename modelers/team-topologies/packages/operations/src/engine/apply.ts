@@ -14,7 +14,6 @@
 import { cut, joinWords, type ParsedOp, quoted } from "@miragon/modeler-operations";
 import type { TeamType } from "@miragon/team-topologies-schema-model";
 
-import type { Began } from "./arrangement.js";
 import { BatchOp } from "./batch-op.js";
 import type { TtDocument } from "./draft.js";
 import { ElementWords } from "./element-words.js";
@@ -40,14 +39,14 @@ export class TopologyBatch {
   /** the stream-aligned teams drawn as lanes; undefined where they are columns */
   readonly #lanes: LaneBatch | undefined;
 
-  /** `doc`: the batch's own, which it changes; `began`: what its stream-aligned teams count as, where that is not for the drawing to say */
-  constructor(doc: TtDocument, began?: Began) {
-    this.#parts = new BatchParts(doc, began);
-    if (this.#parts.draft.began === "lanes") this.#lanes = new LaneBatch(this.#parts);
+  /** `doc`: the batch's own, which it changes; `isUnder`: whether teams go under the end of a lane that they are to work with, not beside it */
+  constructor(doc: TtDocument, isUnder = false) {
+    this.#parts = new BatchParts(doc);
+    if (this.#parts.draft.began === "lanes") this.#lanes = new LaneBatch(this.#parts, isUnder);
   }
 
   /** whether the ops add and connect alone, which ends nothing */
-  static areMore(ops: readonly ParsedOp[]): boolean {
+  static #areMore(ops: readonly ParsedOp[]): boolean {
     return ops.every(({ verb }) => ["add", "connect", "title"].includes(verb));
   }
 
@@ -59,6 +58,11 @@ export class TopologyBatch {
   /** whether the topology had its stream-aligned teams as lanes */
   get areLanes(): boolean {
     return this.#lanes !== undefined;
+  }
+
+  /** whether a team went beside a lane that could go under the end of that */
+  get mayGoUnder(): boolean {
+    return this.#lanes?.mayGoUnder === true;
   }
 
   /** what the ops did */
@@ -81,11 +85,11 @@ export class TopologyBatch {
     removedTeams.check(draft, connections);
     const placed = requests.run(draft, connections, offered);
     const drawn = this.#lanes?.lines() ?? [];
-    for (const line of this.#lanes?.check(TopologyBatch.areMore(ops)) ?? []) report.note(line);
+    for (const line of this.#lanes?.check(TopologyBatch.#areMore(ops)) ?? []) report.note(line);
     return this.#eachOnce([...drawn, ...placed]);
   }
 
-  /** an op sent twice says the same again: the last stays, as what came between may have undone the first. Columns answer as they always did */
+  /** an op sent twice says the same again: the last stays, as what came between may have undone the first; columns say every line */
   #eachOnce(lines: readonly string[]): string[] {
     return this.#lanes === undefined ? [...lines] : [...new Set(lines.toReversed())].reverse();
   }

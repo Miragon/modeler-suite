@@ -9,8 +9,10 @@ import type { BatchOp } from "./batch-op.js";
 import type { InteractionShape, TextAnnotation } from "./draft.js";
 import { ElementWords } from "./element-words.js";
 import type { TopologyElement } from "./elements.js";
+import type { Pair } from "./ends.js";
 import { SET_KEYS, UNSET_KEYS } from "./ops.js";
 import type { BatchParts } from "./parts.js";
+import type { ConnectRequest } from "./requests.js";
 import { ServiceRules } from "./service-rules.js";
 
 /** what changed of an element, in the words of its line */
@@ -147,6 +149,10 @@ export class KeyChanges {
     if (mode === undefined || mode === was) return;
     const { draft, connections } = this.#parts;
     if (mode === "x-as-a-service") this.#serve(id);
+    else if (was === "x-as-a-service") {
+      const ends = new ServiceRules(draft, connections).aside(id);
+      if (ends !== undefined) this.#connectAnew(id, ends);
+    }
     interaction.mode = mode;
     connections.change(id);
     // one the batch connects gets the size a connect in that mode gives it; one the topology had keeps its own
@@ -159,25 +165,28 @@ export class KeyChanges {
    * refused. A platform then serves that lane alone, as with a connect that names it
    */
   #serve(id: string): void {
-    const { draft, connections, requests } = this.#parts;
+    const { draft, connections } = this.#parts;
     const rules = new ServiceRules(draft, connections);
     const ends = rules.anew(id);
     if (ends === undefined) {
       rules.checkInteraction(id, this.#op);
       const served = rules.overPlatform(id);
-      if (served === undefined) return;
-      return requests.add({
-        kind: "connect",
-        verb: "set",
-        id,
-        op: this.#op.at.op,
-        ends: served,
-      });
+      if (served !== undefined) this.#parts.requests.add(this.#connect(id, served));
+      return;
     }
+    this.#connectAnew(id, ends);
+  }
+
+  #connect(id: string, ends: Pair): ConnectRequest {
+    return { kind: "connect", verb: "set", id, op: this.#op.at.op, ends };
+  }
+
+  #connectAnew(id: string, ends: Pair): void {
+    const { draft, connections, requests } = this.#parts;
     draft.connectAnew(id);
     connections.forget(id);
     connections.made(id, ends);
-    requests.addFirst({ kind: "connect", verb: "set", id, op: this.#op.at.op, ends });
+    requests.addFirst(this.#connect(id, ends));
   }
 
   #setNote(annotation: TextAnnotation, { text, on }: SetValues, changes: Changes): void {

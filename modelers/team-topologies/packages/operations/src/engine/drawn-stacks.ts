@@ -6,9 +6,9 @@
  */
 import type { Rect } from "@miragon/modeler-operations";
 import type { FlowShape, TeamNode, TextAnnotation } from "@miragon/team-topologies-schema-model";
-import { MAX_LANE_GAP } from "@miragon/team-topologies-schema-model/interactions";
+import { MAX_LANE_GAP, surrounds } from "@miragon/team-topologies-schema-model/interactions";
 
-import { STACK_GAP } from "./arrangement.js";
+import { LANE_GAP, STACK_GAP } from "./arrangement.js";
 import { BOUND } from "./bounds.js";
 import { Box } from "./box.js";
 import { BoxIndex } from "./box-index.js";
@@ -25,19 +25,22 @@ const PLATFORM_ROOM = STACK_GAP + PLATFORM_HEIGHT + MAX_LANE_GAP;
 export interface DrawnStack {
   /** top to bottom */
   readonly lanes: readonly string[];
-  /** those right under the lowest */
+  /** those right under the lowest, but for a further one (`isFurther`) */
   readonly platforms: readonly string[];
 }
 
 /** a drawing's teams, its flows, and the notes on nothing */
 export interface Drawn {
   readonly teams: readonly TeamNode[];
+  /** the lanes that left a grouping as its last ones: that takes up the place where they stood */
+  readonly left?: readonly TeamNode[];
   readonly flows: readonly FlowShape[];
   readonly notes: readonly TextAnnotation[];
 }
 
 export class DrawnStacks {
   readonly #boxes: ReadonlyMap<string, Box>;
+  readonly #left: ReadonlyMap<string, Box>;
   readonly #lanes: ReadonlySet<string>;
   readonly #platforms: ReadonlySet<string>;
   readonly #teams: ReadonlySet<string>;
@@ -45,12 +48,28 @@ export class DrawnStacks {
   readonly #index = new BoxIndex<string>();
   /** by a lane, those of its stack: a stack is long, and each of its lanes asks for it */
   readonly #stacked = new Map<string, readonly string[]>();
+  /** where the shortest lane of each stack ends, and the platforms under it */
+  readonly #ends = new Map<readonly string[], number>();
+  readonly #under = new Map<readonly string[], readonly string[]>();
+  /** what is next to a platform above it: each stack of a wide drawing asks for all that stand below it */
+  readonly #over = new Map<string, string | undefined>();
   readonly #served: ServedLanes;
+  readonly #ties: Ties;
+  readonly #apart: number;
 
-  constructor({ teams, flows, notes }: Drawn, served: ServedLanes) {
+  /** `apart`: the gap from which two lanes stand in two stacks, whatever is between them */
+  constructor(
+    { teams, left = [], flows, notes }: Drawn,
+    served: ServedLanes,
+    ties: Ties,
+    apart = PLATFORM_ROOM,
+  ) {
     this.#served = served;
+    this.#ties = ties;
+    this.#apart = apart;
     const all = [...teams, ...flows, ...notes];
     this.#boxes = new Map(all.map((e) => [e.id, Box.of(e)]));
+    this.#left = new Map(left.map((lane) => [lane.id, Box.of(lane)]));
     for (const [id, box] of this.#boxes) this.#index.add(box, id);
     const idsOf = (type: TeamNode["type"]) =>
       new Set(teams.filter((t) => t.type === type).map((t) => t.id));
@@ -60,9 +79,14 @@ export class DrawnStacks {
     this.#flows = new Set(flows.map((f) => f.id));
   }
 
+  /** whether it is a team of these: a grouping is none, nor a lane that left it as its last one */
+  has(id: string): boolean {
+    return this.#teams.has(id);
+  }
+
   /** where an element stood */
   box(id: string): Box {
-    return this.#boxes.get(id)!;
+    return (this.#boxes.get(id) ?? this.#left.get(id))!;
   }
 
   /** whether it was a lane or a platform */
@@ -75,14 +99,57 @@ export class DrawnStacks {
     return this.#index.all(rect).map((hit) => hit.value);
   }
 
+  /** whether it lies on another team, as one drawn into that does */
+  isOnTeam(id: string): boolean {
+    return this.in(this.box(id)).some((other) => other !== id && this.#teams.has(other));
+  }
+
+  /** the teams drawn into one */
+  inside(id: string): string[] {
+    const box = this.box(id);
+    return this.in(box).filter(
+      (other) => other !== id && this.#teams.has(other) && surrounds(box, this.box(other)),
+    );
+  }
+
+  /** whether there is room for another platform between one and the lane over it */
+  hasRoomOver(platform: string): boolean {
+    const over = this.nearest(platform, "above");
+    if (over === undefined || !this.#lanes.has(over)) return false;
+    return this.#gap(over, "below", platform) >= STACK_GAP + PLATFORM_HEIGHT + LANE_GAP;
+  }
+
   /** the stack a lane stands in */
   of(lane: string): DrawnStack {
     const lanes = this.#lanesWith(lane);
+    const platforms = this.#under.get(lanes) ?? this.#platformsUnder(lanes);
+    this.#under.set(lanes, platforms);
+    return { lanes, platforms };
+  }
+
+  #platformsUnder(lanes: readonly string[]): readonly string[] {
     const lowest = lanes.at(-1)!;
-    const platforms = this.#beyond(lowest, "below").filter(
+    const under = this.#beyond(lowest, "below").filter(
       (id) => this.#platforms.has(id) && this.#isUnder(id, lowest),
     );
-    return { lanes, platforms };
+    const platforms = under.filter((id) => !this.#isPast(this.box(id), lanes));
+    return platforms.length > 0 ? platforms : under;
+  }
+
+  /**
+   * Whether a platform that serves a lane, or works with it from below, is a further one of its stack: it
+   * stands past the end of a lane, right of the platform under all of them, and so serves the others alone
+   */
+  isFurther(platform: TeamNode, lane: string): boolean {
+    // most stand under all lanes, which is known sooner than what else does
+    const isPast = this.#isPast(Box.of(platform), this.#lanesWith(lane));
+    return isPast && !this.of(lane).platforms.includes(platform.id);
+  }
+
+  #isPast({ x }: Rect, lanes: readonly string[]): boolean {
+    const end = this.#ends.get(lanes) ?? Math.min(...lanes.map((id) => this.box(id).right));
+    this.#ends.set(lanes, end);
+    return x >= end;
   }
 
   /** a lane and those stacked with it, top to bottom */
@@ -100,16 +167,18 @@ export class DrawnStacks {
 
   /** right under the lane, or under another one next to it and serving both */
   #isUnder(platform: string, lane: string): boolean {
-    return this.nearest(platform, "above") === lane || this.#served.lanesOf(platform).has(lane);
+    if (this.#served.lanesOf(platform).has(lane)) return true;
+    if (!this.#over.has(platform)) this.#over.set(platform, this.nearest(platform, "above"));
+    return this.#over.get(platform) === lane;
   }
 
-  /** the lane, platform or flow next to one, if any */
-  nearest(id: string, side: "above" | "below"): string | undefined {
+  /** the lane, platform or flow next to one, if any; `right`: how far it counts, where not up to its end */
+  nearest(id: string, side: "above" | "below", right?: number): string | undefined {
     // further and further, as most have one close by and a large drawing holds thousands
     for (let reach = NEAR; reach < 4 * BOUND; reach *= 4) {
-      const [first, ...others] = this.#beyond(id, side, reach)
+      const [first, ...others] = this.#beyond(id, side, reach, right)
         .filter((other) => this.isRow(other) || this.#flows.has(other))
-        .sort((a, b) => this.#gap(id, side, a) - this.#gap(id, side, b));
+        .sort((a, b) => this.#gap(id, side, a) - this.#gap(id, side, b) || (a < b ? -1 : 1));
       if (first === undefined) continue;
       // one beside the stack may stand over the end of a lane that is extended, nearer than the next of the
       // stack; one further off than a stack reaches is not asked, nor anything without a close one, for the time it takes
@@ -126,7 +195,7 @@ export class DrawnStacks {
   }
 
   /** what stands under `top`, with all that works with it, a lane with its stack; `isOwn`: what does not go with it */
-  under(top: string, ties: Ties, isOwn: (id: string) => boolean): string[] {
+  under(top: string, isOwn: (id: string) => boolean): string[] {
     const along = new Set<string>();
     const from = [top];
     // what lies under one that was searched lies under the other too: without that a large drawing takes too long
@@ -139,7 +208,7 @@ export class DrawnStacks {
       if (!isSearched) searched.push(box);
       const stack = this.#lanes.has(id) ? this.#lanesWith(id) : [];
       const below = isSearched ? [] : this.#beyond(id, "below");
-      for (const other of id === top ? below : [...below, ...ties.all(id), ...stack]) {
+      for (const other of id === top ? below : [...below, ...this.#ties.all(id), ...stack]) {
         // the grouping of lanes that a team works with stands in no stack
         if (along.has(other) || other === top || !this.#boxes.has(other) || isOwn(other)) continue;
         if (this.#isOver(other, top)) continue;
@@ -159,21 +228,35 @@ export class DrawnStacks {
 
   /** the lane next to a lane in its stack */
   #next(lane: string, side: "above" | "below"): string | undefined {
-    const next = this.nearest(lane, side);
+    const next = this.#beside(lane, side);
     if (next === undefined || !this.#lanes.has(next)) return undefined;
     const back = side === "above" ? "below" : "above";
-    if (this.nearest(next, back) !== lane) return undefined;
+    if (this.#beside(next, back) !== lane) return undefined;
     const gap = this.#gap(lane, side, next);
-    if (gap >= PLATFORM_ROOM) return undefined;
+    if (gap >= this.#apart) return undefined;
     // a team between them, like one that a retype made another type, parts them
     const between = this.#beyond(next, back, gap).filter((id) => this.#teams.has(id));
     return this.#beyond(lane, side, gap).some((id) => between.includes(id)) ? undefined : next;
   }
 
-  /** what stands wholly above or below an element, over some of its width, and no further than `reach` */
-  #beyond(id: string, side: "above" | "below", reach = 2 * BOUND): string[] {
-    const { x, y, width, bottom } = this.box(id);
+  /**
+   * The nearest to a lane, but for a platform that it has under its end alone: the stack goes on
+   * with the next lane, which ends before that platform
+   */
+  #beside(lane: string, side: "above" | "below"): string | undefined {
+    const next = this.nearest(lane, side);
+    if (next === undefined) return next;
+    const { x } = this.box(next);
+    const isUnder = this.#platforms.has(next) && this.#ties.of(lane, "below").includes(next);
+    if (!isUnder || x <= this.box(lane).x) return next;
+    return this.nearest(lane, side, x);
+  }
+
+  /** what stands wholly above or below an element, over some of its width up to `end`, and no further than `reach` */
+  #beyond(id: string, side: "above" | "below", reach = 2 * BOUND, end?: number): string[] {
+    const { x, y, right, bottom } = this.box(id);
     const top = side === "above" ? y - reach : bottom;
+    const width = Box.hundredths((end ?? right) - x);
     return this.in({ x, y: top, width, height: reach }).filter((other) => {
       const box = this.box(other);
       return side === "above" ? box.bottom <= y : box.y >= bottom;

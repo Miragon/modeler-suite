@@ -43,6 +43,32 @@ const BREAK = drawn(
 );
 
 batchTests({
+  "a lane works with a platform right of it that begins further down": {
+    from: drawn(
+      { l1: L1, l2: L2, p: [220, 426, 600, 110], p2: [880, 290, 380, 130] },
+      { p: ["x-as-a-service", 520, 399] },
+    ),
+    ops: [work("p2", "l2")],
+    teams: {},
+    reads: "p > l1 l2, l2 - p2",
+    lines: [
+      "collaboration interaction int_p2_l2: between team_p2 and team_l2",
+      "seated int_p2_l2 on team_l2 and team_p2",
+    ],
+  },
+  "a lane works with a platform right of it that begins further up": {
+    from: drawn(
+      { l1: L1, l2: L2, p: [220, 426, 600, 110], p2: [880, 230, 380, 130] },
+      { p: ["x-as-a-service", 520, 399] },
+    ),
+    ops: [work("p2", "l2")],
+    teams: {},
+    reads: "p > l1 l2, l2 - p2",
+    lines: [
+      "collaboration interaction int_p2_l2: between team_p2 and team_l2",
+      "seated int_p2_l2 on team_l2 and team_p2",
+    ],
+  },
   "a new lane that nobody speaks of goes on with the stack, and the platform serves it: a line says so":
     {
       from: THREE,
@@ -725,5 +751,30 @@ batchTests({
     teams: { l2: [500, 276, 600.1, 96] },
     reads: "s > l1",
     lines: ["placed team_l2 below team_l1"],
+  },
+});
+
+batchTests({
+  "a lane that a subsystem serves is left out by the platform too": {
+    from: drawn(LANES),
+    ops: [add("p"), use("p", "l3"), add("s"), use("s", "l2")],
+    teams: {
+      l2: [220, 276, 830, 96],
+      l3: [220, 462, 600, 96],
+      p: [220, 612, 600, 110],
+      s: [880, 426, 170, 150],
+    },
+    reads: "p > l3, s > l2",
+    lines: [
+      "x-as-a-service interaction int_p_l3: team_p provides to team_l3",
+      "x-as-a-service interaction int_s_l2: team_s provides to team_l2",
+      "moved team_l3 down with the lanes",
+      "placed team_p under team_l3",
+      "placed team_s under team_l2",
+      "widened team_l2 over team_s",
+      "team_p serves team_l3 only; team_l1 and team_l2 stand above the gap, connect them too if the platform serves them",
+      "seated int_p_l3 on team_l3 and team_p",
+      "seated int_s_l2 on team_l2 and team_s",
+    ],
   },
 });

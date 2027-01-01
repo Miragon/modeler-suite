@@ -85,6 +85,11 @@ export class Box implements Rect {
     return new Rectangle(Box.core(this)).overlaps(Box.written(other));
   }
 
+  /** whether the two share some height, wherever they stand across it */
+  isLevel(other: Box): boolean {
+    return this.y < other.bottom && other.y < this.bottom;
+  }
+
   /** a rect as the format writes it, in hundredths */
   static written({ x, y, width, height }: Rect): Rect {
     const [left, top] = [Box.hundredths(x), Box.hundredths(y)];

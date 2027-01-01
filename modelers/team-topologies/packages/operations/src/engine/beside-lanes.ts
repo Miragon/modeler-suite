@@ -4,7 +4,7 @@
  * (lane-grid.ts). It grows over all of them, and gets lower only where it would else stand
  * beside a lane it has no interaction with, over another team, or closer to the next one on
  * its side than two lanes are. A team without such an interaction stays level with the lane
- * it stood nearest to.
+ * it stood nearest to, or the platform where there are no lanes.
  */
 import type { Rect } from "@miragon/modeler-operations";
 import type { TeamNode } from "@miragon/team-topologies-schema-model";
@@ -13,7 +13,7 @@ import { LANE_GAP, SIDE_GAP } from "./arrangement.js";
 import { Box } from "./box.js";
 import { BoxIndex } from "./box-index.js";
 import { ById } from "./by-id.js";
-import { LaneGrid } from "./lane-grid.js";
+import { LaneGrid, type LaneSide } from "./lane-grid.js";
 import type { Direction } from "./sweep.js";
 import type { Ties } from "./ties.js";
 
@@ -32,7 +32,7 @@ export interface Slots {
 /** a team beside the lanes and platforms `at`, as they are drawn, and where it goes at its own height */
 interface Seated {
   readonly team: TeamNode;
-  readonly side: "left" | "right";
+  readonly side: LaneSide;
   readonly at: ReadonlyMap<string, Box>;
   readonly box: Box;
 }
@@ -47,7 +47,8 @@ export interface Rows {
 export class BesideLanes {
   readonly #slots: Slots;
   readonly #ties: Pick<Ties, "of">;
-  readonly #lanes: readonly TeamNode[];
+  /** those that a team without an interaction stays level with */
+  readonly #levels: readonly TeamNode[];
   /** the lanes and platforms by id */
   readonly #rows: ReadonlySet<string>;
   /** where they stood */
@@ -56,10 +57,9 @@ export class BesideLanes {
   constructor(slots: Slots, ties: Pick<Ties, "of">, { lanes, platforms }: Rows) {
     this.#slots = slots;
     this.#ties = ties;
-    this.#lanes = lanes;
     this.#rows = new Set([...lanes, ...platforms].map((t) => t.id));
-    const rows = lanes.length > 0 ? lanes : platforms;
-    this.#stood = Box.around(rows.map((t) => Box.of(t)))!;
+    this.#levels = lanes.length > 0 ? lanes : platforms;
+    this.#stood = Box.around(this.#levels.map((t) => Box.of(t)))!;
   }
 
   /**
@@ -97,7 +97,7 @@ export class BesideLanes {
   }
 
   /** the lanes and platforms on one side of `team` that it has an interaction with */
-  #drawn({ id }: TeamNode, side: "left" | "right"): Map<string, Box> {
+  #drawn({ id }: TeamNode, side: LaneSide): Map<string, Box> {
     const others = this.#ties.of(id, side).filter((other) => this.#slots.has(other));
     return new Map(others.map((other) => [other, this.#slots.at(other)]));
   }
@@ -119,7 +119,7 @@ export class BesideLanes {
     const twiceMiddle = (box: Box): number => box.y + box.bottom;
     const away = (lane: TeamNode): number =>
       Math.abs(Box.hundredths(twiceMiddle(Box.of(lane)) - twiceMiddle(was)));
-    const nearest = this.#lanes.reduce((best, lane) => (away(lane) < away(best) ? lane : best));
+    const nearest = this.#levels.reduce((best, lane) => (away(lane) < away(best) ? lane : best));
     const [stood, lane] = [Box.of(nearest), this.#slots.at(nearest.id)];
     const isLevel = was.y < stood.bottom && stood.y < was.bottom;
     const side = BesideLanes.#sideOf(team, stood);
@@ -132,7 +132,7 @@ export class BesideLanes {
   }
 
   /** the side of a lane that the middle of a team lies past; for one over or under the lane its type's */
-  static #sideOf(team: TeamNode, lane: Box): "left" | "right" {
+  static #sideOf(team: TeamNode, lane: Box): LaneSide {
     const twiceMiddle = team.position.x + Box.of(team).right;
     if (Box.hundredths(twiceMiddle - 2 * lane.x) < 0) return "left";
     const isOver = Box.hundredths(twiceMiddle - 2 * lane.right) < 0;

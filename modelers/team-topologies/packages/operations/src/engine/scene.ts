@@ -225,6 +225,11 @@ export class Scene {
     );
   }
 
+  /** whether an interaction of `size` has a seat between two teams as they stand, whichever comes first */
+  areFacing([a, b]: Pair, size: Size): boolean {
+    return this.seatOn([a, b], size).ok || this.seatOn([b, a], size).ok;
+  }
+
   /** the placed teams drawn around a team, by id */
   around(id: string): string[] {
     return this.#nested(id, surrounds);

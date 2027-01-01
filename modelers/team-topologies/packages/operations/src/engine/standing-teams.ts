@@ -40,7 +40,11 @@ export class StandingTeams {
     return { ok: true, line: `re-seated ${cut(i.id)} on ${cut(a)} and ${cut(b)}` };
   }
 
+  box(id: string): Box {
+    return this.#boxes.get(id)!;
+  }
+
   #standing(id: string): StandingTeam {
-    return { id, box: this.#boxes.get(id)! };
+    return { id, box: this.box(id) };
   }
 }

@@ -1,7 +1,8 @@
 /**
  * What stands at the lanes and in their way in a batch (src/engine/lane-clearance.ts, lane-
  * sides.ts, stack-drawing.ts, lane-pairs.ts): teams beside lanes of other sizes, a second
- * platform, teams that work with nobody, interactions that a person made higher.
+ * platform, teams that work with nobody, which make room for one that a connect names,
+ * interactions that a person made higher.
  */
 import { add, batchTests, help, remove, SIDES, THREE, use, work } from "./lane-batches.js";
 import { drawn, L1, L2, L3, LANES, P, SERVES, withFlow, withNote } from "./lane-fixtures.js";
@@ -13,6 +14,30 @@ const BESIDE = drawn(
 );
 
 batchTests({
+  "a team that serves its lane no longer makes room for the next one where both go down": {
+    from: drawn(
+      { l1: [220, 150, 830, 96], p: [220, 300, 600, 110], s: [880, 300, 170, 150] },
+      { p: ["x-as-a-service", 520, 273], s: ["x-as-a-service", 965, 273] },
+    ),
+    ops: [remove("int_s"), add("s2"), use("s2", "l1"), add("l2")],
+    teams: {
+      l2: [220, 276, 600, 96],
+      p: [220, 426, 600, 110],
+      s2: [880, 300, 170, 150],
+      s: [1110, 426, 170, 150],
+    },
+    reads: "p > l1 l2, s2 > l1",
+    lines: [
+      "x-as-a-service interaction int_s2_l1: team_s2 provides to team_l1",
+      "re-seated int_p on team_l2, the lowest lane over team_p now",
+      "team_p serves team_l2 too now, stacked over it",
+      "placed team_l2 below team_l1",
+      "moved team_p down with the lanes",
+      "moved team_s right, out of the way of team_s2",
+      "placed team_s2 under team_l1",
+      "seated int_s2_l1 on team_l1 and team_s2",
+    ],
+  },
   "the first lane over a platform further down stands clear of the group above": {
     from: drawn(
       { l1: L1, l2: L2, p1: [220, 426, 600, 110], p2: [220, 760, 600, 110] },
@@ -439,6 +464,130 @@ batchTests({
       "moved team_p up with the lanes",
       "moved team_p3 up with the lanes",
       "seated int_p_l2 on team_l2 and team_p",
+    ],
+  },
+});
+
+/** a subsystem that works with nobody, where the next one under the end of a lane goes */
+const IDLE_UNDER = drawn({ ...LANES, p: P, s: [880, 552, 170, 150] }, { p: SERVES });
+/** two teams that work with nobody, on both sides of the lanes */
+const IDLE_BESIDE = drawn(
+  { ...LANES, p: P, s: [880, 375, 170, 150], e: [40, 402, 120, 96] },
+  { p: SERVES },
+);
+/** one that a person drew another one into, which stays with it */
+const IDLE_AROUND = drawn(
+  { ...LANES, p: P, s: [880, 352, 270, 170], e: [900, 412, 200, 90] },
+  { p: SERVES },
+);
+batchTests({
+  "a team that works with nobody makes room for a further platform": {
+    from: IDLE_UNDER,
+    ops: [add("p2"), use("p2", "l3")],
+    teams: {
+      l3: [220, 402, 860, 96],
+      p2: [880, 552, 200, 110],
+      s: [1140, 552, 170, 150],
+    },
+    reads: "p > l1 l2 l3, p2 > l3",
+    lines: [
+      "x-as-a-service interaction int_p2_l3: team_p2 provides to team_l3",
+      "placed team_p2 under team_l3",
+      "widened team_l3 over team_p2",
+      "moved team_s right, out of the way of team_p2",
+      "seated int_p2_l3 on team_l3 and team_p2",
+    ],
+  },
+  "a team that works with nobody makes room for a subsystem under the end of a lane": {
+    from: IDLE_UNDER,
+    ops: [add("s2"), use("s2", "l3")],
+    teams: {
+      l3: [220, 402, 830, 96],
+      s: [1110, 552, 170, 150],
+      s2: [880, 552, 170, 150],
+    },
+    reads: "p > l1 l2 l3, s2 > l3",
+    lines: [
+      "x-as-a-service interaction int_s2_l3: team_s2 provides to team_l3",
+      "placed team_s2 under team_l3",
+      "widened team_l3 over team_s2",
+      "moved team_s right, out of the way of team_s2",
+      "seated int_s2_l3 on team_l3 and team_s2",
+    ],
+  },
+  "a team that works with nobody makes room for one over the end of the platform": {
+    from: IDLE_BESIDE,
+    ops: [add("s2"), use("p", "s2")],
+    teams: {
+      p: [220, 552, 830, 110],
+      s: [1110, 375, 170, 150],
+      s2: [880, 375, 170, 150],
+    },
+    reads: "p > l1 l2 l3 s2",
+    lines: [
+      "x-as-a-service interaction int_p_s2: team_p provides to team_s2",
+      "placed team_s2 right of team_l3, over the end of team_p",
+      "widened team_p under team_s2",
+      "moved team_s right, out of the way of team_s2",
+      "seated int_p_s2 on team_s2 and team_p",
+    ],
+  },
+  "a team that works with nobody makes room for one beside a lane": {
+    from: IDLE_BESIDE,
+    ops: [add("s2"), work("s2", "l3")],
+    teams: {
+      s: [1110, 375, 170, 150],
+      s2: [880, 375, 170, 150],
+    },
+    reads: "p > l1 l2 l3, l3 - s2",
+    lines: [
+      "collaboration interaction int_s2_l3: between team_s2 and team_l3",
+      "placed team_s2 right of team_l3",
+      "moved team_s right, out of the way of team_s2",
+      "seated int_s2_l3 on team_l3 and team_s2",
+    ],
+  },
+  "a team that works with nobody makes room for an enabling team": {
+    from: IDLE_BESIDE,
+    ops: [add("e2"), help("e2", "l3")],
+    teams: {
+      e: [-140, 402, 120, 96],
+      e2: [40, 390, 120, 120],
+    },
+    reads: "p > l1 l2 l3, e2 ~ l3",
+    lines: [
+      "facilitating interaction int_e2_l3: between team_e2 and team_l3",
+      "placed team_e2 left of team_l3",
+      "moved team_e left, out of the way of team_e2",
+      "seated int_e2_l3 on team_e2 and team_l3",
+    ],
+  },
+  "one that works with nobody makes no room with another in it: a team goes past it": {
+    from: IDLE_AROUND,
+    ops: [add("s2"), use("p", "s2")],
+    teams: {
+      p: [220, 552, 1160, 110],
+      s2: [1210, 375, 170, 150],
+    },
+    reads: "p > l1 l2 l3 s2, e in s",
+    lines: [
+      "x-as-a-service interaction int_p_s2: team_p provides to team_s2",
+      "placed team_s2 right of team_l3, over the end of team_p",
+      "widened team_p under team_s2",
+      "seated int_p_s2 on team_s2 and team_p",
+    ],
+  },
+  "nor for one beside a lane, which goes to the other side then": {
+    from: IDLE_AROUND,
+    ops: [add("s2"), work("l3", "s2")],
+    teams: {
+      s2: [-10, 375, 170, 150],
+    },
+    reads: "p > l1 l2 l3, l3 - s2, e in s",
+    lines: [
+      "collaboration interaction int_l3_s2: between team_l3 and team_s2",
+      "placed team_s2 left of team_l3",
+      "seated int_l3_s2 on team_s2 and team_l3",
     ],
   },
 });

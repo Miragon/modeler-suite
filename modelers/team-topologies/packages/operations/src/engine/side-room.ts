@@ -9,7 +9,7 @@ import { INTERACTION_MODE_SPECS } from "@miragon/team-topologies-schema-model";
 import { Box } from "./box.js";
 import type { FoundLanes } from "./found-lanes.js";
 import type { LaneAsks } from "./lane-asks.js";
-import { LaneGrid } from "./lane-grid.js";
+import { LaneGrid, type LaneSide } from "./lane-grid.js";
 import type { LaneGroups } from "./lane-groups.js";
 import { FEW } from "./named.js";
 import { RequestRefusals } from "./requests.js";
@@ -20,26 +20,16 @@ import type { UprightOffer } from "./upright-offer.js";
 /** how many places the search for one team looks at before it costs too much */
 const MOST = 50;
 
-export type Side = "left" | "right";
-
 /** a team to draw beside `rows`, or level with a lane where it has none any more; `for`: the team it left its side to */
 export interface Seat {
-  readonly side: Side;
+  readonly side: LaneSide;
   readonly rows: readonly string[];
   readonly size: Size;
   readonly for?: string;
 }
 
-/** the teams that get a seat for one of them, and undefined for one that works with nobody and goes away */
-type Plan = ReadonlyMap<string, Seat | undefined>;
-
-/** the teams beside the lanes as they stand */
-interface Standing {
-  /** where a team has or had its place, undefined for one that is not beside lanes */
-  seatOf(team: string): Seat | undefined;
-  /** whether it works with nobody, so that it goes out of the way */
-  isLoose(team: string): boolean;
-}
+/** the teams that get a seat for one of them */
+type Plan = ReadonlyMap<string, Seat>;
 
 export class SideRoom {
   /** how far a team may stand from a lane for the narrowest interaction beside it to sit on both */
@@ -49,20 +39,25 @@ export class SideRoom {
   readonly #asks: LaneAsks;
   readonly #groups: LaneGroups;
   readonly #slots: SceneSlots;
-  readonly #standing: Standing;
+  /** where a team has or had its place, undefined for one that is not beside lanes */
+  readonly #seatOf: (team: string) => Seat | undefined;
+  /** whether nobody pushes a team off its place */
+  readonly #isHeld: (team: string) => boolean;
   /** how many places the search may still look at */
   #left = 0;
 
   constructor(
     { scene, asks, groups }: Pick<FoundLanes, "scene" | "asks" | "groups">,
     slots: SceneSlots,
-    standing: Standing,
+    seatOf: (team: string) => Seat | undefined,
+    isHeld: (team: string) => boolean,
   ) {
     this.#scene = scene;
     this.#asks = asks;
     this.#groups = groups;
     this.#slots = slots;
-    this.#standing = standing;
+    this.#seatOf = seatOf;
+    this.#isHeld = isHeld;
   }
 
   /** the seats that give a team one of `seats`, whose places are kept from now on; undefined where none has room */
@@ -70,8 +65,7 @@ export class SideRoom {
     this.#left = MOST;
     const plans = seats.flatMap((seat) => this.#roomFor(team, seat, new Map()) ?? []);
     const [plan] = plans.sort((a, b) => a.size - b.size);
-    for (const [id, seat] of plan ?? [])
-      if (seat !== undefined) this.#slots.keep(id, this.#leastOf(id, seat));
+    for (const [id, seat] of plan ?? []) this.#slots.keep(id, this.#leastOf(id, seat));
     return plan;
   }
 
@@ -100,13 +94,13 @@ export class SideRoom {
   #roomFor(team: string, seat: Seat, others: Plan): Plan | undefined {
     if (this.#left-- <= 0) return undefined;
     const box = this.#leastOf(team, seat);
-    const isTaken = [...others].some(([id, at]) => at && box.overlaps(this.#leastOf(id, at)));
-    if (isTaken || this.#outOfReach(box, seat.rows).length > 0) return undefined;
+    const isTaken = [...others].some(([id, at]) => box.overlaps(this.#leastOf(id, at)));
+    const isFull = isTaken || this.#scene.hits(box, this.#isHeld).length > 0;
+    if (isFull || this.#outOfReach(box, seat.rows).length > 0) return undefined;
     let plan: Plan = new Map([...others, [team, seat]]);
     for (const other of this.#slots.inTheWay(team, box)) {
-      if (this.#standing.isLoose(other)) plan = new Map([...plan, [other, undefined]]);
       if (plan.has(other)) continue;
-      const at = this.#standing.seatOf(other);
+      const at = this.#seatOf(other);
       const isHinted = this.#asks.others.get(other)?.hint !== undefined;
       if (at === undefined || at.rows.length === 0 || isHinted) return undefined;
       const [here, there] = SideRoom.bothSides(at);

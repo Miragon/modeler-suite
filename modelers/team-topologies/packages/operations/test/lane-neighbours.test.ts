@@ -2,10 +2,105 @@
  * Whom a new lane stands next to where no hint says it (src/engine/lane-neighbours.ts): the
  * lane it works with, a provider right below its consumer, or those it shares a team with.
  */
-import { add, batchTests, help, THREE, use, work } from "./lane-batches.js";
+import { add, batchTests, help, refusalTests, THREE, use, work } from "./lane-batches.js";
 import { drawn, L1, LANES, P, SERVES } from "./lane-fixtures.js";
 
 batchTests({
+  "a new lane goes above one with a platform under its end that a team ties to the first": {
+    from: drawn(
+      {
+        l1: [220, 150, 600, 96],
+        l2: [220, 276, 1270, 96],
+        p: [220, 426, 600, 110],
+        p2: [1110, 426, 380, 130],
+        s: [880, 406, 170, 150],
+      },
+      {
+        l2_p2: ["collaboration", 1300, 399],
+        p2_s: ["collaboration", 1080, 491],
+        p_s: ["collaboration", 850, 481],
+      },
+    ),
+    ops: [add("l3")],
+    teams: {
+      l2: [220, 402, 1270, 96],
+      l3: [220, 276, 600, 96],
+      p2: [1110, 552, 380, 130],
+      p: [220, 552, 600, 110],
+      s: [880, 532, 170, 150],
+    },
+    reads: "l2 - p2, p - s, p2 - s",
+    lines: [
+      "placed team_l3 below team_l1",
+      "moved team_l2 down with the lanes",
+      "moved team_p2 down with the lanes",
+      "moved team_p down with the lanes",
+      "moved team_s down with the lanes",
+      "moved int_l2_p2 with team_l2 and team_p2",
+      "moved int_p2_s with team_s and team_p2",
+      "moved int_p_s with team_p and team_s",
+    ],
+  },
+  "a new lane for a further platform that works with the first goes right over it": {
+    from: drawn(
+      {
+        l1: [220, 150, 600, 96],
+        l2: [220, 276, 1040, 96],
+        l3: [220, 402, 600, 96],
+        p: [220, 552, 600, 110],
+        p2: [880, 426, 380, 130],
+      },
+      {
+        l1_l2: ["collaboration", 520, 261],
+        p2_l2: ["x-as-a-service", 1070, 399],
+        p_p2: ["collaboration", 850, 554],
+      },
+    ),
+    ops: [add("l4"), use("p2", "l4")],
+    teams: {
+      l3: [220, 528, 600, 96],
+      l4: [220, 402, 1040, 96],
+      p2: [880, 552, 380, 130],
+      p: [220, 678, 600, 110],
+    },
+    reads: "p2 > l2 l4, l1 - l2, p - p2",
+    lines: [
+      "re-seated int_p2_l2 on team_l4, the lowest lane over team_p2 now",
+      "team_p2 serves team_l4 through int_p2_l2, the one triangle of its stack",
+      "widened team_l4 over team_p2",
+      "moved team_l3 down with the lanes",
+      "moved team_p down with the lanes",
+      "moved team_p2 under team_l4",
+      "moved int_p_p2 with team_p and team_p2",
+    ],
+  },
+  "one goes below a lane with a team that works with a further platform": {
+    from: drawn(
+      {
+        l1: [220, 150, 1270, 96],
+        l2: [220, 276, 1040, 96],
+        l3: [220, 402, 600, 96],
+        p: [220, 552, 600, 110],
+        p2: [880, 426, 380, 130],
+        s: [1320, 300, 170, 150],
+      },
+      {
+        l2_p2: ["collaboration", 1070, 399],
+        p2_s: ["collaboration", 1290, 438],
+        s_l1: ["x-as-a-service", 1405, 273],
+      },
+    ),
+    ops: [add("l4"), use("l4", "l2")],
+    teams: { l3: [220, 528, 600, 96], l4: [220, 402, 600, 96], p: [220, 678, 600, 110] },
+    reads: "l2 - p2, l4 > l2, p2 - s, s > l1",
+    lines: [
+      "x-as-a-service interaction int_l4_l2: team_l4 provides to team_l2",
+      "placed team_l4 below team_l2",
+      "moved team_l3 down with the lanes",
+      "moved team_p down with the lanes",
+      "seated int_l4_l2 on team_l2 and team_l4",
+    ],
+  },
   "a new lane stands next to the one it works with": {
     from: THREE,
     ops: [add("l4"), work("l4", "l1")],
@@ -187,5 +282,56 @@ batchTests({
         "moved int_p with team_l2 and team_p",
         "moved int_s with team_l2 and team_s",
       ],
+    },
+  "a lane and a team both serve the one above them, and the lane stands next to it": {
+    from: drawn({ l1: L1 }),
+    ops: [add("l2"), add("l3"), add("s"), use("l1", "l2"), work("l3", "s"), use("s", "l2")],
+    teams: {
+      l1: [220, 276, 600, 96],
+      l2: [220, 150, 830, 96],
+      l3: [220, 402, 600, 96],
+      s: [880, 300, 170, 150],
+    },
+    reads: "l1 > l2, l3 - s, s > l2",
+    lines: [
+      "x-as-a-service interaction int_l1_l2: team_l1 provides to team_l2",
+      "collaboration interaction int_l3_s: between team_l3 and team_s",
+      "x-as-a-service interaction int_s_l2: team_s provides to team_l2",
+      "widened team_l2 over team_s",
+      "moved team_l1 down with the lanes",
+      "placed team_l3 below team_l1",
+      "placed team_s under team_l2",
+      "seated int_l1_l2 on team_l2 and team_l1",
+      "seated int_l3_s on team_l3 and team_s",
+      "seated int_s_l2 on team_l2 and team_s",
+    ],
+  },
+});
+
+refusalTests({
+  "a lane cannot serve the one that a team of both has right below it": {
+    from: drawn({ l1: L1 }),
+    ops: [add("l2"), add("s"), use("s", "l1"), use("l1", "l2"), work("l2", "s")],
+    message:
+      "op 3 (connect): team_l1 sits above team_l2, so the x-as-a-service would read as team_l2 providing to team_l1; the provider sits below the team it serves; leave this connect out",
+  },
+  "a lane over a platform that works with the one beside it stays the lowest, and a new one goes over it":
+    {
+      from: drawn(
+        {
+          l1: [220, 276, 600, 96],
+          l2: [220, 150, 1040, 96],
+          p: [220, 426, 600, 110],
+          p2: [880, 300, 380, 130],
+        },
+        {
+          l1_p: ["collaboration", 520, 399],
+          p2_l2: ["x-as-a-service", 1070, 273],
+          p_p2: ["collaboration", 850, 428],
+        },
+      ),
+      ops: [add("l3"), use("p", "l3")],
+      message:
+        "team_p would serve team_l2 too, as a platform serves every lane of the stack over it; connect team_p to team_l2 too",
     },
 });

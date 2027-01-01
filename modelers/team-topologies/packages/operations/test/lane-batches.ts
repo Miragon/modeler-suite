@@ -36,6 +36,7 @@ export const work = (a: string, b: string, mode: InteractionMode = "collaboratio
 export const help = (enabling: string, lane: string): Op => work(enabling, lane, "facilitating");
 export const remove = (...ids: string[]): Op => ({ op: "remove", ids });
 export const retype = (id: string, kind: string): Op => ({ op: "retype", id: `team_${id}`, kind });
+export const set = (id: string, mode: string): Op => ({ op: "set", id, set: { mode } });
 export const move = (ids: readonly string[], side: string, anchor: string): Op => ({
   op: "move",
   ids: ids.map((id) => `team_${id}`),
@@ -104,9 +105,8 @@ function reads(text: string): string {
   return [...served, ...others.sort(), ...inside.sort()].join(", ");
 }
 
-/** the answer to a batch: every interaction seated on its two teams, no team on another but around it */
-export async function batch(from: string, ops: Ops): Promise<Drawn & { readonly text: string }> {
-  const { text, report } = await TOPOLOGY.apply(from, ops);
+/** what an answer made of a drawing: every interaction seated on its two teams, no team on another but around it */
+function madeOf(from: string, { text, report }: Awaited<ReturnType<typeof TOPOLOGY.apply>>) {
   const doc = parsed(text);
   for (const [id, { seating }] of endsOf(doc)) assert.equal(seating, "seated", id);
   for (const [i, a] of doc.nodes.entries())
@@ -124,6 +124,24 @@ export async function batch(from: string, ops: Ops): Promise<Drawn & { readonly 
   return { text, teams, reads: reads(text), lines };
 }
 
+/** the answer to a batch */
+export async function batch(from: string, ops: Ops): Promise<Drawn & { readonly text: string }> {
+  return madeOf(from, await TOPOLOGY.apply(from, ops));
+}
+
+/** one test for each drawing: what a redraw makes of it, which leaves who works with whom, and that a second one leaves alone */
+export function redrawTests(
+  cases: Readonly<Record<string, Pick<Drawn, "teams" | "lines"> & { readonly from: string }>>,
+): void {
+  for (const [name, { from, ...expected }] of Object.entries(cases))
+    test(name, async () => {
+      const answer = madeOf(from, await TOPOLOGY.layout(from, "redraw"));
+      assert.deepEqual({ teams: answer.teams, lines: answer.lines }, expected);
+      assert.equal(answer.reads, reads(from));
+      assert.equal((await TOPOLOGY.layout(answer.text, "redraw")).unchanged, true);
+    });
+}
+
 export interface BatchCase extends Drawn {
   readonly from: string;
   readonly ops: Ops;
@@ -135,5 +153,31 @@ export function batchTests(cases: Readonly<Record<string, BatchCase>>): void {
     test(name, async () => {
       const answer = await batch(from, ops);
       assert.deepEqual({ ...answer, text: undefined }, { text: undefined, teams, reads, lines });
+    });
+}
+
+export interface RefusalCase {
+  readonly from: string;
+  readonly ops: Ops;
+  readonly message: string;
+}
+
+/** one test for each batch that is refused, by what it asks for */
+export function refusalTests(cases: Readonly<Record<string, RefusalCase>>): void {
+  for (const [name, { from, ops, message }] of Object.entries(cases))
+    test(name, async () => {
+      assert.equal((await TOPOLOGY.refusal(from, ops)).message, message);
+    });
+}
+
+/** one test for each drawing that a redraw refuses, by the one interaction that it cannot seat */
+export function redrawRefusalTests(
+  cases: Readonly<Record<string, { readonly from: string; readonly unseated: string }>>,
+): void {
+  for (const [name, { from, unseated }] of Object.entries(cases))
+    test(name, async () => {
+      await assert.rejects(TOPOLOGY.layout(from, "redraw"), {
+        message: `redraw cannot seat ${unseated} in the lanes it draws; tidy keeps the drawing instead`,
+      });
     });
 }

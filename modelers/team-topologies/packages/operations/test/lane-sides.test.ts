@@ -15,6 +15,7 @@ import {
   batchTests,
   help,
   move,
+  refusalTests,
   remove,
   SIDES,
   THREE,
@@ -85,6 +86,84 @@ const TAKEN = drawn(
 const BESIDE = drawn({ ...LANES, p: P, e: [40, 138, 120, 120] }, { p: SERVES });
 
 batchTests({
+  "a new team stands left of a lane that works with a further platform beside it": {
+    from: drawn(
+      {
+        l1: [220, 150, 1040, 96],
+        l2: [220, 276, 600, 96],
+        p: [220, 426, 600, 110],
+        p2: [880, 300, 380, 130],
+      },
+      {
+        l1_l2: ["collaboration", 520, 261],
+        l1_p2: ["collaboration", 1070, 273],
+        l2_p2: ["collaboration", 850, 336],
+      },
+    ),
+    ops: [add("s"), work("s", "l2")],
+    teams: { s: [-10, 249, 170, 150] },
+    reads: "l1 - l2, l1 - p2, l2 - p2, l2 - s",
+    lines: [
+      "collaboration interaction int_s_l2: between team_s and team_l2",
+      "placed team_s left of team_l2",
+      "seated int_s_l2 on team_s and team_l2",
+    ],
+  },
+  "a further platform stays where a subsystem beside it comes to serve the lane over both": {
+    from: drawn(
+      {
+        l1: L1,
+        l2: [220, 276, 1040, 96],
+        p: [220, 426, 600, 110],
+        p2: [880, 426, 380, 130],
+        s: [1320, 416, 170, 150],
+      },
+      { p2_l2: ["collaboration", 1070, 399], p2_s: ["collaboration", 1290, 491] },
+    ),
+    ops: [use("s", "l2")],
+    teams: { l2: [220, 276, 1270, 96], s: [1320, 426, 170, 150] },
+    reads: "l2 - p2, p2 - s, s > l2",
+    lines: [
+      "x-as-a-service interaction int_s_l2: team_s provides to team_l2",
+      "moved team_s under team_l2",
+      "widened team_l2 over team_p2",
+      "seated int_s_l2 on team_l2 and team_s",
+    ],
+  },
+  "a platform that works with a further one alone goes along with that": {
+    from: drawn(
+      {
+        l1: L1,
+        l2: L2,
+        l3: [220, 402, 860, 96],
+        p: P,
+        p2: [880, 552, 200, 110],
+        p3: [1140, 542, 380, 130],
+      },
+      {
+        p: ["x-as-a-service", 520, 525],
+        p2: ["x-as-a-service", 980, 525],
+        i: ["collaboration", 1110, 607],
+      },
+    ),
+    ops: [remove("team_l2")],
+    teams: {
+      l3: [220, 276, 860, 96],
+      p2: [880, 426, 200, 110],
+      p3: [1140, 416, 380, 130],
+      p: [220, 426, 600, 110],
+    },
+    reads: "p > l1 l3, p2 > l3, p2 - p3",
+    lines: [
+      "moved team_l3 up with the lanes",
+      "moved team_p2 up with the lanes",
+      "moved team_p up with the lanes",
+      "moved team_p3 up with the lanes",
+      "moved int_i with team_p2 and team_p3",
+      "moved int_p with team_l3 and team_p",
+      "moved int_p2 with team_l3 and team_p2",
+    ],
+  },
   "a team beside its lane works with a lane on its other side too, and stays": {
     from: drawn({ ...SIDES_OF, l4: [1110, 276, 600, 96] }, WORKS),
     ops: [work("s", "l4")],
@@ -1075,6 +1154,80 @@ batchTests({
       "resized team_s to the teams it works with",
     ],
   },
+  "a lane that another stack serves is in the way of a team": {
+    from: drawn(
+      {
+        l1: L1,
+        l2: L2,
+        p1: [220, 426, 600, 110],
+        s: [880, 249, 170, 150],
+        l3: [880, 450, 600, 96],
+        l4: [880, 576, 600, 96],
+        p2: [880, 726, 600, 110],
+      },
+      {
+        p1: ["x-as-a-service", 520, 399],
+        s: ["collaboration", 850, 324],
+        p2: ["x-as-a-service", 1180, 699],
+      },
+    ),
+    ops: [add("l5", { above: "team_l1" })],
+    teams: {
+      l1: [220, 276, 600, 96],
+      l2: [220, 402, 600, 96],
+      l5: [220, 150, 600, 96],
+      p1: [220, 552, 600, 110],
+      s: [-10, 375, 170, 150],
+    },
+    reads: "p1 > l1 l2 l5, p2 > l3 l4, l2 - s",
+    lines: [
+      "re-seated int_s on team_s and team_l2",
+      "team_p1 serves team_l5 too now, stacked over it",
+      "placed team_l5 above team_l1",
+      "moved team_l1 down with the lanes",
+      "moved team_l2 down with the lanes",
+      "moved team_p1 down with the lanes",
+      "moved team_s left of team_l2",
+      "moved int_p1 with team_l2 and team_p1",
+    ],
+  },
+  "a team that worked with a platform goes to its other side where the first one stands": {
+    from: drawn(
+      { l1: L1, p: [220, 300, 600, 110], p2: [220, 464, 380, 130], e: [40, 469, 120, 120] },
+      { e: ["facilitating", 190, 529] },
+    ),
+    ops: [use("p2", "l1")],
+    teams: {
+      e: [1320, 305, 120, 120],
+      l1: [220, 150, 1040, 96],
+      p2: [880, 300, 380, 130],
+    },
+    reads: "p2 > l1, e ~ p2",
+    lines: [
+      "x-as-a-service interaction int_p2_l1: team_p2 provides to team_l1",
+      "re-seated int_e on team_p2 and team_e",
+      "moved team_p2 under team_l1",
+      "widened team_l1 over team_p2",
+      "moved team_e right of team_p2",
+      "seated int_p2_l1 on team_l1 and team_p2",
+    ],
+  },
+  "one beside the first of two lanes stays there with a platform under it": {
+    from: drawn(
+      { l1: L1, l2: [220, 336, 600, 96], p: [220, 486, 600, 110], s: [880, 186, 170, 150] },
+      { s: ["collaboration", 850, 216], p: ["x-as-a-service", 520, 459] },
+    ),
+    ops: [use("p", "s")],
+    teams: {
+      p: [220, 486, 830, 110],
+    },
+    reads: "p > l2 s, l1 - s",
+    lines: [
+      "x-as-a-service interaction int_p_s: team_p provides to team_s",
+      "widened team_p under team_s",
+      "seated int_p_s on team_s and team_p",
+    ],
+  },
 });
 
 test("a platform within the one that a team works with is not named", async () => {
@@ -1406,7 +1559,7 @@ test("one that finds no room is refused with what is in the way, or that its lan
         },
       ),
       [add("s2"), work("s2", "l2"), work("s2", "l3")],
-      "op 1 (connect): no room for team_s2 beside team_l2 and team_l3 on either side: team_s, team_e and team_e2 are in the way; leave one of these connects out",
+      "op 1 (connect): no room for team_s2 beside team_l2 and team_l3 on either side: team_s and team_e2 are in the way; leave one of these connects out",
     ],
   ];
   for (const [from, ops, message] of cases)
@@ -1433,4 +1586,61 @@ test("the teams of more lanes that go than a sweep of the placement pass looks a
       [-10580, 150, 120, 96],
     ],
   );
+});
+
+refusalTests({
+  "a team beside a lane level with one that gets longer has no room there": {
+    from: drawn(
+      { l1: L1, l2: [880, 146, 510, 96], l3: [880, 416, 600, 110], e: [1450, 134, 120, 120] },
+      { e: ["facilitating", 1420, 194] },
+    ),
+    ops: [add("s"), use("s", "l1")],
+    message: "no room for team_e beside team_l2 on either side: team_l1 is in the way",
+  },
+});
+
+/** a team that runs on the platform right of the lowest lane */
+const RUNNING = drawn(
+  { l1: L1, l2: L2, p: [220, 426, 830, 110], s: [880, 249, 170, 150] },
+  { p: ["x-as-a-service", 520, 399], s: ["x-as-a-service", 965, 413] },
+);
+batchTests({
+  "a new platform right of one that runs on the first": {
+    from: RUNNING,
+    ops: [add("p2", { rightOf: "team_s" }), work("p2", "s")],
+    teams: { p2: [1110, 259, 380, 130] },
+    reads: "p > l1 l2 s, p2 - s",
+    lines: [
+      "collaboration interaction int_p2_s: between team_p2 and team_s",
+      "placed team_p2 right of team_s",
+      "seated int_p2_s on team_s and team_p2",
+    ],
+  },
+});
+
+refusalTests({
+  "a new platform that works with one on the first is to go beside that": {
+    from: RUNNING,
+    ops: [add("p2"), work("p2", "s")],
+    message:
+      'op 1 (connect): team_p2 and team_s do not face each other; send instead {"op":"move","ids":["team_p2"],"rightOf":"team_s"}, then this connect again',
+  },
+});
+
+batchTests({
+  "a team that loses its interaction makes room beside the platform where the lanes go too": {
+    from: drawn(
+      { l1: L1, p: [220, 300, 600, 110], e: [40, 295, 120, 120] },
+      { p: ["x-as-a-service", 520, 273], e: ["facilitating", 190, 355] },
+    ),
+    ops: [remove("team_l1", "int_e"), add("e2"), work("e2", "p")],
+    teams: { e: [-140, 295, 120, 120], e2: [40, 295, 120, 120] },
+    reads: "e2 - p",
+    lines: [
+      "collaboration interaction int_e2_p: between team_e2 and team_p",
+      "placed team_e2 left of team_p",
+      "moved team_e left with the lanes",
+      "seated int_e2_p on team_e2 and team_p",
+    ],
+  },
 });

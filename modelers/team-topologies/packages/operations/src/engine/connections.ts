@@ -10,9 +10,11 @@
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
 import { cut } from "@miragon/modeler-operations";
 
+import { TeamArrangement } from "./arrangement.js";
 import { type Pair, PairEnds } from "./ends.js";
 import type { Connection } from "./kept-pairs.js";
 import { ListsByKey } from "./lists-by-key.js";
+import type { ConnectRequest } from "./requests.js";
 import type { TopologyDraft } from "./topology-draft.js";
 
 export class Connections {
@@ -72,6 +74,23 @@ export class Connections {
   forget(interaction: string): void {
     this.#before?.delete(interaction);
     this.#made.delete(interaction);
+  }
+
+  /** by its id, for a connect of two teams that stood one over the other, the lower no lane nor platform: what connected them, of `stood` */
+  stacked(
+    stood: ReadonlyMap<string, InteractionEnds>,
+    connects: readonly ConnectRequest[],
+  ): ReadonlyMap<string, InteractionEnds> {
+    const seats = [...stood.values()].filter(
+      ({ between, arrangement }) =>
+        arrangement === "stacked" && !TeamArrangement.isRow(this.#draft.typeOf(between![1])),
+    );
+    return new Map(
+      connects.flatMap(({ id, ends }) => {
+        const seat = seats.find(({ between }) => ends.every((team) => between!.includes(team)));
+        return seat === undefined ? [] : [[id, seat] as const];
+      }),
+    );
   }
 
   /** the interactions of the topology on a team, by id: none that sat on another one of its id, now gone */

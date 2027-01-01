@@ -6,9 +6,12 @@
  * that a connect names come together (lane-chains.ts), unless a move says where they stand.
  */
 import { cut } from "@miragon/modeler-operations";
+import { MAX_LANE_GAP } from "@miragon/team-topologies-schema-model/interactions";
 
 import type { BatchStack } from "./batch-stacks.js";
 import type { FoundLanes } from "./found-lanes.js";
+import type { FurtherPlatforms } from "./further-platforms.js";
+import type { HubTeams } from "./hub-teams.js";
 import type { LaneAsks, NewTeam } from "./lane-asks.js";
 import { LaneChains, type LaneLink } from "./lane-chains.js";
 import type { LaneLog } from "./lane-log.js";
@@ -22,6 +25,8 @@ export class StackOrder {
   readonly #asks: LaneAsks;
   /** the lanes the platforms serve by the interactions that the ops left, but for those that an op names */
   readonly #served: ServedLanes;
+  readonly #further: FurtherPlatforms;
+  readonly #hubs: HubTeams;
   readonly #neighbours: LaneNeighbours;
   readonly #rows: StackRows;
   readonly #log: LaneLog;
@@ -32,12 +37,14 @@ export class StackOrder {
 
   constructor(
     { rows, ...stack }: BatchStack & { readonly rows: StackRows },
-    { asks, servedUnnamed, log }: FoundLanes,
+    { asks, servedUnnamed, further, hubs, log }: FoundLanes,
     neighbours: LaneNeighbours,
   ) {
     this.#stack = stack;
     this.#asks = asks;
     this.#served = servedUnnamed;
+    this.#further = further;
+    this.#hubs = hubs;
     this.#neighbours = neighbours;
     this.#rows = rows;
     this.#log = log;
@@ -76,7 +83,8 @@ export class StackOrder {
     rows.serve(isServed);
     const chains = new LaneChains(rows.all, undefined);
     for (const link of held) chains.add(link);
-    for (const lanes of [...areas.among(rows.all), ...gathered]) chains.gather(lanes);
+    for (const lanes of [...this.#further.among(rows.all), ...areas.among(rows.all), ...gathered])
+      chains.gather(lanes);
     rows.arrange(chains.order());
     const { added, moves } = this.#stack;
     const [lanes, requests] = [[...added], [...moves]];
@@ -102,7 +110,9 @@ export class StackOrder {
     const held = links.map((link) => chains.add(link));
     const isHeld = ({ ends }: LaneLink): boolean =>
       links.some((link) => ends.every((lane) => link.ends.includes(lane)));
-    for (const link of this.#asks.pairs) if (!isHeld(link)) chains.add(link);
+    for (const link of [...this.#asks.pairs, ...this.#hubs.links])
+      if (!isHeld(link)) chains.add(link);
+    for (const lanes of this.#further.among(all)) chains.gather(lanes);
     // what a batch does not ask for stays where it can, an area before a team beside several lanes
     const { areas } = this.#neighbours;
     const gathered = [...areas.among(all), ...this.#neighbours.gathered(all)];
@@ -121,13 +131,33 @@ export class StackOrder {
     const { serving } = this;
     const asked = this.#stack.platforms
       .filter((p) => !serving.includes(p))
-      .map((p) => this.#asks.workingWith.get(p));
-    const isFree = ({ isServed }: StackRow): boolean => serving.length === 0 || isServed;
+      .flatMap((p) => this.#asks.workingWith.of(p).map(({ lane }) => lane));
+    // lowest with the edge of a grouping over it, it would take the service from the others; a new
+    // lane goes into the grouping of its neighbours
+    const last = all.findLast(({ id }) => !this.#asks.isNew(id))?.id ?? lowest;
+    const isFree = ({ id, isServed }: StackRow): boolean =>
+      serving.length === 0 || (isServed && !this.#neighbours.areParted(id, last));
     const free = all.filter(isFree).map(({ id }) => id);
+    // a team between the lowest lane and the platform leaves its place to the next one
+    if (this.#hubs.over(this.#stack.platforms).includes(lowest)) return free.at(-2);
     return (
+      this.#hubs.lowestOver(this.#stack.platforms, free) ??
       free.find((id) => asked.includes(id)) ??
+      free.find((id) => id === this.#further.reachingPast(all)) ??
       this.#neighbours.lastWith(this.#stack.platforms, free)
     );
+  }
+
+  /**
+   * A team between a lane and the platform that it runs on is as high as two lanes below that one are;
+   * where that takes another lane out of its place, the only one there stands further down
+   */
+  makeRoom(): void {
+    const rows = this.#rows;
+    for (const lane of this.#hubs.over(this.#stack.platforms)) {
+      const at = rows.indexOf(lane);
+      if (at === rows.all.length - 2) rows.widen(at + 1, MAX_LANE_GAP);
+    }
   }
 
   #add({ id, hint }: NewTeam): void {
@@ -135,8 +165,8 @@ export class StackOrder {
     const isJoining = !this.#asks.namesServed && (at?.isServed ?? this.serving.length > 0);
     const isServed = this.#named.has(id) || isJoining;
     const [from, to] = isServed
-      ? [this.#rows.unserved, this.#lowestSlot]
-      : [0, Math.min(this.#rows.unserved, this.#lowestSlot)];
+      ? [this.#rows.unserved, this.#lowestServed(id)]
+      : [0, Math.min(this.#rows.unserved, this.#lowestSlot(id))];
     if (at === undefined) {
       const slot = this.#neighbours.slot(id, this.#rows.all, from, to);
       this.#rows.insert(slot.at, { id, isServed }, slot.along);
@@ -146,27 +176,48 @@ export class StackOrder {
     this.#rows.insert(index, { id, isServed }, at.along);
   }
 
-  /** right below the lowest lane, or above it where that works with a platform in another way */
-  get #lowestSlot(): number {
+  /** right below the lowest lane, or above one that works with a platform in another way */
+  #lowestSlot(lane?: string): number {
     const { all } = this.#rows;
     const lowest = all.at(-1);
     const isHeld = lowest !== undefined && this.#neighbours.isHeld(lowest.id);
-    return isHeld ? all.length - 1 : all.length;
+    return this.#neighbours.anchored(all, lane) ?? (isHeld ? all.length - 1 : all.length);
   }
 
-  /** above or below a lane of the stack, or right above its platforms, but for a lowest lane that they are tied to */
+  /** and for one that is served, below the others where only their grouping has the lowest there */
+  #lowestServed(lane: string): number {
+    const { all, unserved } = this.#rows;
+    const slot = this.#lowestSlot(lane);
+    return slot < unserved && !this.#neighbours.isTied(all.at(-1)!.id) ? unserved : slot;
+  }
+
+  /** above or below a lane of the stack, or right above one of its platforms, but for a lowest lane that they are tied to */
   #beside(
     anchor: string,
     isAbove: boolean,
   ): { readonly index: number; readonly isServed: boolean; readonly along: Along } {
-    const index = this.#rows.indexOf(anchor);
-    if (index >= 0) {
-      const { isServed } = this.#rows.all[index]!;
+    const { all } = this.#rows;
+    const at = this.#rows.indexOf(anchor);
+    if (at >= 0) {
+      const { isServed } = all[at]!;
       return isAbove
-        ? { index, isServed, along: "lower" }
-        : { index: index + 1, isServed, along: "upper" };
+        ? { index: at, isServed, along: "lower" }
+        : { index: at + 1, isServed, along: "upper" };
     }
-    return { index: this.#lowestSlot, isServed: this.serving.length > 0, along: "upper" };
+    const low = { index: this.#lowestSlot(), isServed: this.serving.length > 0 };
+    return { ...(this.#over(all, anchor) ?? low), along: "upper" };
+  }
+
+  /** right above a further platform, but for a lane that is tied to what stands below it */
+  #over(
+    rows: readonly StackRow[],
+    platform: string,
+  ): { readonly index: number; readonly isServed: boolean } | undefined {
+    const low = this.#further.lowestAmong(rows, platform);
+    const row = rows[low];
+    if (row === undefined) return undefined;
+    const isTied = low === rows.length - 1 && this.#neighbours.isHeld(row.id);
+    return { index: isTied ? low : low + 1, isServed: row.isServed };
   }
 
   /** a move to where the lanes stand already changes nothing; a lane that is served no longer goes above the break, wherever it is to go */
@@ -176,7 +227,10 @@ export class StackOrder {
     const from = ids.filter((id) => this.#rows.indexOf(id) < 0);
     const isAbove = hint.side === "above";
     const at = others.findIndex((row) => row.id === hint.anchor);
-    const index = at < 0 ? others.length : at + (isAbove ? 0 : 1);
+    const over = this.#over(others, hint.anchor)?.index ?? others.length;
+    const own = this.#rows.all[this.#further.lowestAmong(this.#rows.all, hint.anchor)];
+    if (own !== undefined && ids.length === 1 && ids[0] === own.id) return;
+    const index = at >= 0 ? at + (isAbove ? 0 : 1) : over;
     const order = [...others.slice(0, index), ...moving, ...others.slice(index)];
     if (from.length === 0 && order.every((row, i) => row === this.#rows.all[i])) return;
     for (const { id } of moving) this.#rows.take(id);

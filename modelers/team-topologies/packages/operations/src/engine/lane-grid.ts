@@ -9,6 +9,7 @@
  */
 import {
   INTERACTION_MODE_SPECS,
+  type InteractionMode,
   TEAM_TYPE_SPECS,
   type TeamType,
 } from "@miragon/team-topologies-schema-model";
@@ -25,10 +26,19 @@ export const FIRST_LANE: Rect = { x: 220, y: 150, width: 600, height: 96 };
 export const PLATFORM_HEIGHT = 110;
 /** the gap between one stack with its platform and the next */
 export const GROUP_GAP = 120;
+/** what a team between the lowest lane and the platform takes: the gap over it, and its height at least */
+export const BETWEEN = STACK_GAP + TEAM_TYPE_SPECS["complicated-subsystem"].minSize.height;
 /** how much of a platform lies under the lanes at least: half as wide as the triangle that stands there */
 const SEAT_WIDTH = INTERACTION_MODE_SPECS["x-as-a-service"].defaultSize.width / 2;
+/** how high the triangle of a platform is, unless it has to reach further */
+export const TRIANGLE_HEIGHT = INTERACTION_MODE_SPECS["x-as-a-service"].defaultSize.height;
+/** how far an interaction between two rows reaches into both: as far as a platform's triangle does */
+export const INTO_LANES = TRIANGLE_HEIGHT - STACK_GAP;
 /** how far a flow of change stays from a team beside the lanes that reaches higher than the first of them */
 const FLOW_CLEARANCE = 24;
+
+/** where a team beside the lanes stands */
+export type LaneSide = "left" | "right";
 
 /** a lane where it stands, and the first of the teams under its extension, if it has one */
 export interface ExtensibleLane {
@@ -96,6 +106,19 @@ export class LaneGrid {
     });
   }
 
+  /**
+   * The width of a platform without its end under teams that run on it. That starts a gap before the
+   * first of them, or where its lanes ended, at `right`: another team may stand in between. The whole
+   * one where that leaves no platform
+   */
+  static ownWidth(platform: Box, over: readonly Rect[], right: number): number {
+    if (over.length === 0) return platform.width;
+    const least = TEAM_TYPE_SPECS.platform.minSize.width;
+    const first = Math.min(platform.right, ...over.map(({ x }) => x - SIDE_GAP));
+    const width = Box.hundredths(Math.min(first, Math.max(right, platform.x + least)) - platform.x);
+    return width < least ? platform.width : width;
+  }
+
   /** whether enough of a platform lies under the lanes for its triangle */
   isOver(platform: Box): boolean {
     return Box.hundredths(this.right - platform.x) >= SEAT_WIDTH;
@@ -123,7 +146,7 @@ export class LaneGrid {
   }
 
   /** a team of `size` beside the ones it works with: centred on one, over the whole of several */
-  static beside(teams: readonly Rect[], side: "left" | "right", size: Size): Box {
+  static beside(teams: readonly Rect[], side: LaneSide, size: Size): Box {
     const around = Box.around(teams)!;
     const least = teams.length > 1 ? Math.ceil(around.height) : 0;
     const height = Math.max(size.height, least);
@@ -135,7 +158,7 @@ export class LaneGrid {
   /** the same as low as a team of its type may be, over the whole of several still */
   static lowestBeside(
     teams: readonly Rect[],
-    side: "left" | "right",
+    side: LaneSide,
     { type, size: { width, height } }: { readonly type: TeamType; readonly size: Size },
   ): Box {
     const least = Math.min(height, TEAM_TYPE_SPECS[type].minSize.height);
@@ -152,6 +175,20 @@ export class LaneGrid {
   static idleHeight(type: TeamType, height: number): number {
     const isGrown = height > TEAM_TYPE_SPECS[type].defaultSize.height + TOUCH;
     return isGrown ? LaneGrid.ownHeight(type, height) : height;
+  }
+
+  /** how high an interaction over a gap is: as the gap needs, and no lower than its mode makes it */
+  static heightOver(gap: number, mode: InteractionMode): number {
+    return Math.max(INTERACTION_MODE_SPECS[mode].defaultSize.height, LaneGrid.#across(gap));
+  }
+
+  /** whether an interaction was made as high as a gap needed */
+  static isStretched(height: number, gap: number): boolean {
+    return height === LaneGrid.#across(gap);
+  }
+
+  static #across(gap: number): number {
+    return Math.ceil(gap) + INTO_LANES;
   }
 
   /** the lowest y the flows of change may stand STACK_GAP above: the first lane's, or a little over a team that reaches higher */
