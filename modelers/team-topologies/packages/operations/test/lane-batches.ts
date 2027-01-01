@@ -7,7 +7,14 @@ import type { Ops } from "@miragon/modeler-operations/conformance";
 import type { InteractionMode } from "@miragon/team-topologies-schema-model";
 import { surrounds } from "@miragon/team-topologies-schema-model/interactions";
 
-import { endsOf, MODE_SIZE, parsed, rectOf, TOPOLOGY } from "./engine-team-topology-fixtures.js";
+import {
+  endsOf,
+  graphChanges,
+  MODE_SIZE,
+  parsed,
+  rectOf,
+  TOPOLOGY,
+} from "./engine-team-topology-fixtures.js";
 import { drawn, LANES, P, type Rect, servedIn, SERVES, teamsAt, TYPES } from "./lane-fixtures.js";
 
 type Op = Ops[number];
@@ -124,9 +131,13 @@ function madeOf(from: string, { text, report }: Awaited<ReturnType<typeof TOPOLO
   return { text, teams, reads: reads(text), lines };
 }
 
-/** the answer to a batch */
+/** the answer to a batch, which declares all that a host sees changed */
 export async function batch(from: string, ops: Ops): Promise<Drawn & { readonly text: string }> {
-  return madeOf(from, await TOPOLOGY.apply(from, ops));
+  const answer = await TOPOLOGY.apply(from, ops);
+  const declared = new Set(Object.values(answer.ids).flat());
+  const undeclared = graphChanges(from, answer.text).filter((id) => !declared.has(id));
+  assert.deepEqual(undeclared, []);
+  return madeOf(from, answer);
 }
 
 /** one test for each drawing: what a redraw makes of it, which leaves who works with whom, and that a second one leaves alone */

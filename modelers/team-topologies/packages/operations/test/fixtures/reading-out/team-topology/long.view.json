@@ -33,12 +33,20 @@
       {
         "id": "i_long",
         "label": "a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text ",
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "t_long",
+          "t_emoji"
+        ]
       },
       {
         "id": "i_mode",
         "label": "📦",
-        "mode": "x-as-a-service a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text "
+        "mode": "x-as-a-service a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text ",
+        "between": [
+          "t_long",
+          "t_type"
+        ]
       }
     ],
     "flows": [

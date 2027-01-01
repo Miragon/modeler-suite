@@ -21,7 +21,7 @@ export class NotesOn {
 
   /** the element is gone, its notes stay on nothing */
   detach(id: string): void {
-    for (const note of this.#on(id)) {
+    for (const note of this.on(id)) {
       delete note.attachedTo;
       this.#report.changed(note.id, `annotation ${cut(note.id)}: detached, ${cut(id)} removed`);
     }
@@ -29,7 +29,7 @@ export class NotesOn {
 
   /** `other` stands for the element from now on */
   attach(id: string, other: string): void {
-    for (const note of this.#on(id)) {
+    for (const note of this.on(id)) {
       note.attachedTo = other;
       const what = `annotation ${cut(note.id)}`;
       if (this.#draft.fresh.has(note.id)) {
@@ -39,7 +39,8 @@ export class NotesOn {
     }
   }
 
-  #on(id: string): TextAnnotation[] {
+  /** those on an element, in the topology's order */
+  on(id: string): TextAnnotation[] {
     return this.#notes.of(id).filter((n) => this.#draft.holds(n));
   }
 }

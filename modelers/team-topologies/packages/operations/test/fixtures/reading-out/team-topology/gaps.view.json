@@ -243,67 +243,116 @@
       {
         "id": "st_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "st_upper",
+          "st_lower"
+        ],
+        "provider": "st_lower"
       },
       {
         "id": "si_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "si_left",
+          "si_right"
+        ]
       },
       {
         "id": "fi_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "fi_upper",
+          "fi_lower"
+        ],
+        "provider": "fi_lower"
       },
       {
         "id": "to_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "to_upper",
+          "to_lower"
+        ],
+        "provider": "to_lower"
       },
       {
         "id": "to_gap_turned",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "to_upper",
+          "to_lower"
+        ]
       },
       {
         "id": "ac_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "ac_upper",
+          "ac_lower"
+        ],
+        "provider": "ac_lower"
       },
       {
         "id": "pa_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "pa_upper",
+          "pa_lower"
+        ],
+        "provider": "pa_lower"
       },
       {
         "id": "pa_gap_turned",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "pa_upper",
+          "pa_lower"
+        ]
       },
       {
         "id": "ns_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "ns_upper",
+          "ns_lower"
+        ],
+        "provider": "ns_lower"
       },
       {
         "id": "nw_gap",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "nw_left",
+          "nw_right"
+        ]
       },
       {
         "id": "aw_gap",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "tt_gap",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_gap",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       }
     ],
     "flows": [],

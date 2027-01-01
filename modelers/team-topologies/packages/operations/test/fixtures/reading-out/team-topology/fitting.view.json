@@ -27,7 +27,12 @@
       {
         "id": "fills",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "upper",
+          "lower"
+        ],
+        "provider": "lower"
       }
     ],
     "flows": [],

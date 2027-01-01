@@ -45,22 +45,40 @@
       {
         "id": "int_checkout_fraud",
         "label": "fraud rules",
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "team_checkout",
+          "team_fraud"
+        ]
       },
       {
         "id": "int_platform_checkout",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "team_checkout",
+          "team_platform"
+        ],
+        "provider": "team_platform"
       },
       {
         "id": "int_platform_discovery",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "team_discovery",
+          "team_platform"
+        ],
+        "provider": "team_platform"
       },
       {
         "id": "int_testing_discovery",
         "label": null,
-        "mode": "facilitating"
+        "mode": "facilitating",
+        "between": [
+          "team_test_automation",
+          "team_discovery"
+        ]
       }
     ],
     "flows": [

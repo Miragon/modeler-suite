@@ -36,7 +36,7 @@ export class StandIn {
       const shape = draft.interaction(asked);
       this.#replace(shape);
       // one that a `set` made a service was there before the batch
-      if (verb === "set")
+      if (verb !== undefined)
         report.removed(
           asked,
           `${shape.mode} interaction ${cut(asked)}, which ${cut(id)} stands for`,

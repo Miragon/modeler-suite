@@ -27,9 +27,10 @@ export interface AddRequest {
   readonly skeleton?: OpSkeleton;
 }
 
-/** elements to move next to a neighbour, as one */
+/** elements to move next to a neighbour, as one; `verb`: of the op that has them go along with a team */
 export interface MoveRequest {
   readonly kind: "move";
+  readonly verb?: "connect" | "retype";
   readonly ids: readonly string[];
   readonly op: number;
   readonly hint: Anchor;
@@ -38,7 +39,7 @@ export interface MoveRequest {
 /** an interaction the batch added, or `set` to another mode, to seat on its two teams: an x-as-a-service's provider first, then the team it serves */
 export interface ConnectRequest {
   readonly kind: "connect";
-  readonly verb?: "set";
+  readonly verb?: "set" | "retype";
   readonly id: string;
   readonly op: number;
   readonly ends: Pair;
@@ -49,7 +50,7 @@ export type PlaceRequest = AddRequest | MoveRequest | ConnectRequest;
 /** the refusals of what a request asks for; without a request they point to no op */
 export class RequestRefusals extends OpRefusals {
   constructor(request: PlaceRequest | undefined) {
-    const verb = request?.kind === "connect" ? (request.verb ?? "connect") : request?.kind;
+    const verb = request?.kind === "add" ? request.kind : (request?.verb ?? request?.kind);
     super(request?.op === undefined || verb === undefined ? undefined : { op: request.op, verb });
   }
 

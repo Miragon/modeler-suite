@@ -57,47 +57,67 @@
       {
         "id": "inside",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "runtime",
+          "maps"
+        ]
       },
       {
         "id": "on_its_edge",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "lane",
+          "grp"
+        ],
+        "provider": "grp"
       },
       {
         "id": "over_its_edge",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "lane",
+          "runtime"
+        ],
+        "provider": "runtime"
       },
       {
         "id": "on_it_and_one_inside",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "in_its_gap",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_the_lane_and_two_inside",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "above_it",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": null
       },
       {
         "id": "below_it",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_the_team_on_the_edge",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       }
     ],
     "flows": [],

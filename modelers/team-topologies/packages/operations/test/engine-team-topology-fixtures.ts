@@ -23,6 +23,7 @@ import type { TeamNode, TtDocument } from "../src/engine/draft.js";
 import { PairEnds } from "../src/engine/ends.js";
 import { teamTopologyEngine } from "../src/engine/engine.js";
 import { TEAM_KINDS } from "../src/engine/ops.js";
+import { TeamTopologySource } from "../src/reading/extract.js";
 import { input } from "./engine-team-topology-inputs.js";
 
 export const PATH = "kit/topology.tt";
@@ -340,6 +341,26 @@ export const TEMPLATE = `{
   "flows": []
 }
 `;
+
+/**
+ * What a host compares of an element: its kind and name, and of an interaction its mode and the two
+ * teams it connects, since the file names no ends and the graph has no edge.
+ */
+export const signatures = (text: string): ReadonlyMap<string, string> => {
+  const { nodes } = new TeamTopologySource(text).graph();
+  return new Map(
+    nodes.map(({ id, type, name, extra }) => [
+      id,
+      JSON.stringify([type, name, extra?.mode, extra?.between]),
+    ]),
+  );
+};
+
+/** the ids of the elements of which a host sees a change */
+export const graphChanges = (before: string, after: string): string[] => {
+  const [was, is] = [signatures(before), signatures(after)];
+  return [...new Set([...was.keys(), ...is.keys()])].filter((id) => was.get(id) !== is.get(id));
+};
 
 /** the Team Topology engine, run directly on texts under PATH with designIQ local's tool words */
 export const TOPOLOGY = new DirectEngineRun(teamTopologyEngine, { path: PATH, words: KIT_WORDS });

@@ -1,5 +1,5 @@
 /**
- * The teams a batch removed. Without them every other interaction has to connect
+ * The teams a batch removed, and the lanes that left their place as another team. Without them every other interaction has to connect
  * the teams it connected: one that overlapped such a team as a third, or lay in a
  * gap it closed, would connect a pair it did not.
  */
@@ -13,14 +13,14 @@ import { MODELER } from "./modeler.js";
 import type { TopologyDraft } from "./topology-draft.js";
 
 export class RemovedTeams {
-  /** each with the op that removed it */
+  /** each with the op that did that */
   readonly #teams = new Map<string, BatchOp>();
 
   add(team: string, op: BatchOp): void {
     this.#teams.set(team, op);
   }
 
-  /** the op that removed a team */
+  /** the op that took a team away */
   opOf(team: string): BatchOp {
     return this.#teams.get(team)!;
   }

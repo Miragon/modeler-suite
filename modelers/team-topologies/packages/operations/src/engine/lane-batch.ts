@@ -129,6 +129,13 @@ export class LaneBatch {
     this.#drawAreas(found.asks.leaving, areas);
   }
 
+  /** the stacks as the ops found them, and whom the platforms served */
+  before(): { readonly drawn: DrawnStacks; readonly served: ServedLanes } {
+    const teams = { teams: this.#teams, ...this.#loose };
+    const served = this.#served;
+    return { drawn: new DrawnStacks(teams, served, new Ties({ byId: this.#ends })), served };
+  }
+
   /** whether a team went beside a lane that could go under the end of that */
   get mayGoUnder(): boolean {
     return this.#mayGoUnder;
@@ -171,14 +178,13 @@ export class LaneBatch {
     const isAsked = (platform: string, lane: string): boolean =>
       this.#asked.has(PairEnds.keyOf(platform, lane));
     if (isMore) this.#served.refuseLess(drawn);
-    const isRemoved = (id: string): boolean => !this.#isStill(id);
+    const isRemoved = (id: string): boolean => !this.#isStill(id) && !draft.isAnew(id);
     // a move has a lane share the lot of the others there, but for the service that the batch ended
     const isJoined = (platform: string, lane: string): boolean =>
       this.#moved.has(lane) && !this.#served.lanesOf(platform).has(lane);
-    this.#unnamed?.refuseUnasked(drawn, {
-      isAsked: (platform, lane) => isJoined(platform, lane) || isAsked(platform, lane),
-      isRemoved,
-    });
+    const isNamed = (platform: string, lane: string): boolean =>
+      isJoined(platform, lane) || isAsked(platform, lane);
+    this.#unnamed?.refuseUnasked(drawn, { isAsked: isNamed, isRemoved }, this.#services);
     // that of a `set` names no team, but where another triangle stands for it now (stand-in.ts)
     const isSaid = (platform: string, lane: string): boolean => {
       const request = this.#asked.get(PairEnds.keyOf(platform, lane));

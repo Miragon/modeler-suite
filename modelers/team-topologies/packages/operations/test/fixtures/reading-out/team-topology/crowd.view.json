@@ -237,22 +237,29 @@
       {
         "id": "sixteen",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "sixteen_left",
+          "sixteen_right"
+        ]
       },
       {
         "id": "seventeen",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_one",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_three",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": null
       }
     ],
     "flows": [],

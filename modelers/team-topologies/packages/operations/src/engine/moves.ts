@@ -131,7 +131,7 @@ export class Moves {
     const send = this.#instead(request);
     const what =
       `no room for ${idList(ids, FEW, "and")} ${SIDE_WORDS[hint.side]} ${cut(hint.anchor)} inside the area the engine ` +
-      `works in; ${send ? `send instead ${JSON.stringify(send)}` : "name another neighbour"}`;
+      `works in; ${send ? `send instead ${JSON.stringify(send)}` : Moves.#otherwise(request)}`;
     return new RequestRefusals(request).refusal("no-room", what, "model", {
       ids: [...ids, hint.anchor],
       send,
@@ -149,11 +149,16 @@ export class Moves {
       `where ${idList(ids, FEW, "and")} would go; ` +
       (send
         ? `send instead ${JSON.stringify(send)}`
-        : `name another neighbour${this.#byHand(`a person makes room in ${MODELER}`)}`);
+        : `${Moves.#otherwise(request)}${this.#byHand(`a person makes room in ${MODELER}`)}`);
     return new RequestRefusals(request).refusal("no-room", what, "model", {
       ids: [...ids, hint.anchor, ...named.slice(0, FEW)],
       send,
     });
+  }
+
+  /** one that goes along with a team has no neighbour that an op names */
+  static #otherwise({ verb }: MoveRequest): string {
+    return verb === undefined ? "name another neighbour" : `leave this ${verb} out`;
   }
 
   /** a further way out; in lanes a batch can do it too, so nothing says that a person has to */

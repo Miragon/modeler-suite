@@ -89,6 +89,11 @@ export class DrawnStacks {
     return (this.#boxes.get(id) ?? this.#left.get(id))!;
   }
 
+  /** whether it was a lane */
+  isLane(id: string): boolean {
+    return this.#lanes.has(id);
+  }
+
   /** whether it was a lane or a platform */
   isRow(id: string): boolean {
     return this.#lanes.has(id) || this.#platforms.has(id);

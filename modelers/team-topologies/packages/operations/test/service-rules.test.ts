@@ -8,7 +8,7 @@ import { test } from "vitest";
 import type { Ops } from "@miragon/modeler-operations/conformance";
 
 import { parsed, TOPOLOGY } from "./engine-team-topology-fixtures.js";
-import { add, batchTests, help, move, remove, SIDES, THREE, use, work } from "./lane-batches.js";
+import { add, batchTests, help, move, remove, SIDES, use, work } from "./lane-batches.js";
 import { drawn, L1, LANES, P, SERVES } from "./lane-fixtures.js";
 
 /** a set of the mode */
@@ -20,7 +20,7 @@ const AROUND = drawn({ ...LANES, p: [220, 552, 600, 240], p2: [240, 640, 200, 11
 /** the drawing, the ops, the end of the refusal, and the ops that do what it says */
 const CASES: readonly (readonly [from: string, ops: Ops, way: string, then: Ops])[] = [
   [
-    THREE,
+    drawn({ l3: LANES.l3, p: P }, { p: SERVES }),
     [retype("team_l3", "platform")],
     "a platform provides from below the team it serves, so set int_p to another mode first",
     [set("int_p", "collaboration"), retype("team_l3", "platform")],

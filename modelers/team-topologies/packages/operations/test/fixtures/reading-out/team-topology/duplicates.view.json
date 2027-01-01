@@ -33,17 +33,30 @@
       {
         "id": "talk",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "a",
+          "a"
+        ],
+        "provider": "a"
       },
       {
         "id": "talk",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "a",
+          "b"
+        ]
       },
       {
         "id": "a",
         "label": "A team's id",
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "a",
+          "b"
+        ]
       }
     ],
     "flows": [

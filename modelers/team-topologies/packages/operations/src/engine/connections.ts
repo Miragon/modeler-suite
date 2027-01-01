@@ -76,14 +76,17 @@ export class Connections {
     this.#made.delete(interaction);
   }
 
-  /** by its id, for a connect of two teams that stood one over the other, the lower no lane nor platform: what connected them, of `stood` */
+  /** by its id, for a connect of two teams that stand one over the other, the lower no lane nor platform: what connected them, of `stood` */
   stacked(
     stood: ReadonlyMap<string, InteractionEnds>,
     connects: readonly ConnectRequest[],
   ): ReadonlyMap<string, InteractionEnds> {
+    const { fresh } = this.#draft;
     const seats = [...stood.values()].filter(
       ({ between, arrangement }) =>
-        arrangement === "stacked" && !TeamArrangement.isRow(this.#draft.typeOf(between![1])),
+        arrangement === "stacked" &&
+        !TeamArrangement.isRow(this.#draft.typeOf(between![1])) &&
+        !between!.some((team) => fresh.has(team)),
     );
     return new Map(
       connects.flatMap(({ id, ends }) => {

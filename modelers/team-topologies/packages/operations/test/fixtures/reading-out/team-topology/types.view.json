@@ -121,42 +121,72 @@
       {
         "id": "is_interaction",
         "label": "Team \"is_interaction\"",
-        "mode": null
+        "mode": null,
+        "between": null
       },
       {
         "id": "i_0",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "t_0",
+          "o_0"
+        ],
+        "provider": "o_0"
       },
       {
         "id": "i_1",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "t_0",
+          "o_0"
+        ]
       },
       {
         "id": "i_2",
         "label": null,
-        "mode": "facilitating"
+        "mode": "facilitating",
+        "between": [
+          "t_0",
+          "o_0"
+        ]
       },
       {
         "id": "i_3",
         "label": null,
-        "mode": "X-as-a-Service"
+        "mode": "X-as-a-Service",
+        "between": [
+          "t_0",
+          "o_0"
+        ]
       },
       {
         "id": "i_4",
         "label": null,
-        "mode": "x-as-a-service "
+        "mode": "x-as-a-service ",
+        "between": [
+          "t_0",
+          "o_0"
+        ]
       },
       {
         "id": "i_5",
         "label": null,
-        "mode": "xaas"
+        "mode": "xaas",
+        "between": [
+          "t_0",
+          "o_0"
+        ]
       },
       {
         "id": "i_type",
         "label": null,
-        "mode": "constructor"
+        "mode": "constructor",
+        "between": [
+          "t_0",
+          "o_0"
+        ]
       }
     ],
     "flows": [

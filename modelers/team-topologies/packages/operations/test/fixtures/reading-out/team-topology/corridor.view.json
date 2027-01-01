@@ -39,17 +39,31 @@
       {
         "id": "int-payments-om",
         "label": "invoicing & payments API",
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "team-order-management",
+          "team-payments-platform"
+        ],
+        "provider": "team-payments-platform"
       },
       {
         "id": "int-payments-cx",
         "label": "billing data",
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "team-customer-experience",
+          "team-payments-platform"
+        ],
+        "provider": "team-payments-platform"
       },
       {
         "id": "int-pe-om",
         "label": "modeling conventions",
-        "mode": "facilitating"
+        "mode": "facilitating",
+        "between": [
+          "team-process-excellence",
+          "team-order-management"
+        ]
       }
     ],
     "flows": [

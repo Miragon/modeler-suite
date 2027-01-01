@@ -363,7 +363,7 @@ batchTests({
     lines: [
       "moved team_l4 up with the lanes",
       "moved team_p up with the lanes",
-      "resized team_e to its own height, as it works with no team",
+      "resized team_e to its own height, as it works with no lane",
       "moved int_p with team_l4 and team_p",
     ],
   },
