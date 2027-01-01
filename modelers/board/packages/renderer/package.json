@@ -62,9 +62,9 @@
   "dependencies": {
     "@miragon/board-schema-model": "0.4.0",
     "@miragon/modeler-api": "2.1.0",
-    "dompurify": "3.5.1",
-    "lucide-react": "1.91.0",
-    "markdown-it": "15.0.3"
+    "dompurify": "3.5.2",
+    "lucide-react": "1.96.0",
+    "markdown-it": "15.2.1"
   },
   "peerDependencies": {
     "@xyflow/react": "~12.12.1",
