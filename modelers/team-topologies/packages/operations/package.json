@@ -1,6 +1,6 @@
 {
   "name": "@miragon/team-topologies-operations",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Edit a Team Topologies diagram with operations and read what it holds: an engine that applies a list of operations or a layout mode to the text of a .tt or .ttm.json file, and a reading with the diagram's graph, summary, outline and findings.",
   "keywords": [
     "team topologies",
@@ -61,13 +61,13 @@
   },
   "dependencies": {
     "@miragon/modeler-operations": "0.2.0",
-    "@miragon/team-topologies-schema-model": "0.28.0"
+    "@miragon/team-topologies-schema-model": "0.29.0"
   },
   "peerDependencies": {
     "zod": "^4.6.0"
   },
   "devDependencies": {
-    "@miragon/team-topologies-modeler-workspace": "0.28.0",
+    "@miragon/team-topologies-modeler-workspace": "0.29.0",
     "zod": "4.6.7"
   }
 }
