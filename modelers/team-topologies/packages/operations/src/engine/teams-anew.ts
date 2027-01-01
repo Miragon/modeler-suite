@@ -1,9 +1,9 @@
 /**
  * The teams that a batch gives another place on lanes, as if it removed each and added it again,
  * with the interactions and the notes it had: a lane that it makes another team, which would part
- * its stack otherwise, a team beside the lanes that it makes one, and one beside them that works
- * with none and is to work with one now. Each comes in at the size of its type, beside the lanes
- * that it works with, under them as a platform, or into their stack.
+ * its stack otherwise, a team beside the lanes that it makes one, and one that works with others
+ * beside the lanes alone and is to work with a lane now. Each comes in at the size of its type,
+ * beside the lanes that it works with, under them as a platform, or into their stack.
  */
 import { cut, type ParsedOp } from "@miragon/modeler-operations";
 import { facing } from "@miragon/team-topologies-schema-model/interactions";
@@ -44,8 +44,8 @@ export class TeamsAnew {
   readonly #retyped = new Map<string, Retyped>();
   /** those of them that wait for their turn: lanes still, where they were some */
   readonly #waiting = new Set<string>();
-  /** those that stay where they stand, and why */
-  readonly #staying = new Map<string, string>();
+  /** those that stay where they stand, and why; `x`: where that is */
+  readonly #staying = new Map<string, { readonly why: string; readonly x: number }>();
   /** the triangles that stay for the other lanes as one leaves, by the op of that */
   readonly #behind = new Map<string, BatchOp>();
   /** the two teams of each interaction that went along, in the order in which those stood */
@@ -56,9 +56,9 @@ export class TeamsAnew {
     this.#lanes = lanes;
   }
 
-  /** whether the ops change the type of a team */
-  static areRetyped(ops: readonly ParsedOp[]): boolean {
-    return ops.some(({ verb }) => verb === "retype");
+  /** the teams of another type than they were, those first that go first */
+  get retyped(): readonly string[] {
+    return this.#inOrder().map(([id]) => id);
   }
 
   /** an op changed the type of a team */
@@ -68,9 +68,9 @@ export class TeamsAnew {
 
   /**
    * Once the ops are read, as one after the retype may say more of the team: gives those of
-   * another type their place, the lanes first, top to bottom; `isLeaving`: else all stay
+   * another type their place, the lanes first, top to bottom; `isLeaving`: of a team, else it stays
    */
-  placeRetyped(isLeaving: boolean): void {
+  placeRetyped(isLeaving: (id: string) => boolean): void {
     const { draft, connections } = this.#parts;
     const all = this.#inOrder();
     for (const [id] of all) this.#waiting.add(id);
@@ -79,12 +79,15 @@ export class TeamsAnew {
       const team = this.#team(id);
       const isToGo = this.#isToGo(id, was);
       const isNested = isToGo && this.#isNested(id);
-      const kept = isToGo && isLeaving && !isNested ? this.#kept(id, op) : undefined;
-      if (kept !== undefined) this.#leave(team, kept, op, this.#beyond(team, kept));
-      else {
-        if (isToGo) this.#staying.set(id, TeamsAnew.#why(was, isNested));
+      const kept = isToGo && isLeaving(id) && !isNested ? this.#kept(id, op) : undefined;
+      if (kept !== undefined) {
+        this.#rehint(id);
+        this.#leave(team, kept, op, this.#beyond(team, kept));
+      } else {
+        const { x } = team.position;
+        if (isToGo) this.#staying.set(id, { why: TeamsAnew.#why(was, isNested), x });
         // the triangle under a lane that leaves goes on to the next one
-        if (isLeaving && team.type === "platform")
+        if (isLeaving(id) && team.type === "platform")
           new ServiceRules(draft, connections).checkPlatform(id, op);
       }
     }
@@ -145,19 +148,22 @@ export class TeamsAnew {
     return isTurned ? [b, a] : [a, b];
   }
 
-  /** a line for each that stays where it stands, though its type has another place */
+  /** a line for each that stays where it stands, though its type has another place; one that a move or a connect takes elsewhere has its own */
   linesOfStaying(): string[] {
     const { requests } = this.#parts;
-    const isMoved = (id: string): boolean =>
+    const isMoved = (id: string, x: number): boolean =>
+      this.#team(id).position.x !== x ||
       requests.all.some((r) => r.kind === "move" && r.ids.includes(id));
-    return [...this.#staying].flatMap(([id, why]) => (isMoved(id) ? [] : [`${cut(id)} ${why}`]));
+    return [...this.#staying].flatMap(([id, { why, x }]) =>
+      isMoved(id, x) ? [] : [`${cut(id)} ${why}`],
+    );
   }
 
   static #why(was: TeamType, isNested: boolean): string {
     const where = was === "stream-aligned" ? "in its stack" : "beside the lanes";
     return isNested
       ? `stays ${where}, as a team is drawn around it or in it`
-      : `stays ${where}, as there is no other place for all its interactions`;
+      : `stays ${where}, as this batch leaves no other place for all its interactions`;
   }
 
   /** the lanes first, top to bottom: what leaves the stack is out of the way of what joins it, in whatever order the ops are */
@@ -176,10 +182,12 @@ export class TeamsAnew {
       );
   }
 
-  /** whether the type it has now stands elsewhere: a lane in a stack with others, or a team beside the lanes that is one now */
+  /** whether the type it has now stands elsewhere: a lane in a stack with others, or a team that is one now, but for a platform that serves one */
   #isToGo(id: string, was: TeamType): boolean {
     if (was === "stream-aligned") return this.#stackOf(id).length > 1 && !this.#isUnderAll(id);
-    return this.#parts.draft.typeOf(id) === "stream-aligned" && !TeamArrangement.isRow(was);
+    const { draft, connections } = this.#parts;
+    const isServing = connections.on(id).some((on) => connections.before.get(on)?.provider === id);
+    return draft.typeOf(id) === "stream-aligned" && !(TeamArrangement.isRow(was) && isServing);
   }
 
   /** whether a platform now stands where one belongs: it was the lowest lane, and serves one over it, as nobody does it */
@@ -192,7 +200,7 @@ export class TeamsAnew {
   }
 
   #isComer(id: string, lane: string): boolean {
-    const { draft, connections, requests } = this.#parts;
+    const { draft, connections } = this.#parts;
     const isRow = (team: string): boolean => TeamArrangement.isRow(draft.typeOf(team));
     if (draft.typeOf(lane) !== "stream-aligned" || isRow(id) || draft.fresh.has(id)) return false;
     const partners = connections
@@ -200,9 +208,23 @@ export class TeamsAnew {
       .flatMap((on) => connections.before.get(on)?.between ?? [])
       .filter((team) => team !== id);
     if (partners.length === 0 || partners.some(isRow)) return false;
-    return (
-      !requests.all.some((r) => r.kind === "move" && r.ids.includes(id)) && !this.#isNested(id)
-    );
+    return !this.#isNested(id);
+  }
+
+  /** what goes above or below a lane that leaves goes there next to the lane under it, or else over it */
+  #rehint(id: string): void {
+    const { draft, requests } = this.#parts;
+    const stack = this.#stackOf(id);
+    const at = stack.indexOf(id);
+    requests.rehint(id, (r) => {
+      const ids = r.kind === "add" ? [r.id] : r.ids;
+      if (ids.some((placed) => draft.typeOf(placed) !== "stream-aligned")) return undefined;
+      const isOther = (lane: string): boolean => lane !== id && !ids.includes(lane);
+      const under = stack.slice(at).find(isOther);
+      if (under !== undefined) return { side: "above", anchor: under };
+      const over = stack.slice(0, at).findLast(isOther);
+      return over === undefined ? undefined : { side: "below", anchor: over };
+    });
   }
 
   /** takes a team away from its place, and adds it with what it had; `hint`: where */
@@ -214,7 +236,8 @@ export class TeamsAnew {
     draft.comeAnew(team);
     removedTeams.add(id, by);
     const notes = new NotesOn(draft, report);
-    const on = [id, ...kept.map((one) => one.id)].flatMap((noted) => notes.on(noted));
+    const along = kept.filter((one) => this.#isBelow(one, id)).map(({ ends }) => ends[0]);
+    const on = [id, ...kept.map((one) => one.id), ...along].flatMap((noted) => notes.on(noted));
     for (const note of on.toReversed()) {
       draft.comeAnew(note);
       requests.addFirst({ kind: "add", id: note.id, op });
@@ -227,17 +250,26 @@ export class TeamsAnew {
       connections.made(interaction.id, interaction.ends);
       requests.addFirst({ kind: "connect", ...(verb && { verb }), op, ...interaction });
     }
-    for (const { ends } of kept.filter((one) => this.#isBelow(one, id))) {
+    for (const provider of along) {
       const below = { side: "below", anchor: id } as const;
-      requests.addFirst({ kind: "move", verb: verb ?? "connect", ids: [ends[0]], op, hint: below });
+      requests.addFirst({
+        kind: "move",
+        verb: verb ?? "connect",
+        ids: [provider],
+        op,
+        hint: below,
+      });
     }
     requests.addFirst({ kind: "add", id, op, ...(hint ? { hint } : {}) });
   }
 
-  /** the place of a team that works with none but those that stood at its own side alone: beyond the first of these */
+  /** the place of a team that is to work with none but those that stood at its own side alone: beyond the first of these */
   #beyond({ id, position }: TeamNode, kept: readonly Kept[]): Anchor | undefined {
-    const { draft, connections } = this.#parts;
+    const { draft, connections, requests } = this.#parts;
     const isRow = (team: string): boolean => TeamArrangement.isRow(draft.typeOf(team));
+    const isNew = ({ id: on }: ConnectRequest): boolean => !kept.some((one) => one.id === on);
+    if (requests.all.some((r) => r.kind === "connect" && r.ends.includes(id) && isNew(r)))
+      return undefined;
     const partners = kept
       .filter((one) => !this.#isBelow(one, id))
       .map(({ ends }) => ends.find((end) => end !== id)!);
@@ -249,22 +281,29 @@ export class TeamsAnew {
     return { side, anchor };
   }
 
-  /** whether a team that serves the one that leaves, and nobody else works with, goes below that */
+  /** whether a team that serves the one that leaves, and worked with nobody else, goes below that */
   #isBelow({ id, ends: [provider] }: Kept, team: string): boolean {
     const { draft, connections } = this.#parts;
     const isService = draft.interaction(id).mode === "x-as-a-service" && provider !== team;
     const areAside = [provider, team].every((end) => !TeamArrangement.isRow(draft.typeOf(end)));
-    return isService && areAside && connections.on(provider).length === 1;
+    const had = connections.on(provider).filter((on) => connections.before.has(on));
+    return isService && areAside && had.length === 1;
   }
 
   /** undefined where one cannot be drawn anew: a service that reads as none, or one without its other team */
   #kept(team: string, by: BatchOp): readonly Kept[] | undefined {
-    const { draft, connections } = this.#parts;
+    const { draft, connections, requests } = this.#parts;
     const kept: Kept[] = [];
     for (const id of connections.on(team)) {
       const { between, provider } = connections.before.get(id) ?? {};
-      // the batch connected it, and says itself where it goes
-      if (between === undefined) continue;
+      if (between === undefined) {
+        // a `set` connected it anew; one that the batch added says itself where it goes
+        const isSet = (r: PlaceRequest): r is ConnectRequest =>
+          r.kind === "connect" && r.id === id && r.verb === "set";
+        const set = requests.all.find(isSet);
+        if (set !== undefined) kept.push({ id, ends: set.ends });
+        continue;
+      }
       const isService = draft.interaction(id).mode === "x-as-a-service";
       if (isService && provider === undefined) return undefined;
       // the triangle on a lane that the batch removed goes on to the next one
@@ -283,23 +322,29 @@ export class TeamsAnew {
 
   /** whether a platform serves lanes over one through the interaction with that, which are lanes still */
   #servesOver(provider: string, team: string): boolean {
-    const { served } = this.#stacks;
-    const lanes = this.#stackOf(team);
-    return (
-      this.#parts.draft.typeOf(provider) === "platform" &&
-      lanes
-        .slice(0, lanes.indexOf(team))
-        .some((lane) => served.lanesOf(provider).has(lane) && !served.isDirect(provider, lane))
-    );
+    const { drawn, served } = this.#stacks;
+    if (!drawn.isLane(team) || this.#parts.draft.typeOf(provider) !== "platform") return false;
+    const { lanes } = drawn.of(team);
+    const isServed = (lane: string): boolean =>
+      served.lanesOf(provider).has(lane) && !served.isDirect(provider, lane);
+    return lanes
+      .slice(0, lanes.indexOf(team))
+      .some((lane) => isServed(lane) && this.#left(lane).length > 0);
   }
 
   /** of the stack a team stood in, top to bottom, itself and those that are lanes still; none for one that was no lane */
   #stackOf(id: string): readonly string[] {
-    const { draft } = this.#parts;
     const { drawn } = this.#stacks;
-    const isStill = (lane: string): boolean =>
-      lane === id || this.#waiting.has(lane) || draft.typeOf(lane) === "stream-aligned";
-    return drawn.isLane(id) ? drawn.of(id).lanes.filter(isStill) : [];
+    if (!drawn.isLane(id)) return [];
+    return drawn.of(id).lanes.flatMap((lane) => (lane === id ? [lane] : this.#left(lane)));
+  }
+
+  /** what the batch leaves of a lane that stood in a stack: those drawn in a grouping that it removes are lanes there now */
+  #left(lane: string): readonly string[] {
+    const { draft } = this.#parts;
+    const isStill = (id: string): boolean =>
+      this.#waiting.has(id) || draft.typeOf(id) === "stream-aligned";
+    return isStill(lane) ? [lane] : this.#stacks.drawn.inside(lane).filter(isStill);
   }
 
   #isNested(id: string): boolean {

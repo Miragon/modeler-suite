@@ -10,7 +10,7 @@ import { lanesStackedAbove } from "@miragon/team-topologies-schema-model/interac
 import { cut, EngineRefusal, idList } from "@miragon/modeler-operations";
 import type { TtDocument } from "@miragon/team-topologies-schema-model";
 
-import type { PairEnds } from "./ends.js";
+import type { Pair, PairEnds } from "./ends.js";
 import { ListsByKey } from "./lists-by-key.js";
 import { FEW, NAMED } from "./named.js";
 import { type ConnectRequest, RequestRefusals } from "./requests.js";
@@ -136,12 +136,7 @@ export class ServedLanes {
     });
     return [
       ...others.flatMap((other) => ServedLanes.#lineOfMore(other, named)),
-      ...others
-        .filter(({ still }) => still.length > 0)
-        .map(
-          (o) =>
-            `${cut(o.platform)} still serves ${idList(o.still, named, "and")}, stacked over it`,
-        ),
+      ...others.flatMap((o) => ServedLanes.#lineOfStill(o.platform, o.still, named)),
       ...others.flatMap((other) => ServedLanes.#lineOfLess(other, named)),
     ];
   }
@@ -218,6 +213,23 @@ export class ServedLanes {
       ...others.flatMap((other) => ServedLanes.#lineOfMore(other, NAMED)),
       ...others.flatMap((other) => ServedLanes.#lineOfLess(other, NAMED)),
     ];
+  }
+
+  /** a line for each platform that serves a lane as it stands in its stack, though a remove named the service; `ended`: these */
+  linesOfStill(ended: readonly Pair[]): string[] {
+    const still = new ListsByKey<string>();
+    for (const [platform, lane] of ended)
+      if (this.lanesOf(platform).has(lane) && !still.of(platform).includes(lane))
+        still.add(platform, lane);
+    const platforms = [...new Set(ended.map(([platform]) => platform))].sort();
+    return platforms.flatMap((platform) =>
+      ServedLanes.#lineOfStill(platform, still.of(platform), NAMED),
+    );
+  }
+
+  static #lineOfStill(platform: string, lanes: readonly string[], named: number): string[] {
+    if (lanes.length === 0) return [];
+    return [`${cut(platform)} still serves ${idList(lanes, named, "and")}, stacked over it`];
   }
 
   static #lineOfMore({ platform, more }: OtherLanes, named: number): string[] {

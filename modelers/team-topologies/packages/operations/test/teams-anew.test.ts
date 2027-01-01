@@ -1,7 +1,8 @@
 /**
  * Teams that a batch gives another place (src/engine/teams-anew.ts): a lane that becomes another
  * team leaves its stack, which closes, a team beside the lanes that becomes one joins them, and one
- * there that worked with none comes to the lane it is to work with. Each takes its interactions along.
+ * that works with others beside the lanes alone comes to the lane it is to work with. Each takes its
+ * interactions along.
  */
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -11,14 +12,17 @@ import {
   add,
   batch,
   batchTests,
+  BEYOND,
   help,
   move,
+  ON_PLATFORM,
   refusalTests,
   remove,
   retype,
   set,
   SIDES,
   THREE,
+  UNDER,
   use,
   work,
 } from "./lane-batches.js";
@@ -28,16 +32,6 @@ import { drawn, LANES, noted, notesAt, P, SERVES, teamsAt } from "./lane-fixture
 const ONE_SIDE = drawn(
   { ...LANES, p: P, s: [880, 249, 170, 150] },
   { p: SERVES, s: ["collaboration", 850, 324] },
-);
-/** the lowest lane, extended over a subsystem that serves it */
-const UNDER = drawn(
-  { ...LANES, l3: [220, 402, 830, 96], p: P, s: [880, 552, 170, 150] },
-  { p: SERVES, s: ["x-as-a-service", 965, 525] },
-);
-/** a subsystem right of the lowest lane, over the end of the platform that it runs on */
-const ON_PLATFORM = drawn(
-  { ...LANES, p: [220, 552, 830, 110], s: [880, 375, 170, 150] },
-  { p: SERVES, sp: ["x-as-a-service", 965, 538], s: ["collaboration", 850, 450] },
 );
 /** a lane over the platform, and over that a business area whose lowest team is none */
 const AREA = drawn(
@@ -248,7 +242,7 @@ batchTests({
     lines: [
       "team team_l3: stream-aligned -> complicated-subsystem",
       "team_p no longer serves team_l9, stacked over it before",
-      "team_l3 stays in its stack, as there is no other place for all its interactions",
+      "team_l3 stays in its stack, as this batch leaves no other place for all its interactions",
     ],
   },
   "one that is a lane again in the end goes nowhere": {
@@ -335,7 +329,7 @@ batchTests({
     lines: [
       "team team_l2: stream-aligned -> platform",
       "team_p no longer serves team_l1 and team_l2, stacked over it before",
-      "team_l2 stays in its stack, as there is no other place for all its interactions",
+      "team_l2 stays in its stack, as this batch leaves no other place for all its interactions",
     ],
   },
   // the set names no provider: that is the lower one, which neither is beside the lanes
@@ -348,7 +342,7 @@ batchTests({
       "team team_l2: stream-aligned -> complicated-subsystem",
       "x-as-a-service interaction int_a: mode collaboration -> x-as-a-service",
       "team_p no longer serves team_l1 and team_l2, stacked over it before",
-      "team_l2 stays in its stack, as there is no other place for all its interactions",
+      "team_l2 stays in its stack, as this batch leaves no other place for all its interactions",
     ],
   },
   "a lane goes under the end of another while a team stays under the end of a third that it works with":
@@ -436,12 +430,7 @@ test("the others stand as they do where the lane goes, whatever it becomes and w
   }
 });
 
-/** an enabling team beyond the one that helps the first lane, as a lane goes there that becomes one */
-const BEYOND = drawn(
-  { ...LANES, p: P, e: [40, 138, 120, 120], e2: [-140, 138, 120, 120] },
-  { p: SERVES, e1: ["facilitating", 190, 198], ee: ["facilitating", 10, 198] },
-);
-/** the same, with a team that works with the outer one alone */
+/** an enabling team beyond the one that helps the first lane, and a team that works with the outer one alone */
 const PAIR = drawn(
   { ...LANES, p: P, e: [40, 138, 120, 120], e2: [-140, 138, 120, 120], s: [-370, 123, 170, 150] },
   {

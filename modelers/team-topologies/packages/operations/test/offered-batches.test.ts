@@ -277,7 +277,7 @@ const CASES: readonly Case[] = [
       { ...retyped("l1"), kind: "complicated-subsystem" },
     ],
     undefined,
-    `team_l1 and team_l4 do not face each other; ${LEAVE}`,
+    `team_l1 and team_l4 do not face each other: team_l3 lies between them; ${LEAVE}`,
   ],
   [
     "a triangle lies on three teams, and serves none",

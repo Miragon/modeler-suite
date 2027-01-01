@@ -432,7 +432,10 @@ export class LaneSides {
     const box = this.#scene.box(team);
     if (rows.length === 0) {
       if (box.height !== this.#drawn.box(team).height)
-        this.#log.did(team, `resized ${cut(team)} to its own height, as it works with no lane`);
+        this.#log.did(
+          team,
+          `resized ${cut(team)} to its own height, as it works with no lane beside it`,
+        );
       return;
     }
     const at = this.#beside.get(team);

@@ -342,7 +342,7 @@ batchTests({
       "team team_l1: stream-aligned -> enabling",
       "re-seated int_e1 on team_l1 and team_e",
       "team_p no longer serves team_l1, stacked over it before",
-      "resized team_e to its own height, as it works with no lane",
+      "resized team_e to its own height, as it works with no lane beside it",
       "placed team_l1 left of team_e",
     ],
   },

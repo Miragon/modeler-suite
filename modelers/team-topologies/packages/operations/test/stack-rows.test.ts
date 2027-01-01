@@ -120,11 +120,12 @@ batchTests({
   "a platform that becomes a lane serves nobody any longer": {
     from: THREE,
     ops: [remove("int_p"), { op: "retype", id: "team_p", kind: "stream-aligned" }],
-    teams: {},
+    teams: { p: [220, 528, 600, 96] },
     reads: "",
     lines: [
       "team team_p: platform -> stream-aligned",
       "team_p no longer serves team_l1, team_l2 and team_l3, stacked over it before",
+      "placed team_p below team_l3",
     ],
   },
   "the first lane goes last": {

@@ -32,6 +32,10 @@ export class Connections {
   /** the teams of the connects that found an interaction there, and added none */
   readonly confirmed: readonly Pair[] = this.#confirmed;
 
+  readonly #ended: Pair[] = [];
+  /** each provider and the team it served, of the services that a remove names */
+  readonly ended: readonly Pair[] = this.#ended;
+
   constructor(draft: TopologyDraft) {
     this.#draft = draft;
   }
@@ -68,6 +72,13 @@ export class Connections {
 
   confirm(pair: Pair): void {
     this.#confirmed.push(pair);
+  }
+
+  /** a remove names one: a stack may have the platform serve the lane all the same */
+  end(interaction: string): void {
+    const { between, provider } = this.before.get(interaction) ?? {};
+    if (between !== undefined && provider !== undefined)
+      this.#ended.push([provider, between.find((team) => team !== provider)!]);
   }
 
   /** one is gone, whoever connected it: another may have its id */

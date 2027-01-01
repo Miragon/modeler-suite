@@ -70,6 +70,21 @@ export const SIDES = drawn(
     s: ["collaboration", 850, 324],
   },
 );
+/** the lowest lane, extended over a subsystem that serves it */
+export const UNDER = drawn(
+  { ...LANES, l3: [220, 402, 830, 96], p: P, s: [880, 552, 170, 150] },
+  { p: SERVES, s: ["x-as-a-service", 965, 525] },
+);
+/** a subsystem right of the lowest lane, over the end of the platform that it runs on */
+export const ON_PLATFORM = drawn(
+  { ...LANES, p: [220, 552, 830, 110], s: [880, 375, 170, 150] },
+  { p: SERVES, sp: ["x-as-a-service", 965, 538], s: ["collaboration", 850, 450] },
+);
+/** an enabling team beyond the one that helps the first lane */
+export const BEYOND = drawn(
+  { ...LANES, p: P, e: [40, 138, 120, 120], e2: [-140, 138, 120, 120] },
+  { p: SERVES, e1: ["facilitating", 190, 198], ee: ["facilitating", 10, 198] },
+);
 
 /** what a batch made of a drawing */
 export interface Drawn {

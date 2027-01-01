@@ -46,9 +46,9 @@ export interface BatchWay {
   readonly began?: Began;
   /** teams go under the end of a lane that they are to work with, not beside it */
   readonly isUnder?: boolean;
-  /** a team of another type now gets the place of one (teams-anew.ts) */
-  readonly isLeaving?: boolean;
-  /** so does a team beside the lanes that is to work with one and worked with none */
+  /** the teams of another type now that get the place of one (teams-anew.ts) */
+  readonly leaving?: "all" | ReadonlySet<string>;
+  /** so does one that works with others beside the lanes alone and is to work with a lane */
   readonly isComing?: boolean;
 }
 
@@ -60,6 +60,7 @@ export class TopologyBatch {
   /** what gets another place there */
   readonly #anew: TeamsAnew | undefined;
   #mayCome = false;
+  #retyped: readonly string[] = [];
   /** whom the platforms served in columns */
   readonly #served: ServedLanes | undefined;
 
@@ -95,9 +96,14 @@ export class TopologyBatch {
     return this.#lanes?.mayGoUnder === true;
   }
 
-  /** whether a team beside the lanes that worked with none is to work with one */
+  /** whether one that works with others beside the lanes alone is to work with a lane */
   get mayCome(): boolean {
     return this.#mayCome;
+  }
+
+  /** the teams that have another type after the ops, in the order in which they get another place */
+  get retyped(): readonly string[] {
+    return this.#retyped;
   }
 
   /** what the ops did */
@@ -116,7 +122,8 @@ export class TopologyBatch {
   run(ops: readonly ParsedOp[], offered?: OfferedBatches): string[] {
     for (const parsed of ops) this.#run(parsed.verb, new BatchOp(parsed));
     const { draft, connections, requests, removedTeams, report } = this.#parts;
-    this.#anew?.placeRetyped(this.#way.isLeaving === true);
+    this.#retyped = this.#anew?.retyped ?? [];
+    this.#anew?.placeRetyped((id) => this.#isLeaving(id));
     this.#mayCome = (this.#anew?.comers.length ?? 0) > 0;
     if (this.#way.isComing) this.#anew?.placeComers(ops);
     this.#lanes?.run(offered);
@@ -170,6 +177,11 @@ export class TopologyBatch {
     }
   }
 
+  #isLeaving(id: string): boolean {
+    const { leaving } = this.#way;
+    return this.areLanes && (leaving === "all" || leaving?.has(id) === true);
+  }
+
   #retype(op: BatchOp): void {
     const { draft, refs, report, connections } = this.#parts;
     const element = refs.element(op.value.id as string, op);
@@ -185,7 +197,7 @@ export class TopologyBatch {
     const was = team.type;
     const type = op.value.kind as TeamType;
     if (type === was) return;
-    if (type === "platform" && !this.#way.isLeaving)
+    if (type === "platform" && !this.#isLeaving(id))
       new ServiceRules(draft, connections).checkPlatform(id, op);
     team.type = type;
     report.changed(id, `team ${cut(id)}: ${was} -> ${type}`);

@@ -1,7 +1,7 @@
 /**
- * The teams a batch removed, and the lanes that left their place as another team. Without them every other interaction has to connect
- * the teams it connected: one that overlapped such a team as a third, or lay in a
- * gap it closed, would connect a pair it did not.
+ * The teams that a batch removed, and those that it gave another place (teams-anew.ts). Without them
+ * every other interaction has to connect the teams it connected: one that overlapped such a team as a
+ * third, or lay in a gap it closed, would connect a pair it did not.
  */
 import type { InteractionEnds } from "@miragon/team-topologies-schema-model/interactions";
 import { cut } from "@miragon/modeler-operations";

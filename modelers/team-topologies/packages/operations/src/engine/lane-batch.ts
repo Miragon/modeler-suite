@@ -194,6 +194,7 @@ export class LaneBatch {
     };
     return [
       ...this.#served.linesOfChange(drawn, { isAsked: isSaid, isRemoved }),
+      ...drawn.linesOfStill(connections.ended.filter((pair) => !isAsked(...pair))),
       ...new NoteClearance(draft, this.#standing).lines(),
     ];
   }

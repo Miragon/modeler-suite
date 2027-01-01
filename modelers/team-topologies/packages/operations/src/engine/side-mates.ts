@@ -64,7 +64,10 @@ export class SideMates {
     const teams = [...scene.teams().map(({ id }) => id), ...asks.others.keys()].filter(
       (id) => !this.#isRow(id),
     );
-    this.#standing = new MateColumns(teams.filter(isOn), (id) => ties.all(id));
+    // a new team may have the id of a lane that a platform's triangle was on
+    this.#standing = new MateColumns(teams.filter(isOn), (id) =>
+      ties.all(id).filter((other) => !asks.isNew(other)),
+    );
     this.#columns = new MateColumns(teams.filter(isAt), (id) =>
       [...ties.all(id), ...near.of(id)].filter((other) => isOther(other) && !isAt(other)),
     );

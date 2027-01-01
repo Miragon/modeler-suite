@@ -7,7 +7,7 @@ import type { Pair } from "./ends.js";
 import type { FlowSpans } from "./flow-spans.js";
 import type { OfferedBatches } from "./offered-batches.js";
 import { Placement } from "./place.js";
-import type { AddRequest, MoveRequest, PlaceRequest } from "./requests.js";
+import type { AddRequest, Anchor, MoveRequest, PlaceRequest } from "./requests.js";
 import type { TopologyDraft } from "./topology-draft.js";
 
 export class PlacementRequests {
@@ -73,6 +73,16 @@ export class PlacementRequests {
       if (r.kind === "connect" || r.hint === undefined) return r;
       const hint = { ...r.hint, anchor: named(r.hint.anchor) };
       return r.kind === "add" ? { ...r, hint } : { ...r, hint, ids: r.ids.map(named) };
+    });
+  }
+
+  /** the other place of each that goes above or below an element; `instead`: undefined where it stays what the op names */
+  rehint(id: string, instead: (r: AddRequest | MoveRequest) => Anchor | undefined): void {
+    this.#requests = this.#requests.map((r) => {
+      if (r.kind === "connect" || r.hint?.anchor !== id) return r;
+      const isStacked = r.hint.side === "above" || r.hint.side === "below";
+      const hint = isStacked ? instead(r) : undefined;
+      return hint === undefined ? r : { ...r, hint };
     });
   }
 
