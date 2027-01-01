@@ -74,7 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Scans every package.json below the root: the shared packages, all workspaces of every
       # modeler and the modeler-kit template.
-      - uses: Miragon/actions/pin-npm-dependencies@55d8928074c014e92dc1446023b7e00a6da3e7e5 # v1.1.0
+      - uses: Miragon/actions/pin-npm-dependencies@7ed43556ba43415ebdcd8c63947b43147b4ab2ec # v1.2.0
       # The browser jobs run in the image of the root's playwright pin, which carries the browsers
       # of that version only.
       - name: Check that every Playwright pin agrees with the root's
@@ -500,7 +500,7 @@ jobs:
         env:
           INSTANCE: ${{ runner.temp }}/capability-map-modeler
       - id: orca
-        uses: Miragon/orca-plugin-kit/actions/setup-orca@896001f2640388831ee0e22d3ff79ae147725754 # v4.0.0
+        uses: Miragon/orca-plugin-kit/actions/setup-orca@bd793f26b2b12efa7bb07d4019aa3ebeae5dbe7c # v4.0.1
         with:
           channel: ${{ matrix.orca }}
           plugin-manifest: ${{ steps.instance.outputs.directory }}/apps/orca/orca-plugin.json
