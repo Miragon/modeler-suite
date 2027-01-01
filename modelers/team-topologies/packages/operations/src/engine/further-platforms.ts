@@ -66,14 +66,16 @@ export class FurtherPlatforms {
     const { asks, drawn, extensions, servedBefore } = this.#found;
     const isStanding = (id: string): boolean => !asks.isArriving(id);
     const standing = platforms.filter(isStanding);
-    const lanesOf = (id: string): string[] =>
-      isStanding(id) ? here.filter((lane) => this.serves(id, lane)) : this.#lanesFor(id, here);
+    const lanesOf = (id: string): ReadonlySet<string> =>
+      new Set(
+        isStanding(id) ? here.filter((lane) => this.serves(id, lane)) : this.#lanesFor(id, here),
+      );
     const lanes = new Map(platforms.map((id) => [id, lanesOf(id)]));
-    const count = (id: string): number => lanes.get(id)!.length;
+    const count = (id: string): number => lanes.get(id)!.size;
     const near = standing.filter((id) => count(id) > 0 || !drawn.hasRoomOver(id));
     const isMoved = (lane: string): boolean => asks.moves.some(({ ids }) => ids.includes(lane));
     const hasAll = (id: string, other: string): boolean =>
-      lanes.get(other)!.every((lane) => lanes.get(id)!.includes(lane) || isMoved(lane));
+      [...lanes.get(other)!].every((lane) => lanes.get(id)!.has(lane) || isMoved(lane));
     const abreast = near.filter((id) => count(id) > 0 && !extensions.further.has(id));
     const first =
       abreast.find((id) => abreast.every((other) => hasAll(id, other))) ??
@@ -84,11 +86,11 @@ export class FurtherPlatforms {
       isMoved(lane) && !servedBefore.lanesOf(first!).has(lane);
     const isAlike = (id: string): boolean => {
       const own = lanes.get(first!)!;
-      const others = lanes.get(id)!.filter((lane) => own.includes(lane) || !isTakenIn(lane));
+      const others = [...lanes.get(id)!].filter((lane) => own.has(lane) || !isTakenIn(lane));
       return (
         isStanding(id) === isStanding(first!) &&
-        others.length === own.length &&
-        others.every((lane) => own.includes(lane))
+        others.length === own.size &&
+        others.every((lane) => own.has(lane))
       );
     };
     const isFixed = (id: string): boolean => isStanding(id) && drawn.isOnTeam(id);

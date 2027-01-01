@@ -11,8 +11,8 @@ import { type BatchWay, type DrawnBatch, TopologyBatch } from "./apply.js";
 import type { TtDocument } from "./draft.js";
 import type { OfferedBatches } from "./offered-batches.js";
 
-/** as many teams of another type are tried one by one */
-const MANY = 16;
+/** how many teams are drawn at most for those of another type to be tried one by one: each time all of the topology */
+const MANY = 8_000;
 
 /** the batch as drawn, or what refuses it */
 type Outcome = DrawnBatch | EngineRefusal;
@@ -23,6 +23,8 @@ export class BatchWays {
   readonly #offered: OfferedBatches;
   /** the teams that the batch makes another type, as the last way read them */
   #retyped: readonly string[] = [];
+  /** how many the topology has */
+  #teams = 0;
 
   /** `read`: the topology, a copy of its own each time; `offered`: the batches that a refusal may offer */
   constructor(ops: readonly ParsedOp[], read: () => TtDocument, offered: OfferedBatches) {
@@ -49,7 +51,8 @@ export class BatchWays {
   #leaving(): Outcome {
     const all = this.#tried({ leaving: "all" });
     const teams = this.#retyped;
-    if (!isEngineRefusal(all) || teams.length < 2 || teams.length > MANY) return all;
+    const isMuch = teams.length * this.#teams > MANY;
+    if (!isEngineRefusal(all) || teams.length < 2 || isMuch) return all;
     // one that cannot go may be all that is in the way, and two others may have to go together
     for (const id of teams) {
       const others = this.#tried({ leaving: new Set(teams.filter((other) => other !== id)) });
@@ -78,6 +81,7 @@ export class BatchWays {
     } catch (e) {
       if (!isEngineRefusal(e)) throw e;
       this.#retyped = batch.retyped;
+      this.#teams = batch.doc.nodes.length;
       return this.#further(batch, way, e);
     }
   }

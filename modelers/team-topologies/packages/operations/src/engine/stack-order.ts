@@ -143,9 +143,14 @@ export class StackOrder {
     return (
       this.#hubs.lowestOver(this.#stack.platforms, free) ??
       free.find((id) => asked.includes(id)) ??
-      free.find((id) => id === this.#further.reachingPast(all)) ??
+      this.#reachingPast(free) ??
       this.#neighbours.lastWith(this.#stack.platforms, free)
     );
+  }
+
+  #reachingPast(free: readonly string[]): string | undefined {
+    const lane = this.#further.reachingPast(this.#rows.all);
+    return free.find((id) => id === lane);
   }
 
   /**
