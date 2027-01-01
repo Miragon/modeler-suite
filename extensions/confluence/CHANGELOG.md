@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/Miragon/modeler-suite/compare/confluence-app-v0.2.0...confluence-app-v0.2.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** bump @isaacs/nonrecursive-glob-match from 1.1.0 to 1.1.15 in /extensions/confluence ([#832](https://github.com/Miragon/modeler-suite/issues/832)) ([d068250](https://github.com/Miragon/modeler-suite/commit/d068250e6beb572b2fb0aacdb0834f8f457565dd))
+
 ## [0.2.0](https://github.com/Miragon/modeler-suite/compare/confluence-app-v0.1.0...confluence-app-v0.2.0) (2026-12-22)
 
 

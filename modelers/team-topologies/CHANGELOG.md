@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.29.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.28.0...team-topologies-v0.29.0) (2027-01-01)
+
+
+### Features
+
+* **team-topologies:** batches keep the lanes of a stack together ([#827](https://github.com/Miragon/modeler-suite/issues/827)) ([491722a](https://github.com/Miragon/modeler-suite/commit/491722adbf165b4d6f42e32f77f3ca828b475a03))
+* **team-topologies:** read every lane a platform serves through a stack ([#822](https://github.com/Miragon/modeler-suite/issues/822)) ([aa50d94](https://github.com/Miragon/modeler-suite/commit/aa50d94503998675ef94e61002cc05b8e7885d0d))
+* **team-topologies:** redraw draws lanes on the drawing guide's grid ([#824](https://github.com/Miragon/modeler-suite/issues/824)) ([6b58605](https://github.com/Miragon/modeler-suite/commit/6b58605df472b8398ad0d19afbce29bbb6ad49c1))
+
+
+### Bug Fixes
+
+* **team-topologies:** read a gap of exactly 60 as one wherever the drawing stands ([#826](https://github.com/Miragon/modeler-suite/issues/826)) ([24fbdda](https://github.com/Miragon/modeler-suite/commit/24fbddaec8758cf41cf1e0f2f43a1fb663c2e680))
+
 ## [0.28.0](https://github.com/Miragon/modeler-suite/compare/team-topologies-v0.27.0...team-topologies-v0.28.0) (2026-12-29)
 
 
