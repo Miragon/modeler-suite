@@ -16,8 +16,11 @@ import type { Pair } from "./ends.js";
 import type { LaneBatch } from "./lane-batch.js";
 import { NotesOn } from "./notes-on.js";
 import type { BatchParts } from "./parts.js";
+import { Rehinting } from "./rehinting.js";
 import type { Anchor, ConnectRequest, PlaceRequest } from "./requests.js";
 import { ServiceRules } from "./service-rules.js";
+
+const NO_PLACE = "this batch leaves no other place for all its interactions";
 
 /** an interaction that the topology had on the team, its provider first where it is a service */
 interface Kept {
@@ -71,21 +74,25 @@ export class TeamsAnew {
    * another type their place, the lanes first, top to bottom; `isLeaving`: of a team, else it stays
    */
   placeRetyped(isLeaving: (id: string) => boolean): void {
-    const { draft, connections } = this.#parts;
+    const { draft, connections, requests } = this.#parts;
     const all = this.#inOrder();
     for (const [id] of all) this.#waiting.add(id);
     for (const [id, { was, op }] of all) {
       this.#waiting.delete(id);
       const team = this.#team(id);
       const isToGo = this.#isToGo(id, was);
-      const isNested = isToGo && this.#isNested(id);
-      const kept = isToGo && isLeaving(id) && !isNested ? this.#kept(id, op) : undefined;
+      const rehinted = isToGo ? this.#rehinted(id) : undefined;
+      const why = isToGo ? this.#whyStill(id, rehinted !== undefined) : undefined;
+      const isGoing = isToGo && isLeaving(id) && why === undefined;
+      const kept = isGoing ? this.#kept(id, op) : undefined;
       if (kept !== undefined) {
-        this.#rehint(id);
+        requests.replace(rehinted!);
         this.#leave(team, kept, op, this.#beyond(team, kept));
       } else {
         const { x } = team.position;
-        if (isToGo) this.#staying.set(id, { why: TeamsAnew.#why(was, isNested), x });
+        // a platform stands in the stack as it is
+        if (isToGo && was !== "platform")
+          this.#staying.set(id, { why: TeamsAnew.#stays(was, why), x });
         // the triangle under a lane that leaves goes on to the next one
         if (isLeaving(id) && team.type === "platform")
           new ServiceRules(draft, connections).checkPlatform(id, op);
@@ -159,11 +166,17 @@ export class TeamsAnew {
     );
   }
 
-  static #why(was: TeamType, isNested: boolean): string {
-    const where = was === "stream-aligned" ? "in its stack" : "beside the lanes";
-    return isNested
-      ? `stays ${where}, as a team is drawn around it or in it`
-      : `stays ${where}, as this batch leaves no other place for all its interactions`;
+  /** why a team has to stay, whatever its interactions */
+  #whyStill(id: string, isRehinted: boolean): string | undefined {
+    if (this.#isNested(id)) return "a team is drawn around it or in it";
+    return isRehinted ? undefined : "this batch puts another lane next to it there";
+  }
+
+  static #stays(was: TeamType, why: string | undefined): string {
+    if (was === "stream-aligned") return `stays in its stack, as ${why ?? NO_PLACE}`;
+    return why === undefined
+      ? `stays beside the lanes, as ${NO_PLACE}`
+      : `stays where it stands, as ${why}`;
   }
 
   /** the lanes first, top to bottom: what leaves the stack is out of the way of what joins it, in whatever order the ops are */
@@ -186,7 +199,10 @@ export class TeamsAnew {
   #isToGo(id: string, was: TeamType): boolean {
     if (was === "stream-aligned") return this.#stackOf(id).length > 1 && !this.#isUnderAll(id);
     const { draft, connections } = this.#parts;
-    const isServing = connections.on(id).some((on) => connections.before.get(on)?.provider === id);
+    const provides = connections.on(id).some((on) => connections.before.get(on)?.provider === id);
+    const isEnded = connections.ended.some(([provider]) => provider === id);
+    // the ops may have removed the lane that its triangle was on
+    const isServing = provides || (!isEnded && this.#stacks.served.lanesOf(id).size > 0);
     return draft.typeOf(id) === "stream-aligned" && !(TeamArrangement.isRow(was) && isServing);
   }
 
@@ -211,20 +227,17 @@ export class TeamsAnew {
     return !this.#isNested(id);
   }
 
-  /** what goes above or below a lane that leaves goes there next to the lane under it, or else over it */
-  #rehint(id: string): void {
+  /** the requests with what goes above or below a lane that leaves next to another one of its stack; undefined where one cannot */
+  #rehinted(id: string): readonly PlaceRequest[] | undefined {
     const { draft, requests } = this.#parts;
-    const stack = this.#stackOf(id);
-    const at = stack.indexOf(id);
-    requests.rehint(id, (r) => {
-      const ids = r.kind === "add" ? [r.id] : r.ids;
-      if (ids.some((placed) => draft.typeOf(placed) !== "stream-aligned")) return undefined;
-      const isOther = (lane: string): boolean => lane !== id && !ids.includes(lane);
-      const under = stack.slice(at).find(isOther);
-      if (under !== undefined) return { side: "above", anchor: under };
-      const over = stack.slice(0, at).findLast(isOther);
-      return over === undefined ? undefined : { side: "below", anchor: over };
-    });
+    const { served } = this.#stacks;
+    const rows = this.#stackOf(id).map((lane) => ({ id: lane, isServed: served.isServed(lane) }));
+    const rehinting = new Rehinting(id, rows);
+    const isLane = (team: string): boolean => draft.typeOf(team) === "stream-aligned";
+    const others = requests.all.map((r) =>
+      rehinting.of(r, (placing) => Rehinting.idsOf(placing).every(isLane)),
+    );
+    return rehinting.isLost ? undefined : others;
   }
 
   /** takes a team away from its place, and adds it with what it had; `hint`: where */
@@ -349,7 +362,10 @@ export class TeamsAnew {
 
   #isNested(id: string): boolean {
     const { drawn } = this.#stacks;
-    return drawn.isOnTeam(id) || drawn.inside(id).length > 0;
+    const { elements } = this.#parts.draft;
+    return drawn
+      .in(drawn.box(id))
+      .some((other) => other !== id && drawn.has(other) && elements.has(other));
   }
 
   /** the stacks before the batch, and whom the platforms served: most batches never ask */

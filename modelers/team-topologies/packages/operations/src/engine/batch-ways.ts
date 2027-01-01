@@ -12,7 +12,7 @@ import type { TtDocument } from "./draft.js";
 import type { OfferedBatches } from "./offered-batches.js";
 
 /** as many teams of another type are tried one by one */
-const MANY = 8;
+const MANY = 16;
 
 /** the batch as drawn, or what refuses it */
 type Outcome = DrawnBatch | EngineRefusal;
@@ -50,6 +50,11 @@ export class BatchWays {
     const all = this.#tried({ leaving: "all" });
     const teams = this.#retyped;
     if (!isEngineRefusal(all) || teams.length < 2 || teams.length > MANY) return all;
+    // one that cannot go may be all that is in the way, and two others may have to go together
+    for (const id of teams) {
+      const others = this.#tried({ leaving: new Set(teams.filter((other) => other !== id)) });
+      if (!isEngineRefusal(others)) return others;
+    }
     const going = new Set<string>();
     let some: Outcome = all;
     for (const id of teams) {
@@ -93,13 +98,20 @@ export class BatchWays {
   }
 
   /**
-   * Whether the refusal with the teams in their new places names a later op than the one in place,
-   * which comes after all ops where it names none, or the same: then what it says holds for the
-   * other ops alone too. A retype that it names is not in the way, as in place that changes a type alone.
+   * Whether the refusal with the teams in their new places says more than the one in place: it
+   * names a later op, and what it says holds for the other ops alone too, or the same op, and the
+   * other has nothing to send. One that names none comes after all ops. Most batches draw without
+   * a retype that has no place, so that says more than what to remove after all ops, or than the
+   * triangle of the platform under the team, which serves the whole stack.
    */
   #isLater(leaving: EngineRefusal, still: EngineRefusal): boolean {
     const { op } = leaving.details;
-    if (op === undefined || this.#ops[op]?.verb === "retype") return false;
-    return op >= (still.details.op ?? Infinity);
+    const other = still.details.op ?? Infinity;
+    if (op === undefined) return false;
+    if (this.#ops[op]?.verb === "retype")
+      return other === Infinity
+        ? leaving.code !== "pair-broken"
+        : op === other && still.code === "direction";
+    return op > other || (op === other && still.details.send === undefined);
   }
 }

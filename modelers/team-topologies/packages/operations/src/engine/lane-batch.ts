@@ -194,7 +194,9 @@ export class LaneBatch {
     };
     return [
       ...this.#served.linesOfChange(drawn, { isAsked: isSaid, isRemoved }),
-      ...drawn.linesOfStill(connections.ended.filter((pair) => !isAsked(...pair))),
+      ...drawn.linesOfStill(
+        connections.ended.filter((pair) => !isAsked(...pair) && !pair.some(isRemoved)),
+      ),
       ...new NoteClearance(draft, this.#standing).lines(),
     ];
   }
@@ -507,8 +509,8 @@ export class LaneBatch {
       if (!isLoose && (reseated.has(id) || !this.#isOnAnother(id))) continue;
       const platform = overlaps.find((team) => scene.team(team)?.type === "platform");
       if (platform === undefined) continue;
-      const { dy } = Box.shift(this.#boxes.get(platform)!, scene.box(platform));
-      scene.put(id, this.#boxes.get(id)!.movedBy({ dx: 0, dy }));
+      const shift = Box.shift(this.#boxes.get(platform)!, scene.box(platform));
+      scene.put(id, this.#boxes.get(id)!.movedBy(shift));
       if (isLoose) this.#log.did(id, `moved ${cut(id)} with ${cut(platform)}`);
     }
   }
@@ -565,7 +567,8 @@ export class LaneBatch {
   #follow(reseated: ReadonlySet<string>): Map<string, string> {
     const { draft, connections } = this.#parts;
     const { nodes, interactions, annotations } = draft.doc;
-    const isAway = (id: string): boolean => draft.leaving.has(id);
+    // one that left its stack as another team still has its old position
+    const isAway = (id: string): boolean => draft.leaving.has(id) || draft.unplaced.has(id);
     const placed = {
       ...draft.doc,
       nodes: nodes.filter(({ id }) => !isAway(id)),
