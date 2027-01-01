@@ -53,7 +53,7 @@ export class FirstTeams {
   }
 
   #draw(arrangement: "lanes" | "columns"): DrawnBatch {
-    const batch = new TopologyBatch(this.#read(), arrangement);
+    const batch = new TopologyBatch(this.#read(), { began: arrangement });
     return { batch, placed: batch.run(this.#ops, this.#offered) };
   }
 

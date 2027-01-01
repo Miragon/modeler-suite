@@ -18,15 +18,10 @@ import type {
   ModelLayoutMode,
   ParsedOp,
 } from "@miragon/modeler-operations";
-import {
-  cut,
-  EngineRefusal,
-  isEngineRefusal,
-  parseOps,
-  WORD_CAP,
-} from "@miragon/modeler-operations";
+import { cut, EngineRefusal, parseOps, WORD_CAP } from "@miragon/modeler-operations";
 
-import { type DrawnBatch, TopologyBatch } from "./apply.js";
+import type { DrawnBatch } from "./apply.js";
+import { BatchWays } from "./batch-ways.js";
 import { OutOfBounds } from "./bounds.js";
 import type { TtDocument } from "./draft.js";
 import { FirstTeams } from "./first-teams.js";
@@ -90,28 +85,8 @@ class EngineCall {
       (others, further) => EngineCall.#drawn(others, read, further).batch.doc,
     ),
   ): DrawnBatch {
-    const doc = read();
-    if (FirstTeams.isDue(doc)) return new FirstTeams(read, ops, offered).run();
-    const batch = new TopologyBatch(doc);
-    try {
-      // a refusal offers an op to send on lanes alone
-      return { batch, placed: batch.run(ops, batch.areLanes ? offered : undefined) };
-    } catch (e) {
-      const other = batch.mayGoUnder ? EngineCall.#under(ops, read()) : undefined;
-      if (other === undefined) throw e;
-      return other;
-    }
-  }
-
-  /** a batch that puts teams under the end of a lane that they are to work with, as it is refused with them beside that; undefined where it is again */
-  static #under(ops: readonly ParsedOp[], doc: TtDocument): DrawnBatch | undefined {
-    const batch = new TopologyBatch(doc, undefined, true);
-    try {
-      return { batch, placed: batch.run(ops) };
-    } catch (e) {
-      if (!isEngineRefusal(e)) throw e;
-      return undefined;
-    }
+    if (FirstTeams.isDue(read())) return new FirstTeams(read, ops, offered).run();
+    return new BatchWays(ops, read, offered).run();
   }
 
   /** a layout pass on the text */

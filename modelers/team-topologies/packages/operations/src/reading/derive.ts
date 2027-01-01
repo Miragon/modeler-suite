@@ -43,6 +43,7 @@ export class TeamTopologyView {
           id: n.id,
           label: n.name ?? null,
           mode: n.extra?.mode ?? null,
+          ...TeamTopologyView.#ends(n),
         })),
         flows: flows.map((n) => ({ id: n.id, label: n.name ?? null })),
         annotations: annotations.map((n) => ({
@@ -51,6 +52,16 @@ export class TeamTopologyView {
           attachedTo: n.extra?.attachedTo ?? null,
         })),
       },
+    };
+  }
+
+  /** the teams it connects, as the graph has them: an id alone may name others, as a platform's goes on with its stack */
+  static #ends({ extra }: ModelNode): Readonly<Record<string, unknown>> {
+    const { between = null, provider, alsoServes } = extra ?? {};
+    return {
+      between,
+      ...(provider === undefined ? {} : { provider }),
+      ...(alsoServes === undefined ? {} : { alsoServes }),
     };
   }
 

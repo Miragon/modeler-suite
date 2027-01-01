@@ -8,7 +8,7 @@ import { test } from "vitest";
 import type { Ops } from "@miragon/modeler-operations/conformance";
 
 import { TOPOLOGY } from "./engine-team-topology-fixtures.js";
-import { add, help, move, remove, retype, SIDES, THREE, use, work } from "./lane-batches.js";
+import { add, help, move, remove, SIDES, THREE, use, work } from "./lane-batches.js";
 import { drawn, LANES, P, SERVES, withFlow, withNote } from "./lane-fixtures.js";
 
 const retyped = (id: string) => ({ op: "retype", id: `team_${id}`, kind: "enabling" });
@@ -245,8 +245,8 @@ const CASES: readonly Case[] = [
     LEAVE,
   ],
   [
-    "nor below a lane that becomes another team",
-    THREE,
+    "nor below a lane that becomes another team where it is, around one",
+    drawn({ ...LANES, p: P, e: [230, 412, 100, 76] }, { p: SERVES }),
     [remove("int_p"), add("l4"), use("p", "l4"), retyped("l3")],
     undefined,
     `team_l3 lies between them; ${LEAVE}`,
@@ -277,7 +277,7 @@ const CASES: readonly Case[] = [
       { ...retyped("l1"), kind: "complicated-subsystem" },
     ],
     undefined,
-    `team_l1 and team_l4 do not face each other; ${LEAVE}`,
+    `team_l1 and team_l4 do not face each other: team_l3 lies between them; ${LEAVE}`,
   ],
   [
     "a triangle lies on three teams, and serves none",
@@ -368,13 +368,6 @@ const CASES: readonly Case[] = [
     LEAVE,
   ],
   ["nor for what is no service", GROUPS, [remove("team_p2"), work("l1", "l4")], undefined, LEAVE],
-  [
-    "a team that becomes a lane goes next to the one it works with",
-    SIDES,
-    [retype("s", "stream-aligned"), use("p", "s")],
-    { op: "move", ids: ["team_s"], below: "team_l2" },
-    again({ op: "move", ids: ["team_s"], below: "team_l2" }),
-  ],
   [
     "the lanes of a platform that went before go to another one",
     LATE,

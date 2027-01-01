@@ -69,22 +69,35 @@
       {
         "id": "wi_talk",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "wi_inside",
+          "wi_outside"
+        ]
       },
       {
         "id": "hi_talk",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "hi_inside",
+          "hi_outside"
+        ]
       },
       {
         "id": "at_gap_over_it",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "at_gap_beside_it",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "at_lane",
+          "at_platform"
+        ]
       }
     ],
     "flows": [],

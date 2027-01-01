@@ -159,37 +159,56 @@
       {
         "id": "in_1",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "c_1",
+          "platform"
+        ]
       },
       {
         "id": "in_4_and_beside",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": null
       },
       {
         "id": "in_6",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "c_6",
+          "platform"
+        ]
       },
       {
         "id": "in_8_over_two",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": null
       },
       {
         "id": "on_10",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "c_10",
+          "platform"
+        ]
       },
       {
         "id": "in_20_at_its_edges",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "c_20",
+          "platform"
+        ]
       },
       {
         "id": "between_columns",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": null
       }
     ],
     "flows": [],

@@ -76,6 +76,11 @@ export class PlacementRequests {
     });
   }
 
+  /** the same, some with another place */
+  replace(requests: readonly PlaceRequest[]): void {
+    this.#requests = [...requests];
+  }
+
   /** refuses the remove of what an earlier op places something next to */
   checkNeighbours(gone: readonly string[], remove: BatchOp): void {
     const requests = this.#byNeighbour();

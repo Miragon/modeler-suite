@@ -66,7 +66,8 @@ export class Tidy {
     const parted = Parted.in(this.#doc, before);
     if (parted !== undefined) throw this.#pairBroken(parted);
     const drawn = new ServedLanes(this.#doc, before);
-    if (arrangement.orientation === "columns") return { format, notes: served.linesOfLess(drawn) };
+    if (arrangement.orientation === "columns")
+      return { format, notes: served.linesOfStacked(drawn) };
     const what = "tidy: separating the teams";
     const instead = `a person moves them apart in ${MODELER}`;
     return { format, notes: served.linesOfMore(drawn, what, instead) };

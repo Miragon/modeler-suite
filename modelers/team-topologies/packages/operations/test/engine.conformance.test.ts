@@ -28,13 +28,14 @@ import {
 } from "@miragon/team-topologies-schema-model";
 import { expect, test } from "vitest";
 
-import { teamTopologyEngine, TeamTopologyFindings, TeamTopologySource } from "../src/index.js";
+import { teamTopologyEngine, TeamTopologyFindings } from "../src/index.js";
 import {
   AT_THE_BOUND,
   boxes,
   BROKEN,
   firstTeam,
   FIXTURES,
+  graphChanges,
   GROUPING,
   LEAK,
   LONG_A,
@@ -46,6 +47,7 @@ import {
   parsed,
   PATH,
   SAMPLE,
+  signatures,
   SMALL,
   TAIL,
   TEMPLATE,
@@ -275,28 +277,10 @@ const subject: KitSubject = {
   },
 };
 
-/**
- * What a host compares of an element: its kind and name, and of an interaction its mode and the two
- * teams it connects, since the file names no ends and the graph has no edge.
- */
-const signatures = (text: string): ReadonlyMap<string, string> => {
-  const { nodes } = new TeamTopologySource(text).graph();
-  return new Map(
-    nodes.map(({ id, type, name, extra }) => [
-      id,
-      JSON.stringify([type, name, extra?.mode, extra?.between]),
-    ]),
-  );
-};
-
 const reading: KitReading = {
   template: () => TEMPLATE,
   graphIds: (_subject, text) => new Set(signatures(text).keys()),
-  graphChanges: (_subject, before, after) => {
-    const was = signatures(before);
-    const is = signatures(after);
-    return new Set([...was.keys(), ...is.keys()].filter((id) => was.get(id) !== is.get(id)));
-  },
+  graphChanges: (_subject, before, after) => new Set(graphChanges(before, after)),
   errors: (_subject, text) =>
     new TeamTopologyFindings(text).all().filter(({ severity }) => severity === "ERROR").length,
   catalogNames: () => ({

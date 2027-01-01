@@ -177,32 +177,82 @@
       {
         "id": "th_service",
         "label": "CI/CD",
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "th_3",
+          "th_platform"
+        ],
+        "provider": "th_platform",
+        "alsoServes": [
+          "th_2",
+          "th_1"
+        ]
       },
       {
         "id": "gr_service",
         "label": "CI/CD",
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "gr_2",
+          "gr_platform"
+        ],
+        "provider": "gr_platform",
+        "alsoServes": [
+          "gr_1"
+        ]
       },
       {
         "id": "ei_service",
         "label": "CI/CD",
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "ei_8",
+          "ei_platform"
+        ],
+        "provider": "ei_platform",
+        "alsoServes": [
+          "ei_7",
+          "ei_6",
+          "ei_5",
+          "ei_4",
+          "ei_3",
+          "ei_2",
+          "ei_1",
+          "ei_a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text a very long text "
+        ]
       },
       {
         "id": "br_service",
         "label": "CI/CD",
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "br_3",
+          "br_platform"
+        ],
+        "provider": "br_platform",
+        "alsoServes": [
+          "br_2"
+        ]
       },
       {
         "id": "ow_lower_service",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "ow_lower",
+          "ow_platform"
+        ],
+        "provider": "ow_platform"
       },
       {
         "id": "ow_upper_service",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "ow_upper",
+          "ow_platform"
+        ],
+        "provider": "ow_platform"
       }
     ],
     "flows": [],

@@ -263,7 +263,7 @@
           ],
           "additionalProperties": false
         },
-        "doc": "id* kind*(stream-aligned|enabling|complicated-subsystem|platform)  a team's type; its size stays"
+        "doc": "id* kind*(stream-aligned|enabling|complicated-subsystem|platform)  a team's type; moves in lanes"
       },
       {
         "op": "move",

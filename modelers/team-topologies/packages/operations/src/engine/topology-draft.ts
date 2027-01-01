@@ -24,6 +24,7 @@ export class TopologyDraft {
   readonly #elements: Map<string, TopologyElement>;
   readonly #fresh = new Set<string>();
   readonly #unplaced = new Set<string>();
+  readonly #anew = new Set<string>();
   readonly #leaving = new Set<string>();
   /** the lanes that a move takes out of their stack: in nobody's way until they have their other place */
   readonly leaving: ReadonlySet<string> = this.#leaving;
@@ -86,10 +87,17 @@ export class TopologyDraft {
     this.#leaving.add(id);
   }
 
-  /** an interaction that the topology had gets a place as one that the batch adds does */
-  connectAnew(id: string): void {
-    this.#fresh.add(id);
-    this.#unplaced.add(id);
+  /** what the topology had gets a place as what the batch adds does, a team at the size of its type */
+  comeAnew(shape: TeamNode | InteractionShape | TextAnnotation): void {
+    if ("type" in shape) shape.size = { ...TEAM_TYPE_SPECS[shape.type].defaultSize };
+    this.#fresh.add(shape.id);
+    this.#unplaced.add(shape.id);
+    this.#anew.add(shape.id);
+  }
+
+  /** whether the topology had it, and it is to have a place as what the batch adds */
+  isAnew(id: string): boolean {
+    return this.#anew.has(id);
   }
 
   /** the annotations, in the document's order */
@@ -155,6 +163,7 @@ export class TopologyDraft {
     this.#elements.delete(shape.id);
     this.#fresh.delete(shape.id);
     this.#unplaced.delete(shape.id);
+    this.#anew.delete(shape.id);
   }
 
   /** gives the topology a title; false where it has that one */

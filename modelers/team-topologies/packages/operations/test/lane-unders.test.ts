@@ -805,15 +805,6 @@ refusalTests({
     ops: [work("p", "e")],
     message: "op 0 (connect): team_p and team_e do not face each other; leave this connect out",
   },
-  "one beside a lane, on an enabling team as wide as a platform, serves the lane": {
-    from: drawn(
-      { l1: [220, 150, 600, 96], e: [220, 300, 830, 110], s: [880, 123, 170, 150] },
-      { i3: ["x-as-a-service", 965, 287] },
-    ),
-    ops: [use("s", "l1")],
-    message:
-      "op 0 (connect): no room for team_s between team_l1, which it serves, and team_e, on which it runs; leave this connect out",
-  },
   "a new one between its lane and a second platform that works with nobody else": {
     from: drawn({ l1: L1 }),
     ops: [add("p"), add("p2"), add("s"), use("p2", "s"), use("p", "l1"), use("s", "l1")],

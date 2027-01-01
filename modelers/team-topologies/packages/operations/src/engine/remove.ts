@@ -68,6 +68,7 @@ export class Removal {
   #remove(element: TopologyElement): void {
     const { id } = element.shape;
     const { kind, name } = new ElementWords(element);
+    if (element.kind === "interaction") this.#parts.connections.end(id);
     this.#drop(element);
     const named = name !== undefined && element.kind !== "interaction" ? ` ${quoted(name)}` : "";
     this.#parts.report.removed(id, `${kind} ${cut(id)}${named}`);

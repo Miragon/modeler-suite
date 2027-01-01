@@ -39,17 +39,27 @@
       {
         "id": "on_a_and_c",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "a",
+          "c"
+        ],
+        "provider": "c"
       },
       {
         "id": "null_geometry",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_c_and_d",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": [
+          "c",
+          "d"
+        ]
       }
     ],
     "flows": [],

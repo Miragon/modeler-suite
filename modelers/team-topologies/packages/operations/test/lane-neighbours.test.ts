@@ -332,6 +332,6 @@ refusalTests({
       ),
       ops: [add("l3"), use("p", "l3")],
       message:
-        "team_p would serve team_l2 too, as a platform serves every lane of the stack over it; connect team_p to team_l2 too",
+        "op 1 (connect): team_p would serve team_l2 too, as a platform serves every lane of the stack over it; connect team_p to team_l2 too, or leave this connect out",
     },
 });

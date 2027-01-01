@@ -136,7 +136,7 @@ export const SPECS: readonly OpSpec[] = [
   {
     op: "retype",
     schema: z.strictObject({ op: z.literal("retype"), id: ref, kind: z.enum(TEAM_KINDS) }),
-    doc: "id* kind*(stream-aligned|enabling|complicated-subsystem|platform)  a team's type; its size stays",
+    doc: "id* kind*(stream-aligned|enabling|complicated-subsystem|platform)  a team's type; moves in lanes",
   },
   {
     op: "move",

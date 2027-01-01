@@ -330,17 +330,20 @@ batchTests({
       "moved team_p down with the lanes",
     ],
   },
-  "a team stays beside a lane that becomes another team, and its other lane goes": {
+  "a team stays where it is as one of its lanes becomes another team, and the other goes": {
     from: drawn(
       { ...LANES, p: P, e: [40, 150, 120, 222] },
       { p: SERVES, e1: ["facilitating", 190, 198], e2: ["facilitating", 190, 324] },
     ),
     ops: [remove("team_l2"), { op: "retype", id: "team_l1", kind: "enabling" }],
-    teams: {},
+    teams: { e: [40, 390, 120, 120], l1: [-140, 350, 120, 200] },
     reads: "p > l3, e ~ l1",
     lines: [
       "team team_l1: stream-aligned -> enabling",
+      "re-seated int_e1 on team_l1 and team_e",
       "team_p no longer serves team_l1, stacked over it before",
+      "resized team_e to its own height, as it works with no lane beside it",
+      "placed team_l1 left of team_e",
     ],
   },
 });

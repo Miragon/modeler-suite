@@ -639,7 +639,10 @@ batchTests({
     ops: [retype("e", "stream-aligned")],
     teams: {},
     reads: "p > l9, e ~ l9, l1 in l9, l2 in l9",
-    lines: ["team team_e: enabling -> stream-aligned"],
+    lines: [
+      "team team_e: enabling -> stream-aligned",
+      "team_e stays beside the lanes, as this batch leaves no other place for all its interactions",
+    ],
   },
   "all lanes of a grouping go, and a team works with that": {
     from: AREA,

@@ -645,7 +645,7 @@ batchTests({
   "the lowest lane is made another type of team and moved beside its upper neighbour": {
     from: THREE,
     ops: [retype("l3", "complicated-subsystem"), move(["l3"], "rightOf", "l2"), work("l3", "l2")],
-    teams: { l3: [880, 276, 600, 96], p: [220, 426, 600, 110] },
+    teams: { l3: [880, 249, 170, 150], p: [220, 426, 600, 110] },
     reads: "p > l1 l2, l2 - l3",
     lines: [
       "collaboration interaction int_l3_l2: between team_l3 and team_l2",
@@ -653,14 +653,14 @@ batchTests({
       "re-seated int_p on team_l2, the lowest lane over team_p now",
       "team_p no longer serves team_l3, stacked over it before",
       "moved team_p up with the lanes",
-      "moved team_l3 right of team_l2",
+      "placed team_l3 right of team_l2",
       "seated int_l3_l2 on team_l2 and team_l3",
     ],
   },
   "and the other way round, as an enabling team": {
     from: THREE,
     ops: [move(["l3"], "leftOf", "l2"), retype("l3", "enabling"), help("l3", "l2")],
-    teams: { l3: [-440, 276, 600, 96], p: [220, 426, 600, 110] },
+    teams: { l3: [40, 264, 120, 120], p: [220, 426, 600, 110] },
     reads: "p > l1 l2, l2 ~ l3",
     lines: [
       "facilitating interaction int_l3_l2: between team_l3 and team_l2",
@@ -668,7 +668,7 @@ batchTests({
       "re-seated int_p on team_l2, the lowest lane over team_p now",
       "team_p no longer serves team_l3, stacked over it before",
       "moved team_p up with the lanes",
-      "moved team_l3 left of team_l2",
+      "placed team_l3 left of team_l2",
       "seated int_l3_l2 on team_l3 and team_l2",
     ],
   },
@@ -711,27 +711,26 @@ batchTests({
       "moved team_p down with the lanes",
     ],
   },
-  "the platform keeps its gap where a lane goes to the stack above and the first left becomes another team":
-    {
-      from: BREAK,
-      ops: [move(["l3"], "below", "l1"), retype("l2", "complicated-subsystem")],
-      teams: {
-        l2: [220, 462, 600, 96],
-        l3: [220, 276, 600, 96],
-        l4: [220, 714, 600, 96],
-        p: [220, 864, 600, 110],
-      },
-      reads: "p > l4",
-      lines: [
-        "team team_l2: stream-aligned -> complicated-subsystem",
-        "team_p no longer serves team_l2 and team_l3, stacked over it before",
-        "moved team_l3 below team_l1",
-        "moved team_l2 down with the lanes",
-        "moved team_l4 down with the lanes",
-        "moved team_p down with the lanes",
-        "moved int_p with team_l4 and team_p",
-      ],
+  "a lane takes the place of the first over the break, which becomes another team": {
+    from: BREAK,
+    ops: [move(["l3"], "below", "l1"), retype("l2", "complicated-subsystem")],
+    teams: {
+      l2: [880, 279, 170, 150],
+      l3: [220, 336, 600, 96],
+      l4: [220, 462, 600, 96],
+      p: [220, 612, 600, 110],
     },
+    reads: "p > l3 l4",
+    lines: [
+      "team team_l2: stream-aligned -> complicated-subsystem",
+      "team_p no longer serves team_l2, stacked over it before",
+      "moved team_l3 below team_l1",
+      "moved team_l4 up with the lanes",
+      "moved team_p up with the lanes",
+      "moved int_p with team_l4 and team_p",
+      "placed team_l2 right of the stream-aligned teams",
+    ],
+  },
   "one that is served no longer and is to go below the others stands close to those above the gap":
     {
       from: OVER,

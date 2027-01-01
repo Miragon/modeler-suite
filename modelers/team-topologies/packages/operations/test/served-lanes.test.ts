@@ -2,12 +2,13 @@
  * Who a platform serves before and after a layout mode (src/engine/served-lanes.ts): the
  * lanes stacked over the one its triangle is on, which is where the teams stand. Redraw
  * refuses to change that, and so does tidy for a lane that would no longer be served; in
- * columns a note says so.
+ * columns a note says so, and one of a batch says it too.
  */
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { ModelLayoutMode } from "@miragon/modeler-operations";
+import type { Ops } from "@miragon/modeler-operations/conformance";
 
 import { Topology } from "@miragon/team-topologies-schema-model";
 
@@ -16,7 +17,7 @@ import { LaneBatch } from "../src/engine/lane-batch.js";
 import { BatchParts } from "../src/engine/parts.js";
 import { ServedLanes } from "../src/engine/served-lanes.js";
 import { parsed, TOPOLOGY } from "./engine-team-topology-fixtures.js";
-import { batchTests, move, remove, THREE, use } from "./lane-batches.js";
+import { add, batchTests, move, refusalTests, remove, retype, THREE, use } from "./lane-batches.js";
 import { drawn, LANES, P, type Rect, servedIn, SERVES, teamsAt } from "./lane-fixtures.js";
 
 const refusal = async (text: string, mode: ModelLayoutMode) => {
@@ -124,7 +125,50 @@ test("tidy says which lanes a platform serves again once a team is off them", as
   assert.deepEqual(servedIn(out.text), ["p > l1", "p > l2", "p > l3"]);
 });
 
-test("in columns tidy and redraw say who is no longer served, not who is served again", async () => {
+/** two columns over a platform that serves both, and two rows of them */
+const ROW = { l3: [0, 126, 240, 96], l4: [320, 126, 240, 96], p: [0, 276, 560, 110] } as const;
+const EACH = { p3: ["x-as-a-service", 120, 249], p4: ["x-as-a-service", 440, 249] } as const;
+const COLUMNS = drawn(ROW, EACH);
+const ROWS = drawn({ l1: [0, 0, 240, 96], l2: [320, 0, 240, 96], ...ROW }, EACH);
+/** the same, where one of the upper ones reaches past the lower one and has a triangle of its own */
+const OWN = drawn(
+  { l1: [0, 0, 240, 96], l2: [320, 0, 560, 96], ...ROW, p: [0, 276, 880, 110] },
+  { ...EACH, p2: ["x-as-a-service", 760, 186, [88, 200]] },
+);
+
+test("in columns a batch says who is served as one stands over another, and who no longer is", async () => {
+  const cases: readonly [string, Ops, readonly string[]][] = [
+    [
+      COLUMNS,
+      [add("l1", { above: "team_l3" })],
+      ["team_p serves team_l1 too now, stacked over it"],
+    ],
+    [COLUMNS, [add("l1", { rightOf: "team_l4" })], []],
+    [
+      drawn({ l1: [0, 0, 240, 96], ...ROW }, { p4: EACH.p4 }),
+      [use("p", "l3")],
+      ["team_p serves team_l1 too now, stacked over it"],
+    ],
+    [
+      ROWS,
+      [move(["l1"], "rightOf", "l4")],
+      ["team_p no longer serves team_l1, stacked over it before"],
+    ],
+    [ROWS, [remove("int_p3")], ["team_p no longer serves team_l1, stacked over it before"]],
+    [ROWS, [remove("team_l1")], []],
+    [ROWS, [retype("l1", "enabling")], ["team_p no longer serves team_l1, stacked over it before"]],
+    [
+      ROWS,
+      [retype("p", "enabling")],
+      ["team_p no longer serves team_l1 and team_l2, stacked over it before"],
+    ],
+    [OWN, [remove("int_p2")], ["team_p still serves team_l2, stacked over it"]],
+  ];
+  for (const [from, ops, notes] of cases)
+    assert.deepEqual((await TOPOLOGY.apply(from, ops)).report.notes, notes, JSON.stringify(ops));
+});
+
+test("in columns tidy and redraw say who is no longer served, and who is served again", async () => {
   // the rows of a two by two: p serves the upper ones too, through the lower ones
   const text = drawn(
     {
@@ -145,7 +189,7 @@ test("in columns tidy and redraw say who is no longer served, not who is served 
   assert.deepEqual(servedIn(dragged), ["p > l1", "p > l3", "p > l4"]);
   const tidied = await TOPOLOGY.layout(dragged, "tidy");
   assert.deepEqual(tidied.report.format, ["moved team_s right, off its overlap with team_l2"]);
-  assert.deepEqual(tidied.report.notes, []);
+  assert.deepEqual(tidied.report.notes, ["team_p serves team_l2 too now, stacked over it"]);
   // one row of them: the upper ones stand over no other any more
   const redrawn = await TOPOLOGY.layout(text, "redraw");
   assert.deepEqual(servedIn(redrawn.text), ["p > l3", "p > l4"]);
@@ -344,5 +388,32 @@ batchTests({
       "moved team_p down with the lanes",
       "seated int_p_l3 on team_l3 and team_p",
     ],
+  },
+});
+
+/** the lowest lane is extended over a further platform that serves it alone */
+const FURTHER = drawn(
+  { ...LANES, l3: [220, 402, 860, 96], p: P, p2: [880, 552, 200, 110] },
+  { p: SERVES, p2: ["x-as-a-service", 980, 525] },
+);
+
+refusalTests({
+  "a platform would serve another lane through two connects, which both bring it some": {
+    from: drawn(
+      { ...LANES, l4: [220, 528, 600, 96], l5: [220, 654, 600, 96], p: [220, 804, 600, 110] },
+      { p: ["x-as-a-service", 520, 777] },
+    ),
+    ops: [
+      ...[retype("l5", "platform"), retype("l4", "platform")],
+      ...[use("l5", "l1"), use("l4", "l2"), use("l4", "l3")],
+    ],
+    message:
+      "op 3 (connect): team_l4 would serve team_l1 too, as a platform serves every lane of the stack over it; connect team_l4 to team_l1 too, or leave the connects of team_l4 out",
+  },
+  "a connect that says again whom the platform serves is not named": {
+    from: FURTHER,
+    ops: [use("p2", "l3"), add("p3"), use("p3", "l2")],
+    message:
+      "team_p2 would serve team_l2 too, as a platform serves every lane of the stack over it; connect team_p2 to team_l2 too",
   },
 });

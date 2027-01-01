@@ -39,17 +39,27 @@
       {
         "id": "edge",
         "label": "an edge",
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       },
       {
         "id": "on_a_and_b",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "a",
+          "b"
+        ]
       },
       {
         "id": "on_b_and_d",
         "label": null,
-        "mode": "x-as-a-service"
+        "mode": "x-as-a-service",
+        "between": [
+          "b",
+          "d"
+        ],
+        "provider": "d"
       }
     ],
     "flows": [

@@ -38,7 +38,8 @@
       {
         "id": "talk",
         "label": null,
-        "mode": "collaboration"
+        "mode": "collaboration",
+        "between": null
       }
     ],
     "flows": [

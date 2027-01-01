@@ -183,7 +183,7 @@ export class KeyChanges {
 
   #connectAnew(id: string, ends: Pair): void {
     const { draft, connections, requests } = this.#parts;
-    draft.connectAnew(id);
+    draft.comeAnew(draft.interaction(id));
     connections.forget(id);
     connections.made(id, ends);
     requests.addFirst(this.#connect(id, ends));
