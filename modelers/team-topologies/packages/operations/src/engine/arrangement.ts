@@ -5,7 +5,8 @@
  * stacked, only the lowest over the platform). With neither they are lanes where all of
  * them stand one above the other, as a person dragged them, and where the only one is
  * drawn as wide as a lane, else columns; one that stands beside a platform does not
- * count for that where others are left.
+ * count for that where others are left. A batch on a topology without any draws lanes
+ * (first-teams.ts), as the tt-format skill does.
  *
  * The gaps are those the fixtures keep; a platform 54 below the stream-aligned
  * teams lets an x-as-a-service glyph, 78 high, reach 12 into each. A new column
@@ -150,6 +151,11 @@ export class TeamArrangement {
       (ends.size === 0 &&
         TeamArrangement.#areLevel(streams.filter((s) => s.width < LEAST_LANE_WIDTH)))
     );
+  }
+
+  /** whether two stream-aligned teams stand beside each other at the same height, which reads as a hand-off */
+  static areAbreast(teams: readonly TeamNode[]): boolean {
+    return TeamArrangement.#areLevel(TeamArrangement.#boxesOf(teams, "stream-aligned"));
   }
 
   /** the teams of a type, from the top */

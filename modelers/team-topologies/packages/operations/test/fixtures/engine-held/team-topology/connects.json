@@ -832,7 +832,7 @@
     "answer": {
       "refused": {
         "code": "not-facing",
-        "message": "op 0 (connect): team_p and team_e do not face each other; send instead {\"op\":\"move\",\"ids\":[\"team_p\"],\"below\":\"team_e\"}, then this connect again",
+        "message": "op 0 (connect): team_p and team_e do not face each other; send instead {\"op\":\"move\",\"ids\":[\"team_e\"],\"above\":\"team_p\"}, then this connect again",
         "category": "model",
         "details": {
           "op": 0,
@@ -843,9 +843,9 @@
           "send": {
             "op": "move",
             "ids": [
-              "team_p"
+              "team_e"
             ],
-            "below": "team_e"
+            "above": "team_p"
           }
         }
       }

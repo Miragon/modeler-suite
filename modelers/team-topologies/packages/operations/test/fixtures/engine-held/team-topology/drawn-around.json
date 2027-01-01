@@ -718,7 +718,7 @@
     "answer": {
       "refused": {
         "code": "grouping",
-        "message": "op 0 (move): team_p is drawn around team_q and team_r, and the move would leave them behind; name them in the move too, or a person moves them in the Team Topology modeler",
+        "message": "op 0 (move): team_p is drawn around team_q and team_r, and the move would leave them behind; name them in the move too",
         "category": "model",
         "details": {
           "op": 0,

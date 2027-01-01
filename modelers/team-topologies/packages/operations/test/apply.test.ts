@@ -1536,7 +1536,7 @@ const OFFERS: readonly Case[] = [
     [{ op: "move", ids: ["team_b"], above: "team_a" }],
   ),
   on(
-    "a side is tried without the ops that follow",
+    "no side is offered where an op that follows is refused with it too",
     drawing(
       enabling("team_a", 0, 400),
       platform("team_b", 100, 400),

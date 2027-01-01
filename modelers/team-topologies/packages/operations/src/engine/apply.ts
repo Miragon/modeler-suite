@@ -14,6 +14,7 @@
 import { cut, joinWords, type ParsedOp, quoted } from "@miragon/modeler-operations";
 import type { TeamType } from "@miragon/team-topologies-schema-model";
 
+import type { Began } from "./arrangement.js";
 import { BatchOp } from "./batch-op.js";
 import type { TtDocument } from "./draft.js";
 import { ElementWords } from "./element-words.js";
@@ -39,9 +40,13 @@ export class TopologyBatch {
   /** the stream-aligned teams drawn as lanes; undefined where they are columns */
   readonly #lanes: LaneBatch | undefined;
 
-  /** `doc`: the batch's own, which it changes; `isUnder`: whether teams go under the end of a lane that they are to work with, not beside it */
-  constructor(doc: TtDocument, isUnder = false) {
-    this.#parts = new BatchParts(doc);
+  /**
+   * `doc`: the batch's own, which it changes; `began`: what its stream-aligned teams count as, where
+   * that is not for the drawing to say; `isUnder`: whether teams go under the end of a lane that they are
+   * to work with, not beside it
+   */
+  constructor(doc: TtDocument, began?: Began, isUnder = false) {
+    this.#parts = new BatchParts(doc, began);
     if (this.#parts.draft.began === "lanes") this.#lanes = new LaneBatch(this.#parts, isUnder);
   }
 

@@ -29,6 +29,7 @@ import {
 import { type DrawnBatch, TopologyBatch } from "./apply.js";
 import { OutOfBounds } from "./bounds.js";
 import type { TtDocument } from "./draft.js";
+import { FirstTeams } from "./first-teams.js";
 import type { LayoutResult } from "./layout.js";
 import { OfferedBatches } from "./offered-batches.js";
 import { CATALOG, FORMATS, HINTS, SPECS } from "./ops.js";
@@ -90,6 +91,7 @@ class EngineCall {
     ),
   ): DrawnBatch {
     const doc = read();
+    if (FirstTeams.isDue(doc)) return new FirstTeams(read, ops, offered).run();
     const batch = new TopologyBatch(doc);
     try {
       // a refusal offers an op to send on lanes alone
@@ -103,7 +105,7 @@ class EngineCall {
 
   /** a batch that puts teams under the end of a lane that they are to work with, as it is refused with them beside that; undefined where it is again */
   static #under(ops: readonly ParsedOp[], doc: TtDocument): DrawnBatch | undefined {
-    const batch = new TopologyBatch(doc, true);
+    const batch = new TopologyBatch(doc, undefined, true);
     try {
       return { batch, placed: batch.run(ops) };
     } catch (e) {

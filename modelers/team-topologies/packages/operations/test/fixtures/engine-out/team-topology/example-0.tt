@@ -7,11 +7,11 @@
       "type": "stream-aligned",
       "label": "Checkout",
       "position": {
-        "x": 240,
-        "y": 200
+        "x": 220,
+        "y": 150
       },
       "size": {
-        "width": 240,
+        "width": 600,
         "height": 96
       }
     },
@@ -20,12 +20,12 @@
       "type": "platform",
       "label": "Cloud",
       "position": {
-        "x": 240,
-        "y": 350
+        "x": 220,
+        "y": 300
       },
       "size": {
-        "width": 380,
-        "height": 130
+        "width": 600,
+        "height": 110
       }
     }
   ],
@@ -34,8 +34,8 @@
       "id": "int_cloud_checkout",
       "mode": "x-as-a-service",
       "position": {
-        "x": 316,
-        "y": 284
+        "x": 476,
+        "y": 234
       },
       "size": {
         "width": 88,

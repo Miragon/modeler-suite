@@ -106,7 +106,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"A\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"P\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 350\n      },\n      \"size\": {\n        \"width\": 380,\n        \"height\": 130\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"A\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_p\",\n      \"type\": \"platform\",\n      \"label\": \"P\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 300\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 110\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -120,8 +120,8 @@
         "removed": [],
         "notes": [],
         "format": [
-          "placed team_p below the stream-aligned teams",
-          "placed team_a above team_p"
+          "placed team_a as the first lane",
+          "placed team_p under team_a"
         ]
       },
       "ids": {
@@ -294,7 +294,7 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"A\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"B\",\n      \"position\": {\n        \"x\": 560,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_b_a\",\n      \"mode\": \"collaboration\",\n      \"position\": {\n        \"x\": 464,\n        \"y\": 212\n      },\n      \"size\": {\n        \"width\": 112,\n        \"height\": 72\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Kit\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"A\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    },\n    {\n      \"id\": \"team_b\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"B\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 276\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [\n    {\n      \"id\": \"int_b_a\",\n      \"mode\": \"collaboration\",\n      \"position\": {\n        \"x\": 464,\n        \"y\": 225\n      },\n      \"size\": {\n        \"width\": 112,\n        \"height\": 72\n      }\n    }\n  ],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
@@ -310,8 +310,8 @@
         "removed": [],
         "notes": [],
         "format": [
-          "placed team_a as the first stream-aligned team",
-          "placed team_b as the next column",
+          "placed team_a above team_b",
+          "placed team_b below team_a",
           "seated int_b_a on team_a and team_b"
         ]
       },
@@ -1157,11 +1157,10 @@
       }
     ],
     "answer": {
-      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 240,\n        \"y\": 200\n      },\n      \"size\": {\n        \"width\": 240,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
+      "text": "{\n  \"version\": 3,\n  \"title\": \"Held\",\n  \"nodes\": [\n    {\n      \"id\": \"team_a\",\n      \"type\": \"enabling\",\n      \"label\": \"team_a\",\n      \"position\": {\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"size\": {\n        \"width\": 120,\n        \"height\": 200\n      }\n    },\n    {\n      \"id\": \"team_new\",\n      \"type\": \"stream-aligned\",\n      \"label\": \"New\",\n      \"position\": {\n        \"x\": 220,\n        \"y\": 150\n      },\n      \"size\": {\n        \"width\": 600,\n        \"height\": 96\n      }\n    }\n  ],\n  \"interactions\": [],\n  \"flows\": []\n}\n",
       "unchanged": false,
       "report": {
         "created": [
-          "stream-aligned team team_new \"New\"",
           "stream-aligned team team_new \"New\""
         ],
         "aliases": {
@@ -1173,7 +1172,7 @@
         ],
         "notes": [],
         "format": [
-          "placed team_new as the first stream-aligned team"
+          "placed team_new as the first lane"
         ]
       },
       "ids": {
