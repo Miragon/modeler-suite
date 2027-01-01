@@ -14,14 +14,14 @@
     "@miragon/modeler-shell": "0.20.0",
     "@miragon/team-topologies-renderer": "0.28.0",
     "@miragon/team-topologies-schema-model": "0.28.0",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "team-topologies-modeler": "0.28.0",
     "team-topologies-orca": "0.28.0",
     "lz-string": "1.5.0",
     "typescript": "7.1.2",
-    "vite": "8.4.3"
+    "vite": "8.4.6"
   },
   "dependencies": {
-    "playwright-core": "1.65.2"
+    "playwright-core": "1.66.1"
   }
 }
