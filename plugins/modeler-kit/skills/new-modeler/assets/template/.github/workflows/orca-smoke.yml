@@ -24,7 +24,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - id: orca
-        uses: Miragon/orca-plugin-kit/actions/setup-orca@896001f2640388831ee0e22d3ff79ae147725754 # v4.0.0
+        uses: Miragon/orca-plugin-kit/actions/setup-orca@bd793f26b2b12efa7bb07d4019aa3ebeae5dbe7c # v4.0.1
         with:
           channel: ${{ matrix.orca }}
           plugin-manifest: apps/orca/orca-plugin.json
