@@ -1,0 +1,152 @@
+/*
+ * The bar of a running replay: a glass island of the chrome (guide §5.3) with the zoom panel's
+ * targets (guide §5.8), in the middle of the free area's lower edge. Its script sets the sides
+ * (replay/ReplayBar.ts); it lies at the layer of the canvas's own overlays (guide §5.13).
+ */
+.story-replay {
+  position: absolute;
+  z-index: 100;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  height: 40px;
+  margin-inline: auto;
+  padding: 3px;
+  color: var(--cd-ui-text);
+  background: color-mix(
+    in srgb,
+    var(--cd-ui-flaeche-hoch) var(--cd-ui-chrome-deckkraft),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--cd-ui-linie);
+  border-radius: var(--cd-radius-md);
+  box-shadow: var(--cd-shadow-1);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.story-replay-readout {
+  min-width: 56px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.story-replay-separator {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 2px;
+  background: var(--cd-ui-linie);
+}
+
+.story-replay-button {
+  box-sizing: border-box;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  color: var(--cd-ui-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--cd-radius-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--cd-motion-fast) var(--cd-ease),
+    color var(--cd-motion-fast) var(--cd-ease);
+}
+.story-replay-button[hidden] {
+  display: none;
+}
+.story-replay-button svg {
+  display: block;
+}
+.story-replay-button:hover {
+  color: var(--cd-ui-interaktion);
+  background: var(--cd-ui-hover);
+}
+.story-replay-button[aria-pressed="true"] {
+  background: var(--cd-ui-hover);
+  box-shadow: inset 0 0 0 2px var(--cd-ui-interaktion);
+}
+
+/* Disabled is opaque and neutral, never through opacity (guide §8). */
+.story-replay-button[aria-disabled="true"],
+.story-replay-button[aria-disabled="true"]:hover {
+  color: var(--cd-ui-text-leise);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+/*
+ * Inside, or the neighbour covers the ring; a pressed toggle's own ring lies further out. The
+ * selector outweighs the ring the shell gives every button of its own document.
+ */
+.story-replay .story-replay-button:focus-visible {
+  outline: 2px solid var(--cd-ui-fokus);
+  outline-offset: -2px;
+}
+.story-replay .story-replay-button[aria-pressed="true"]:focus-visible {
+  outline-offset: -5px;
+}
+
+/* Read aloud, not seen. */
+.story-replay-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@scope ([data-cd-kontrast="hoch"]) to ([data-cd-theme]:not([data-cd-kontrast="hoch"])) {
+  .story-replay {
+    border-color: var(--cd-ui-kontur);
+    box-shadow: none;
+  }
+  .story-replay .story-replay-button:focus-visible {
+    outline-width: 3px;
+    outline-offset: -3px;
+  }
+  .story-replay .story-replay-button[aria-pressed="true"]:focus-visible {
+    outline-offset: -6px;
+  }
+}
+
+/* Forced colours drop shadows, the pressed toggle's ring among them. */
+@media (forced-colors: active) {
+  .story-replay {
+    border-color: CanvasText;
+  }
+  .story-replay-button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+  .story-replay-button[aria-disabled="true"] {
+    color: GrayText;
+  }
+  .story-replay .story-replay-button:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-replay-button {
+    transition: none;
+  }
+}

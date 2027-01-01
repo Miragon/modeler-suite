@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" role="img">
+  <title>Miragon Domain Storytelling Modeler</title>
+  <rect width="24" height="24" rx="5.25" fill="#335DE5"/>
+  <circle cx="6.5" cy="8.5" r="2.25" fill="#FFFFFF"/>
+  <path d="M3 17.5C3 14.5 4.75 13 6.5 13S10 14.5 10 17.5Z" fill="#FFFFFF"/>
+  <path d="M10.5 11.5H15.5M13.5 9.5L15.5 11.5L13.5 13.5" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M17 6.5H19.5L21.5 8.5V17.5H17Z" fill="#00E676"/>
+</svg>

@@ -54,3 +54,7 @@ files:
     out: modelers/board/packages/renderer/src/theme/cd-tokens.generated.css
   - source: skills/modeler-tool-design/assets/cd-tokens.generated.json
     out: modelers/board/packages/renderer/src/theme/cd-tokens.generated.json
+  - source: skills/modeler-tool-design/assets/cd-tokens.generated.css
+    out: modelers/domain-storytelling/packages/renderer/src/theme/cd-tokens.generated.css
+  - source: skills/modeler-tool-design/assets/cd-tokens.generated.json
+    out: modelers/domain-storytelling/packages/renderer/src/theme/cd-tokens.generated.json

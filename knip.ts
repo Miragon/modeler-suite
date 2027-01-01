@@ -49,6 +49,11 @@ const config = {
       // peer keeps its exact devDependency (root AGENTS.md, Dependencies)
       ignoreDependencies: ["tiny-svg"],
     },
+    "modelers/domain-storytelling/packages/schema-model": {
+      // the icons' SVG files, which icon-catalogue.sync.test.ts and both apps' notices scripts read
+      // by path through the package's package.json
+      ignoreDependencies: ["@material-design-icons/svg"],
+    },
     "modelers/team-topologies/packages/operations": {
       // the modeler's release component: release-please releases a package with what it depends on,
       // so this one gets a new schema model with every release (docs/ci-and-releases.md, Releases)

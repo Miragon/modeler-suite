@@ -17,6 +17,7 @@ npm i --save-exact @miragon/modeler-diagram-js
 | `EditLock`                                | the read-only lock of guide §13.5 with its delayed marks; a modeler names its rules in a subclass    |
 | `PropertyCommands`                        | one undoable writer of element properties, kept private behind one method per intent                 |
 | `PaletteToolbar`, `PaletteTooltip`        | the palette as a toolbar with one tab stop and the tooltip of guide §5.6, for a host without a shell |
+| `ContextPadPlacement`                     | the context pad inside what the host's chrome leaves free                                            |
 | `targetsCanvas`, `isKeyOnHiddenTarget`, … | whether a key belongs to the canvas, the host or an input method                                     |
 | `ShortcutKeys`                            | the key chips of the "Keyboard shortcuts…" dialog on every platform                                  |
 | `SelectionListeners`, `ViewboxState`, …   | the parts of a contract adapter that are the same in every renderer                                  |

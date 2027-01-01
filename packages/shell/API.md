@@ -1761,6 +1761,7 @@ interface WebListing {
   url?: string; // https://…/ the app is served at; without it no canonical, sitemap or image
   docsUrl: string; // the docs page of the modeler
   image?: string; // the preview image's file, relative to the modeler's folder; needs url
+  license?: string; // after 0.19.0: https://… of the licence the JSON-LD names; default the MIT License
 }
 const LISTING_IMAGE_FILE = "preview.png"; // where the build serves the image
 const LISTING_MARKER = "<!-- miragon-listing -->";
@@ -1818,6 +1819,10 @@ function webListingBuildProblems(html: string, files: readonly string[]): string
   primary button's fixed fill, `noindex`, and absolute addresses, since Netlify serves it with
   status 404 at any unknown path. It writes in Geist when the plugin hands it the build's file:
   `font: geistFontUrl(Object.keys(bundle))` in `generateBundle(options, bundle)`.
+- The JSON-LD's `license` is the listing's `license`, else the MIT License
+  (`https://opensource.org/licenses/MIT`): a modeler
+  under another licence than the suite's MIT names its text there (Domain Storytelling, which is
+  GPL-3.0-or-later because it bundles egon-core).
 - Every text is escaped, and no value ends the JSON-LD's `<script>` (`<` is written as
   `\u003c`).
 - `webListingBuildProblems` is for the web app's `check-build.mjs`: the marker replaced, a
@@ -3770,6 +3775,11 @@ the next document or edit. Then the app runs:
   it (`write(text, { view })`, `readView()`), Share copies it and the replacement's undo brings the
   previous document back on the view it showed. After `viewShown()` the menu, the link, the store
   and the live problems follow, as after an edit.
+- **Changes without a command** (after 0.20.0). The app follows the canvas's `commandStack.changed`.
+  A canvas that changes its document past the command stack, as Domain Storytelling's icon set does,
+  calls `chrome.contentChanged()`: the app then does what it does after an edit, and takes back the
+  undo offer of a replaced document, which Cmd/Ctrl+Z would otherwise put over the change. A call
+  beside a command changes nothing more, so a canvas may call it after every change.
 - **The tab** names the document, "<title> · <startScreen.title>", unless its title is `newTitle`
   or one of `placeholderTitles`. `tabTitle(documentTitle)` gives a modeler's own title instead; it
   gets the document's title as the canvas has it, undefined on the start screen.

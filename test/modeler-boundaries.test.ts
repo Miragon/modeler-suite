@@ -15,6 +15,7 @@ interface ModelerBoundaries {
 interface ForbiddenRule {
   name: string;
   from: { path?: string; pathNot?: string };
+  to: { path?: string; pathNot?: string };
 }
 
 const modelers = readdirSync(join(ROOT, "modelers")).map((name) => {
@@ -211,5 +212,87 @@ describe.each(modelers)("$name boundaries", ({ root, boundaries, packageNames })
   it("keeps the renderer outside the DOM-free rules", () => {
     const source = "packages/renderer/src/boundary-probe.ts";
     expect(ruleCovers(forbiddenRule(root, "dom-free-no-diagram-js"), source)).toBe(false);
+  });
+});
+
+describe("domain-storytelling keeps egon-core out of its schema model", () => {
+  const root = join(ROOT, "modelers", "domain-storytelling");
+  const EGON_CORE_CODES = [
+    'import "egon-core";',
+    'import { createCollaborativeModeler } from "egon-core/collaborative";',
+    'import type { CollaborativeExtensions } from "egon-core/collaborative";',
+    'import { starterIcons } from "egon-core/icons";',
+    'import "egon-core/style.css";',
+  ];
+  const DOCUMENT_CODES = [
+    'import { checkStoryDocumentText } from "egon-core/document";',
+    'import type { StoryDocumentPath } from "egon-core/document";',
+  ];
+  const schemaModelSource = "packages/schema-model/src/egon-core-probe.ts";
+  const notationSource = "packages/schema-model/src/notation/egon-core-probe.ts";
+  const rendererSource = "packages/renderer/src/egon-core-probe.ts";
+  let reported: ReadonlyMap<string, readonly string[]>;
+  beforeAll(() => {
+    reported = OxlintProbes.rulesReported(relative(ROOT, root), [
+      ...probesAt(schemaModelSource, [...EGON_CORE_CODES, ...DOCUMENT_CODES]),
+      ...probesAt(notationSource, [...EGON_CORE_CODES, ...DOCUMENT_CODES]),
+      ...probesAt(rendererSource, EGON_CORE_CODES.slice(0, 1)),
+    ]);
+  });
+
+  /** The files an entry of egon-core resolves to, as dependency-cruiser names them from the modeler. */
+  function resolvedFilesOf(entry: string): string[] {
+    const manifest = JSON.parse(
+      readFileSync(join(ROOT, "node_modules", "egon-core", "package.json"), "utf8"),
+    ) as { exports: Record<string, string | Record<string, string>> };
+    const targets = manifest.exports[entry];
+    if (targets === undefined) throw new Error(`egon-core exports no "${entry}"`);
+    return Object.values(typeof targets === "string" ? { default: targets } : targets).map(
+      (target) => `../../node_modules/egon-core/${target.replace(/^\.\//, "")}`,
+    );
+  }
+
+  function ruleRefuses(rule: ForbiddenRule, resolved: string) {
+    const matchesPath = new RegExp(rule.to.path ?? "").test(resolved);
+    const excluded = rule.to.pathNot !== undefined && new RegExp(rule.to.pathNot).test(resolved);
+    return matchesPath && !excluded;
+  }
+
+  it("in Oxlint, so the pre-commit hook stops it, and not in the renderer", () => {
+    for (const source of [schemaModelSource, notationSource]) {
+      restrictionsOf(reported, source, EGON_CORE_CODES).forEach((found, index) =>
+        expect(found, `${source}: ${EGON_CORE_CODES[index]}`).not.toHaveLength(0),
+      );
+    }
+    const [renderer] = restrictionsOf(reported, rendererSource, EGON_CORE_CODES.slice(0, 1));
+    expect(renderer).toHaveLength(0);
+  });
+
+  it("lets egon-core/document through in Oxlint, which needs no diagram-js and no DOM", () => {
+    for (const source of [schemaModelSource, notationSource]) {
+      const documentProbes = probesAt(source, [...EGON_CORE_CODES, ...DOCUMENT_CODES]).slice(
+        EGON_CORE_CODES.length,
+      );
+      documentProbes.forEach((probe) =>
+        expect(
+          (reported.get(probe.file) ?? []).filter((rule) => rule === "no-restricted-imports"),
+          `${source}: ${probe.code}`,
+        ).toHaveLength(0),
+      );
+    }
+  });
+
+  it("in dependency-cruiser, which lets egon-core/document through", () => {
+    const rule = forbiddenRule(root, "dom-free-no-egon-core");
+    expect(ruleCovers(rule, schemaModelSource)).toBe(true);
+    expect(ruleCovers(rule, notationSource)).toBe(true);
+    for (const entry of [".", "./collaborative", "./icons", "./style.css"]) {
+      for (const resolved of resolvedFilesOf(entry)) {
+        expect(ruleRefuses(rule, resolved), resolved).toBe(true);
+      }
+    }
+    for (const resolved of resolvedFilesOf("./document")) {
+      expect(ruleRefuses(rule, resolved), resolved).toBe(false);
+    }
   });
 });

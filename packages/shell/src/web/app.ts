@@ -87,6 +87,9 @@ class WebModeler<C extends WebCanvas> implements WebModelerApp<C> {
       viewShown: () => {
         if (this.#connected) this.#changed();
       },
+      contentChanged: () => {
+        if (this.#connected) this.#edited({});
+      },
     });
     this.canvas.diagram.get("canvas");
     this.#diagram = new DiagramParts(this.canvas.diagram);

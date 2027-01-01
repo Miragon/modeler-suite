@@ -167,7 +167,7 @@ marketplace entry to the same version, with its changelog in `modelers/team-topo
 Its operations package alone is a component of its own, `team-topologies-operations` (below).
 Every other changelog stays in its package.
 
-A web app is deployed only where the modeler has a `netlify.toml`: Value Chain and the board have none, so their `-webapp` components publish nothing.
+A web app is deployed only where the modeler has a `netlify.toml`: Value Chain, the board and Domain Storytelling have none, so their `-webapp` components publish nothing.
 
 Business Model Canvas (`modelers/business-model-canvas`) **publishes nothing to npm**: every one of
 its workspaces is `private`, so `release-plan.mjs` publishes none of its packages, which its web app,
@@ -194,6 +194,15 @@ changelog and a tag on every release: `board-schema-model` (npm), `-operations` 
 `-vscode` (Marketplace and Open VSX) and `-webapp` (nothing: the board has no Netlify site). It has
 no Orca plugin. Each starts with `initial-version` 0.1.0; remove that key once the components have
 been released.
+
+Domain Storytelling (`modelers/domain-storytelling`, GPL-3.0-or-later) is
+[held back](#a-modeler-that-is-held-back), and **publishes nothing to npm** even once the hold
+ends: every one of its workspaces is `private`, because a package that depends on a GitHub archive
+(egon-core) must not be published, and its web app and VS Code extension bundle its packages from
+source. Its five components get a version, a changelog and a tag on every release:
+`domain-storytelling-schema-model`, `-renderer`, `-ide-editor`, `-vscode` (Marketplace and Open VSX,
+once the hold ends) and `-webapp` (nothing: it has no Netlify site). It has no Orca plugin. Each
+starts with `initial-version` 0.1.0; remove that key once the components have been released.
 
 `@miragon/modeler-operations` (`packages/operations`), the kit every operations package builds on,
 publishes to npm, ESM only. Its component `modeler-operations` starts with `initial-version` 0.1.0,
@@ -347,7 +356,7 @@ every build job for every package, extension, plugin and web app and publishes n
 
 A modeler can be on `main` before it is public. `HELD_BACK` in
 [`release-plan.mjs`](../.github/scripts/release-plan.mjs) names such a modeler by its folder. Today
-it names none; the board was the first, from its merge until the pull request that made it public. A release still gives a held modeler's components their versions, changelogs,
+it names `domain-storytelling`; the board was the first, from its merge until the pull request that made it public. A release still gives a held modeler's components their versions, changelogs,
 tags and GitHub releases, and the plan lists nothing of it: no package for npm, no extension for
 the VS Code Marketplace and Open VSX, no plugin for the Orca catalog, no web app for Netlify. Its VSIX is not even built,
 so no artifact of that run carries it. Only the dry run lists a held modeler, to build and
@@ -364,6 +373,39 @@ version it has reached by then, because the versions tagged while the modeler wa
 published. So that pull request is best a `feat` or `fix` that also touches what is to go out, for
 the board its extension. On Open VSX the first publish is the
 [manual step](#trusted-publishing-on-the-vs-code-marketplace-and-open-vsx) of every new extension.
+
+### Domain Storytelling replaces the Egon.io extension
+
+The Domain Storytelling extension (`miragon-gmbh.domain-storytelling-modeler`) takes the place of
+Miragon's published extension Egon.io (`miragon-gmbh.egon-vscode-extension`, from
+[Miragon/egon.io](https://github.com/Miragon/egon.io)): both open `*.egn` by default. Once the owner
+ends the hold, in this order:
+
+1. Take the modeler off `HELD_BACK` as above, and wait until the extension is on the VS Code
+   Marketplace and on Open VSX. A pack entry for an extension that does not exist there breaks
+   installing the pack.
+2. In a second pull request, swap the old extension for the new one in
+   `extensions/modeler-collection`: the entry `miragon-gmbh.egon-vscode-extension` of
+   `extensionPack`, the walkthrough step `egon` with its title, its tutorial link
+   (`openWalkthrough` with the new id) and its text `media/egon.md`, and the row of the pack's README.
+   Take `domain-storytelling` off `PENDING_FIRST_PUBLISH` in
+   [`test/modeler-collection.test.ts`](../test/modeler-collection.test.ts), which then asks for both.
+   Update "Miragon's BPMN and Domain Storytelling modelers" in
+   [Getting started](getting-started.md) too. The update installs the new extension for everyone who has
+   the pack, and does not remove the old one.
+3. Deprecate the old extension in favour of the new one. On the VS Code Marketplace, the
+   [publisher management page](https://marketplace.visualstudio.com/manage) takes a replacement
+   extension and a message, without a new version: VS Code then marks the old extension and offers
+   **Migrate**, but uninstalls nothing by itself. On Open VSX it is a pull request to
+   [EclipseFdn/publish-extensions](https://github.com/EclipseFdn/publish-extensions/tree/master/extension-control)
+   that adds the old id under `deprecated` in `extension-control/extensions.json`, with
+   `disallowInstall` and the new `extension` (`id`, `displayName`).
+
+Until a user uninstalls the old extension, VS Code has two default editors for `*.egn`: it opens one,
+asks once which to keep, and the new extension's README says what to do. What users of the old one
+lose is in the modeler's
+[AGENTS.md](../modelers/domain-storytelling/AGENTS.md#the-vs-code-extension-replaces-egonio): decide
+on it before step 1.
 
 ### The first release of a new npm package
 

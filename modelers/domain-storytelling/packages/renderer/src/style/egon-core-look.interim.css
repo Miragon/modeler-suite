@@ -1,0 +1,302 @@
+/*
+ * INTERIM, goes as a whole with egon-core#501 (a host sets the look by CSS properties), but for the
+ * replay's number, which goes with egon-core#506:
+ * https://github.com/Miragon/egon-core/issues/501
+ *
+ * What egon-core 0.7.0 draws in fixed values of its own, on the roles of the design system: the
+ * activity popup, the color picker, the label editor and its suggestions. The popup and the label
+ * editor carry their look as inline styles, which a script even rewrites on focus and hover, so
+ * only !important reaches them. Everything of this kind lives in this file and nowhere else; how
+ * the popup is named and placed is egon-core#502 and not worked around here.
+ *
+ * The color picker hangs on the page's <body>, outside the renderer's container. The tokens stand
+ * on :root (and on the page's data-cd-theme), so the roles reach it there; only the typeface, which
+ * the container passes on, is set again.
+ */
+
+/* ---- The number of the sentence a replay tells ---------------------------------------------- */
+
+/* egon-core paints it white on its white circle: https://github.com/Miragon/egon-core/issues/506 */
+.domain-storytelling .djs-element.egon-replay-current .djs-labelNumber {
+  fill: var(--cd-ui-text) !important;
+}
+
+/* ---- Activity popup: "Edit Activity" ------------------------------------------------------- */
+
+.domain-storytelling [data-numbering-popup] {
+  box-sizing: border-box;
+  width: 256px !important;
+  padding: 16px !important;
+  gap: 16px !important;
+  color: var(--cd-ui-text);
+  background: var(--cd-ui-flaeche-hoch) !important;
+  border: 1px solid var(--cd-ui-linie) !important;
+  border-radius: var(--cd-radius-md) !important;
+  box-shadow: var(--cd-shadow-3) !important;
+  font-family: inherit !important;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.domain-storytelling [data-numbering-popup] h3 {
+  margin: 0 !important;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The fields, then each field with its label above it; the checkbox stays beside its label. */
+.domain-storytelling [data-numbering-popup] > div:not(:last-child) {
+  gap: 16px !important;
+}
+.domain-storytelling [data-numbering-popup] div:has(> label) {
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 4px !important;
+}
+.domain-storytelling [data-numbering-popup] div:has(> input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center !important;
+  justify-content: space-between;
+}
+.domain-storytelling [data-numbering-popup] label {
+  min-width: 0 !important;
+  font-weight: 600;
+}
+
+.domain-storytelling [data-numbering-popup] input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  flex: none !important;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 12px !important;
+  color: var(--cd-ui-text);
+  background: var(--cd-ui-grund);
+  border: 1px solid var(--cd-ui-kontur) !important;
+  border-radius: var(--cd-radius-sm) !important;
+  font: inherit;
+}
+.domain-storytelling [data-numbering-popup] input:not([type="checkbox"]):focus {
+  border-color: var(--cd-ui-interaktion) !important;
+}
+
+.domain-storytelling [data-numbering-popup] input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: var(--cd-ui-grund);
+  border: 1.5px solid var(--cd-ui-kontur);
+  border-radius: 4px;
+}
+.domain-storytelling [data-numbering-popup] input[type="checkbox"]:checked {
+  border-color: var(--cd-ui-interaktion);
+}
+.domain-storytelling [data-numbering-popup] input[type="checkbox"]:checked::before {
+  content: "";
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid var(--cd-ui-interaktion);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* "Update" comes first in the popup's own order, which the Tab key follows, so it stays first. */
+.domain-storytelling [data-numbering-popup] > div:last-child {
+  margin-top: 0 !important;
+  justify-content: flex-end;
+}
+
+/* ---- Color picker, on the page's <body> ---------------------------------------------------- */
+
+.egon-color-picker-mount .egon-color-picker {
+  padding: 15px;
+  color: var(--cd-ui-text);
+  background: var(--cd-ui-flaeche-hoch);
+  border-color: var(--cd-ui-linie);
+  border-radius: var(--cd-radius-md);
+  box-shadow: var(--cd-shadow-3);
+  font:
+    13px/1.5 "Geist Variable",
+    "Geist",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+
+.egon-color-picker-mount .egon-color-picker__field {
+  gap: 4px;
+  margin-top: 16px;
+}
+.egon-color-picker-mount .egon-color-picker__input-row {
+  grid-template-columns: 36px 1fr;
+}
+.egon-color-picker-mount .egon-color-picker__swatch {
+  background-color: var(--cd-ui-plot);
+  background-image: conic-gradient(
+    var(--cd-ui-linie) 25%,
+    var(--cd-ui-plot) 0 50%,
+    var(--cd-ui-linie) 0 75%,
+    var(--cd-ui-plot) 0
+  );
+  border-color: var(--cd-ui-kontur);
+  border-radius: var(--cd-radius-sm);
+}
+.egon-color-picker-mount .egon-color-picker input {
+  height: 36px;
+  padding: 7px 12px;
+  color: var(--cd-ui-text);
+  background: var(--cd-ui-grund);
+  border-color: var(--cd-ui-kontur);
+  border-radius: var(--cd-radius-sm);
+  font-weight: 400;
+}
+.egon-color-picker-mount .egon-color-picker input:focus {
+  border-color: var(--cd-ui-interaktion);
+}
+.egon-color-picker-mount .egon-color-picker input[aria-invalid="true"] {
+  border-color: var(--cd-ui-danger);
+}
+.egon-color-picker-mount .egon-color-picker__hint {
+  margin: 8px 0 16px;
+  color: var(--cd-ui-text-leise);
+}
+
+/* ---- The buttons of both (guide §8), "Update" and "Apply" the primary ones ------------------- */
+
+.domain-storytelling [data-numbering-popup] button,
+.egon-color-picker-mount .egon-color-picker__actions button {
+  flex: none !important;
+  box-sizing: border-box;
+  min-height: 36px !important;
+  padding: 0 16px !important;
+  color: var(--cd-ui-text) !important;
+  background: var(--cd-ui-flaeche-hoch) !important;
+  border: 1px solid var(--cd-ui-linie) !important;
+  border-radius: var(--cd-radius-md) !important;
+  font: inherit !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+.domain-storytelling [data-numbering-popup] button:hover,
+.egon-color-picker-mount .egon-color-picker__actions button:hover {
+  color: var(--cd-ui-link) !important;
+  background: var(--cd-ui-hover) !important;
+  border-color: var(--cd-ui-interaktion) !important;
+}
+
+/*
+ * The one place with fixed palette tokens: guide §8 fills the primary button with --cd-blau and
+ * white text in both modes, hover --cd-blau-link.
+ */
+.domain-storytelling [data-numbering-popup] button:first-child,
+.egon-color-picker-mount .egon-color-picker__actions .egon-color-picker__apply {
+  color: var(--cd-weiss) !important;
+  background: var(--cd-blau) !important;
+  border-color: transparent !important;
+  box-shadow: var(--cd-shadow-1);
+}
+.domain-storytelling [data-numbering-popup] button:first-child:hover,
+.egon-color-picker-mount .egon-color-picker__actions .egon-color-picker__apply:hover {
+  background: var(--cd-blau-link) !important;
+  box-shadow: var(--cd-shadow-2);
+}
+.egon-color-picker-mount .egon-color-picker__actions .egon-color-picker__apply:disabled {
+  color: var(--cd-ui-text-leise) !important;
+  background: var(--cd-ui-hover) !important;
+  border-color: var(--cd-ui-linie) !important;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.domain-storytelling [data-numbering-popup] :is(input, button):focus-visible,
+.egon-color-picker-mount .egon-color-picker :focus-visible {
+  outline: 2px solid var(--cd-ui-fokus) !important;
+  outline-offset: 2px;
+}
+
+/* ---- Label editor and its suggestions ------------------------------------------------------ */
+
+/* The accent border and the ring of a focused field (guide §8) around the box. */
+.domain-storytelling .djs-direct-editing-parent {
+  z-index: 100;
+  color: var(--cd-ui-text);
+  background: var(--cd-ui-flaeche-hoch) !important;
+  border: 1px solid var(--cd-ui-interaktion) !important;
+  border-radius: var(--cd-radius-sm);
+  box-shadow: var(--cd-shadow-2);
+}
+.domain-storytelling .djs-direct-editing-parent:focus-within {
+  outline: 2px solid var(--cd-ui-fokus) !important;
+  outline-offset: 2px;
+}
+
+/* The names the story has already: a menu below the box (guide §8), the arrow keys' in hover. */
+.domain-storytelling .autocomplete-items {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -1px;
+  box-sizing: border-box;
+  min-width: calc(100% + 2px);
+  width: max-content;
+  max-width: 280px;
+  /* Eight names; label-editor/StorySuggestions.ts keeps the chosen one in sight. */
+  max-height: 236px;
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--cd-ui-kontur) transparent;
+  background: var(--cd-ui-flaeche-hoch);
+  border: 1px solid var(--cd-ui-linie);
+  border-radius: var(--cd-radius-md);
+  box-shadow: var(--cd-shadow-3);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+}
+.domain-storytelling .autocomplete-items:empty {
+  display: none;
+}
+.domain-storytelling .autocomplete-items > div {
+  padding: 4px 8px;
+  border-radius: var(--cd-radius-sm);
+  cursor: pointer;
+}
+.domain-storytelling .autocomplete-items > div:hover {
+  background: var(--cd-ui-hover);
+}
+.domain-storytelling .autocomplete-items > .autocomplete-active {
+  background: var(--cd-ui-hover);
+  box-shadow: inset 0 0 0 2px var(--cd-ui-interaktion);
+}
+
+/* ---- High contrast (guide §13.3) and forced colours ---------------------------------------- */
+
+@scope ([data-cd-kontrast="hoch"]) to ([data-cd-theme]:not([data-cd-kontrast="hoch"])) {
+  :is(:scope.domain-storytelling, :scope .domain-storytelling) [data-numbering-popup],
+  :is(:scope.domain-storytelling, :scope .domain-storytelling) .autocomplete-items,
+  :scope .egon-color-picker-mount .egon-color-picker {
+    border-color: var(--cd-ui-kontur) !important;
+    box-shadow: none !important;
+  }
+  :is(:scope.domain-storytelling, :scope .domain-storytelling)
+    [data-numbering-popup]
+    :is(input, button):focus-visible,
+  :is(:scope.domain-storytelling, :scope .domain-storytelling)
+    .djs-direct-editing-parent:focus-within,
+  :scope .egon-color-picker-mount .egon-color-picker :focus-visible {
+    outline-width: 3px !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .domain-storytelling .autocomplete-items > .autocomplete-active {
+    outline: 2px solid Highlight;
+  }
+}

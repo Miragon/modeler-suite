@@ -6,6 +6,7 @@ export {
   ViewboxState,
   type ViewState,
 } from "./contract/index.js";
+export { ContextPadPlacement, type ContextPadPlacementConfig } from "./context-pad/index.js";
 export {
   DOCUMENT_LOCK,
   EditLock,

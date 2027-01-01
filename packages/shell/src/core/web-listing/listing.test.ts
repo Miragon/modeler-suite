@@ -1,6 +1,7 @@
 import { WebListingSite } from "./site.js";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LICENSE_URL,
   LISTING_IMAGE_FILE,
   MAX_DESCRIPTION_LENGTH,
   parseWebListing,
@@ -18,11 +19,13 @@ const listed = {
   image: "docs/screenshots/editor.png",
 };
 const { url: _url, image: _image, ...unaddressed } = listed;
+const GPL = "https://spdx.org/licenses/GPL-3.0-or-later.html";
 
 describe("parseWebListing", () => {
   it("takes a complete listing as it is", () => {
     expect(parseWebListing(listed)).toEqual(listed);
     expect(parseWebListing(unaddressed)).toEqual(unaddressed);
+    expect(parseWebListing({ ...listed, license: GPL })).toEqual({ ...listed, license: GPL });
   });
 
   it.each<[string, unknown, string]>([
@@ -35,6 +38,8 @@ describe("parseWebListing", () => {
     ["a url without slash", { ...listed, url: "https://example.org" }, `"url" must end in "/"`],
     ["a relative docs url", { ...listed, docsUrl: "/docs" }, `"docsUrl" must be an https address`],
     ["an image without url", { ...unaddressed, image: "a.png" }, `"image" needs a "url"`],
+    ["a licence by its name", { ...listed, license: "MIT" }, `"license" must be an https address`],
+    ["a blank licence", { ...listed, license: " " }, `"license" must be a non-empty text`],
     ["an unknown field", { ...listed, titel: "Typo" }, `unknown field "titel"`],
     [
       "a long description",
@@ -95,6 +100,23 @@ describe("WebListingSite.softwareApplication", () => {
       keywords: "wardley map, strategy",
       softwareHelp: { url: listed.docsUrl },
     });
+  });
+
+  it("names the MIT License without a licence of the listing's own", () => {
+    expect(DEFAULT_LICENSE_URL).toBe("https://opensource.org/licenses/MIT");
+    expect(WebListingSite.of(parseWebListing(listed)).softwareApplication().license).toBe(
+      DEFAULT_LICENSE_URL,
+    );
+  });
+
+  it("names the listing's licence where it has one", () => {
+    const listing = parseWebListing({ ...listed, license: GPL });
+    const site = WebListingSite.of(listing);
+    expect(site.softwareApplication().license).toBe(GPL);
+    const jsonLd = /<script type="application\/ld\+json">(.*)<\/script>/.exec(
+      site.headMarkup(),
+    )?.[1];
+    expect(JSON.parse(jsonLd ?? "")).toMatchObject({ license: GPL });
   });
 });
 

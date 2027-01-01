@@ -121,6 +121,13 @@ export interface WebCanvasChrome {
   fitInsets(): Insets;
   /** The canvas shows another view (`WebCanvas.shownView`): the menu, link, store and problems follow. */
   viewShown(): void;
+  /**
+   * The document changed without a command of the canvas's history, as an icon set does that its
+   * undo leaves out. The app follows as after an edit: the menu, link, store and problems, and the
+   * undo offer of a replaced document goes, which would put the older document over the change.
+   * Called beside a command as well, it changes nothing more.
+   */
+  contentChanged(): void;
 }
 
 /** A text file the app downloads: the document's own format or another one. */
